@@ -1,0 +1,141 @@
+# Design system
+
+Ispirazione: la calma di Apple Books (copertine protagoniste, gerarchia tipografica,
+spazi generosi) e la praticità di Paperback (libreria, aggiornamenti, download),
+riprogettate per l'E-Ink. Nessun asset, logo o font Apple.
+
+## Principi E-Ink
+
+- **Niente movimento:** nessuna animazione, carosello automatico o scorrimento
+  inerziale. Tutto è **paginato** (swipe orizzontale o frecce `‹ 2 / 7 ›`; i tasti
+  pagina del dispositivo, se presenti, funzionano allo stesso modo).
+- **Refresh controllato:** aggiornamenti parziali ("ui"/"partial"); un refresh completo
+  ogni N cambi di pagina (predefinito 6, impostabile 1/3/6/10/mai) per pulire il
+  ghosting. Le copertine che arrivano in ritardo producono un solo refresh raggruppato.
+- **Niente ombre, trasparenze, sfocature.** Angoli leggermente arrotondati (8 px
+  nominali), separatori sottili.
+- **Testo sempre in grigi pieni** (anche sul Colorsoft): i glifi colorati sul Kaleido
+  perdono nitidezza. Il colore è usato per sfondi, accento, barre di avanzamento e
+  copertine.
+- **Aree di tocco ampie:** righe da 52–64 dp nominali (≈ 110–135 px sul Colorsoft),
+  pulsanti da 44 dp.
+- **Le tavole non vengono mai toccate:** i temi riguardano solo l'interfaccia di
+  Tascabile; il lettore di KOReader mostra le immagini originali.
+
+## Palette
+
+| Ruolo | Paper (predefinito) | Sepia | High Contrast | Scuro |
+| --- | --- | --- | --- | --- |
+| Sfondo | `#EAE6DA` | `#EFE3C8` | `#FFFFFF` | `#1E1E1C` |
+| Superficie | `#DEDACF` | `#E3D4B4` | `#EDEDED` | `#2C2C29` |
+| Testo | `#272722` | `#3A2E1F` | `#000000` | `#F2F0EA` |
+| Testo secondario | `#65635C` | `#6E5D45` | `#333333` | `#B5B2A9` |
+| Accento | `#737F65` | `#8A6A3D` | `#000000` | `#A7B394` |
+| Separatori | `#B9B6AD` | `#C2AE8A` | `#000000` | `#55534D` |
+
+Su schermi in bianco e nero (o con il rendering a colori disattivato in KOReader)
+ogni colore è convertito nella sua luminanza (BT.601), quindi gli stessi temi
+funzionano ovunque. I test verificano che il contrasto (WCAG) sia ≥ 7:1 per il testo,
+≥ 4,5:1 per il testo secondario, ≥ 3:1 per i pulsanti principali.
+La resa reale dei toni sul Kaleido va valutata sul dispositivo (Fase 8).
+
+## Tipografia
+
+Noto Sans di KOReader (con i fallback di KOReader per i simboli). Scala nominale:
+titolo schermata 26, titolo sezione 22, titolo serie 22, riga 19, testo 15–17,
+didascalie 13–14 (KOReader le scala in base allo schermo).
+
+## Componenti (`tascabile/ui/components.lua`)
+
+Barra superiore (indietro · titolo · azioni) · barra di navigazione inferiore a 4
+sezioni con indicatore dell'attiva · copertina proporzionata 2:3 con segnaposto ·
+griglia ed elenco paginati · riga con titolo/sottotitolo/valore/freccia · titolo di
+sezione con collegamento · pulsante principale/secondario · etichetta (chip) ·
+barra di avanzamento · paginatore · stato vuoto con azione.
+
+## Wireframe
+
+### Home
+```text
+┌──────────────────────────────────────────┐
+│ Tascabile                         🔍   ⚙ │
+├──────────────────────────────────────────┤
+│ Continua a leggere           Cronologia ›│
+│ ┌──────┐   ┌──────┐   ┌──────┐           │
+│ │cover │   │cover │   │cover │           │
+│ └──────┘   └──────┘   └──────┘           │
+│ Berserk    One Piece  Batman             │
+│ Capitolo 24 Capitolo 12 Issue 4          │
+│ ██████░░   ███░░░░░   ████░░░            │
+├──────────────────────────────────────────┤
+│ Esplora                                  │
+│ Manga in italiano          MangaWorld ›  │
+│ Manga in inglese          WeebCentral ›  │
+│ Comics in inglese   Read Comics Online ›  │
+│ Ultimi aggiornamenti           3 serie ›  │
+│ Download                     2 in coda ›  │
+│ Gestione delle fonti                   › │
+├──────────────────────────────────────────┤
+│   ⌂ Home   ▥ Libreria   ◎ Esplora   ⋯ Altro │
+└──────────────────────────────────────────┘
+```
+Tocco su una copertina = riprende il capitolo alla pagina salvata;
+pressione lunga = scheda della serie.
+
+### Libreria
+```text
+│ Libreria                          🔍   ☰ │
+│ [Tutti ▾] [Ultima lettura ▾]   12 serie  │
+│ ┌────┐ ┌────┐ ┌────┐                     │
+│ │    │ │ 3  │ │ +2 │   ← non letti / nuovi │
+│ └────┘ └────┘ └────┘                     │
+│ Titolo Titolo Titolo                     │
+│ Cap. 4 Cap. 9 Issue 2  ████░             │
+│ ……                                       │
+│            ‹   1 / 3   ›                 │
+```
+Filtri: tutti, preferiti, in lettura, da leggere, completati, abbandonati, manga,
+comics, scaricati, raccolte, fonte. Ordinamenti: titolo, ultima lettura, ultimo
+aggiornamento, data di aggiunta, capitoli non letti, fonte. 2 o 3 colonne, griglia o
+elenco. Pressione lunga = azioni rapide.
+
+### Esplora → fonte → catalogo
+```text
+│ Esplora                              🔍 │      │ MangaWorld                  🔍 │
+│ [🔍 Cerca titoli                     ]  │      │ Italiano · Manga, manhwa…      │
+│ Cerca in              Tutte le fonti ›  │ ──►  │ Cataloghi                      │
+│ Fonti                                   │      │ Ultimi capitoli              › │
+│ MangaWorld                           ›  │      │ Più letti                    › │
+│ WeebCentral                          ›  │      │ Più votati                   › │
+│ Read Comics Online · ⚠ accesso limitato ›│     │ Cerca in MangaWorld          › │
+```
+La ricerca globale mostra i risultati raggruppati per fonte; ogni gruppo ha il suo
+stato (in corso, errore esplicito, nessun risultato) e "Tutti ›" per la lista completa.
+
+### Scheda della serie
+```text
+│ ‹ Berserk                         ⬇   ⋯ │
+│ ┌──────┐ Berserk                         │
+│ │cover │ Berserk Max                     │
+│ │      │ MIURA Kentaro · Disegni: …      │
+│ │      │ In corso · Italiano · MangaWorld│
+│ └──────┘ 403 capitoli · agg. 25/07/2026  │
+│          [ Continua: Capitolo 24      ]  │
+│          [ ✓ In lettura               ]  │
+│ Berserk è la storia di Gatsu… (tocca)    │
+│ Azione · Avventura · Fantasy · …         │
+├──────────────────────────────────────────┤
+│ ● Capitolo 386        25/07/2026  In coda│
+│ ◐ Capitolo 385        11/07/2026     42% │
+│ ✓ Capitolo 384                  Scaricato│
+│              ‹  1 / 40  ›                │
+```
+Stati: ● non letto · ◐ parziale (con %) · ✓ letto · "Scaricato" · "In coda" /
+"↓ 12/24" in download · ☐/☑ in selezione multipla. Pagine successive: solo elenco
+(più capitoli per pagina). Ordine crescente/decrescente da ⋯.
+
+### Lettura
+Il lettore è quello di KOReader (barre nascoste, menu con tap in alto). Nel menu ☰
+compare **Tascabile**: apri Tascabile, capitolo successivo/precedente, conserva il
+capitolo nei download, inverti la direzione. "Tascabile: capitolo successivo" è
+anche un'azione assegnabile a una gesture (Impostazioni → Gesture).

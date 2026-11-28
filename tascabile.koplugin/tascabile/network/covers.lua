@@ -1,0 +1,126 @@
+--[[--
+Cache delle copertine su disco.
+
+- Un file per URL (`covers/<hash>.<ext>`), riutilizzato tra le sessioni: le
+  copertine si scaricano una volta sola.
+- I download avvengono uno alla volta in sottoprocesso (mai più di una
+  decodifica/rete contemporanea), e a ogni copertina pronta viene chiamato il
+  callback della schermata che l'ha richiesta, che ridisegna solo se è ancora
+  visibile.
+- Limite di 2 MB per copertina e dimensione totale della cache controllata
+  (le copertine meno recenti vengono rimosse oltre il limite).
+]]
+
+local Async = require("tascabile/network/async")
+local fs = require("tascabile/util/fs")
+local hash = require("tascabile/util/hash")
+
+local Covers = {}
+Covers.__index = Covers
+
+local MAX_COVER = 2 * 1024 * 1024
+local EXTS = { "jpg", "png", "webp", "gif" }
+
+function Covers.new(ctx)
+    return setmetatable({
+        ctx = ctx,
+        dir = ctx.data_dir .. "/covers",
+        queue = {},
+        queued = {},
+        failed = {},
+        running = false,
+    }, Covers)
+end
+
+--- Percorso locale della copertina se già in cache.
+function Covers:path(cover_url)
+    if not cover_url or cover_url == "" then return nil end
+    local base = self.dir .. "/" .. hash.key(cover_url)
+    for _, ext in ipairs(EXTS) do
+        local p = base .. "." .. ext
+        if fs.is_file(p) then return p end
+    end
+    return nil
+end
+
+--- Chiede la copertina: se manca la mette in coda; `on_ready(path)` quando arriva.
+function Covers:request(cover_url, referer, on_ready)
+    if not cover_url or cover_url == "" or self.failed[cover_url] then return nil end
+    local p = self:path(cover_url)
+    if p then return p end
+    local entry = self.queued[cover_url]
+    if entry then
+        if on_ready then entry.callbacks[#entry.callbacks + 1] = on_ready end
+        return nil
+    end
+    entry = { url = cover_url, referer = referer, callbacks = { on_ready } }
+    self.queued[cover_url] = entry
+    self.queue[#self.queue + 1] = entry
+    self:_pump()
+    return nil
+end
+
+--- Annulla le richieste in attesa (es. quando si cambia schermata).
+function Covers:clear_pending()
+    for i = #self.queue, 1, -1 do
+        local entry = self.queue[i]
+        self.queued[entry.url] = nil
+        self.queue[i] = nil
+    end
+end
+
+function Covers:_pump()
+    if self.running or #self.queue == 0 then return end
+    local entry = table.remove(self.queue, 1)
+    self.running = true
+    local http = self.ctx.http
+    local base = self.dir .. "/" .. hash.key(entry.url)
+    Async.run(function()
+        local part = base .. ".part"
+        local kind, err = http:download_image(entry.url, part, {
+            headers = entry.referer and { Referer = entry.referer } or nil,
+            max_bytes = MAX_COVER,
+            retries = 1,
+        })
+        if not kind then return nil, err end
+        local final = base .. "." .. kind
+        os.remove(final)
+        os.rename(part, final)
+        return final
+    end, function(path)
+        self.running = false
+        self.queued[entry.url] = nil
+        if path then
+            for _, cb in ipairs(entry.callbacks) do
+                if cb then pcall(cb, path) end
+            end
+        else
+            self.failed[entry.url] = true
+        end
+        self:_pump()
+    end)
+end
+
+--- Rimuove le copertine più vecchie oltre `max_mb`.
+function Covers:trim(max_mb)
+    local files, total = {}, 0
+    for _, name in ipairs(fs.list(self.dir)) do
+        local p = self.dir .. "/" .. name
+        local size = fs.size(p) or 0
+        total = total + size
+        files[#files + 1] = { path = p, size = size, mtime = fs.mtime(p) or 0 }
+    end
+    local limit = (max_mb or 60) * 1024 * 1024
+    if total <= limit then return 0 end
+    table.sort(files, function(a, b) return a.mtime < b.mtime end)
+    local removed = 0
+    for _, f in ipairs(files) do
+        if total <= limit then break end
+        os.remove(f.path)
+        total = total - f.size
+        removed = removed + 1
+    end
+    return removed
+end
+
+return Covers

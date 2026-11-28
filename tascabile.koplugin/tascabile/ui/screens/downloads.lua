@@ -1,0 +1,120 @@
+--[[--
+Download: coda (in corso, in attesa, errori) con pausa, ripresa, nuovo
+tentativo e annullamento, più l'elenco dei capitoli già scaricati per serie.
+]]
+
+local C = require("tascabile/ui/components")
+local Grid = require("tascabile/ui/grid")
+
+local Downloads = {}
+Downloads.__index = Downloads
+
+function Downloads.new(app)
+    local self = setmetatable({ app = app, title = "Download", page = 1 }, Downloads)
+    self.listener = app.ctx.queue:on_change(function() app:refresh_soon(self) end)
+    return self
+end
+
+function Downloads:on_leave()
+    self.app.ctx.queue:off_change(self.listener)
+end
+
+function Downloads:top_bar()
+    local q = self.app.ctx.queue
+    return {
+        title = "Download",
+        actions = {
+            { icon = q.paused and "play" or "pause", callback = function()
+                if q.paused then q:resume() else q:pause() end
+                self.app:refresh()
+            end },
+        },
+    }
+end
+
+function Downloads:rows()
+    local app = self.app
+    local ctx, q = app.ctx, app.ctx.queue
+    local rows = {}
+    local progress = q:progress()
+    for _, job in ipairs(q:jobs()) do
+        local entry = ctx.library:get(job.key)
+        local ch = entry and ctx.library:find_chapter(job.key, job.chapter)
+        local title = (entry and entry.title or job.key) .. " · " .. (ch and ch.label or job.chapter)
+        local right, subtitle
+        if job.state == "running" then
+            right = progress and progress.total and (progress.done .. "/" .. progress.total) or "Avvio…"
+            subtitle = job.temporary and "Lettura online" or "In download"
+        elseif job.state == "failed" then
+            right = "Errore"
+            subtitle = job.error
+        else
+            right = q.paused and "In pausa" or "In coda"
+        end
+        rows[#rows + 1] = { title = title, subtitle = subtitle, right = right, callback = function()
+            app:menu(title, {
+                { text = "Riprova", enabled = job.state == "failed", callback = function() job.state = "queued" q:resume() end },
+                { text = "Annulla", callback = function() q:cancel(job.key, job.chapter) app:refresh() end },
+                { text = "Apri la serie", enabled = entry ~= nil, callback = function() app:open_series(entry) end },
+            })
+        end }
+    end
+    return rows
+end
+
+function Downloads:on_page(delta)
+    local target = self.page + delta
+    if target >= 1 and target <= (self.pages or 1) then
+        self.page = target
+        self.app:refresh("flip")
+    end
+end
+
+function Downloads:build(w, h)
+    local app, theme = self.app, self.app.theme
+    local q = app.ctx.queue
+    local items = {}
+    local actions_h = C.px(64)
+    local bw = math.floor((w - C.px(48)) / 2)
+    items[#items + 1] = C.center(w, actions_h, C.hgroup({
+        C.button(theme, q.paused and "Riprendi" or "Metti in pausa", bw, function()
+            if q.paused then q:resume() else q:pause() end
+            app:refresh()
+        end, { primary = true }),
+        C.hspace(C.px(16)),
+        C.button(theme, "Riprova errori", bw, function() q:retry_failed() app:refresh() end),
+    }))
+    local rows = self:rows()
+    local pager_h = C.px(48)
+    local per = math.max(1, math.floor((h - actions_h - C.px(40) - pager_h - C.px(200)) / C.px(65)))
+    self.pages = math.max(1, math.ceil(#rows / per))
+    if self.page > self.pages then self.page = self.pages end
+    items[#items + 1] = C.section_title(theme, w, "In coda (" .. #rows .. ")", #rows > 0 and "Svuota errori" or nil,
+        function() q:clear_finished() app:refresh() end)
+    if #rows == 0 then
+        items[#items + 1] = C.row(theme, w, { title = "Nessun download in corso", chevron = false })
+    end
+    for i = (self.page - 1) * per + 1, math.min(#rows, self.page * per) do
+        items[#items + 1] = C.row(theme, w, rows[i])
+        items[#items + 1] = C.separator(theme, w)
+    end
+    items[#items + 1] = C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end)
+
+    local downloaded = app.ctx.library:list("downloaded", "title")
+    items[#items + 1] = C.section_title(theme, w, "Scaricati", #downloaded > 0 and "Libreria" or nil, function()
+        app.ctx.settings:set("library_filter", "downloaded")
+        app:switch("library")
+    end)
+    local summary = #downloaded == 0 and "Nessun capitolo scaricato"
+        or (#downloaded .. " serie con capitoli sul dispositivo")
+    items[#items + 1] = C.row(theme, w, { title = summary, subtitle = app.ctx:download_dir(), chevron = false })
+    local first = downloaded[1]
+    if first then
+        items[#items + 1] = C.row(theme, w, { title = first.title, subtitle = (first.downloaded_count or 0) .. " scaricati",
+            leading = C.cover(theme, app:cover_path(self, first.cover_url, Grid.referer_for(first.source)), C.px(40), C.px(60), ""),
+            leading_w = C.px(52), callback = function() app:open_series(first) end })
+    end
+    return C.vgroup(items)
+end
+
+return Downloads

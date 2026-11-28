@@ -1,0 +1,105 @@
+# Tascabile E-Ink
+
+Lettore di **manga e comics** per **KOReader**, pensato per il **Kindle Colorsoft**:
+cerca, organizza, scarica e leggi direttamente dall'e-reader, senza computer,
+smartphone o server sempre acceso.
+
+- **Fonti:** MangaWorld (italiano), WeebCentral (inglese), Read Comics Online (inglese,
+  oggi bloccata da Cloudflare: vedi sotto).
+- **Interfaccia propria** con Home, Libreria, Esplora e Altro, copertine protagoniste,
+  temi Paper / Sepia / High Contrast / Scuro, layout paginati senza animazioni.
+- **Lettura con il motore di KOReader** (zoom, ritaglio, doppia pagina, colore,
+  luce, refresh), manga da destra a sinistra, ripresa dall'ultima pagina.
+- **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache.
+
+> **Stato: v0.1.0, prima milestone.** Logica, parser e flussi sono coperti da 68 test
+> automatici; l'interfaccia è verificata solo in simulazione. **Non è ancora stato
+> provato su un Kindle reale.** Dettagli in [`docs/STATO.md`](docs/STATO.md) e
+> [`docs/TEST.md`](docs/TEST.md).
+
+## Installazione
+
+Requisiti: Kindle con jailbreak e **KOReader** installato (versione di riferimento
+v2026.07.1, pacchetto `kindlehf` per il Colorsoft).
+
+1. Scarica `tascabile-e-ink-v<versione>.zip` dalla pagina Releases (o crealo con
+   `python scripts/package.py`). Facoltativo: confronta l'hash con il file `.sha256`.
+2. Estrai lo ZIP: contiene la cartella `tascabile.koplugin`.
+3. Collega il Kindle al PC e copia `tascabile.koplugin` in `koreader/plugins/`
+   (sul Kindle: `/mnt/us/koreader/plugins/tascabile.koplugin`).
+4. Riavvia KOReader.
+5. Apri **☰ (menu principale) → Tascabile**.
+
+Il plugin non modifica firmware, jailbreak o file di sistema: scrive solo nelle sue
+cartelle (vedi sotto).
+
+### Prima prova sul Kindle (Fase 8)
+
+1. Wi-Fi attivo → **Esplora → MangaWorld → Più letti**: devono comparire le copertine.
+2. Apri una serie → **Inizia** → il capitolo si scarica e si apre; scorri qualche pagina
+   (tocco a sinistra = avanti per i manga) e chiudi: Tascabile si riapre con il
+   capitolo in **Continua a leggere**.
+3. **Download** di 2–3 capitoli, poi Wi-Fi spento: devono aprirsi dalla scheda e dal
+   FileManager (`/mnt/us/Tascabile/Manga/…`).
+4. Se qualcosa non va: screenshot (gesture o *Strumenti → Screenshot*) e il file
+   `/mnt/us/koreader/crash.log`.
+
+## Aggiornamento
+
+1. (Consigliato) **Altro → Crea un backup**.
+2. Sostituisci la cartella `koreader/plugins/tascabile.koplugin` con quella nuova.
+3. Riavvia KOReader. Libreria e progressi stanno in `koreader/settings/tascabile/` e
+   non vengono toccati; i dati vecchi vengono migrati automaticamente.
+
+Scarica gli aggiornamenti solo dalle Releases del progetto: Tascabile non scarica né
+esegue codice da internet.
+
+## Disinstallazione
+
+- Elimina `koreader/plugins/tascabile.koplugin` (oppure disattivalo da
+  *Strumenti → Altri strumenti → Gestione plugin*).
+- Facoltativo: elimina anche `koreader/settings/tascabile/` (libreria e cache) e
+  `/mnt/us/Tascabile/` (capitoli scaricati). I CBZ restano leggibili da KOReader.
+
+## Dove sono i file
+
+| Cosa | Percorso sul Kindle |
+| --- | --- |
+| Plugin | `/mnt/us/koreader/plugins/tascabile.koplugin/` |
+| Libreria, impostazioni, coda, copertine, cache | `/mnt/us/koreader/settings/tascabile/` |
+| Capitoli scaricati (configurabile in Altro) | `/mnt/us/Tascabile/Manga/<Titolo>/Capitolo 001.cbz`, `/mnt/us/Tascabile/Comics/<Titolo>/Issue 001.cbz` |
+| Backup ed esportazioni | nella cartella dei download |
+
+## Fonti e limiti
+
+| Fonte | Lingua | Stato (28/11/2026) |
+| --- | --- | --- |
+| MangaWorld | Italiano | Raggiungibile da client HTTP semplice; il sito ora è su `mangaworld.me` ed è HTML puro (i parser sono nuovi). |
+| WeebCentral | Inglese | Raggiungibile; Tascabile distanzia le richieste (≥ 2 s) e scarica un capitolo alla volta. |
+| Read Comics Online | Inglese | **Verifica Cloudflare** su ogni pagina per i client non browser: KOReader non può completarla e Tascabile **non la aggira**. La fonte è visibile con l'avviso; il parser è pronto se il sito toglie la verifica. |
+
+Tascabile legge solo pagine pubbliche, non aggira DRM, paywall, CAPTCHA o verifiche
+anti-bot, non esegue codice dei siti e non invia dati a terzi. I titoli segnalati 18+
+dalle fonti sono nascosti per impostazione predefinita (*Altro → Contenuti per adulti*).
+Sei responsabile del rispetto dei termini delle fonti e dei diritti sui contenuti.
+
+## Sviluppo
+
+```text
+luajit tests/run.lua                   # test (Linux, CI)
+python -m pip install lupa             # Windows: LuaJIT 2.1 incorporato
+python scripts/lua.py tests/run.lua    # test su Windows
+luajit scripts/check_syntax.lua .      # controllo sintattico
+python scripts/package.py              # ZIP installabile in dist/
+```
+
+Struttura, decisioni e regole: [`docs/ARCHITETTURA.md`](docs/ARCHITETTURA.md),
+[`docs/DESIGN.md`](docs/DESIGN.md), [`docs/RICERCA.md`](docs/RICERCA.md) e
+[`AGENTS.md`](AGENTS.md). La CI (`.github/workflows/ci.yml`) esegue controllo
+sintattico, test e pacchetto a ogni push e pubblica la release sui tag `v*`.
+
+## Licenza
+
+**AGPL-3.0-or-later** (come KOReader). Attribuzioni in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Progetto separato dal repository
+[Tascabile per Paperback](https://github.com/DarkDragonkz/Tascabile).

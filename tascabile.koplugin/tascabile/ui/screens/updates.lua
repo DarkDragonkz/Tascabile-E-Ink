@@ -1,0 +1,91 @@
+--[[--
+Aggiornamenti della libreria: controlla, una serie alla volta e solo su
+richiesta, i nuovi capitoli delle serie salvate (niente controlli automatici
+in background che consumerebbero batteria e Wi-Fi).
+]]
+
+local C = require("tascabile/ui/components")
+local Grid = require("tascabile/ui/grid")
+
+local Updates = {}
+Updates.__index = Updates
+
+function Updates.new(app)
+    return setmetatable({ app = app, title = "Aggiornamenti", running = false, done = 0, total = 0, page = 1, errors = {} }, Updates)
+end
+
+function Updates:top_bar()
+    return { title = "Aggiornamenti", actions = { { icon = "refresh", callback = function() self:start() end } } }
+end
+
+function Updates:start()
+    if self.running then return end
+    local app = self.app
+    local lib = app.ctx.library
+    local queue = {}
+    for _, entry in ipairs(lib:list("all", "title")) do
+        if entry.source ~= "local" and app.ctx:source(entry.source) and entry.reading_status ~= "dropped" then
+            queue[#queue + 1] = entry
+        end
+    end
+    self.running, self.done, self.total, self.errors = true, 0, #queue, {}
+    local function next_one()
+        local entry = table.remove(queue, 1)
+        if not entry or app.closed then
+            self.running = false
+            lib:save()
+            app:refresh_if_current(self)
+            return
+        end
+        local source = app.ctx:source(entry.source)
+        app:task(self, function() return source:chapters(entry.id) end, function(chapters, err)
+            self.done = self.done + 1
+            if chapters then
+                lib:set_chapters(entry.key, chapters)
+            else
+                self.errors[#self.errors + 1] = entry.title .. ": " .. ((err and err.message) or "errore")
+            end
+            app:refresh_soon(self)
+            next_one()
+        end)
+    end
+    app:online(next_one)
+    app:refresh()
+end
+
+function Updates:on_page(delta)
+    local target = self.page + delta
+    if target >= 1 and target <= (self.pages or 1) then self.page = target self.app:refresh("flip") end
+end
+
+function Updates:build(w, h)
+    local app, theme = self.app, self.app.theme
+    local items = {}
+    local status
+    if self.running then status = string.format("Controllo in corso: %d di %d serie", self.done, self.total)
+    elseif self.total > 0 then status = string.format("Controllate %d serie", self.done) .. (#self.errors > 0 and (" · " .. #self.errors .. " errori") or "")
+    else status = "Tocca ↻ per cercare nuovi capitoli nelle serie della libreria." end
+    items[#items + 1] = C.row(theme, w, { title = status, chevron = false, height = C.px(56) })
+    for i = 1, math.min(3, #self.errors) do
+        items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.text(theme, self.errors[i], 13, { color = theme.text2, max_width = w - C.px(32) }) })
+    end
+    local list = {}
+    for _, entry in ipairs(app.ctx.library:list("all", "updated")) do
+        if (entry.new_chapters or 0) > 0 then list[#list + 1] = Grid.from_entry(entry) end
+    end
+    if #list == 0 then
+        items[#items + 1] = C.empty_state(theme, w, C.px(260), "Nessun nuovo capitolo", self.total > 0 and "La libreria è aggiornata." or nil)
+        return C.vgroup(items)
+    end
+    local pager_h = C.px(48)
+    local body_h = h - C.px(56) - pager_h - C.px(20) * math.min(3, #self.errors)
+    local grid, L = Grid.build(app, self, list, self.page, w, body_h, app.ctx.settings:get("library_columns"), {
+        on_tap = function(item) app:open_series(item.entry) end,
+    })
+    self.pages = math.max(1, math.ceil(#list / L.per_page))
+    items[#items + 1] = C.left(w, body_h, grid)
+    items[#items + 1] = C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end)
+    return C.vgroup(items)
+end
+
+return Updates

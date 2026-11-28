@@ -1,0 +1,43 @@
+-- Esegue tutti i test offline.
+--   luajit tests/run.lua [radice-progetto] [cartella-temporanea]
+-- (in locale su Windows: python scripts/lua.py tests/run.lua)
+
+local root = arg and arg[1] or "."
+local tmp = arg and arg[2] or (os.getenv("TMPDIR") or "/tmp") .. "/tascabile-tests"
+
+package.path = root .. "/tascabile.koplugin/?.lua;" .. root .. "/tests/?.lua;" .. root .. "/tests/lib/?.lua;" .. package.path
+
+local T = require("t")
+T.root = root
+T.tmp = tmp
+math.randomseed(os.time())
+require("tascabile/util/fs").mkdirp(tmp)
+
+local files = {
+    "test_util",
+    "test_http",
+    "test_storage",
+    "test_sources",
+    "test_downloads",
+    "test_ui_smoke",
+}
+
+local only = os.getenv("TASCABILE_TEST")
+for _, name in ipairs(files) do
+    if not only or only == name then
+        T.current_file = name
+        io.write("\n== ", name, "\n")
+        local ok, err = xpcall(function() require(name) end, debug.traceback)
+        if not ok then
+            T.results.failed = T.results.failed + 1
+            T.results.failures[#T.results.failures + 1] = name .. " (caricamento)\n" .. tostring(err)
+            io.write("  FAIL caricamento del file\n")
+        end
+    end
+end
+
+io.write(string.format("\n%d test superati, %d falliti\n", T.results.passed, T.results.failed))
+for _, f in ipairs(T.results.failures) do
+    io.write("\n--- ", f, "\n")
+end
+os.exit(T.results.failed == 0 and 0 or 1)

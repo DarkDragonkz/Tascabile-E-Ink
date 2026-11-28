@@ -1,0 +1,19 @@
+# build
+dist/
+# editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+# runtime files that must never be committed
+*.tmp
+*.part
+*.corrupt
+*.har
+.env
+.env.*
+# Claude Code personal settings
+.claude/settings.local.json
+# reference clones kept locally only
+_reference_repos/

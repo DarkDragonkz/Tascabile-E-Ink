@@ -1,0 +1,352 @@
+--[[--
+Finestra principale di Tascabile.
+
+- Quattro sezioni (Home, Libreria, Esplora, Altro), ognuna con la propria pila
+  di schermate: aprire una serie da Esplora e tornare indietro non fa perdere
+  la posizione nelle altre sezioni.
+- Barra superiore con titolo, indietro e azioni; barra inferiore persistente.
+- Layout paginati: scorrimento orizzontale (swipe) o frecce per cambiare pagina,
+  niente scorrimento inerziale.
+- Refresh: "ui" (parziale) per gli aggiornamenti, "full" ogni N cambi di
+  schermata/pagina (impostabile) per eliminare il ghosting.
+- I lavori di rete (sottoprocessi) appartengono alla schermata che li ha
+  avviati e vengono annullati quando la si chiude.
+]]
+
+local Blitbuffer = require("ffi/blitbuffer")
+local ButtonDialog = require("ui/widget/buttondialog")
+local ConfirmBox = require("ui/widget/confirmbox")
+local Device = require("device")
+local FrameContainer = require("ui/widget/container/framecontainer")
+local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
+local InfoMessage = require("ui/widget/infomessage")
+local InputContainer = require("ui/widget/container/inputcontainer")
+local InputDialog = require("ui/widget/inputdialog")
+local UIManager = require("ui/uimanager")
+local VerticalGroup = require("ui/widget/verticalgroup")
+
+local Async = require("tascabile/network/async")
+local C = require("tascabile/ui/components")
+local Theme = require("tascabile/ui/theme")
+
+local Screen = Device.screen
+
+local App = InputContainer:extend({
+    name = "tascabile",
+    covers_fullscreen = true,
+    is_always_active = true,
+})
+
+local SCREENS = {
+    home = "tascabile/ui/screens/home",
+    library = "tascabile/ui/screens/library",
+    explore = "tascabile/ui/screens/explore",
+    more = "tascabile/ui/screens/more",
+}
+
+function App:init()
+    assert(self.ctx, "App: contesto mancante")
+    self.dimen = Geom:new({ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() })
+    self.ges_events = {
+        SwipeTascabile = { GestureRange:new({ ges = "swipe", range = self.dimen }) },
+    }
+    if Device:hasKeys() then
+        self.key_events = self.key_events or {}
+        self.key_events.BackTascabile = { { Device.input.group.Back } }
+        self.key_events.NextPageTascabile = { { Device.input.group.PgFwd } }
+        self.key_events.PrevPageTascabile = { { Device.input.group.PgBack } }
+    end
+    self.tab = self.tab or "home"
+    self.stacks = {}
+    self.tasks = {}
+    self.refresh_count = 0
+    self:_load_theme()
+    self:rebuild()
+end
+
+function App:_load_theme()
+    local color = Screen.isColorEnabled and Screen:isColorEnabled() or false
+    self.theme = Theme.new(self.ctx.settings:get("theme"), color, Blitbuffer)
+end
+
+function App:set_theme(id)
+    self.ctx.settings:set("theme", id)
+    self.ctx.settings:save()
+    self:_load_theme()
+    self:refresh("full")
+end
+
+-- -------------------------------------------------------------- schermate --
+
+function App:stack()
+    local stack = self.stacks[self.tab]
+    if not stack then
+        local Root = require(SCREENS[self.tab])
+        stack = { Root.new(self) }
+        self.stacks[self.tab] = stack
+        if stack[1].on_enter then stack[1]:on_enter() end
+    end
+    return stack
+end
+
+function App:current()
+    local stack = self:stack()
+    return stack[#stack]
+end
+
+function App:switch(tab)
+    if tab == self.tab then
+        -- tapping the active tab goes back to its root
+        local stack = self:stack()
+        while #stack > 1 do self:_leave(table.remove(stack)) end
+        if stack[1].on_reselect then stack[1]:on_reselect() end
+    else
+        self.tab = tab
+        local screen = self:current()
+        if screen.on_show then screen:on_show() end
+    end
+    self:refresh("flip")
+end
+
+function App:push(screen)
+    local stack = self:stack()
+    stack[#stack + 1] = screen
+    if screen.on_enter then screen:on_enter() end
+    self:refresh("flip")
+end
+
+function App:pop()
+    local stack = self:stack()
+    if #stack <= 1 then return false end
+    self:_leave(table.remove(stack))
+    local screen = self:current()
+    if screen.on_show then screen:on_show() end
+    self:refresh("flip")
+    return true
+end
+
+function App:_leave(screen)
+    self:cancel_tasks(screen)
+    if screen.on_leave then screen:on_leave() end
+    self.ctx.covers:clear_pending()
+end
+
+--- Apre la scheda di una serie (riassunto da ricerca, libreria o Home).
+function App:open_series(item)
+    local Series = require("tascabile/ui/screens/series")
+    self:push(Series.new(self, item))
+end
+
+-- ----------------------------------------------------------------- layout --
+
+function App:rebuild()
+    local w, h = self.dimen.w, self.dimen.h
+    local theme = self.theme
+    local stack = self:stack()
+    local screen = stack[#stack]
+    local bar = screen.top_bar and screen:top_bar() or {}
+    bar.title = bar.title or screen.title or ""
+    if #stack > 1 then bar.back = function() self:pop() end end
+    local top = C.top_bar(theme, w, bar)
+    local nav = C.bottom_nav(theme, w, self.tab, function(id) self:switch(id) end)
+    local content_h = h - top:getSize().h - nav:getSize().h
+    local ok, content = pcall(screen.build, screen, w, content_h)
+    if not ok then
+        content = C.empty_state(theme, w, content_h, "Si è verificato un errore", tostring(content))
+    end
+    self[1] = FrameContainer:new({
+        bordersize = 0, padding = 0, margin = 0,
+        background = theme.bg,
+        width = w, height = h,
+        VerticalGroup:new({
+            align = "left",
+            top,
+            C.left(w, content_h, content),
+            nav,
+        }),
+    })
+end
+
+--- Ridisegna. `mode`: "ui" (predefinito), "flip" (cambio schermata/pagina,
+-- conta per il refresh completo periodico), "full".
+function App:refresh(mode)
+    if self.closed then return end
+    self:rebuild()
+    local refresh = "ui"
+    if mode == "flip" then
+        self.refresh_count = self.refresh_count + 1
+        local every = self.ctx.settings:get("full_refresh_every") or 6
+        if every > 0 and self.refresh_count >= every then
+            self.refresh_count = 0
+            refresh = "full"
+        else
+            refresh = "partial"
+        end
+    elseif mode == "full" then
+        self.refresh_count = 0
+        refresh = "full"
+    end
+    if not self.shown then return end
+    UIManager:setDirty(self, function() return refresh, self.dimen end)
+end
+
+--- Ridisegna solo se `screen` è ancora quella visibile (per callback asincroni).
+function App:refresh_if_current(screen, mode)
+    if not self.closed and self:current() == screen then self:refresh(mode) end
+end
+
+--- Raggruppa i ridisegni ravvicinati (es. copertine che arrivano una alla volta)
+-- in un solo refresh parziale, per non far lampeggiare lo schermo E-Ink.
+function App:refresh_soon(screen)
+    if self.refresh_pending then return end
+    self.refresh_pending = true
+    UIManager:scheduleIn(0.8, function()
+        self.refresh_pending = false
+        self:refresh_if_current(screen)
+    end)
+end
+
+--- Percorso della copertina; se manca la scarica e ridisegna `screen` dopo.
+function App:cover_path(screen, cover_url, referer)
+    return self.ctx.covers:request(cover_url, referer, function()
+        self:refresh_soon(screen)
+    end)
+end
+
+-- ---------------------------------------------------------------- gesture --
+
+function App:onSwipeTascabile(_, ges)
+    local screen = self:current()
+    if ges.direction == "west" and screen.on_page then screen:on_page(1) return true end
+    if ges.direction == "east" and screen.on_page then screen:on_page(-1) return true end
+    if ges.direction == "east" then return self:pop() end
+    return false
+end
+
+function App:onNextPageTascabile()
+    local screen = self:current()
+    if screen.on_page then screen:on_page(1) end
+    return true
+end
+
+function App:onPrevPageTascabile()
+    local screen = self:current()
+    if screen.on_page then screen:on_page(-1) end
+    return true
+end
+
+function App:onBackTascabile()
+    if not self:pop() then self:close() end
+    return true
+end
+
+function App:onClose()
+    self:close()
+    return true
+end
+
+-- ------------------------------------------------------------- operazioni --
+
+--- Esegue un lavoro di rete per `owner` (schermata). `on_done(result, err)`.
+function App:task(owner, fn, on_done)
+    local list = self.tasks[owner] or {}
+    self.tasks[owner] = list
+    local handle
+    handle = Async.run(fn, function(result, err)
+        for i, h in ipairs(list) do
+            if h == handle then table.remove(list, i) break end
+        end
+        if self.closed then return end
+        on_done(result, err)
+    end)
+    if not handle.done then list[#list + 1] = handle end
+    return handle
+end
+
+function App:cancel_tasks(owner)
+    for _, h in ipairs(self.tasks[owner] or {}) do h:cancel() end
+    self.tasks[owner] = nil
+end
+
+--- Esegue `fn` quando la rete è disponibile (KOReader chiede di attivare il Wi-Fi).
+function App:online(fn)
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if ok and NetworkMgr and NetworkMgr.runWhenOnline then
+        NetworkMgr:runWhenOnline(fn)
+    else
+        fn()
+    end
+end
+
+function App:toast(text, seconds)
+    UIManager:show(InfoMessage:new({ text = text, timeout = seconds or 2 }))
+end
+
+function App:alert(text)
+    UIManager:show(InfoMessage:new({ text = text }))
+end
+
+function App:confirm(text, ok_text, on_ok)
+    UIManager:show(ConfirmBox:new({ text = text, ok_text = ok_text or "OK", cancel_text = "Annulla", ok_callback = on_ok }))
+end
+
+--- Menu di scelte: `items` = { { text, callback, enabled } … } uno per riga.
+function App:menu(title, items)
+    local dialog
+    local buttons = {}
+    for _, item in ipairs(items) do
+        buttons[#buttons + 1] = { {
+            text = item.text,
+            enabled = item.enabled ~= false,
+            callback = function()
+                UIManager:close(dialog)
+                if item.callback then item.callback() end
+            end,
+        } }
+    end
+    dialog = ButtonDialog:new({ title = title, title_align = "center", buttons = buttons })
+    UIManager:show(dialog)
+    return dialog
+end
+
+--- Richiesta di testo (ricerca, nome raccolta).
+function App:prompt(title, value, hint, ok_text, on_ok)
+    local dialog
+    dialog = InputDialog:new({
+        title = title,
+        input = value or "",
+        input_hint = hint,
+        buttons = { {
+            { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
+            {
+                text = ok_text or "OK",
+                is_enter_default = true,
+                callback = function()
+                    local text = dialog:getInputText()
+                    UIManager:close(dialog)
+                    on_ok(text)
+                end,
+            },
+        } },
+    })
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function App:show()
+    self.shown = true
+    UIManager:show(self, "full")
+end
+
+function App:close()
+    if self.closed then return end
+    self.closed = true
+    for owner in pairs(self.tasks) do self:cancel_tasks(owner) end
+    self.ctx.covers:clear_pending()
+    self.ctx:save()
+    UIManager:close(self, "full")
+    if self.on_close then self.on_close() end
+end
+
+return App

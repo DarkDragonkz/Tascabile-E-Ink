@@ -1,0 +1,99 @@
+--[[--
+Esplora: ricerca globale (tutte le fonti o una sola) ed elenco delle fonti;
+ogni fonte apre i propri cataloghi (`tascabile/ui/screens/source`).
+]]
+
+local C = require("tascabile/ui/components")
+local FrameContainer = require("ui/widget/container/framecontainer")
+
+local Explore = {}
+Explore.__index = Explore
+
+function Explore.new(app)
+    return setmetatable({ app = app, title = "Esplora", scope = "all" }, Explore)
+end
+
+function Explore.open_listing(app, source, listing)
+    local Catalog = require("tascabile/ui/screens/catalog")
+    app:push(Catalog.new(app, { source = source, listing = listing }))
+end
+
+function Explore.open_source(app, source)
+    app:push(require("tascabile/ui/screens/source").new(app, source))
+end
+
+--- Chiede il testo e mostra i risultati raggruppati per fonte.
+function Explore.global_search(app, scope)
+    app:prompt("Cerca manga e comics", "", "Titolo", "Cerca", function(query)
+        query = (query or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if query == "" then return end
+        local Search = require("tascabile/ui/screens/search")
+        if app.tab ~= "explore" then app:switch("explore") end
+        app:push(Search.new(app, query, scope or "all"))
+    end)
+end
+
+function Explore:top_bar()
+    return {
+        title = "Esplora",
+        actions = { { icon = "search", callback = function() Explore.global_search(self.app, self.scope) end } },
+    }
+end
+
+function Explore:scope_label()
+    if self.scope == "all" then return "Tutte le fonti" end
+    local s = self.app.ctx:source(self.scope)
+    return s and s.name or "Tutte le fonti"
+end
+
+function Explore:choose_scope()
+    local app = self.app
+    local items = { { text = "Tutte le fonti", callback = function() self.scope = "all" app:refresh() end } }
+    for _, s in ipairs(app.ctx:enabled_sources()) do
+        items[#items + 1] = { text = s.name, callback = function() self.scope = s.id app:refresh() end }
+    end
+    app:menu("Cerca in", items)
+end
+
+function Explore:build(w, h)
+    local app, theme = self.app, self.app.theme
+    local pad = C.px(16)
+    local field_h = C.px(52)
+    local field = C.tap(C.hgroup({
+        C.hspace(pad),
+        FrameContainer:new({
+            bordersize = C.px(1), color = theme.separator, background = theme.card,
+            radius = C.RADIUS, padding = 0, width = w - pad * 2, height = field_h,
+            C.hgroup({ C.hspace(C.px(12)), C.center(C.px(32), field_h, C.icon(theme, "search", C.px(26))),
+                C.hspace(C.px(8)), C.left(w - pad * 2 - C.px(60), field_h, C.text(theme, "Cerca titoli", 18, { color = theme.text2 })) }),
+        }),
+    }), function() Explore.global_search(app, self.scope) end, nil, w, C.px(60))
+
+    local items = { C.vspace(C.px(12)), field }
+    items[#items + 1] = C.row(theme, w, { title = "Cerca in", right = self:scope_label(), height = C.px(52),
+        callback = function() self:choose_scope() end })
+    items[#items + 1] = C.separator(theme, w)
+    items[#items + 1] = C.vspace(C.px(8))
+    items[#items + 1] = C.section_title(theme, w, "Fonti")
+
+    local sources = app.ctx:enabled_sources()
+    for _, source in ipairs(sources) do
+        local lang = source.lang == "it" and "Italiano" or "Inglese"
+        local kind = source.kind == "comic" and "Comics" or "Manga, manhwa, manhua"
+        items[#items + 1] = C.row(theme, w, {
+            title = source.name,
+            subtitle = lang .. " · " .. kind .. (source.notice and " · ⚠ accesso limitato" or ""),
+            callback = function() Explore.open_source(app, source) end,
+        })
+        items[#items + 1] = C.separator(theme, w)
+    end
+    if #sources == 0 then
+        items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
+            "Attiva almeno una fonte in Altro → Gestione delle fonti.", "Gestisci fonti",
+            function() app:push(require("tascabile/ui/screens/sources").new(app)) end)
+    end
+    local _ = h
+    return C.vgroup(items)
+end
+
+return Explore

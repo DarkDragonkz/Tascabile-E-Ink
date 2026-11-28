@@ -1,0 +1,129 @@
+--[[--
+Esecuzione di lavori di rete in un sottoprocesso, senza bloccare la UI.
+
+Stesso schema di `Trapper:dismissableRunInSubprocess` di KOReader, ma senza
+coroutine e senza finestra modale: il processo principale controlla il
+sottoprocesso con `UIManager:scheduleIn` e riceve il risultato serializzato
+da una pipe. Il lavoro può essere annullato (SIGKILL) in qualsiasi momento.
+
+Regole per i lavori (`task`):
+- solo rete e filesystem, nessuna modifica della libreria o della UI
+  (il sottoprocesso ha una copia della memoria: le modifiche andrebbero perse);
+- restituiscono `risultato, errore` con soli dati serializzabili.
+
+Senza `ffi/util.runInSubProcess` (es. nei test) il lavoro gira in modo
+sincrono con lo stesso contratto.
+]]
+
+local serialize = require("tascabile/util/serialize")
+
+local Async = {}
+
+local function scheduler()
+    local ok, UIManager = pcall(require, "ui/uimanager")
+    if ok then return UIManager end
+    return nil
+end
+
+local function subprocess_api()
+    local ok, ffiutil = pcall(require, "ffi/util")
+    if ok and ffiutil and ffiutil.runInSubProcess and ffiutil.isSubProcessDone then return ffiutil end
+    return nil
+end
+
+Async.force_sync = false
+
+--- Avvia `task`. `on_done(result, err)` viene chiamato nel processo principale.
+-- @return handle con `:cancel()` e `.done`
+function Async.run(task, on_done, opts)
+    opts = opts or {}
+    local handle = { done = false, cancelled = false }
+    local ffiutil = (not Async.force_sync and not opts.sync) and subprocess_api() or nil
+    local UIManager = scheduler()
+
+    local function finish(result, err)
+        if handle.done or handle.cancelled then return end
+        handle.done = true
+        if on_done then on_done(result, err) end
+    end
+
+    if not ffiutil or not UIManager then
+        local ok, result, err = pcall(task)
+        if not ok then finish(nil, { kind = "crash", message = tostring(result) })
+        else finish(result, err) end
+        handle.cancel = function() handle.cancelled = true end
+        return handle
+    end
+
+    local pid, read_fd = ffiutil.runInSubProcess(function(_, write_fd)
+        local ok, result, err = pcall(task)
+        local payload
+        local sok, encoded = pcall(serialize.encode, {
+            ok = ok,
+            result = ok and result or nil,
+            err = ok and err or { kind = "crash", message = tostring(result) },
+        })
+        payload = sok and encoded or serialize.encode({ ok = false, err = { kind = "crash", message = "risultato non serializzabile" } })
+        ffiutil.writeToFD(write_fd, payload, true)
+    end, true)
+
+    if not pid then
+        local ok, result, err = pcall(task)
+        if not ok then finish(nil, { kind = "crash", message = tostring(result) }) else finish(result, err) end
+        handle.cancel = function() handle.cancelled = true end
+        return handle
+    end
+
+    local interval = 0.1
+    local checks = 0
+    local poll
+    local function collect_later()
+        local function collect()
+            if ffiutil.isSubProcessDone(pid) then
+                if read_fd then ffiutil.readAllFromFD(read_fd) read_fd = nil end
+            else
+                if read_fd and ffiutil.getNonBlockingReadSize(read_fd) ~= 0 then
+                    ffiutil.readAllFromFD(read_fd)
+                    read_fd = nil
+                end
+                UIManager:scheduleIn(3, collect)
+            end
+        end
+        UIManager:scheduleIn(1, collect)
+    end
+
+    poll = function()
+        if handle.cancelled then return end
+        checks = checks + 1
+        if checks % 10 == 0 then interval = math.min(interval * 2, 0.8) end
+        local has_data = read_fd and ffiutil.getNonBlockingReadSize(read_fd) ~= 0
+        local exited = ffiutil.isSubProcessDone(pid)
+        if has_data or exited then
+            local raw = read_fd and ffiutil.readAllFromFD(read_fd) or ""
+            read_fd = nil
+            if not exited then ffiutil.isSubProcessDone(pid, true) end
+            local data = serialize.decode(raw)
+            if type(data) ~= "table" then
+                finish(nil, { kind = "crash", message = "Il processo di rete si è interrotto." })
+            elseif data.ok then
+                finish(data.result, data.err)
+            else
+                finish(nil, data.err)
+            end
+            return
+        end
+        UIManager:scheduleIn(interval, poll)
+    end
+    UIManager:scheduleIn(interval, poll)
+
+    handle.cancel = function()
+        if handle.done or handle.cancelled then return end
+        handle.cancelled = true
+        UIManager:unschedule(poll)
+        ffiutil.terminateSubProcess(pid)
+        collect_later()
+    end
+    return handle
+end
+
+return Async

@@ -1,0 +1,160 @@
+--[[--
+Griglia ed elenco paginati di serie (copertina, titolo, sottotitolo,
+avanzamento o capitoli non letti). Usati da Home, Libreria, Esplora e ricerca.
+
+Le dimensioni si calcolano dallo spazio disponibile: le copertine hanno sempre
+proporzione 2:3 e il numero di righe per pagina è quello che entra senza
+tagliare nulla. Si decodificano solo le copertine della pagina visibile.
+]]
+
+local C = require("tascabile/ui/components")
+local Registry = require("tascabile/sources/registry")
+local text = require("tascabile/util/text")
+
+local Grid = {}
+
+local function referer_for(source_id)
+    local def = Registry.definition(source_id or "")
+    return def and (def.base_url .. "/") or nil
+end
+Grid.referer_for = referer_for
+
+--- Calcola colonne, misure e elementi per pagina.
+function Grid.layout(w, h, cols, opts)
+    opts = opts or {}
+    local gap = C.px(14)
+    local side = C.px(16)
+    local caption_h = C.px(opts.subtitle == false and 30 or 50) + (opts.progress and C.px(10) or 0)
+    local max_cell_w = math.floor((w - side * 2 - gap * (cols - 1)) / cols)
+    local full_h = math.floor(max_cell_w * 1.5) + C.px(8) + caption_h
+    -- rows: as many as fit with covers at >= 75% of the full width; a 2-column
+    -- grid still shows two rows when there is room for readable covers
+    local rows = opts.rows or math.max(1, math.floor(h / (full_h * 0.75)))
+    if not opts.rows and cols == 2 and rows < 2 and h >= 2 * (caption_h + gap + C.px(150)) then rows = 2 end
+    local cover_h = math.min(math.floor(max_cell_w * 1.5),
+        math.floor((h - gap * rows) / rows) - C.px(8) - caption_h)
+    cover_h = math.max(cover_h, C.px(60))
+    local cell_w = math.min(max_cell_w, math.floor(cover_h / 1.5))
+    local cell_h = cover_h + C.px(8) + caption_h
+    -- spread the columns over the full width when covers got narrower
+    local free = w - side * 2 - cell_w * cols
+    local spacing = cols > 1 and math.floor(free / (cols - 1)) or 0
+    return {
+        cols = cols, rows = rows, per_page = cols * rows,
+        cell_w = cell_w, cover_h = cover_h, cell_h = cell_h,
+        gap = gap, hgap = spacing, side = cols > 1 and side or math.floor((w - cell_w) / 2),
+    }
+end
+
+--- Cella: copertina + didascalia.
+function Grid.cell(app, screen, item, L, opts)
+    local theme = app.theme
+    local cover_path = app:cover_path(screen, item.cover_url, referer_for(item.source))
+    local cover = C.cover(theme, cover_path, L.cell_w, L.cover_h, item.title)
+    local badge
+    if item.badge and item.badge ~= "" then
+        badge = C.overlap(L.cell_w, L.cover_h, {
+            cover,
+            C.right(L.cell_w, C.px(34), C.chip(theme, item.badge, { active = true, size = 13 })),
+        })
+    end
+    local lines = {
+        badge or cover,
+        C.vspace(C.px(6)),
+        C.text(theme, item.title or "", 15, { bold = true, max_width = L.cell_w }),
+    }
+    if opts.subtitle ~= false and item.subtitle and item.subtitle ~= "" then
+        lines[#lines + 1] = C.text(theme, item.subtitle, 13, { color = theme.text2, max_width = L.cell_w })
+    end
+    if opts.progress and item.progress then
+        lines[#lines + 1] = C.vspace(C.px(6))
+        lines[#lines + 1] = C.progress(theme, L.cell_w, C.px(4), item.progress)
+    end
+    local cell = C.vgroup(lines)
+    return C.tap(C.left(L.cell_w, L.cell_h, cell), function() opts.on_tap(item) end,
+        opts.on_hold and function() opts.on_hold(item) end or nil, L.cell_w, L.cell_h)
+end
+
+--- Pagina di griglia. `page` parte da 1.
+function Grid.build(app, screen, items, page, w, h, cols, opts)
+    opts = opts or {}
+    local L = Grid.layout(w, h, cols, opts)
+    local first = (page - 1) * L.per_page + 1
+    local rows = {}
+    for r = 0, L.rows - 1 do
+        local cells = { C.hspace(L.side) }
+        local any = false
+        for c = 0, L.cols - 1 do
+            local item = items[first + r * L.cols + c]
+            if c > 0 then cells[#cells + 1] = C.hspace(L.hgap) end
+            if item then
+                any = true
+                cells[#cells + 1] = Grid.cell(app, screen, item, L, opts)
+            else
+                cells[#cells + 1] = C.hspace(L.cell_w)
+            end
+        end
+        if not any then break end
+        rows[#rows + 1] = C.hgroup(cells, "top")
+        rows[#rows + 1] = C.vspace(L.gap)
+    end
+    return C.vgroup(rows), L
+end
+
+--- Elenco con miniatura: più titoli per pagina, utile per raccolte lunghe.
+function Grid.list_layout(h)
+    local row_h = C.px(96)
+    return { row_h = row_h, per_page = math.max(1, math.floor(h / (row_h + C.px(1)))) }
+end
+
+function Grid.build_list(app, screen, items, page, w, h, opts)
+    opts = opts or {}
+    local theme = app.theme
+    local L = Grid.list_layout(h)
+    local first = (page - 1) * L.per_page + 1
+    local rows = {}
+    for i = first, math.min(#items, first + L.per_page - 1) do
+        local item = items[i]
+        local thumb_w, thumb_h = C.px(56), C.px(84)
+        local path = app:cover_path(screen, item.cover_url, referer_for(item.source))
+        local right = item.badge
+        rows[#rows + 1] = C.row(theme, w, {
+            title = item.title,
+            subtitle = item.subtitle,
+            right = right,
+            height = L.row_h,
+            leading = C.cover(theme, path, thumb_w, thumb_h, ""),
+            leading_w = thumb_w + C.px(14),
+            callback = function() opts.on_tap(item) end,
+            hold = opts.on_hold and function() opts.on_hold(item) end or nil,
+        })
+        rows[#rows + 1] = C.separator(theme, w)
+    end
+    return C.vgroup(rows), L
+end
+
+--- Riassunto da una voce di libreria (per griglie ed elenchi).
+function Grid.from_entry(entry)
+    local subtitle
+    if entry.last_chapter and entry.last_chapter.label then
+        subtitle = entry.last_chapter.label
+    elseif entry.chapter_count then
+        subtitle = entry.chapter_count .. (entry.kind == "comic" and " issue" or " capitoli")
+    end
+    local badge
+    if (entry.new_chapters or 0) > 0 then
+        badge = "+" .. entry.new_chapters
+    elseif (entry.unread_count or 0) > 0 and entry.last_read_at then
+        badge = tostring(entry.unread_count)
+    end
+    return {
+        key = entry.key, source = entry.source, id = entry.id, title = entry.title,
+        cover_url = entry.cover_url, kind = entry.kind,
+        subtitle = subtitle and text.truncate(subtitle, 40) or nil,
+        progress = entry.last_chapter and entry.last_chapter.percent or nil,
+        badge = badge,
+        entry = entry,
+    }
+end
+
+return Grid

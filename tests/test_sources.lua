@@ -1,0 +1,263 @@
+-- Parser delle fonti sulle pagine reali catturate (fixture) e comportamento di rete.
+local T = require("t")
+local Http = require("tascabile/network/http")
+local MangaWorld = require("tascabile/sources/mangaworld")
+local WeebCentral = require("tascabile/sources/weebcentral")
+local RCO = require("tascabile/sources/readcomicsonline")
+local Registry = require("tascabile/sources/registry")
+local model = require("tascabile/core/model")
+
+local function source_with(def, routes)
+    local transport, log = T.fake_transport(routes)
+    local http = Http.new({ transport = transport, sleep = function() end })
+    return def:new(http), log
+end
+
+-- ------------------------------------------------------------ MangaWorld --
+
+T.test("MangaWorld: ricerca dall'archivio (fixture 11/2026)", function()
+    local items = MangaWorld.parse_cards(T.fixture("mangaworld/search-berserk-2026-11.html"))
+    T.eq(#items, 3)
+    T.eq(items[1].id, "2278/berserk")
+    T.eq(items[1].title, "Berserk")
+    T.contains(items[1].cover_url, "https://cdn.mangaworld.me/mangas/")
+    T.eq(items[1].status, "In corso")
+    T.eq(items[1].adult, false)
+end)
+
+T.test("MangaWorld: archivio paginato e Home", function()
+    local archive = T.fixture("mangaworld/archive-most-read-2026-11.html")
+    local items = MangaWorld.parse_cards(archive)
+    T.eq(#items, 20)
+    T.ok(MangaWorld.parse_has_next(archive, 1))
+    T.eq(MangaWorld.parse_has_next(archive, 400), false)
+    local home = T.fixture("mangaworld/home-2026-11.html")
+    local _, grid = require("tascabile/util/html").element_by_id(home, "div", "latest-grid")
+    local latest = MangaWorld.parse_cards(grid)
+    T.ok(#latest >= 10, "ultimi capitoli in Home: " .. #latest)
+    T.eq(latest[1].id, "2127/sugarless")
+    T.eq(latest[1].subtitle, "Capitolo 118")
+end)
+
+T.test("MangaWorld: scheda della serie", function()
+    local s = MangaWorld.parse_series(T.fixture("mangaworld/detail-berserk-2026-11.html"), "2278/berserk")
+    T.eq(s.title, "Berserk")
+    T.eq(s.key, "mangaworld:2278/berserk")
+    T.eq(s.author, "MIURA Kentaro")
+    T.eq(s.artist, "MIURA Kentaro, Studio Gaga")
+    T.eq(s.type_label, "Manga")
+    T.eq(s.status, "In corso")
+    T.eq(s.year, 1989)
+    T.eq(#s.genres, 9)
+    T.eq(s.genres[1], "Azione")
+    T.eq(s.alt_titles[1], "Berserk Max")
+    T.contains(s.description, "Berserk è la storia di Gatsu")
+    T.contains(s.cover_url, "cdn.mangaworld.me/mangas/5fb842b84c29e1099b62b0dd.jpg")
+end)
+
+T.test("MangaWorld: 403 capitoli con volumi, in ordine di lettura", function()
+    local raw = MangaWorld.parse_chapters(T.fixture("mangaworld/detail-berserk-2026-11.html"))
+    T.eq(#raw, 403)
+    local list = model.normalize_chapters(raw, "desc", "manga")
+    T.eq(list[1].label, "Capitolo 00.01")
+    T.eq(list[1].id, "5fb844014106670a1da64095")
+    local last = list[#list]
+    T.eq(last.number, 386)
+    T.eq(last.id, "6a652c7ecb52c7154d4fad15")
+    T.eq(last.volume, 44)
+    local d = os.date("*t", last.date)
+    T.same({ d.year, d.month, d.day }, { 2026, 7, 25 })
+    local ids = {}
+    for _, ch in ipairs(list) do
+        T.ok(not ids[ch.id], "id duplicato " .. ch.id)
+        ids[ch.id] = true
+    end
+end)
+
+T.test("MangaWorld: pagine del lettore (style=list)", function()
+    local pages = MangaWorld.parse_pages(T.fixture("mangaworld/reader-berserk-list-2026-11.html"))
+    T.eq(#pages, 24)
+    T.contains(pages[1], "/capitolo-386-6a652c7ecb52c7154d4fad15/1.jpg")
+    T.contains(pages[24], "/24.png")
+    for _, p in ipairs(pages) do T.contains(p, "https://cdn.mangaworld.me/chapters/") end
+end)
+
+T.test("MangaWorld: richiesta di ricerca con esclusione dei generi 18+", function()
+    local seen
+    local src = source_with(MangaWorld, setmetatable({}, { __index = function(_, u)
+        seen = u
+        return { fixture = "mangaworld/search-berserk-2026-11.html" }
+    end }))
+    local res = src:search("berserk", 1, { status = "ongoing" }, { show_adult = false })
+    T.eq(#res.items, 3)
+    T.contains(seen, "https://www.mangaworld.me/archive?keyword=berserk")
+    T.contains(seen, "status=ongoing")
+    T.contains(seen, "exclude=adulti")
+    T.contains(seen, "exclude=hentai")
+    T.eq(res.items[1].key, "mangaworld:2278/berserk")
+end)
+
+T.test("MangaWorld: serie, capitoli e pagine via rete finta", function()
+    local src = source_with(MangaWorld, {
+        ["https://www.mangaworld.me/manga/2278/berserk"] = { fixture = "mangaworld/detail-berserk-2026-11.html" },
+        ["https://www.mangaworld.me/manga/2278/berserk/read/6a652c7ecb52c7154d4fad15?style=list"] = { fixture = "mangaworld/reader-berserk-list-2026-11.html" },
+    })
+    local s = src:series("2278/berserk")
+    T.eq(#s.chapters, 403)
+    T.eq(s.chapter_count, 403)
+    local pages = src:pages("2278/berserk", "6a652c7ecb52c7154d4fad15")
+    T.eq(#pages, 24)
+    local none, err = src:pages("2278/berserk", "ffff")
+    T.eq(none, nil)
+    T.eq(err.kind, "not_found")
+end)
+
+-- ----------------------------------------------------------- WeebCentral --
+
+T.test("WeebCentral: ricerca e popolari (fixture 11/2026)", function()
+    local items = WeebCentral.parse_search(T.fixture("weebcentral/search-berserk-2026-11.html"))
+    T.eq(#items, 3)
+    T.eq(items[1].id, "01J76XY7EF75DJNQCV04HTPDZK")
+    T.eq(items[1].title, "Berserk")
+    T.eq(items[1].status, "Ongoing")
+    T.contains(items[1].cover_url, "temp.compsci88.com/cover/fallback/01J76XY7EF75DJNQCV04HTPDZK.jpg")
+    T.eq(items[1].adult, true, "Berserk è segnalato Adult Content")
+    local popular = WeebCentral.parse_search(T.fixture("weebcentral/popular-2026-11.html"))
+    T.eq(#popular, 32)
+end)
+
+T.test("WeebCentral: ultimi aggiornamenti", function()
+    local items = WeebCentral.parse_latest(T.fixture("weebcentral/latest-1-2026-11.html"))
+    T.eq(#items, 32)
+    T.eq(items[1].title, "Rooster Fighter")
+    T.eq(items[1].id, "01J76XYE97GF66D54C26JH4Q6A")
+    T.eq(items[1].subtitle, "Chapter 66.1")
+    T.ok(items[1].updated_at)
+    T.eq(items[2].title, "I Don't Know Which Is Love", "entità decodificate")
+end)
+
+T.test("WeebCentral: scheda della serie", function()
+    local s = WeebCentral.parse_series(T.fixture("weebcentral/detail-berserk-2026-11.html"), "01J76XY7EF75DJNQCV04HTPDZK")
+    T.eq(s.title, "Berserk")
+    T.eq(s.author, "MIURA Kentaro, MORI Kouji, Studio Gaga")
+    T.eq(s.status, "Ongoing")
+    T.eq(s.type_label, "Manga")
+    T.eq(s.year, 1988)
+    T.eq(s.adult, true)
+    T.eq(s.official, true)
+    T.eq(s.genres[1], "Action")
+    T.contains(s.description, "His name is Guts")
+    T.contains(s.cover_url, "01J76XY7EF75DJNQCV04HTPDZK")
+end)
+
+T.test("WeebCentral: elenco completo dei capitoli e pagine", function()
+    local list = model.normalize_chapters(WeebCentral.parse_chapters(T.fixture("weebcentral/chapters-berserk-2026-11.html")), "desc", "manga")
+    T.eq(#list, 403)
+    T.eq(list[#list].label, "Chapter 386")
+    T.eq(list[#list].id, "01KX4BFP5E3FEZ50TRS752CT9V")
+    T.eq(list[#list].number, 386)
+    local pages = WeebCentral.parse_pages(T.fixture("weebcentral/images-berserk-386-2026-11.html"))
+    T.eq(#pages, 24)
+    T.eq(pages[1], "https://scans-hot.planeptune.us/manga/Berserk/0386-001.png")
+end)
+
+T.test("WeebCentral: parametri di ricerca, 18+ esclusi e paginazione", function()
+    local seen
+    local src = source_with(WeebCentral, setmetatable({}, { __index = function(_, u)
+        seen = u
+        return { fixture = "weebcentral/popular-2026-11.html" }
+    end }))
+    local res = src:catalog("popular", 2, {}, { show_adult = false })
+    T.contains(seen, "sort=Popularity")
+    T.contains(seen, "adult=False")
+    T.contains(seen, "offset=32")
+    T.contains(seen, "display_mode=Full+Display")
+    T.ok(res.has_more)
+    for _, item in ipairs(res.items) do T.eq(item.adult, false) end
+end)
+
+-- ------------------------------------------------------ Read Comics Online --
+
+T.test("Read Comics Online: elenco, ricerca e titoli doppiamente codificati", function()
+    local items = RCO.parse_grid(T.fixture("readcomicsonline/list-views-2026-10.html"))
+    T.eq(#items, 60)
+    T.eq(items[1].id, "absolute-batman-2024")
+    T.eq(items[1].title, "Absolute Batman (2024-)")
+    local p5 = RCO.parse_grid(T.fixture("readcomicsonline/list-views-5-2026-10.html"))
+    local found = false
+    for _, it in ipairs(p5) do
+        if it.title == "Sonic the Hedgehog: Tangle & Whisper (2019-)" then found = true end
+    end
+    T.ok(found)
+    local search = T.fixture("readcomicsonline/search-batman-2026-10.html")
+    T.eq(#RCO.parse_grid(search), 60)
+    T.ok(RCO.parse_has_next(search))
+    local none = T.fixture("readcomicsonline/search-none-2026-10.html")
+    T.eq(#RCO.parse_grid(none), 0)
+    T.eq(RCO.parse_has_next(none), false)
+end)
+
+T.test("Read Comics Online: scheda, issue e lettore", function()
+    local s = RCO.parse_series(T.fixture("readcomicsonline/detail-absolute-batman-2024-2026-10.html"), "absolute-batman-2024")
+    T.eq(s.title, "Absolute Batman (2024-)")
+    T.eq(s.status, "Ongoing")
+    T.eq(s.author, nil)
+    T.same(s.genres, { "DC Comics" })
+    T.contains(s.description, "BATMAN LEGEND SCOTT SNYDER")
+    T.eq(s.cover_url, "https://cdn.readcomicsonline.ru/uploads/manga/absolute-batman-2024/cover/cover_250x350.jpg?v=1757155520")
+    local b = RCO.parse_series(T.fixture("readcomicsonline/detail-batman-2016-2026-10.html"), "batman-2016")
+    T.eq(b.author, "Tom King")
+    T.contains(b.description, '"I AM GOTHAM"')
+
+    local raw = RCO.parse_chapters(T.fixture("readcomicsonline/detail-absolute-batman-2024-2026-10.html"), "absolute-batman-2024")
+    T.eq(#raw, 26)
+    local by = {}
+    for _, ch in ipairs(raw) do by[ch.id] = ch end
+    T.eq(by.annual2025.number, nil)
+    T.eq(by.annual2025.title, "Annual 2025")
+    T.eq(by["24"].number, 24)
+    T.eq(by["1.1"].number, 1.1)
+    T.eq(by["1.1"].title, "Noir Edition")
+    local d = os.date("*t", by["1"].date)
+    T.same({ d.year, d.month, d.day }, { 2024, 10, 9 })
+
+    local batman = RCO.parse_chapters(T.fixture("readcomicsonline/detail-batman-2016-2026-10.html"), "batman-2016")
+    local nums = {}
+    for _, ch in ipairs(batman) do
+        if ch.number then
+            T.ok(not nums[ch.number], "numero duplicato " .. ch.number)
+            nums[ch.number] = true
+            T.ok(ch.number < 1000, "gli annual non diventano numeri")
+        end
+    end
+
+    local pages = RCO.parse_pages(T.fixture("readcomicsonline/reader-absolute-batman-2024-1-2026-10.html"))
+    T.eq(#pages, 45)
+    T.eq(pages[1], "https://cdn.readcomicsonline.ru/uploads/manga/absolute-batman-2024/chapters/1/01.jpg")
+end)
+
+T.test("Read Comics Online: la verifica Cloudflare è un errore esplicito", function()
+    local src = source_with(RCO, {
+        ["https://readcomicsonline.ru/comic-list?sort=views&page=1"] = {
+            status = 403, headers = { ["cf-mitigated"] = "challenge" }, body = "<title>Just a moment...</title>",
+        },
+    })
+    local res, err = src:catalog("popular", 1)
+    T.eq(res, nil)
+    T.eq(err.kind, "cloudflare")
+    T.ok(RCO.notice, "la UI mostra l'avviso")
+end)
+
+T.test("registro: tre fonti con contratto completo", function()
+    local defs = Registry.definitions()
+    T.eq(#defs, 3)
+    for _, def in ipairs(defs) do
+        for _, field in ipairs({ "id", "name", "lang", "kind", "base_url", "hosts", "listings", "reading_direction" }) do
+            T.ok(def[field] ~= nil, def.id .. " senza " .. field)
+        end
+        for _, fn in ipairs({ "catalog", "search", "series", "chapters", "pages", "image_headers" }) do
+            T.eq(type(def[fn]), "function", def.id .. ":" .. fn)
+        end
+    end
+    T.eq(Registry.definition("weebcentral").name, "WeebCentral")
+end)

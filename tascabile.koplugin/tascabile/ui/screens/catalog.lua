@@ -1,0 +1,178 @@
+--[[--
+Catalogo o ricerca di una singola fonte: griglia paginata, filtri e
+caricamento incrementale delle pagine del sito (una richiesta alla volta,
+solo quando serve). I risultati restano in memoria finché la schermata è
+aperta, così tornare indietro non rifà le richieste.
+]]
+
+local C = require("tascabile/ui/components")
+local Grid = require("tascabile/ui/grid")
+
+local Catalog = {}
+Catalog.__index = Catalog
+
+--- @param opts { source, listing = {id,title} | nil, query = string | nil, filters = {} }
+function Catalog.new(app, opts)
+    local self = setmetatable({
+        app = app,
+        source = opts.source,
+        listing = opts.listing,
+        query = opts.query,
+        filters = opts.filters or {},
+        items = {},
+        seen = {},
+        site_page = 0,
+        has_more = true,
+        page = 1,
+        loading = false,
+        error = nil,
+    }, Catalog)
+    self.title = opts.query and ("“" .. opts.query .. "”") or (opts.listing and opts.listing.title or opts.source.name)
+    return self
+end
+
+function Catalog:top_bar()
+    local actions = {}
+    if self.source.filters and #self.source.filters > 0 then
+        actions[#actions + 1] = { icon = "filter", callback = function() self:edit_filters() end }
+    end
+    actions[#actions + 1] = { icon = "search", callback = function() self:search_here() end }
+    return { title = self.title, actions = actions }
+end
+
+function Catalog:on_enter()
+    self:load_more()
+end
+
+function Catalog:search_here()
+    local app = self.app
+    app:prompt("Cerca in " .. self.source.name, self.query or "", "Titolo", "Cerca", function(q)
+        q = (q or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if q == "" then return end
+        app:push(Catalog.new(app, { source = self.source, query = q, filters = self.filters }))
+    end)
+end
+
+function Catalog:reset()
+    self.app:cancel_tasks(self)
+    self.items, self.seen = {}, {}
+    self.site_page, self.has_more, self.page, self.error, self.loading = 0, true, 1, nil, false
+    self:load_more()
+end
+
+function Catalog:per_page()
+    local cols = self.app.ctx.settings:get("library_columns")
+    return self.layout_per_page or cols * 3, cols
+end
+
+--- Carica la pagina successiva del sito.
+function Catalog:load_more()
+    if self.loading or not self.has_more then return end
+    self.loading = true
+    self.error = nil
+    local app = self.app
+    local source, listing, query, filters = self.source, self.listing, self.query, self.filters
+    local site_page = self.site_page + 1
+    local show_adult = app.ctx.settings:get("show_adult")
+    app:online(function()
+        app:task(self, function()
+            if query then return source:search(query, site_page, filters, { show_adult = show_adult }) end
+            return source:catalog(listing.id, site_page, filters, { show_adult = show_adult })
+        end, function(result, err)
+            self.loading = false
+            if not result then
+                self.error = err or { message = "Errore sconosciuto." }
+            else
+                self.site_page = site_page
+                self.has_more = result.has_more and #result.items > 0
+                for _, item in ipairs(result.items) do
+                    if not self.seen[item.key] then
+                        self.seen[item.key] = true
+                        self.items[#self.items + 1] = item
+                    end
+                end
+            end
+            app:refresh_if_current(self)
+        end)
+    end)
+    app:refresh_if_current(self)
+end
+
+function Catalog:page_count()
+    local per = self:per_page()
+    local pages = math.max(1, math.ceil(#self.items / per))
+    if self.has_more then pages = pages + 1 end
+    return pages
+end
+
+function Catalog:on_page(delta)
+    local per = self:per_page()
+    local target = self.page + delta
+    if target < 1 then return end
+    if (target - 1) * per >= #self.items then
+        if self.has_more then
+            self.page = target
+            self:load_more()
+        end
+        return self.app:refresh("flip")
+    end
+    self.page = target
+    -- prefetch the next site page when the user reaches the last loaded page
+    if target * per >= #self.items and self.has_more then self:load_more() end
+    self.app:refresh("flip")
+end
+
+function Catalog:edit_filters()
+    local app = self.app
+    local items = {}
+    for _, def in ipairs(self.source.filters) do
+        local current = self.filters[def.id]
+        local current_label = "Qualsiasi"
+        for _, opt in ipairs(def.options) do
+            if opt[1] == current then current_label = opt[2] end
+        end
+        items[#items + 1] = { text = def.title .. ": " .. current_label, callback = function()
+            local choices = { { text = "Qualsiasi", callback = function() self.filters[def.id] = nil self:reset() end } }
+            for _, opt in ipairs(def.options) do
+                choices[#choices + 1] = { text = opt[2], callback = function() self.filters[def.id] = opt[1] self:reset() end }
+            end
+            app:menu(def.title, choices)
+        end }
+    end
+    items[#items + 1] = { text = "Azzera filtri", callback = function() self.filters = {} self:reset() end }
+    app:menu("Filtri · " .. self.source.name, items)
+end
+
+function Catalog:build(w, h)
+    local app, theme = self.app, self.app.theme
+    local pager_h = C.px(48)
+    local cols = app.ctx.settings:get("library_columns")
+    local L = Grid.layout(w, h - pager_h, cols)
+    self.layout_per_page = L.per_page
+    local per = L.per_page
+    local first = (self.page - 1) * per + 1
+
+    if #self.items < first then
+        if self.error then
+            return C.empty_state(theme, w, h, "Impossibile caricare", self.error.message, "Riprova", function()
+                self.has_more = true
+                self:load_more()
+            end)
+        end
+        if self.loading or self.has_more then
+            return C.empty_state(theme, w, h, "Caricamento…", self.source.name)
+        end
+        return C.empty_state(theme, w, h, "Nessun risultato",
+            self.query and "Prova con un altro titolo o con meno filtri." or "Questa lista è vuota.")
+    end
+    local grid = Grid.build(app, self, self.items, self.page, w, h - pager_h, cols, {
+        on_tap = function(item) app:open_series(item) end,
+    })
+    local pages = self:page_count()
+    return C.vgroup({
+        C.left(w, h - pager_h, grid),
+        C.pager(theme, w, self.page, pages, function(p) self:on_page(p - self.page) end),
+    })
+end
+
+return Catalog

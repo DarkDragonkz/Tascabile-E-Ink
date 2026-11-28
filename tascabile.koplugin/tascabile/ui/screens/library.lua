@@ -1,0 +1,201 @@
+--[[--
+Libreria: griglia (2 o 3 colonne) o elenco, filtri (preferiti, stati di
+lettura, manga/comics, scaricati, raccolte, fonte) e ordinamenti.
+Funziona interamente offline.
+]]
+
+local C = require("tascabile/ui/components")
+local Grid = require("tascabile/ui/grid")
+local Library = require("tascabile/storage/library")
+
+local Screen = {}
+Screen.__index = Screen
+
+local FILTERS = {
+    { id = "all", label = "Tutti" },
+    { id = "favorites", label = "Preferiti" },
+    { id = "reading", label = "In lettura" },
+    { id = "plan", label = "Da leggere" },
+    { id = "completed", label = "Completati" },
+    { id = "dropped", label = "Abbandonati" },
+    { id = "manga", label = "Manga" },
+    { id = "comic", label = "Comics" },
+    { id = "downloaded", label = "Scaricati" },
+}
+
+function Screen.new(app)
+    return setmetatable({ app = app, title = "Libreria", page = 1 }, Screen)
+end
+
+function Screen:filter_label(id)
+    for _, f in ipairs(FILTERS) do
+        if f.id == id then return f.label end
+    end
+    if id:match("^collection:") then return id:sub(12) end
+    if id:match("^source:") then
+        local s = self.app.ctx:source(id:sub(8))
+        return s and s.name or (id:sub(8) == "local" and "File locali" or id:sub(8))
+    end
+    return "Tutti"
+end
+
+function Screen:top_bar()
+    local app = self.app
+    return {
+        title = "Libreria",
+        actions = {
+            { icon = "search", callback = function() require("tascabile/ui/screens/explore").global_search(app) end },
+            { icon = app.ctx.settings:get("library_view") == "grid" and "list" or "grid", callback = function()
+                local s = app.ctx.settings
+                s:set("library_view", s:get("library_view") == "grid" and "list" or "grid")
+                s:save()
+                self.page = 1
+                app:refresh("flip")
+            end },
+        },
+    }
+end
+
+function Screen:on_show() end
+
+function Screen:entries()
+    local s = self.app.ctx.settings
+    return self.app.ctx.library:list(s:get("library_filter"), s:get("library_sort"))
+end
+
+function Screen:choose_filter()
+    local app, s = self.app, self.app.ctx.settings
+    local function set(id) s:set("library_filter", id) s:save() self.page = 1 app:refresh("flip") end
+    local items = {}
+    for _, f in ipairs(FILTERS) do
+        items[#items + 1] = { text = (s:get("library_filter") == f.id and "✓ " or "") .. f.label, callback = function() set(f.id) end }
+    end
+    for _, name in ipairs(app.ctx.library:collections()) do
+        local id = "collection:" .. name
+        items[#items + 1] = { text = (s:get("library_filter") == id and "✓ " or "") .. "Raccolta: " .. name, callback = function() set(id) end }
+    end
+    for _, source in ipairs(app.ctx:all_sources()) do
+        local id = "source:" .. source.id
+        items[#items + 1] = { text = (s:get("library_filter") == id and "✓ " or "") .. "Fonte: " .. source.name, callback = function() set(id) end }
+    end
+    items[#items + 1] = { text = "Fonte: File locali", callback = function() set("source:local") end }
+    items[#items + 1] = { text = "Gestisci raccolte…", callback = function() self:manage_collections() end }
+    app:menu("Mostra", items)
+end
+
+function Screen:choose_sort()
+    local app, s = self.app, self.app.ctx.settings
+    local items = {}
+    for _, id in ipairs(Library.SORT_ORDER) do
+        items[#items + 1] = { text = (s:get("library_sort") == id and "✓ " or "") .. Library.SORT_LABELS[id], callback = function()
+            s:set("library_sort", id) s:save() self.page = 1 app:refresh("flip")
+        end }
+    end
+    local cols = s:get("library_columns")
+    items[#items + 1] = { text = "Colonne: " .. cols .. " (tocca per " .. (cols == 3 and 2 or 3) .. ")", callback = function()
+        s:set("library_columns", cols == 3 and 2 or 3) s:save() self.page = 1 app:refresh("flip")
+    end }
+    app:menu("Ordina per", items)
+end
+
+function Screen:manage_collections()
+    local app, lib = self.app, self.app.ctx.library
+    local items = { { text = "+ Nuova raccolta…", callback = function()
+        app:prompt("Nuova raccolta", "", "Nome", "Crea", function(name)
+            local ok, err = lib:create_collection(name)
+            if not ok then app:toast("Raccolta non creata: " .. tostring(err)) end
+            lib:save()
+            app:refresh()
+        end)
+    end } }
+    for _, name in ipairs(lib:collections()) do
+        items[#items + 1] = { text = "Elimina “" .. name .. "”", callback = function()
+            app:confirm("Eliminare la raccolta “" .. name .. "”? Le serie restano in libreria.", "Elimina", function()
+                lib:delete_collection(name)
+                if app.ctx.settings:get("library_filter") == "collection:" .. name then app.ctx.settings:set("library_filter", "all") end
+                lib:save()
+                app:refresh()
+            end)
+        end }
+    end
+    app:menu("Raccolte", items)
+end
+
+function Screen:entry_menu(entry)
+    local app, lib = self.app, self.app.ctx.library
+    local items = {
+        { text = "Apri scheda", callback = function() app:open_series(entry) end },
+        { text = entry.favorite and "Togli dai preferiti" or "Aggiungi ai preferiti", callback = function()
+            lib:set_favorite(entry.key, not entry.favorite) lib:save() app:refresh()
+        end },
+    }
+    for _, status in ipairs(Library.STATUSES) do
+        items[#items + 1] = { text = (entry.reading_status == status and "✓ " or "") .. Library.STATUS_LABELS[status], callback = function()
+            lib:set_status(entry.key, status) lib:save() app:refresh()
+        end }
+    end
+    items[#items + 1] = { text = "Rimuovi dalla libreria", callback = function()
+        app:confirm("Rimuovere “" .. entry.title .. "”?\nProgressi e file scaricati restano salvati.", "Rimuovi", function()
+            lib:remove(entry.key) lib:save() app:refresh()
+        end)
+    end }
+    app:menu(entry.title, items)
+end
+
+function Screen:on_page(delta)
+    local target = self.page + delta
+    if target < 1 or target > (self.pages or 1) then return end
+    self.page = target
+    self.app:refresh("flip")
+end
+
+function Screen:build(w, h)
+    local app, theme = self.app, self.app.theme
+    local s = app.ctx.settings
+    local entries = self:entries()
+    local bar_h = C.px(56)
+    local pager_h = C.px(48)
+    local filter_chip = C.chip(theme, self:filter_label(s:get("library_filter")) .. " ▾", { active = true, callback = function() self:choose_filter() end })
+    local sort_chip = C.chip(theme, Library.SORT_LABELS[s:get("library_sort")] .. " ▾", { callback = function() self:choose_sort() end })
+    local count = C.text(theme, #entries .. (#entries == 1 and " serie" or " serie"), 14, { color = theme.text2 })
+    local bar = C.hgroup({ C.hspace(C.px(16)), filter_chip, C.hspace(C.px(10)), sort_chip, C.hspace(C.px(14)), count })
+    local top = C.center(w, bar_h, C.left(w, bar_h, bar))
+
+    if #entries == 0 then
+        local all_empty = #app.ctx.library:list("all") == 0
+        return C.vgroup({ top, C.empty_state(theme, w, h - bar_h,
+            all_empty and "La libreria è vuota" or "Nessuna serie con questo filtro",
+            all_empty and "Aggiungi le serie dalla loro scheda, oppure importa una cartella di CBZ da Altro." or "Cambia filtro per vedere le altre serie.",
+            all_empty and "Esplora" or "Mostra tutti",
+            function()
+                if all_empty then app:switch("explore") else s:set("library_filter", "all") s:save() app:refresh() end
+            end) })
+    end
+
+    local items = {}
+    for _, e in ipairs(entries) do items[#items + 1] = Grid.from_entry(e) end
+    local body_h = h - bar_h - pager_h
+    local body, L
+    local opts = {
+        progress = true,
+        on_tap = function(item) app:open_series(item.entry) end,
+        on_hold = function(item) self:entry_menu(item.entry) end,
+    }
+    if s:get("library_view") == "list" then
+        body, L = Grid.build_list(app, self, items, self.page, w, body_h, opts)
+    else
+        body, L = Grid.build(app, self, items, self.page, w, body_h, s:get("library_columns"), opts)
+    end
+    self.pages = math.max(1, math.ceil(#items / L.per_page))
+    if self.page > self.pages then
+        self.page = self.pages
+        return self:build(w, h)
+    end
+    return C.vgroup({
+        top,
+        C.left(w, body_h, body),
+        C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end),
+    })
+end
+
+return Screen

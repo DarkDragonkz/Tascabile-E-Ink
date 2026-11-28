@@ -1,0 +1,56 @@
+--[[--
+Elenco delle fonti supportate. Aggiungere una fonte = aggiungere un modulo
+che rispetta il contratto di `tascabile/sources/base` e registrarlo qui.
+]]
+
+local Http = require("tascabile/network/http")
+
+local Registry = {}
+
+Registry.MODULES = {
+    "tascabile/sources/mangaworld",
+    "tascabile/sources/weebcentral",
+    "tascabile/sources/readcomicsonline",
+}
+
+local definitions
+
+function Registry.definitions()
+    if not definitions then
+        definitions = {}
+        for _, name in ipairs(Registry.MODULES) do
+            definitions[#definitions + 1] = require(name)
+        end
+    end
+    return definitions
+end
+
+function Registry.definition(id)
+    for _, def in ipairs(Registry.definitions()) do
+        if def.id == id then return def end
+    end
+    return nil
+end
+
+--- Client HTTP condiviso con gli intervalli minimi dichiarati dalle fonti.
+function Registry.http_client(opts)
+    opts = opts or {}
+    local min_interval = {}
+    for _, def in ipairs(Registry.definitions()) do
+        for _, host in ipairs(def.hosts) do
+            min_interval[host] = def.min_interval
+        end
+    end
+    opts.min_interval = min_interval
+    opts.transport = opts.transport or require("tascabile/network/transport_koreader")
+    return Http.new(opts)
+end
+
+--- Istanza di una fonte pronta all'uso (con il proprio client HTTP).
+function Registry.instance(id, http)
+    local def = Registry.definition(id)
+    if not def then return nil end
+    return def:new(http or Registry.http_client())
+end
+
+return Registry

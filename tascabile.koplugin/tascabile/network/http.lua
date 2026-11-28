@@ -1,0 +1,195 @@
+--[[--
+Client HTTP di Tascabile.
+
+Responsabilità:
+- validazione di ogni URL e di ogni redirect (solo https, host consentiti);
+- limiti di dimensione delle risposte (HTML e immagini);
+- intervallo minimo tra richieste allo stesso host;
+- retry controllati per errori di rete, 429 e 5xx;
+- classificazione degli errori (rete, HTTP, verifica anti-bot, file troppo grande).
+
+Il trasporto vero e proprio è iniettato: sul dispositivo
+`tascabile/network/transport_koreader` (LuaSocket + LuaSec di KOReader, con
+verifica TLS del certificato e dell'hostname attiva per impostazione
+predefinita), nei test una funzione che legge le fixture.
+]]
+
+local url = require("tascabile/util/url")
+
+local Http = {}
+Http.__index = Http
+
+Http.DEFAULT_UA = "Mozilla/5.0 (X11; Linux armv7l) AppleWebKit/537.36 (KHTML, like Gecko) Tascabile-E-Ink"
+Http.HTML_LIMIT = 6 * 1024 * 1024
+Http.IMAGE_LIMIT = 30 * 1024 * 1024
+
+local MESSAGES = {
+    network = "Connessione non riuscita. Controlla il Wi-Fi e riprova.",
+    timeout = "La fonte non ha risposto in tempo.",
+    cloudflare = "La fonte richiede una verifica anti-bot (Cloudflare) che KOReader non può completare. "
+        .. "Tascabile non aggira queste protezioni: la fonte non è utilizzabile da questo dispositivo finché il sito la mantiene attiva.",
+    too_large = "Il file supera il limite di dimensione consentito.",
+    blocked_url = "Indirizzo non consentito.",
+    redirects = "Troppi reindirizzamenti.",
+    not_found = "Contenuto non trovato sulla fonte (404).",
+    rate_limited = "La fonte ha chiesto di rallentare (429). Riprova tra qualche minuto.",
+    server = "La fonte ha un problema temporaneo.",
+    http = "Risposta inattesa dalla fonte.",
+}
+
+local function make_error(kind, extra)
+    local err = { kind = kind, message = MESSAGES[kind] or MESSAGES.http }
+    for k, v in pairs(extra or {}) do err[k] = v end
+    if err.status and kind ~= "cloudflare" then
+        err.message = err.message .. " (HTTP " .. tostring(err.status) .. ")"
+    end
+    return err
+end
+Http.make_error = make_error
+
+--- Vero se la risposta è una pagina di verifica Cloudflare.
+function Http.is_challenge(resp)
+    if not resp or not resp.status then return false end
+    local h = resp.headers or {}
+    if (h["cf-mitigated"] or ""):lower() == "challenge" then return true end
+    if resp.status == 403 or resp.status == 503 or resp.status == 429 then
+        local body = resp.body or ""
+        if body:find("cf-chl", 1, true) or body:find("challenge-platform", 1, true)
+            or body:find("<title>Just a moment", 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+--- @param opts table { transport, user_agent, clock, sleep, retries, min_interval = { [host] = secondi } }
+function Http.new(opts)
+    opts = opts or {}
+    return setmetatable({
+        transport = assert(opts.transport, "http: transport mancante"),
+        user_agent = opts.user_agent or Http.DEFAULT_UA,
+        clock = opts.clock or os.time,
+        sleep = opts.sleep or function() end,
+        retries = opts.retries or 2,
+        min_interval = opts.min_interval or {},
+        last_request = {},
+        log = opts.log,
+    }, Http)
+end
+
+function Http:_wait_turn(host)
+    local interval = self.min_interval[host]
+    if not interval then return end
+    local last = self.last_request[host]
+    if last then
+        local wait = last + interval - self.clock()
+        if wait > 0 then self.sleep(wait) end
+    end
+    self.last_request[host] = self.clock()
+end
+
+--- Richiesta con redirect, retry e controlli.
+-- @param target URL assoluto
+-- @param opts { allowed_hosts, headers, method, sink_path, max_bytes, retries, accept_status = { [n] = true } }
+-- @return risposta { status, headers, body, url } oppure nil, errore
+function Http:request(target, opts)
+    opts = opts or {}
+    local allowed = opts.allowed_hosts
+    local current = target
+    local max_bytes = opts.max_bytes or (opts.sink_path and Http.IMAGE_LIMIT or Http.HTML_LIMIT)
+    for _ = 1, 6 do
+        local ok, why = url.validate(current, allowed)
+        if not ok then return nil, make_error("blocked_url", { url = current, detail = why }) end
+        local resp, err = self:_attempt(current, opts, max_bytes)
+        if not resp then return nil, err end
+        local status = resp.status
+        if status >= 300 and status < 400 and resp.headers and resp.headers.location then
+            current = url.join(current, resp.headers.location)
+            if opts.sink_path then os.remove(opts.sink_path) end
+        else
+            resp.url = current
+            return resp
+        end
+    end
+    return nil, make_error("redirects", { url = target })
+end
+
+function Http:_attempt(target, opts, max_bytes)
+    local host = url.parse(target).host
+    local headers = {
+        ["User-Agent"] = self.user_agent,
+        ["Accept-Encoding"] = "identity",
+        ["Accept"] = opts.sink_path and "image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8"
+            or "text/html,application/xhtml+xml,*/*;q=0.8",
+    }
+    for k, v in pairs(opts.headers or {}) do headers[k] = v end
+    local retries = opts.retries or self.retries
+    local last_err
+    for attempt = 0, retries do
+        if attempt > 0 then self.sleep(attempt * 1.5) end
+        self:_wait_turn(host)
+        local resp = self.transport({
+            url = target,
+            method = opts.method or "GET",
+            headers = headers,
+            sink_path = opts.sink_path,
+            max_bytes = max_bytes,
+        })
+        if self.log then self.log(target, resp and resp.status, resp and resp.error) end
+        if resp.error == "too_large" then
+            return nil, make_error("too_large", { url = target })
+        elseif resp.error then
+            last_err = make_error(resp.error == "timeout" and "timeout" or "network", { url = target, detail = resp.error })
+        elseif Http.is_challenge(resp) then
+            return nil, make_error("cloudflare", { url = target, status = resp.status })
+        elseif resp.status == 429 then
+            last_err = make_error("rate_limited", { url = target, status = 429 })
+        elseif resp.status >= 500 then
+            last_err = make_error("server", { url = target, status = resp.status })
+        elseif resp.status == 404 and not (opts.accept_status and opts.accept_status[404]) then
+            return nil, make_error("not_found", { url = target, status = 404 })
+        elseif resp.status >= 400 and not (opts.accept_status and opts.accept_status[resp.status]) then
+            return nil, make_error("http", { url = target, status = resp.status })
+        else
+            return resp
+        end
+    end
+    if opts.sink_path then os.remove(opts.sink_path) end
+    return nil, last_err
+end
+
+--- Testo di una pagina HTML (o nil, errore).
+function Http:get_text(target, opts)
+    local resp, err = self:request(target, opts)
+    if not resp then return nil, err end
+    return resp.body or "", resp
+end
+
+--- Scarica in un file, controllando che sia davvero un'immagine.
+function Http:download_image(target, path, opts)
+    opts = opts or {}
+    opts.sink_path = path
+    local resp, err = self:request(target, opts)
+    if not resp then return nil, err end
+    local f = io.open(path, "rb")
+    local head = f and f:read(16) or ""
+    if f then f:close() end
+    local kind = Http.image_kind(head)
+    if not kind then
+        os.remove(path)
+        return nil, make_error("http", { url = target, detail = "la risposta non è un'immagine" })
+    end
+    return kind, resp
+end
+
+--- Tipo di immagine dai primi byte (jpg, png, webp, gif) oppure nil.
+function Http.image_kind(head)
+    if not head or #head < 4 then return nil end
+    if head:sub(1, 3) == "\255\216\255" then return "jpg" end
+    if head:sub(1, 8) == "\137PNG\r\n\26\n" then return "png" end
+    if head:sub(1, 4) == "RIFF" and head:sub(9, 12) == "WEBP" then return "webp" end
+    if head:sub(1, 4) == "GIF8" then return "gif" end
+    return nil
+end
+
+return Http
