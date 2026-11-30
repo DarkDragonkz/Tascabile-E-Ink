@@ -28,10 +28,17 @@ Theme.PALETTES = {
         accent = "#8A6A3D", on_accent = "#FFFFFF", separator = "#C2AE8A", card = "#F7EEDA",
         dark = false,
     },
+    bianco = {
+        name = "Bianco",
+        bg = "#FAFAF7", surface = "#ECECE6", text = "#111111", text2 = "#4D4D4D",
+        accent = "#111111", on_accent = "#FAFAF7", separator = "#C8C8C1", card = "#FFFFFF",
+        dark = false,
+    },
     contrast = {
         name = "High Contrast",
         bg = "#FFFFFF", surface = "#EDEDED", text = "#000000", text2 = "#333333",
         accent = "#000000", on_accent = "#FFFFFF", separator = "#000000", card = "#FFFFFF",
+        track = "#C4C4C4", -- the progress track must differ from the black fill
         dark = false,
     },
     dark = {
@@ -41,7 +48,7 @@ Theme.PALETTES = {
         dark = true,
     },
 }
-Theme.ORDER = { "paper", "sepia", "contrast", "dark" }
+Theme.ORDER = { "paper", "sepia", "bianco", "contrast", "dark" }
 
 local function hex_to_rgb(hex)
     hex = hex:gsub("#", "")
@@ -110,7 +117,7 @@ function Theme.new(name, color_enabled, Blitbuffer, night)
     t.text2 = gray(palette.text2)
     t.on_accent = gray(palette.on_accent)
     t.accent_text = gray(palette.accent) -- accent as text: gray for crisp glyphs
-    t.progress_track = rgb(palette.separator)
+    t.progress_track = rgb(palette.track or palette.separator)
     t.progress_fill = rgb(palette.accent)
     return t
 end

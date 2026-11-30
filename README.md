@@ -13,7 +13,7 @@ smartphone o server sempre acceso.
   luce, refresh), manga da destra a sinistra, ripresa dall'ultima pagina.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache.
 
-> **Stato: v0.7.3.** Logica, parser e flussi sono coperti da 106 test automatici e il
+> **Stato: v0.8.0.** Logica, parser e flussi sono coperti da 107 test automatici e il
 > percorso MangaWorld è provato nell'emulatore di KOReader (Colorsoft e Paperwhite).
 > Sul Kindle vero sono state provate solo le versioni 0.1–0.2 in parte; la v0.3.0 non
 > ancora.
@@ -32,6 +32,10 @@ v2026.07.1, pacchetto `kindlehf` per il Colorsoft).
    (sul Kindle: `/mnt/us/koreader/plugins/tascabile.koplugin`).
 4. Riavvia KOReader.
 5. Apri **☰ (menu principale) → Tascabile**.
+
+**Aspetto**: in *Altro → Aspetto* scegli lo **stile** (A · Libreria, B · Scaffale,
+C · Indice: vedi [`docs/DESIGN.md`](docs/DESIGN.md)), i **colori** (a colori o bianco
+e nero) e il **tema**.
 
 Con **SimpleUI** puoi aggiungere una scheda "Fumetti" alla sua barra in basso: vedi
 [`docs/SIMPLEUI.md`](docs/SIMPLEUI.md).

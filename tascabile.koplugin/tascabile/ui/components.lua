@@ -24,6 +24,7 @@ local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget = require("ui/widget/textwidget")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
+local Style = require("tascabile/ui/style")
 local textutil = require("tascabile/util/text")
 
 local Screen = Device.screen
@@ -38,8 +39,25 @@ C.RADIUS = 8
 C.FONT = "cfont"
 C.FONT_BOLD = "tfont"
 
-function C.face(size, bold)
-    return Font:getFace(bold and C.FONT_BOLD or C.FONT, size)
+--- Stile attivo (forma dell'interfaccia, vedi ui/style): lo imposta l'app.
+C.style = Style.get(Style.DEFAULT)
+function C.set_style(id) C.style = Style.get(id) end
+
+--- `font`: un nome della fontmap di KOReader o un file in koreader/fonts.
+function C.face(size, bold, font)
+    return Font:getFace(font or (bold and C.FONT_BOLD or C.FONT), size)
+end
+
+--- Colore delle righe: grigio chiaro, oppure il colore del testo nello stile Indice.
+function C.rule_color(theme)
+    return C.style.rule == "text" and theme.text or theme.separator
+end
+
+--- Raggio degli angoli di un elemento alto `h` secondo lo stile.
+function C.radius_for(h)
+    local r = C.style.button_radius
+    if r == "pill" then return math.floor(h / 2) end
+    return C.px(r)
 end
 
 -- ------------------------------------------------------------- primitive --
@@ -93,28 +111,42 @@ end
 function C.hspace(w) return HorizontalSpan:new({ width = w }) end
 function C.vspace(h) return VerticalSpan:new({ width = h }) end
 
-function C.separator(theme, w)
-    return C.box(w, math.max(1, C.px(1)), theme.separator)
+function C.separator(theme, w, thick)
+    return C.box(w, math.max(1, C.px(thick or C.style.rule_px)), C.rule_color(theme))
 end
 
 function C.text(theme, s, size, opts)
     opts = opts or {}
     return TextWidget:new({
         text = s or "",
-        face = C.face(size or 20, opts.bold),
-        bold = opts.bold,
+        face = C.face(size or 20, opts.bold, opts.font),
+        bold = opts.bold and not opts.font,
         fgcolor = opts.color or theme.text,
         max_width = opts.max_width,
         padding = 0,
     })
 end
 
+--- Titolo nel carattere dello stile (con grazie per Libreria e Indice).
+function C.title_text(theme, s, size, opts)
+    opts = opts or {}
+    opts.font = C.style.title_font
+    return C.text(theme, s, size, opts)
+end
+
+--- Etichetta di sezione nello stile (maiuscole a spaziatura fissa per Indice).
+function C.label_text(theme, s, size, opts)
+    opts = opts or {}
+    opts.font = C.style.label_font
+    return C.text(theme, Style.label(C.style, s), size, opts)
+end
+
 function C.textbox(theme, s, width, size, opts)
     opts = opts or {}
     return TextBoxWidget:new({
         text = s or "",
-        face = C.face(size or 18, opts.bold),
-        bold = opts.bold,
+        face = C.face(size or 18, opts.bold, opts.font),
+        bold = opts.bold and not opts.font,
         width = width,
         height = opts.height,
         height_overflow_show_ellipsis = opts.height ~= nil,
@@ -177,13 +209,36 @@ end
 
 -- -------------------------------------------------------------- elementi --
 
+--- Immagine in toni di grigio per i temi in bianco e nero ("Colori: bianco e nero"
+-- o schermo senza colori). Se KOReader la decodifica già in grigio (Paperwhite)
+-- la si usa così com'è. nil se non si riesce: allora l'ImageWidget la carica da sé.
+local function gray_image(path)
+    local ok, RenderImage = pcall(require, "ui/renderimage")
+    if not ok then return nil end
+    local Blitbuffer = require("ffi/blitbuffer")
+    local okr, bb = pcall(RenderImage.renderImageFile, RenderImage, path, false)
+    if not okr or not bb then return nil end
+    if bb:getType() == Blitbuffer.TYPE_BB8 then return bb end
+    local g = Blitbuffer.new(bb:getWidth(), bb:getHeight(), Blitbuffer.TYPE_BB8)
+    g:blitFrom(bb, 0, 0, 0, 0, bb:getWidth(), bb:getHeight())
+    bb:free()
+    return g
+end
+C._gray_image = gray_image
+
 --- Copertina proporzionata (mai deformata) con segnaposto finché manca.
 function C.cover(theme, path, w, h, title)
     local inner
+    local border = C.px(C.style.cover_border or 0)
+    local iw, ih = w - border * 2, h - border * 2
     if path then
+        -- gray theme: gray cover too (a BB8 image from a gray screen is used as it is)
+        local gray = (not theme.color) and gray_image(path)
         inner = ImageWidget:new({
-            file = path,
-            width = w, height = h,
+            file = (not gray) and path or nil,
+            image = gray or nil,
+            image_disposable = gray and true or nil,
+            width = iw, height = ih,
             scale_factor = 0, -- fit inside, keep the aspect ratio
             file_do_cache = false,
         })
@@ -192,11 +247,11 @@ function C.cover(theme, path, w, h, title)
             { align = "center", color = theme.text2, bg = theme.surface }))
     end
     return FrameContainer:new({
-        bordersize = 0, padding = 0, margin = 0,
-        radius = C.RADIUS,
+        bordersize = border, color = theme.text, padding = 0, margin = 0,
+        radius = C.px(C.style.cover_radius or C.RADIUS),
         background = theme.surface,
         width = w, height = h,
-        C.center(w, h, inner),
+        C.center(iw, ih, inner),
     })
 end
 
@@ -210,16 +265,19 @@ function C.progress(theme, w, h, fraction)
     return C.hgroup(items)
 end
 
---- Pulsante: `primary` usa l'accento, altrimenti la superficie secondaria.
+--- Pulsante: `primary` pieno (colore del testo, come nei mockup), altrimenti
+-- contornato. Forma degli angoli secondo lo stile.
 function C.button(theme, label, w, callback, opts)
     opts = opts or {}
     local h = opts.height or C.px(44)
-    local bg = opts.primary and theme.accent or theme.surface
-    local fg = opts.primary and theme.on_accent or theme.text
-    local content = C.center(w, h, C.text(theme, label, opts.size or 17, { bold = true, color = fg, max_width = w - C.px(12) }))
+    local bg = opts.primary and theme.text or theme.bg
+    local fg = opts.primary and theme.bg or theme.text
+    local border = math.max(1, C.px(C.style.button_border > 0 and C.style.button_border or 1.5))
+    local content = C.center(w - border * 2, h - border * 2,
+        C.text(theme, label, opts.size or 17, { bold = true, color = fg, max_width = w - C.px(16) }))
     local frame = FrameContainer:new({
-        bordersize = opts.border and C.px(1) or 0, color = theme.separator,
-        padding = 0, margin = 0, radius = C.RADIUS,
+        bordersize = border, color = theme.text,
+        padding = 0, margin = 0, radius = C.radius_for(h),
         background = bg, width = w, height = h,
         content,
     })
@@ -230,12 +288,14 @@ end
 --- Etichetta compatta (generi, stato, fonte).
 function C.chip(theme, label, opts)
     opts = opts or {}
-    local t = C.text(theme, label, opts.size or 14, { color = opts.active and theme.on_accent or theme.text2, bold = opts.active })
+    local outline = C.style.id ~= "libreria"
+    local t = C.text(theme, label, opts.size or 14, { color = opts.active and theme.bg or (outline and theme.text or theme.text2), bold = opts.active or outline })
     local frame = FrameContainer:new({
-        bordersize = opts.active and 0 or C.px(1), color = theme.separator,
+        bordersize = math.max(1, C.px(outline and 1.5 or 1)), color = (opts.active or outline) and theme.text or theme.separator,
         padding = 0, padding_left = C.px(10), padding_right = C.px(10),
         padding_top = C.px(4), padding_bottom = C.px(4),
-        radius = C.px(12), background = opts.active and theme.accent or theme.bg,
+        radius = C.style.button_radius == "pill" and C.px(12) or C.px(C.style.button_radius),
+        background = opts.active and theme.text or theme.bg,
         t,
     })
     if opts.callback then return C.tap(frame, opts.callback) end
@@ -285,7 +345,9 @@ end
 function C.section_title(theme, w, title, link_label, link_cb)
     local pad = C.px(16)
     local h = C.px(40)
-    local items = { C.hspace(pad), C.left(w - pad * 2 - C.px(140), h, C.text(theme, title, 22, { bold = true })) }
+    local label = C.style.label_caps and C.label_text(theme, title, 15, { max_width = w - pad * 2 - C.px(140) })
+        or C.title_text(theme, title, 22, { max_width = w - pad * 2 - C.px(140) })
+    local items = { C.hspace(pad), C.left(w - pad * 2 - C.px(140), h, label) }
     if link_label then
         local link = C.right(C.px(140), h, C.text(theme, link_label .. " ›", 16, { color = theme.text2 }))
         items[#items + 1] = link_cb and C.tap(link, link_cb, nil, C.px(140), h) or link
@@ -315,10 +377,16 @@ function C.top_bar(theme, w, opts)
         used = used + slot
     end
     local title_w = w - used
-    left_items[#left_items + 1] = C.left(title_w, h, C.text(theme, opts.title or "", opts.title_size or 26, { bold = true, max_width = title_w }))
+    local title
+    if C.style.label_caps then
+        title = C.label_text(theme, opts.title or "", 18, { max_width = title_w })
+    else
+        title = C.title_text(theme, opts.title or "", opts.title_size or 26, { max_width = title_w })
+    end
+    left_items[#left_items + 1] = C.left(title_w, h, title)
     for _, a in ipairs(actions) do left_items[#left_items + 1] = a end
     left_items[#left_items + 1] = C.hspace(pad)
-    return C.vgroup({ C.hgroup(left_items), C.separator(theme, w) })
+    return C.vgroup({ C.hgroup(left_items), C.separator(theme, w, C.style.rule == "text" and 2 or 1) })
 end
 
 C.NAV_ITEMS = {
@@ -328,14 +396,49 @@ C.NAV_ITEMS = {
     { id = "more", label = "Altro", icon = "more" },
 }
 
---- Barra di navigazione inferiore a quattro sezioni.
+--- Cella della barra in basso nello stile Scaffale (icona su pillola scura)
+-- o Indice (solo testo sottolineato); nil per lo stile Libreria.
+local function nav_cell(theme, item, is_active, item_w, h)
+    local nav = C.style.nav
+    if nav == "text" then
+        local label = C.label_text(theme, item.label, 15, { color = theme.text })
+        local label_h = C.px(26)
+        local top = math.floor((h - label_h - C.px(10)) / 2)
+        return C.vgroup({
+            C.vspace(top),
+            C.center(item_w, label_h, label),
+            C.vspace(C.px(6)),
+            C.center(item_w, C.px(4), is_active and C.box(label:getSize().w, C.px(3), theme.text) or C.hspace(1)),
+        }, "center")
+    elseif nav == "pill" then
+        -- light pill with a dark outline: inverting the SVG on a dark pill turned it
+        -- into a light square (seen in the emulator on 30/11/2026)
+        local pill_w, pill_h = C.px(60), C.px(34)
+        local icon = C.icon(theme, is_active and (item.icon .. ".active") or item.icon, C.px(26))
+        local pill = FrameContainer:new({
+            bordersize = is_active and math.max(1, C.px(1.5)) or 0, color = theme.text,
+            padding = 0, margin = 0, radius = math.floor(pill_h / 2),
+            background = is_active and theme.surface or theme.bg, width = pill_w, height = pill_h,
+            C.center(pill_w - C.px(3), pill_h - C.px(3), icon),
+        })
+        return C.vgroup({
+            C.vspace(C.px(8)),
+            C.center(item_w, pill_h, pill),
+            C.vspace(C.px(4)),
+            C.center(item_w, C.px(20), C.text(theme, item.label, 14, { bold = is_active, color = is_active and theme.text or theme.text2 })),
+        }, "center")
+    end
+    return nil
+end
+
+--- Barra di navigazione inferiore a quattro sezioni, nella forma dello stile.
 function C.bottom_nav(theme, w, active, on_select, h)
     h = h or C.px(72)
     local item_w = math.floor(w / #C.NAV_ITEMS)
     local items = {}
     for _, item in ipairs(C.NAV_ITEMS) do
         local is_active = item.id == active
-        local cell = C.vgroup({
+        local cell = nav_cell(theme, item, is_active, item_w, h) or C.vgroup({
             C.vspace(C.px(8)),
             C.center(item_w, C.px(32), C.icon(theme, is_active and (item.icon .. ".active") or item.icon, C.px(30))),
             C.vspace(C.px(2)),
@@ -345,7 +448,7 @@ function C.bottom_nav(theme, w, active, on_select, h)
         }, "center")
         items[#items + 1] = C.tap(cell, function() on_select(item.id) end, nil, item_w, h)
     end
-    return C.vgroup({ C.separator(theme, w), C.hgroup(items) })
+    return C.vgroup({ C.separator(theme, w, C.style.rule == "text" and 2 or 1), C.hgroup(items) })
 end
 
 --- Controllo di pagina: "‹  2 / 7  ›".

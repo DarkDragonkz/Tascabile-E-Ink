@@ -1,0 +1,80 @@
+--[[--
+Stili dell'interfaccia (scelti dall'utente in Altro → Aspetto → Stile).
+
+Lo stile decide la *forma* (caratteri dei titoli, pulsanti, barra in basso,
+copertine, impaginazione di Home e scheda della serie); il tema decide i
+*colori*. Le tre direzioni vengono dai mockup del 30/11/2026:
+
+- `libreria` (A): copertine grandi, titoli con grazie, pulsanti arrotondati,
+  vicino ad Apple Books. È l'evoluzione dell'interfaccia di prima.
+- `scaffale` (B): griglia densa a 4 colonne con il numero di capitoli nuovi
+  sull'angolo, filtri a pillola, scheda compatta (come Paperback e Mihon).
+- `indice` (C): tipografico, bianco e nero pieno, righe nere sottili, numeri a
+  spaziatura fissa e copertine piccole: pensato per il Paperwhite.
+
+Ogni stile propone un tema e una vista della libreria quando lo si sceglie;
+l'utente può poi cambiarli liberamente. Su schermo in bianco e nero (o con
+"Colori: bianco e nero") tutti gli stili usano solo grigi.
+]]
+
+local Style = {}
+
+-- KOReader font files (koreader/fonts): Noto Sans/Serif and Droid Sans Mono ship
+-- with every build, Kindle included.
+local SANS, SANS_BOLD = "cfont", "tfont"
+local SERIF_BOLD = "NotoSerif-Bold.ttf"
+local MONO = "DroidSansMono.ttf"
+
+Style.DEFS = {
+    libreria = {
+        id = "libreria", name = "Libreria", letter = "A",
+        hint = "Copertine grandi e titoli con grazie, come Apple Books",
+        title_font = SERIF_BOLD, label_font = SANS_BOLD, label_caps = false,
+        button_radius = "pill", button_border = 0, primary_fill = "text",
+        nav = "icons", cover_radius = 4, cover_border = 0,
+        rule = "separator", rule_px = 1,
+        badge = "chip", grid_cols = 3, row_dense = false,
+        preset = { theme = "paper", library_view = "grid", library_columns = 3 },
+    },
+    scaffale = {
+        id = "scaffale", name = "Scaffale", letter = "B",
+        hint = "Griglia densa con i capitoli nuovi in evidenza",
+        title_font = SANS_BOLD, label_font = SANS_BOLD, label_caps = false,
+        button_radius = 8, button_border = 0, primary_fill = "text",
+        nav = "pill", cover_radius = 6, cover_border = 1,
+        rule = "separator", rule_px = 1,
+        badge = "corner", grid_cols = 4, row_dense = true,
+        preset = { theme = "bianco", library_view = "grid", library_columns = 4 },
+    },
+    indice = {
+        id = "indice", name = "Indice", letter = "C",
+        hint = "Tipografico, bianco e nero pieno: il più leggibile sul Paperwhite",
+        title_font = SERIF_BOLD, label_font = MONO, label_caps = true,
+        button_radius = 0, button_border = 2, primary_fill = "text",
+        nav = "text", cover_radius = 0, cover_border = 2,
+        rule = "text", rule_px = 1,
+        badge = "corner", grid_cols = 3, row_dense = false,
+        preset = { theme = "contrast", library_view = "list", library_columns = 3 },
+    },
+}
+Style.ORDER = { "libreria", "scaffale", "indice" }
+Style.DEFAULT = "libreria"
+Style.FONTS = { sans = SANS, sans_bold = SANS_BOLD, serif_bold = SERIF_BOLD, mono = MONO }
+
+function Style.get(id)
+    return Style.DEFS[id] or Style.DEFS[Style.DEFAULT]
+end
+
+--- Etichetta di sezione nello stile (maiuscole spaziate per Indice).
+function Style.label(style, s)
+    if style.label_caps then return (s or ""):upper() end
+    return s or ""
+end
+
+--- Applica le impostazioni proposte dallo stile (tema e libreria).
+function Style.apply_preset(settings, id)
+    local def = Style.get(id)
+    for k, v in pairs(def.preset) do settings:set(k, v) end
+end
+
+return Style

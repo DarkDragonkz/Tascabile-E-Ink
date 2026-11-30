@@ -71,13 +71,41 @@ function App:init()
     self:rebuild()
 end
 
+--- Tema (colori) e stile (forma). "Colori: bianco e nero" usa i grigi anche su
+-- uno schermo a colori; sul Paperwhite i grigi sono l'unica possibilità.
 function App:_load_theme()
+    local s = self.ctx.settings
     local color = Screen.isColorEnabled and Screen:isColorEnabled() or false
-    self.theme = Theme.new(self.ctx.settings:get("theme"), color, Blitbuffer, Screen.night_mode and true or false)
+    if s:get("color_mode") == "gray" then color = false end
+    self.theme = Theme.new(s:get("theme"), color, Blitbuffer, Screen.night_mode and true or false)
+    C.set_style(s:get("style"))
+    self.style = C.style
 end
 
 function App:set_theme(id)
     self.ctx.settings:set("theme", id)
+    self.ctx.settings:save()
+    self:_load_theme()
+    self:refresh("full")
+end
+
+--- Cambia stile e applica le sue proposte (tema, vista della libreria).
+-- Le schermate già aperte vengono ricostruite da capo.
+function App:set_style(id)
+    local s = self.ctx.settings
+    s:set("style", id)
+    require("tascabile/ui/style").apply_preset(s, id)
+    s:save()
+    self:_load_theme()
+    for tab, stack in pairs(self.stacks) do
+        for i = #stack, 1, -1 do self:_leave(stack[i]) end
+        self.stacks[tab] = nil
+    end
+    self:refresh("full")
+end
+
+function App:set_color_mode(mode)
+    self.ctx.settings:set("color_mode", mode)
     self.ctx.settings:save()
     self:_load_theme()
     self:refresh("full")

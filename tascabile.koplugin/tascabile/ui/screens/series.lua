@@ -441,50 +441,165 @@ end
 
 -- -------------------------------------------------------------- layout --
 
+--- Trama completa e generi in una finestra di testo.
+function Series:show_description()
+    local TextViewer = require("ui/widget/textviewer")
+    require("tascabile/ui/present").show(TextViewer:new({ title = self.entry.title,
+        text = (self.entry.description or "") .. "\n\n" .. table.concat(self.entry.genres or {}, " · ") }))
+end
+
+--- Dati comuni alle intestazioni dei tre stili.
+function Series:header_data()
+    local app, entry = self.app, self.entry
+    local d = { entry = entry }
+    d.cover_path = app:cover_path(self, entry.cover_url, Grid.referer_for(entry.source))
+    d.source_name = self.source and self.source.name or "File locali"
+    d.meta = {}
+    if entry.author and entry.author ~= "" then d.meta[#d.meta + 1] = entry.author end
+    if entry.artist and entry.artist ~= "" and entry.artist ~= entry.author then d.meta[#d.meta + 1] = "Disegni: " .. entry.artist end
+    d.lang = entry.lang == "it" and "Italiano" or (entry.lang == "en" and "Inglese" or nil)
+    d.unit = entry.kind == "comic" and " issue" or " capitoli"
+    d.next_ch, d.resuming = self:next_to_read()
+    d.read_label = d.next_ch and ((d.resuming and "Continua: " or "Inizia: ") .. d.next_ch.label) or "Nessun capitolo"
+    d.status_label = entry.in_library and ("✓ " .. (Library.STATUS_LABELS[entry.reading_status] or "In libreria")) or "+ Aggiungi alla libreria"
+    d.read = function() if d.next_ch then self:read(d.next_ch) end end
+    d.status = function() if entry.in_library then self:status_menu() else self:toggle_library() end end
+    d.toggle = function() self:toggle_library() end
+    return d
+end
+
 function Series:header(w)
-    local app, theme, entry = self.app, self.app.theme, self.entry
+    local id = C.style.id
+    if id == "scaffale" then return self:header_shelf(w) end
+    if id == "indice" then return self:header_index(w) end
+    return self:header_library(w)
+end
+
+--- A · Libreria: copertina centrata, titolo con grazie, un pulsante grande.
+function Series:header_library(w)
+    local theme = self.app.theme
+    local d = self:header_data()
+    local entry = d.entry
+    local pad = C.px(20)
+    local inner = w - pad * 2
+    local cover_w = math.floor(w * 0.18)
+    local cover_h = math.floor(cover_w * 1.5)
+    local facts = {}
+    for _, m in ipairs(d.meta) do facts[#facts + 1] = m end
+    if entry.status then facts[#facts + 1] = entry.status end
+    facts[#facts + 1] = (entry.chapter_count or 0) .. d.unit
+    facts[#facts + 1] = d.source_name
+    local items = {
+        C.center(w, cover_h, C.cover(theme, d.cover_path, cover_w, cover_h, entry.title)),
+        C.vspace(C.px(6)),
+        C.center(w, C.px(36), C.title_text(theme, entry.title or "", 26, { max_width = inner })),
+        C.center(w, C.px(22), C.text(theme, table.concat(facts, " · "), 14, { color = theme.text2, max_width = inner })),
+        C.vspace(C.px(10)),
+        C.hgroup({ C.hspace(pad), C.button(theme, d.read_label, inner, d.read,
+            { primary = true, disabled = not d.next_ch, height = C.px(50) }) }),
+        C.vspace(C.px(8)),
+    }
+    local half = math.floor((inner - C.px(10)) / 2)
+    items[#items + 1] = C.hgroup({ C.hspace(pad),
+        C.button(theme, "Scarica…", half, function() self:download_menu() end, { size = 15, height = C.px(42) }),
+        C.hspace(C.px(10)),
+        C.button(theme, d.status_label, half, d.status, { size = 15, height = C.px(42), hold = d.toggle }),
+    })
+    local group = C.vgroup(items)
+    return group, group:getSize().h
+end
+
+--- B · Scaffale: copertina piccola a sinistra, etichette, "Riprendi" e due tasti quadrati.
+function Series:header_shelf(w)
+    local theme = self.app.theme
+    local d = self:header_data()
+    local entry = d.entry
     local pad = C.px(16)
-    local cover_w = math.floor(w * 0.27)
+    local cover_w = math.floor(w * 0.22)
     local cover_h = math.floor(cover_w * 1.5)
     local info_w = w - cover_w - pad * 3
-    local cover_path = app:cover_path(self, entry.cover_url, Grid.referer_for(entry.source))
-    local source_name = self.source and self.source.name or "File locali"
-    local meta = {}
-    if entry.author and entry.author ~= "" then meta[#meta + 1] = entry.author end
-    if entry.artist and entry.artist ~= "" and entry.artist ~= entry.author then meta[#meta + 1] = "Disegni: " .. entry.artist end
-    local facts = {}
-    if entry.status then facts[#facts + 1] = entry.status end
-    facts[#facts + 1] = entry.lang == "it" and "Italiano" or (entry.lang == "en" and "Inglese" or nil)
-    facts[#facts + 1] = source_name
-    local count_line = (entry.chapter_count or 0) .. (entry.kind == "comic" and " issue" or " capitoli")
-    if entry.updated_at then count_line = count_line .. " · agg. " .. os.date("%d/%m/%Y", entry.updated_at) end
-    if (entry.unread_count or 0) > 0 then count_line = count_line .. " · " .. entry.unread_count .. " da leggere" end
+    local chips = {}
+    for _, label in ipairs({ entry.status, d.source_name, d.lang }) do
+        if label then
+            if #chips > 0 then chips[#chips + 1] = C.hspace(C.px(6)) end
+            chips[#chips + 1] = C.chip(theme, label, { size = 13 })
+        end
+    end
+    local count = (entry.chapter_count or 0) .. d.unit
+    local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
+    if (entry.new_chapters or 0) > 0 then count = count .. " · " .. plural(entry.new_chapters, "nuovo", "nuovi") end
+    if (entry.downloaded_count or 0) > 0 then count = count .. " · " .. plural(entry.downloaded_count, "scaricato", "scaricati") end
+    local info = { C.textbox(theme, entry.title or "", info_w, 22, { bold = true, height = C.px(60) }) }
+    if #d.meta > 0 then info[#info + 1] = C.text(theme, table.concat(d.meta, " · "), 15, { color = theme.text2, max_width = info_w }) end
+    info[#info + 1] = C.vspace(C.px(6))
+    info[#info + 1] = C.hgroup(chips)
+    info[#info + 1] = C.vspace(C.px(6))
+    info[#info + 1] = C.text(theme, count, 14, { bold = true, max_width = info_w })
+    local top = C.hgroup({ C.hspace(pad), C.cover(theme, d.cover_path, cover_w, cover_h, entry.title), C.hspace(pad), C.vgroup(info) }, "top")
+    local sq = C.px(50)
+    local main_w = w - pad * 2 - (sq + C.px(8)) * 2
+    local actions = C.hgroup({
+        C.hspace(pad),
+        C.button(theme, d.read_label, main_w, d.read, { primary = true, disabled = not d.next_ch, height = sq }),
+        C.hspace(C.px(8)),
+        C.button(theme, entry.in_library and "✓" or "+", sq, d.status, { height = sq, size = 22, hold = d.toggle }),
+        C.hspace(C.px(8)),
+        C.button(theme, "↓", sq, function() self:download_menu() end, { height = sq, size = 22 }),
+    })
+    local group = C.vgroup({ top, C.vspace(C.px(12)), actions })
+    return group, group:getSize().h
+end
 
-    local next_ch, resuming = self:next_to_read()
-    local read_label = next_ch and ((resuming and "Continua: " or "Inizia: ") .. next_ch.label) or "Nessun capitolo"
-    local status_label = entry.in_library and ("✓ " .. (Library.STATUS_LABELS[entry.reading_status] or "In libreria")) or "+ Aggiungi alla libreria"
-
-    local alt = entry.alt_titles and entry.alt_titles[1]
-    local info = {
-        C.textbox(theme, entry.title or "", info_w, 22, { bold = true, height = C.px(84) }),
+--- C · Indice: titolo grande, tabella dei dati, pulsante nero e due collegamenti.
+function Series:header_index(w)
+    local theme = self.app.theme
+    local d = self:header_data()
+    local entry = d.entry
+    local pad = C.px(20)
+    local inner = w - pad * 2
+    local thumb_w, thumb_h = C.px(64), C.px(96)
+    local title_w = inner - thumb_w - C.px(14)
+    local head = C.hgroup({
+        C.hspace(pad),
+        C.vgroup({
+            C.vspace(C.px(8)),
+            C.title_text(theme, entry.title or "", 32, { max_width = title_w }),
+            C.vspace(C.px(4)),
+            C.text(theme, table.concat(d.meta, " · "), 16, { max_width = title_w }),
+        }),
+        C.hspace(C.px(14)),
+        C.cover(theme, d.cover_path, thumb_w, thumb_h, ""),
+    }, "top")
+    local facts = {
+        { "Stato", entry.status or "—" },
+        { "Fonte", d.source_name .. (d.lang and (" · " .. d.lang:lower()) or "") },
+        { "Capitoli", (entry.chapter_count or 0) .. ((entry.new_chapters or 0) > 0 and (" · " .. entry.new_chapters .. " nuovi") or "") },
+        { "Sul Kindle", (entry.downloaded_count or 0) .. d.unit },
     }
-    if alt then info[#info + 1] = C.text(theme, alt, 14, { color = theme.text2, max_width = info_w }) end
-    if #meta > 0 then info[#info + 1] = C.text(theme, table.concat(meta, " · "), 15, { max_width = info_w }) end
-    info[#info + 1] = C.text(theme, table.concat(facts, " · "), 14, { color = theme.text2, max_width = info_w })
-    info[#info + 1] = C.text(theme, count_line, 14, { color = theme.text2, max_width = info_w })
-    if entry.favorite then info[#info + 1] = C.text(theme, "★ Preferito", 14, { color = theme.text2 }) end
-    info[#info + 1] = C.vspace(C.px(10))
-    info[#info + 1] = C.button(theme, read_label, info_w, function() if next_ch then self:read(next_ch) end end,
-        { primary = true, disabled = not next_ch })
-    info[#info + 1] = C.vspace(C.px(8))
-    info[#info + 1] = C.button(theme, status_label, info_w, function()
-        if entry.in_library then self:status_menu() else self:toggle_library() end
-    end, { hold = function() self:toggle_library() end })
-
-    return C.hgroup({
-        C.hspace(pad), C.cover(theme, cover_path, cover_w, cover_h, entry.title), C.hspace(pad),
-        C.vgroup(info),
-    }, "top"), cover_h
+    local items = { head, C.vspace(C.px(12)), C.hgroup({ C.hspace(pad), C.separator(theme, inner) }) }
+    if entry.description and entry.description ~= "" then facts[#facts + 1] = { "Trama", "Leggi ›", true } end
+    local key_w = C.px(130)
+    local fact_h = C.px(32)
+    for _, f in ipairs(facts) do
+        local line = C.hgroup({ C.hspace(pad),
+            C.left(key_w, fact_h, C.label_text(theme, f[1], 12)),
+            C.left(inner - key_w, fact_h, C.text(theme, f[2], 16, { max_width = inner - key_w, bold = f[3] })) })
+        items[#items + 1] = f[3] and C.tap(line, function() self:show_description() end, nil, w, fact_h) or line
+        items[#items + 1] = C.hgroup({ C.hspace(pad), C.separator(theme, inner) })
+    end
+    items[#items + 1] = C.vspace(C.px(12))
+    items[#items + 1] = C.hgroup({ C.hspace(pad), C.button(theme, d.read_label .. "  →", inner, d.read,
+        { primary = true, disabled = not d.next_ch, height = C.px(52) }) })
+    local link_h = C.px(44)
+    local dl = C.text(theme, "Scarica…", 16, { bold = true })
+    local st = C.text(theme, d.status_label, 16, { bold = true })
+    items[#items + 1] = C.hgroup({ C.hspace(pad),
+        C.tap(C.left(dl:getSize().w, link_h, dl), function() self:download_menu() end, nil, dl:getSize().w, link_h),
+        C.hspace(C.px(28)),
+        C.tap(C.left(st:getSize().w, link_h, st), d.status, d.toggle, st:getSize().w, link_h),
+    })
+    local group = C.vgroup(items)
+    return group, group:getSize().h
 end
 
 function Series:chapter_row(ch, data, w)
@@ -519,14 +634,15 @@ function Series:chapter_row(ch, data, w)
     if ch.volume then sub[#sub + 1] = "Vol. " .. text.number_label(ch.volume) end
     if ch.title and ch.title ~= "" and ch.title ~= ch.label then sub[#sub + 1] = ch.title end
     if ch.date then sub[#sub + 1] = os.date("%d/%m/%Y", ch.date) end
+    if C.style.id == "indice" and right then right = right:upper() end
     return C.row(theme, w, {
         title = ch.label,
         subtitle = #sub > 0 and table.concat(sub, " · ") or nil,
         bold = not read,
         right = right,
         chevron = false,
-        height = C.px(60),
-        leading = C.text(theme, mark, 18, { color = read and theme.text2 or theme.text }),
+        height = self:row_height(),
+        leading = C.text(theme, mark, 18, { color = read and theme.text2 or theme.text, font = C.style.id == "indice" and C.style.label_font or nil }),
         leading_w = C.px(32),
         callback = function()
             if self.selecting then
@@ -541,26 +657,30 @@ function Series:chapter_row(ch, data, w)
 end
 
 
+--- Altezza di una riga di capitolo: più fitta nello stile Scaffale.
+function Series:row_height()
+    return C.px(C.style.row_dense and 54 or 60)
+end
+
 function Series:build(w, h)
     local theme = self.app.theme
     local pager_h = C.px(48)
-    local row_h = C.px(60) + math.max(1, C.px(1))
+    local row_h = self:row_height() + math.max(1, C.px(C.style.rule_px or 1))
     local list, data = self:chapters()
     local top = {}
 
     if self.page == 1 then
         top[#top + 1] = C.vspace(C.px(12))
         top[#top + 1] = (self:header(w))
-        local desc = self.entry.description
+        local desc = C.style.id ~= "indice" and self.entry.description
+        -- the centred header of Libreria and the table of Indice are taller: two lines
+        local desc_h = C.style.id == "scaffale" and C.px(66) or C.px(44)
         if desc and desc ~= "" then
-            top[#top + 1] = C.vspace(C.px(12))
-            local box = C.textbox(theme, desc, w - C.px(32), 15, { color = theme.text2, height = C.px(66) })
-            top[#top + 1] = C.tap(C.hgroup({ C.hspace(C.px(16)), box }), function()
-                local TextViewer = require("ui/widget/textviewer")
-                require("tascabile/ui/present").show(TextViewer:new({ title = self.entry.title, text = desc .. "\n\n" .. table.concat(self.entry.genres or {}, " · ") }))
-            end)
+            top[#top + 1] = C.vspace(C.px(10))
+            local box = C.textbox(theme, desc, w - C.px(32), 15, { color = theme.text2, height = desc_h })
+            top[#top + 1] = C.tap(C.hgroup({ C.hspace(C.px(16)), box }), function() self:show_description() end)
         end
-        if self.entry.genres and #self.entry.genres > 0 then
+        if C.style.id == "scaffale" and self.entry.genres and #self.entry.genres > 0 then
             top[#top + 1] = C.vspace(C.px(6))
             top[#top + 1] = C.hgroup({ C.hspace(C.px(16)), C.text(theme, table.concat(self.entry.genres, " · "), 14,
                 { color = theme.text2, max_width = w - C.px(32) }) })

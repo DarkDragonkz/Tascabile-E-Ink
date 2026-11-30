@@ -92,8 +92,9 @@ function Screen:choose_sort()
         end }
     end
     local cols = s:get("library_columns")
-    items[#items + 1] = { text = "Colonne: " .. cols .. " (tocca per " .. (cols == 3 and 2 or 3) .. ")", callback = function()
-        s:set("library_columns", cols == 3 and 2 or 3) s:save() self.page = 1 app:refresh("flip")
+    local next_cols = cols >= 4 and 2 or cols + 1
+    items[#items + 1] = { text = "Colonne: " .. cols .. " (tocca per " .. next_cols .. ")", callback = function()
+        s:set("library_columns", next_cols) s:save() self.page = 1 app:refresh("flip")
     end }
     app:menu("Ordina per", items)
 end

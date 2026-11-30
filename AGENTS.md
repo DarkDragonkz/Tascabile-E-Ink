@@ -1,6 +1,6 @@
 # Tascabile E-Ink — istruzioni per gli assistenti AI
 
-> Leggere prima di modificare il progetto. Aggiornato al **30/11/2026** (v0.7.3).
+> Leggere prima di modificare il progetto. Aggiornato al **30/11/2026** (v0.8.0).
 > Il codice e lo stato Git restano la fonte di verità: se divergono da questo file,
 > mostrare l'evidenza e correggere il file.
 
@@ -55,10 +55,10 @@
 - Nessuna misura di prestazioni o autonomia senza test sul dispositivo.
 - Niente segnaposto al posto delle implementazioni; milestone piccole e verificabili.
 
-## 3. Stato al 30/11/2026 (v0.7.3)
+## 3. Stato al 30/11/2026 (v0.8.0)
 
-- 106 test automatici superati (vedi `docs/TEST.md`), luacheck di KOReader senza
-  errori, ZIP `dist/tascabile-e-ink-v0.7.3.zip`.
+- 107 test automatici superati (vedi `docs/TEST.md`), luacheck di KOReader senza
+  errori, ZIP `dist/tascabile-e-ink-v0.8.0.zip`.
 - **Network Gateway** (client in `network/gateway.lua`, `docs/GATEWAY.md`): usare
   **solo** il Tascabile Network Gateway dell'utente, mai FlareSolverr direttamente (è
   privato su 127.0.0.1); nessuna eccezione per `http://` o la porta 8191. Indirizzo e
@@ -99,7 +99,10 @@
    (client HTTP semplice, mai bypass), scrivere/aggiornare il parser e i test.
 3. Per la UI: rispettare `docs/DESIGN.md` (paginazione, niente animazioni, testo in
    grigi, aree di tocco ampie); aggiungere il caso a `tests/test_ui_smoke.lua` e
-   verificare che la schermata entri nell'altezza (`assert_fits`).
+   verificare che la schermata entri nell'altezza (`assert_fits`). Dalla v0.8.0 ci
+   sono **tre stili** (`ui/style.lua`, scelti dall'utente) e la modalità **bianco e
+   nero**: ogni modifica va provata in tutti e tre gli stili, su Colorsoft e
+   Paperwhite (il test "tre stili ×" lo fa per le misure).
 4. Verificare: `luajit scripts/check_syntax.lua .` e `luajit tests/run.lua`;
    poi nell'emulatore KOReader in WSL con `scripts/emulatore.sh start colorsoft` e
    `start paperwhite` (tocchi e screenshot: vedi l'intestazione dello script).

@@ -494,3 +494,42 @@ T.test("SimpleUI: icona di Tascabile copiata tra le icone personali solo se Simp
     T.eq(fs.read(target), source)
     fs.remove_tree(settings_dir .. "/simpleui", settings_dir)
 end)
+
+T.test("UI: tre stili × Colorsoft e Paperwhite, a colori e in bianco e nero: tutto entra nello schermo", function()
+    local sizes = { { 1264, 1680, "Colorsoft" }, { 1072, 1448, "Paperwhite" } }
+    local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
+    local saved = { style = ctx.settings:get("style"), theme = ctx.settings:get("theme"), color_mode = ctx.settings:get("color_mode"),
+        library_view = ctx.settings:get("library_view"), library_columns = ctx.settings:get("library_columns") }
+    for _, size in ipairs(sizes) do
+        S.SCREEN_W, S.SCREEN_H = size[1], size[2]
+        for _, style in ipairs(require("tascabile/ui/style").ORDER) do
+            for _, mode in ipairs({ "auto", "gray" }) do
+                local label = size[3] .. " " .. style .. " " .. mode
+                require("tascabile/ui/style").apply_preset(ctx.settings, style)
+                ctx.settings:set("style", style)
+                ctx.settings:set("color_mode", mode)
+                local a = App:new({ ctx = ctx })
+                T.eq(a.style.id, style, label)
+                T.eq(a.theme.color, mode == "auto", label .. ": colori")
+                for _, tab in ipairs({ "home", "library", "explore", "more" }) do
+                    a:switch(tab)
+                    local frame = a[1]
+                    T.eq(frame:getSize().h, S.SCREEN_H, label .. " " .. tab)
+                    local content = frame[1][2]
+                    T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. " " .. tab .. ": troppo alto")
+                end
+                a:switch("explore")
+                a:open_series({ source = "mangaworld", id = "2278/berserk", key = "mangaworld:2278/berserk", title = "Berserk", kind = "manga" })
+                local sc = a:current()
+                local content = a[1][1][2]
+                T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. " scheda: troppo alta")
+                T.ok(sc.first_rows >= 3, label .. " scheda: capitoli in prima pagina " .. tostring(sc.first_rows))
+                local txt = S.render(a)
+                T.contains(txt, "Berserk", label)
+                a:close()
+            end
+        end
+    end
+    S.SCREEN_W, S.SCREEN_H = saved_w, saved_h
+    for k, v in pairs(saved) do ctx.settings:set(k, v) end
+end)

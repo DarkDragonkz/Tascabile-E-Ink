@@ -11,9 +11,9 @@ python scripts/package.py             # crea dist/tascabile-e-ink-v<versione>.zi
 
 Un solo file: `TASCABILE_TEST=test_sources luajit tests/run.lua`.
 
-## Esito al 30/11/2026 (v0.7.1)
+## Esito al 30/11/2026 (v0.8.0)
 
-**105 test automatici superati, 0 falliti** (v0.7.0: `test_update.lua` con 7 test
+**107 test automatici superati, 0 falliti** (v0.8.0: in `test_ui_smoke.lua` tre stili × Colorsoft e Paperwhite × colori e bianco e nero, e l'icona per SimpleUI; v0.7.0: `test_update.lua` con 7 test
 su SHA-256, release di GitHub, download verificato e installazione con ripristino; v0.6.0: `test_batcave.lua` con 9 test, di
 cui 3 sulla rotta immagini del gateway: pagine di un capitolo, errori senza nuovi
 tentativi, copertine; v0.4.0: test del Network Gateway in `test_gateway.lua`; prove

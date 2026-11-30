@@ -107,6 +107,27 @@ function More:rows()
     local function row(t) rows[#rows + 1] = t end
 
     section("Aspetto")
+    local Style = require("tascabile/ui/style")
+    local style = Style.get(s:get("style"))
+    row({ title = "Stile", subtitle = style.hint, right = style.letter .. " · " .. style.name, callback = function()
+        local items = {}
+        for _, id in ipairs(Style.ORDER) do
+            local def = Style.DEFS[id]
+            items[#items + 1] = { text = (s:get("style") == id and "✓ " or "") .. def.letter .. " · " .. def.name .. " — " .. def.hint,
+                callback = function() app:set_style(id) end }
+        end
+        app:menu("Stile dell'interfaccia (cambia anche tema e vista della libreria)", items)
+    end })
+    local screen_color = require("device").screen
+    screen_color = screen_color.isColorEnabled and screen_color:isColorEnabled() or false
+    if screen_color then
+        row({ title = "Colori", subtitle = "Bianco e nero: anche copertine e icone in grigio",
+            right = s:get("color_mode") == "gray" and "Bianco e nero" or "A colori", callback = function()
+            app:set_color_mode(s:get("color_mode") == "gray" and "auto" or "gray")
+        end })
+    else
+        row({ title = "Colori", subtitle = "Lo schermo mostra solo toni di grigio", right = "Bianco e nero", chevron = false })
+    end
     row({ title = "Tema", right = Theme.PALETTES[s:get("theme")].name, callback = function()
         local items = {}
         for _, id in ipairs(Theme.ORDER) do

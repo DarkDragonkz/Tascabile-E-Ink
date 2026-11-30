@@ -8,7 +8,9 @@ local Settings = {}
 Settings.__index = Settings
 
 Settings.DEFAULTS = {
-    theme = "paper",              -- paper | sepia | contrast | dark
+    theme = "paper",              -- paper | sepia | bianco | contrast | dark
+    style = "libreria",           -- forma dell'interfaccia: libreria (A) | scaffale (B) | indice (C)
+    color_mode = "auto",          -- auto (colori se lo schermo li ha) | gray (sempre bianco e nero)
     library_view = "grid",        -- grid | list
     library_columns = 3,          -- 2 | 3
     library_sort = "last_read",   -- title | last_read | updated | added | unread | source
@@ -35,9 +37,11 @@ Settings.DEFAULTS = {
 }
 
 local VALID = {
-    theme = { paper = true, sepia = true, contrast = true, dark = true },
+    theme = { paper = true, sepia = true, bianco = true, contrast = true, dark = true },
+    style = { libreria = true, scaffale = true, indice = true },
+    color_mode = { auto = true, gray = true },
     library_view = { grid = true, list = true },
-    library_columns = { [2] = true, [3] = true },
+    library_columns = { [2] = true, [3] = true, [4] = true },
     library_sort = { title = true, last_read = true, updated = true, added = true, unread = true, source = true },
     chapter_order = { asc = true, desc = true },
     spreads = { split = true, keep = true },

@@ -7,6 +7,7 @@ proporzione 2:3 e il numero di righe per pagina è quello che entra senza
 tagliare nulla. Si decodificano solo le copertine della pagina visibile.
 ]]
 
+local FrameContainer = require("ui/widget/container/framecontainer")
 local C = require("tascabile/ui/components")
 local Registry = require("tascabile/sources/registry")
 local text = require("tascabile/util/text")
@@ -53,10 +54,19 @@ function Grid.cell(app, screen, item, L, opts)
     local cover = C.cover(theme, cover_path, L.cell_w, L.cover_h, item.title)
     local badge
     if item.badge and item.badge ~= "" then
-        badge = C.overlap(L.cell_w, L.cover_h, {
-            cover,
-            C.right(L.cell_w, C.px(34), C.chip(theme, item.badge, { active = true, size = 13 })),
-        })
+        local mark
+        if C.style.badge == "corner" then
+            -- Scaffale / Indice: square on the top-left corner, as in the mockups
+            local t = C.text(theme, (item.badge:gsub("^%+", "")), 14, { bold = true, color = theme.bg })
+            local bw = math.max(C.px(26), t:getSize().w + C.px(10))
+            mark = C.hgroup({ C.hspace(C.px(6)), C.vgroup({ C.vspace(C.px(6)), FrameContainer:new({
+                bordersize = 0, padding = 0, margin = 0, radius = C.px(C.style.id == "indice" and 0 or 5),
+                background = theme.text, width = bw, height = C.px(26), C.center(bw, C.px(26), t),
+            }) }) })
+        else
+            mark = C.right(L.cell_w, C.px(34), C.chip(theme, item.badge, { active = true, size = 13 }))
+        end
+        badge = C.overlap(L.cell_w, L.cover_h, { cover, mark })
     end
     local lines = {
         badge or cover,

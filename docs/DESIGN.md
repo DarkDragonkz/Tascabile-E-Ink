@@ -4,6 +4,28 @@ Ispirazione: la calma di Apple Books (copertine protagoniste, gerarchia tipograf
 spazi generosi) e la praticità di Paperback (libreria, aggiornamenti, download),
 riprogettate per l'E-Ink. Nessun asset, logo o font Apple.
 
+## Stili dell'interfaccia (dalla v0.8.0)
+
+Tre forme tra cui sceglie l'utente in *Altro → Aspetto → Stile* (`ui/style.lua`),
+dai mockup del 30/11/2026. Lo stile decide caratteri dei titoli, pulsanti, barra
+in basso, copertine e impaginazione di Home e scheda della serie; il tema decide i
+colori. Scegliere uno stile applica anche il tema e la vista della libreria
+proposti (poi modificabili).
+
+| Stile | Titoli | Pulsanti | Barra in basso | Home | Scheda della serie | Tema proposto |
+| --- | --- | --- | --- | --- | --- | --- |
+| **A · Libreria** | Noto Serif | arrotondati a pillola | icone ed etichette | "Continua a leggere" a copertine grandi + novità della libreria (o accessi alle fonti) | copertina centrata, un pulsante grande, "Scarica…" e libreria | Paper |
+| **B · Scaffale** | Noto Sans Bold | angoli da 8 px | icona su pillola chiara contornata | schede In lettura / Novità / Tutte su griglia a 4 colonne, numero di capitoli nuovi sull'angolo | copertina piccola, etichette, "Continua" + tasti quadrati, capitoli più fitti | Bianco |
+| **C · Indice** | Noto Serif, etichette in Droid Sans Mono maiuscolo | squadrati con bordo da 2 px | solo testo sottolineato | blocco "Riprendi", elenchi numerati In lettura / Usciti da poco / Esplora | titolo grande, tabella dei dati (Trama compresa), pulsante nero e due collegamenti | High Contrast |
+
+*Altro → Aspetto → Colori*: **A colori** o **Bianco e nero**. In bianco e nero tutti
+i colori dell'interfaccia diventano grigi e anche le copertine vengono convertite in
+grigio; sul Paperwhite è l'unica modalità (la voce lo dice). Il test
+`tests/test_ui_smoke.lua` controlla che Home, Libreria, Esplora, Altro e scheda della
+serie entrino nello schermo per 3 stili × Colorsoft (1264×1680) e Paperwhite
+(1072×1448) × colori e bianco e nero, con almeno 3 capitoli nella prima pagina della
+scheda.
+
 ## Principi E-Ink
 
 - **Niente movimento:** nessuna animazione, carosello automatico o scorrimento

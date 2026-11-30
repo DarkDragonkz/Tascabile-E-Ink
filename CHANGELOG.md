@@ -2,6 +2,27 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.8.0] — 2026-11-30
+
+### Aggiunto
+- **Tre stili dell'interfaccia**, da *Altro → Aspetto → Stile*:
+  - **A · Libreria**: copertine grandi, titoli con grazie, vicino ad Apple Books;
+  - **B · Scaffale**: griglia a 4 colonne con i capitoli nuovi sull'angolo e scheda
+    compatta, come Paperback e Mihon;
+  - **C · Indice**: tipografico, bianco e nero pieno, pensato per il Paperwhite.
+  Cambiano Home, scheda della serie, barra in basso, titoli, pulsanti e copertine;
+  scegliere uno stile applica anche il tema e la vista della libreria proposti.
+- **Colori: a colori / bianco e nero** (*Altro → Aspetto → Colori*): in bianco e nero
+  anche le copertine sono in grigio. Sul Paperwhite è l'unica modalità.
+- Tema **Bianco** (quello dello stile Scaffale) e libreria fino a 4 colonne.
+
+### Verificato
+- 107 test automatici, tra cui 3 stili × Colorsoft e Paperwhite × colori e bianco e
+  nero: ogni schermata entra nello schermo.
+- Emulatore Colorsoft: i tre stili (Home e scheda), cambio di stile da Altro,
+  bianco e nero con copertine in grigio. Emulatore Paperwhite: i tre stili.
+- Non ancora sul Kindle vero.
+
 ## [0.7.3] — 2026-11-30
 
 ### Aggiunto
