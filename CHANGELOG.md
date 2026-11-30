@@ -2,6 +2,16 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.7.2] — 2026-11-30
+
+### Cambiato
+- **Barra di stato nascosta nei capitoli di Tascabile** (anche quella di Apple Books
+  Experience, che nei CBZ mostrava testi da libro come «8 pagine alla fine del
+  capitolo»): la tavola usa tutta l'altezza. Vale solo per il capitolo aperto: libri,
+  altri documenti e l'impostazione globale di KOReader restano com'erano. *Altro →
+  Barra di stato nei capitoli → Come KOReader* la riporta. Provato nell'emulatore con
+  Apple Books e SimpleUI attivi.
+
 ## [0.7.1] — 2026-11-30
 
 ### Corretto

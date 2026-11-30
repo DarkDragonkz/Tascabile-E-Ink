@@ -122,7 +122,28 @@ function Tascabile:onReaderReady()
     if t and self.ui.getCurrentPage then
         t.page = self.ui:getCurrentPage()
     end
-    if t then self:install_chapter_end() end
+    if t then
+        self:install_chapter_end()
+        self:hide_footer()
+    end
+end
+
+--- Barra di stato nei capitoli di Tascabile: nascosta (scelta dell'utente, 30/11/2026)
+-- così la tavola usa tutta l'altezza. Solo in QUESTO lettore e solo per i CBZ di
+-- Tascabile: `applyFooterMode` non salva `reader_footer_mode`, quindi libri e altri
+-- documenti restano come li hanno impostati KOReader o altri plugin (Apple Books).
+-- Al tick successivo, dopo i ReaderReady degli altri moduli.
+function Tascabile:hide_footer()
+    if context().settings:get("reader_footer") ~= "hide" then return end
+    UIManager:nextTick(function()
+        local view = self.ui and self.ui.view
+        local footer = view and view.footer
+        if not (self.ui.document and footer and footer.mode_list and type(footer.applyFooterMode) == "function") then return end
+        if not view.footer_visible then return end
+        footer:applyFooterMode(footer.mode_list.off)
+        -- lets ReaderView recompute the page area without the bar
+        if type(footer.onUpdateFooter) == "function" then footer:onUpdateFooter(true) end
+    end)
 end
 
 --- Fine del capitolo: per i soli CBZ di Tascabile si avvolge il gestore

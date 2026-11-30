@@ -419,9 +419,28 @@ T.test("Lettore: fine capitolo → capitolo successivo nello stesso lettore", fu
         switchDocument = function(_, path, seamless) switched = { path = path, seamless = seamless } end,
     }
     ReaderUI.instance = reader_ui
+    -- status bar (e.g. Apple Books' preset): hidden in this reader only, never saved
+    local footer_modes = {}
+    reader_ui.view = { footer_visible = true, footer = {
+        mode_list = { off = 0, page_progress = 1 },
+        applyFooterMode = function(this, mode) footer_modes[#footer_modes + 1] = mode reader_ui.view.footer_visible = mode ~= this.mode_list.off end,
+        onUpdateFooter = function() end,
+    } }
+    local G = rawget(_G, "G_reader_settings")
+    local saved_mode = G and G:readSetting("reader_footer_mode")
     local plugin = Plugin:new({ ui = reader_ui })
     plugin:onReaderReady()
     plugin:onReaderReady() -- a second ReaderReady must not wrap twice
+    S.flush()
+    T.same(footer_modes, { 0 }, "barra nascosta una volta sola")
+    T.eq(reader_ui.view.footer_visible, false)
+    if G then T.eq(G:readSetting("reader_footer_mode"), saved_mode, "impostazione globale invariata") end
+    ctx.settings:set("reader_footer", "show")
+    reader_ui.view.footer_visible = true
+    plugin:onReaderReady()
+    S.flush()
+    T.eq(#footer_modes, 1, "con «Come KOReader» la barra resta")
+    ctx.settings:set("reader_footer", "hide")
     reader_ui.status:onEndOfBook()
     T.eq(native_calls, 0, "l'azione di fine documento di KOReader non parte")
     S.flush()

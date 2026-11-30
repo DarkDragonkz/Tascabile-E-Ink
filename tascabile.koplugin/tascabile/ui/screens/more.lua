@@ -146,6 +146,12 @@ function More:rows()
               callback = function() s:set("chapter_end", "koreader") s:save() app:refresh() end },
         })
     end })
+    row({ title = "Barra di stato nei capitoli", subtitle = "Nascosta: la tavola usa tutto lo schermo",
+        right = s:get("reader_footer") == "hide" and "Nascosta" or "Come KOReader", callback = function()
+        s:set("reader_footer", s:get("reader_footer") == "hide" and "show" or "hide")
+        s:save()
+        app:refresh()
+    end })
     row({ title = "Torna a Tascabile dopo la lettura", right = on_off(s:get("return_after_reading")),
         callback = function() s:set("return_after_reading", not s:get("return_after_reading")) s:save() app:refresh() end })
     row({ title = "Contenuti per adulti", subtitle = "Titoli segnalati 18+ dalle fonti",

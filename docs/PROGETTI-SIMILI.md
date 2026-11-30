@@ -100,7 +100,7 @@ Apple Books modifica solo istanze del lettore aperto. Ci sono però impostazioni
 
 | Cosa fa Apple Books | Effetto sui capitoli di Tascabile | Dove conviene correggere |
 | --- | --- | --- |
-| Barra di stato «Apple Books» (preset globale) installata in ogni documento | Compare anche nei CBZ ("8 pagine alla fine del capitolo · 2 di 10", visibile nella prima foto) e toglie altezza alla tavola; nei CBZ "capitolo" = tutto il file | Apple Books: installarla solo nei libri (crengine) o renderla facoltativa per i fumetti |
+| Barra di stato «Apple Books» (preset globale) installata in ogni documento | Compare anche nei CBZ ("8 pagine alla fine del capitolo · 2 di 10", visibile nella prima foto) e toglie altezza alla tavola; nei CBZ "capitolo" = tutto il file | **Risolto in Tascabile v0.7.2:** nei suoi CBZ la barra di KOReader (con il testo di Apple Books) è nascosta solo nel lettore aperto, senza salvare l'impostazione globale; facoltativo in *Altro* |
 | Configurazione consigliata: azione di fine documento = *scheda di stato* | A fine capitolo compare la scheda voto/nota invece di proseguire | Tascabile: idea n. 2 (fine capitolo propria per i suoi CBZ) |
 | Gesti globali: angolo in alto a sinistra = Indice, in basso a destra = pannello «Aa» | Nei manga quegli angoli non girano pagina; l'indice di un CBZ è vuoto | Apple Books: ignorare il pannello nei documenti non crengine |
 | Modalità notte sospesa nei fumetti e ripristinata alla chiusura | Chiudendo un capitolo, Tascabile si riapre con lo schermo invertito; con il tema Scuro di Tascabile il risultato torna chiaro. A ogni capitolo: due inversioni e un avviso | Tascabile: con la modalità notte attiva usare una palette chiara (l'inversione la rende scura) |

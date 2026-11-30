@@ -26,6 +26,7 @@ Settings.DEFAULTS = {
     keep_read_downloads = true,   -- conserva i CBZ dopo la lettura
     spreads = "split",            -- doppie pagine: split (dividi in due) | keep (lascia intere)
     chapter_end = "ask",          -- fine capitolo: ask (scelta di Tascabile) | koreader (azione di KOReader)
+    reader_footer = "hide",       -- barra di stato nei capitoli di Tascabile: hide | show (com'è in KOReader)
     gateway_url = nil,            -- Network Gateway personale: https://host[:porta] (inserito dall'utente)
     gateway_token = nil,          -- token Bearer (64 caratteri esadecimali): mai nel codice né nei log
     update_check = true,          -- controllo automatico su GitHub Releases (una volta al giorno)
@@ -41,6 +42,7 @@ local VALID = {
     chapter_order = { asc = true, desc = true },
     spreads = { split = true, keep = true },
     chapter_end = { ask = true, koreader = true },
+    reader_footer = { hide = true, show = true },
     update_check = { [true] = true, [false] = true },
 }
 
