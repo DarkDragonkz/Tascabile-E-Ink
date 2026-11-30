@@ -11,6 +11,7 @@ Registry.MODULES = {
     "tascabile/sources/mangaworld",
     "tascabile/sources/weebcentral",
     "tascabile/sources/readcomicsonline",
+    "tascabile/sources/batcave",
 }
 
 local definitions
@@ -47,10 +48,14 @@ function Registry.http_client(opts)
 end
 
 --- Istanza di una fonte pronta all'uso (con il proprio client HTTP).
-function Registry.instance(id, http)
+--- @param gateway client del Network Gateway (facoltativo): usato solo dalle fonti
+-- che dichiarano `gateway_id`.
+function Registry.instance(id, http, gateway)
     local def = Registry.definition(id)
     if not def then return nil end
-    return def:new(http or Registry.http_client())
+    local source = def:new(http or Registry.http_client())
+    if gateway and def.gateway_id then source.gateway = gateway end
+    return source
 end
 
 return Registry

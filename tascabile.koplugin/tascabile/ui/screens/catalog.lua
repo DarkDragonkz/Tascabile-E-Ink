@@ -170,7 +170,7 @@ function Catalog:build(w, h)
     })
     local pages = self:page_count()
     return C.vgroup({
-        C.left(w, h - pager_h, grid),
+        C.top(w, h - pager_h, grid),
         C.pager(theme, w, self.page, pages, function(p) self:on_page(p - self.page) end),
     })
 end

@@ -35,9 +35,10 @@ function SourceScreen:build(w, h)
         C.hgroup({ C.hspace(C.px(16)), C.text(theme, lang .. " · " .. kind .. " · " .. source.base_url:gsub("^https://", ""), 15,
             { color = theme.text2, max_width = w - C.px(32) }) }),
     }
-    if source.notice then
+    local notice, limited = source:notice_text()
+    if notice then
         items[#items + 1] = C.vspace(C.px(8))
-        items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.textbox(theme, "⚠ " .. source.notice, w - C.px(32), 15) })
+        items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.textbox(theme, (limited and "⚠ " or "") .. notice, w - C.px(32), 15) })
     end
     items[#items + 1] = C.vspace(C.px(8))
     items[#items + 1] = C.section_title(theme, w, "Cataloghi")

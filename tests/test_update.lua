@@ -1,0 +1,157 @@
+-- Updates from GitHub Releases: SHA-256, release parsing, download with the .sha256
+-- check, installation with folder swap and rollback. Fake network, temp folders.
+local T = require("t")
+local Http = require("tascabile/network/http")
+local Updater = require("tascabile/core/updater")
+local fs = require("tascabile/util/fs")
+local json = require("tascabile/util/json")
+local sha256 = require("tascabile/util/sha256")
+local zip = require("tascabile/downloads/zip")
+
+local TAG = "v9.1.0"
+local NAME = "tascabile-e-ink-" .. TAG .. ".zip"
+local BASE = "https://github.com/" .. Updater.REPO .. "/releases/download/" .. TAG .. "/"
+
+T.test("sha256: vettori FIPS 180-4", function()
+    T.eq(sha256.hex(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+    T.eq(sha256.hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    T.eq(sha256.hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+        "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
+    local bytes = {}
+    for i = 0, 255 do bytes[#bytes + 1] = string.char(i) end
+    T.eq(sha256.hex(string.rep(table.concat(bytes), 5)), "d414b085826eb06778483ba35564dc849e643359f69ed9747878ba6e54985bed")
+end)
+
+T.test("aggiornamenti: versioni e risposta di releases/latest", function()
+    T.eq(Updater.newer("0.7.0", "0.6.0"), true)
+    T.eq(Updater.newer("v0.10.0", "0.9.9"), true)
+    T.eq(Updater.newer("0.6.0", "0.6.0"), false)
+    T.eq(Updater.newer("0.5.9", "0.6.0"), false)
+    T.eq(Updater.newer("1.0", "0.6.0"), false, "formato non valido")
+    local function release(extra)
+        local r = { tag_name = TAG, draft = false, prerelease = false, body = "## [9.1.0]\n- novità\n\n## [9.0.0]\n- vecchio",
+            assets = { { name = NAME, browser_download_url = BASE .. NAME, size = 1000 },
+                       { name = NAME .. ".sha256", browser_download_url = BASE .. NAME .. ".sha256", size = 90 } } }
+        for k, v in pairs(extra or {}) do r[k] = v end
+        return json.encode(r)
+    end
+    local rel = assert(Updater.parse_release(release()))
+    T.eq(rel.version, "9.1.0")
+    T.eq(rel.zip_url, BASE .. NAME)
+    T.eq(rel.sha_url, BASE .. NAME .. ".sha256")
+    T.eq(Updater.parse_release(release({ prerelease = true })), nil)
+    T.eq(Updater.parse_release(release({ draft = true })), nil)
+    T.eq(Updater.parse_release(release({ tag_name = "latest" })), nil)
+    -- assets served from anywhere else than this repository's release are ignored
+    local _, err = Updater.parse_release(release({ assets = { { name = NAME, browser_download_url = "https://evil.example.test/" .. NAME } } }))
+    T.contains(err.message, ".sha256")
+end)
+
+local function package(dir, version, extra)
+    local path = dir .. "/" .. NAME
+    local entries = {
+        { name = "tascabile.koplugin/main.lua", data = "-- main " .. version },
+        { name = "tascabile.koplugin/_meta.lua", data = "return {}" },
+        { name = "tascabile.koplugin/tascabile/core/context.lua", data = 'Context.VERSION = "' .. version .. '"\n' },
+        { name = "tascabile.koplugin/icons/new.svg", data = "<svg/>" },
+    }
+    for _, e in ipairs(extra or {}) do entries[#entries + 1] = e end
+    assert(zip.write(path, entries))
+    return path
+end
+
+local function plugin(dir)
+    local p = dir .. "/plugins/tascabile.koplugin"
+    fs.mkdirp(p .. "/tascabile/core")
+    fs.write_atomic(p .. "/main.lua", "-- main old")
+    fs.write_atomic(p .. "/old-only.lua", "x")
+    return p
+end
+
+T.test("aggiornamenti: download con SHA-256 verificato (redirect di GitHub)", function()
+    local dir = T.tmpdir("upd-dl")
+    local zpath = package(dir, "9.1.0")
+    local data = fs.read(zpath)
+    local good = sha256.hex(data) .. "  " .. NAME .. "\n"
+    local sha_text = good
+    local cdn = "https://release-assets.githubusercontent.com/github-production-release-asset/1/zip"
+    local transport = T.fake_transport({
+        [Updater.API] = json.encode({ tag_name = TAG, assets = {
+            { name = NAME, browser_download_url = BASE .. NAME, size = #data },
+            { name = NAME .. ".sha256", browser_download_url = BASE .. NAME .. ".sha256" } }, body = "" }),
+        [BASE .. NAME .. ".sha256"] = function() return { status = 200, body = sha_text } end,
+        [BASE .. NAME] = { status = 302, headers = { location = cdn } },
+        [cdn] = { status = 200, body = data },
+    })
+    local http = Http.new({ transport = transport, sleep = function() end, retries = 0 })
+    local result = assert(Updater.check(http, "0.6.0"))
+    T.eq(result.available, true)
+    T.eq(assert(Updater.check(http, "9.1.0")).available, false)
+    local out = dir .. "/out"
+    local path, err = Updater.download(http, result.release, out)
+    T.ok(path, err and err.message)
+    T.eq(fs.read(path), data)
+    -- a different hash: the package is thrown away
+    sha_text = string.rep("0", 64) .. "  " .. NAME .. "\n"
+    os.remove(path)
+    local bad, berr = Updater.download(http, result.release, out)
+    T.eq(bad, nil)
+    T.contains(berr.message, "SHA-256")
+    T.eq(fs.is_file(out .. "/" .. NAME), false)
+    -- a .sha256 written for another file is refused before downloading
+    sha_text = sha256.hex(data) .. "  altro.zip\n"
+    T.eq(Updater.download(http, result.release, out), nil)
+end)
+
+T.test("aggiornamenti: GitHub senza release o irraggiungibile → errore chiaro", function()
+    local http = Http.new({ transport = T.fake_transport({ [Updater.API] = { status = 404, body = "{}" } }), sleep = function() end })
+    local r, err = Updater.check(http, "0.6.0")
+    T.eq(r, nil)
+    T.contains(err.message, "Nessuna versione")
+    http = Http.new({ transport = T.fake_transport({ [Updater.API] = { error = "timeout" } }), sleep = function() end, retries = 0 })
+    r, err = Updater.check(http, "0.6.0")
+    T.eq(r, nil)
+    T.contains(err.message, "GitHub")
+end)
+
+T.test("aggiornamenti: installazione con scambio delle cartelle", function()
+    local dir = T.tmpdir("upd-inst")
+    local p = plugin(dir)
+    local zpath = package(dir, "9.1.0")
+    local ok, err = Updater.install(zpath, p, "9.1.0")
+    T.ok(ok, err and err.message)
+    T.eq(fs.read(p .. "/main.lua"), "-- main 9.1.0")
+    T.eq(fs.read(p .. "/icons/new.svg"), "<svg/>")
+    T.eq(fs.is_file(p .. "/old-only.lua"), false, "i file vecchi spariscono")
+    T.eq(fs.exists(p .. ".old"), false)
+    T.eq(fs.exists(p .. ".update"), false)
+end)
+
+T.test("aggiornamenti: pacchetti non validi lasciano il plugin com'era", function()
+    local dir = T.tmpdir("upd-bad")
+    local p = plugin(dir)
+    local function refused(zpath, version, what)
+        local ok, err = Updater.install(zpath, p, version)
+        T.eq(ok, nil, what)
+        T.eq(fs.read(p .. "/main.lua"), "-- main old", what)
+        T.eq(fs.exists(p .. ".update"), false, what)
+        return err
+    end
+    -- version inside differs from the tag
+    T.contains(refused(package(dir, "9.0.0"), "9.1.0", "versione").message, "versione")
+    -- files outside the plugin folder
+    local out = package(T.tmpdir("upd-bad2"), "9.1.0", { { name = "altro/x.lua", data = "x" } })
+    T.contains(refused(out, "9.1.0", "fuori").message, "fuori")
+    -- missing entry point
+    local missing = dir .. "/missing.zip"
+    assert(zip.write(missing, { { name = "tascabile.koplugin/main.lua", data = "x" } }))
+    T.contains(refused(missing, "9.1.0", "incompleto").message, "manca")
+    -- damaged data (CRC)
+    local damaged = package(T.tmpdir("upd-bad3"), "9.1.0")
+    local raw = fs.read(damaged)
+    local pos = raw:find("<svg/>", 1, true)
+    local f = io.open(damaged, "wb")
+    f:write(raw:sub(1, pos - 1) .. "<SVG/>" .. raw:sub(pos + 6))
+    f:close()
+    T.contains(refused(damaged, "9.1.0", "CRC").message, "danneggiati")
+end)

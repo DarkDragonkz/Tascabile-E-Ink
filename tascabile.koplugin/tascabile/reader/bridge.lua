@@ -23,7 +23,12 @@ Bridge.state = {
     reopen_series = nil,
 }
 
-local function seed_doc_settings(path, rtl, page)
+--- Preferenze iniziali del lettore per un capitolo, solo se il file non ne ha già:
+-- direzione, pagina e modo di visualizzazione (`kopt_page_scroll`: 0 = una pagina
+-- per schermata, 1 = scorrimento continuo, scelto solo per le strisce verticali).
+-- Senza questo un capitolo eredita la modalità continua globale e le tavole
+-- risultano tagliate tra una schermata e l'altra.
+local function seed_doc_settings(path, rtl, page, strip)
     local ok, DocSettings = pcall(require, "docsettings")
     if not ok then return end
     local ds = DocSettings:open(path)
@@ -32,11 +37,36 @@ local function seed_doc_settings(path, rtl, page)
         ds:saveSetting("inverse_reading_order", rtl)
         changed = true
     end
+    if ds:readSetting("kopt_page_scroll") == nil then
+        ds:saveSetting("kopt_page_scroll", strip and 1 or 0)
+        changed = true
+    end
+    -- KOReader's default zoom for paged documents is "page width" (genus 3): a manga
+    -- page taller than the screen ratio loses its bottom (seen in the emulator on
+    -- 30/11/2026). Whole page for normal pages, width for vertical strips.
+    if ds:readSetting("zoom_mode") == nil and ds:readSetting("kopt_zoom_mode_genus") == nil then
+        ds:saveSetting("zoom_mode", strip and "pagewidth" or "page")
+        changed = true
+    end
     if page and page > 1 and ds:readSetting("last_page") == nil then
         ds:saveSetting("last_page", page)
         changed = true
     end
     if changed then ds:flush() end
+end
+
+--- Elimina le impostazioni del lettore KOReader salvate per un file (cartella
+-- `.sdr`): zoom, ritaglio, modalità, pagina. Si usa quando un capitolo viene
+-- eliminato o riscaricato, perché quelle impostazioni descrivono il file vecchio
+-- (es. pagine intere prima della divisione delle doppie pagine).
+function Bridge.purge_doc_settings(path)
+    local ok, DocSettings = pcall(require, "docsettings")
+    if not ok or not DocSettings or not path then return false end
+    local pok = pcall(function()
+        local ds = DocSettings:open(path)
+        if ds.purge then ds:purge() end
+    end)
+    return pok
 end
 
 --- Apre un file già presente sul dispositivo.
@@ -51,7 +81,8 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
         rtl = ctx.settings:get("manga_rtl")
     end
     local progress = key and chapter_id and ctx.library:progress(key, chapter_id)
-    seed_doc_settings(path, rtl, progress and progress.page)
+    local info = key and chapter_id and ctx.library:download(key, chapter_id)
+    seed_doc_settings(path, rtl, progress and progress.page, info and info.strip)
     if key and chapter_id then
         -- record the opening so "Continua a leggere" is right even if KOReader crashes
         local p = progress or {}
@@ -64,7 +95,15 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
     local ReaderUI = require("apps/reader/readerui")
     Bridge.state.switching = opts.from_reader or false
     UIManager:nextTick(function()
-        ReaderUI:showReader(path)
+        -- from an open chapter: switch document inside the same reader (like
+        -- KOReader's "Open next file"), so the screen is not rebuilt twice
+        local reader = opts.reader_ui
+        if reader and ReaderUI.instance == reader and reader.document and reader.switchDocument then
+            reader:switchDocument(path, true)
+        else
+            Bridge.state.switching = opts.from_reader and ReaderUI.instance ~= nil or false
+            ReaderUI:showReader(path)
+        end
     end)
 end
 
@@ -91,7 +130,7 @@ function Bridge.read(ctx, key, chapter_id, opts)
             ctx.queue:cancel(key, chapter_id)
         end,
     })
-    UIManager:show(message)
+    require("tascabile/ui/present").show(message)
     local function start()
         ctx.queue:enqueue(key, { chapter_id }, {
             temporary = not opts.permanent,

@@ -82,7 +82,8 @@ function Explore:build(w, h)
         local kind = source.kind == "comic" and "Comics" or "Manga, manhwa, manhua"
         items[#items + 1] = C.row(theme, w, {
             title = source.name,
-            subtitle = lang .. " · " .. kind .. (source.notice and " · ⚠ accesso limitato" or ""),
+            subtitle = lang .. " · " .. kind .. (select(2, source:notice_text()) and " · ⚠ accesso limitato"
+                or (source.gateway and source.gateway_id and " · via gateway" or "")),
             callback = function() Explore.open_source(app, source) end,
         })
         items[#items + 1] = C.separator(theme, w)

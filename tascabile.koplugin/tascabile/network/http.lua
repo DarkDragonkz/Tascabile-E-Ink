@@ -26,8 +26,8 @@ Http.IMAGE_LIMIT = 30 * 1024 * 1024
 local MESSAGES = {
     network = "Connessione non riuscita. Controlla il Wi-Fi e riprova.",
     timeout = "La fonte non ha risposto in tempo.",
-    cloudflare = "La fonte richiede una verifica anti-bot (Cloudflare) che KOReader non può completare. "
-        .. "Tascabile non aggira queste protezioni: la fonte non è utilizzabile da questo dispositivo finché il sito la mantiene attiva.",
+    cloudflare = "La fonte richiede una verifica anti-bot (Cloudflare) che KOReader non può completare da solo. "
+        .. "Si può usare con un tuo Network Gateway che abbia questa fonte (Altro → Network Gateway).",
     too_large = "Il file supera il limite di dimensione consentito.",
     blocked_url = "Indirizzo non consentito.",
     redirects = "Troppi reindirizzamenti.",
@@ -45,6 +45,7 @@ local function make_error(kind, extra)
     end
     return err
 end
+Http.error = make_error
 Http.make_error = make_error
 
 --- Vero se la risposta è una pagina di verifica Cloudflare.
@@ -123,6 +124,7 @@ function Http:_attempt(target, opts, max_bytes)
             or "text/html,application/xhtml+xml,*/*;q=0.8",
     }
     for k, v in pairs(opts.headers or {}) do headers[k] = v end
+    if opts.body then headers["Content-Length"] = tostring(#opts.body) end
     local retries = opts.retries or self.retries
     local last_err
     for attempt = 0, retries do
@@ -132,6 +134,7 @@ function Http:_attempt(target, opts, max_bytes)
             url = target,
             method = opts.method or "GET",
             headers = headers,
+            body = opts.body,
             sink_path = opts.sink_path,
             max_bytes = max_bytes,
         })
@@ -159,6 +162,38 @@ function Http:_attempt(target, opts, max_bytes)
 end
 
 --- Testo di una pagina HTML (o nil, errore).
+--- Una sola richiesta, senza nuovi tentativi né controllo delle verifiche anti-bot:
+-- per il Network Gateway, che risponde con JSON anche sugli errori.
+-- opts: { method, headers, body, port, block_timeout, total_timeout, max_bytes, sink_path }
+-- Con `sink_path` il corpo (anche quello di un errore) va nel file, non in `body`.
+-- Restituisce { status, headers, body } oppure nil, errore (mai con gli header inviati).
+function Http:raw(target, opts)
+    opts = opts or {}
+    local ok, why = url.validate(target, opts.allowed_hosts, opts.port)
+    if not ok then return nil, make_error("blocked_url", { url = target, detail = why }) end
+    local headers = { ["User-Agent"] = self.user_agent, ["Accept-Encoding"] = "identity" }
+    for k, v in pairs(opts.headers or {}) do headers[k] = v end
+    if opts.body then headers["Content-Length"] = tostring(#opts.body) end
+    self:_wait_turn(url.parse(target).host)
+    local resp = self.transport({
+        url = target,
+        method = opts.method or "GET",
+        headers = headers,
+        body = opts.body,
+        sink_path = opts.sink_path,
+        max_bytes = opts.max_bytes or Http.HTML_LIMIT,
+        block_timeout = opts.block_timeout,
+        total_timeout = opts.total_timeout,
+    })
+    if self.log then self.log(target, resp and resp.status, resp and resp.error) end
+    if resp.error and opts.sink_path then os.remove(opts.sink_path) end
+    if resp.error == "too_large" then return nil, make_error("too_large", { url = target }) end
+    if resp.error then
+        return nil, make_error(resp.error == "timeout" and "timeout" or "network", { url = target, detail = resp.error })
+    end
+    return resp
+end
+
 function Http:get_text(target, opts)
     local resp, err = self:request(target, opts)
     if not resp then return nil, err end

@@ -52,7 +52,44 @@ function Base:fetch(target, opts)
     opts.headers["Accept-Language"] = opts.headers["Accept-Language"]
         or (self.lang == "it" and "it-IT,it;q=0.9,en;q=0.6" or "en-US,en;q=0.9")
     opts.headers.Referer = opts.headers.Referer or (self.base_url .. "/")
+    -- pages of a source protected by Cloudflare go through the user's Network Gateway
+    -- when it is configured (images too only with `gateway_images`: see download_image)
+    if self.gateway and self.gateway_id then
+        return self.gateway:get_text(self.gateway_id, target, opts, self.hosts)
+    end
     return self.http:get_text(target, opts)
+end
+
+--- Le immagini di questa fonte passano dal Network Gateway?
+function Base:images_via_gateway()
+    return (self.gateway and self.gateway_id and self.gateway_images) and true or false
+end
+
+--- Scarica un'immagine della fonte (pagina o copertina) nel file `path`.
+-- opts: { max_bytes, headers, retries }. Restituisce il tipo oppure nil, errore.
+-- Tramite il gateway: una sola richiesta, nessun nuovo tentativo.
+function Base:download_image(target, path, opts)
+    opts = opts or {}
+    if self:images_via_gateway() then
+        return self.gateway:image(self.gateway_id, target, path, { hosts = self.image_hosts, max_bytes = opts.max_bytes })
+    end
+    return self.http:download_image(target, path, {
+        allowed_hosts = self.image_hosts,
+        headers = opts.headers or self:image_headers(target),
+        max_bytes = opts.max_bytes,
+        retries = opts.retries,
+    })
+end
+
+--- Avviso da mostrare sotto il nome della fonte, e se l'accesso è limitato.
+function Base:notice_text()
+    if self:images_via_gateway() then
+        return "Pagine e immagini tramite il tuo Network Gateway.", false
+    end
+    if self.gateway and self.gateway_id then
+        return "Pagine tramite il tuo Network Gateway; immagini scaricate direttamente.", false
+    end
+    return self.notice, self.notice ~= nil
 end
 
 function Base:image_headers()

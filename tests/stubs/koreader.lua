@@ -7,7 +7,7 @@ verificano costruzione delle schermate, navigazione, callback e integrazione
 con il lettore senza un dispositivo. Le misure reali vanno verificate sul Kindle.
 ]]
 
-local S = { shown = {}, scheduled = {}, dirty = 0, opened = {}, docsettings = {} }
+local S = { shown = {}, scheduled = {}, dirty = 0, opened = {}, docsettings = {}, purged = {} }
 
 S.SCREEN_W, S.SCREEN_H = 1264, 1680 -- Kindle Colorsoft
 
@@ -211,6 +211,7 @@ function UIManager:unschedule(fn)
     end
 end
 function UIManager:forceRePaint() end
+function UIManager:getTopmostVisibleWidget() return S.shown[#S.shown] end
 
 --- Esegue i callback pianificati (come farebbe il ciclo di UIManager).
 function S.flush(limit)
@@ -224,6 +225,8 @@ end
 
 --- Ultimo widget mostrato di un certo tipo (dialoghi).
 function S.last(kind)
+    -- dialogs open on the next UIManager tick (tascabile/ui/present): run it first
+    S.flush()
     for i = #S.shown, 1, -1 do
         if S.shown[i].kind == kind then return S.shown[i] end
     end
@@ -241,11 +244,12 @@ function S.find_taps(widget, needle, out)
     out = out or {}
     if type(widget) ~= "table" then return out end
     if widget.onTapTascabile then
-        local saved = S.texts
-        S.texts = {}
+        -- text and icon file names, so icon-only buttons can be tapped by "close.svg"
+        local saved, saved_images = S.texts, S.images
+        S.texts, S.images = {}, {}
         widget:paintTo(nil, 0, 0)
-        local txt = table.concat(S.texts, "\n")
-        S.texts = saved
+        local txt = table.concat(S.texts, "\n") .. "\n" .. table.concat(S.images, "\n")
+        S.texts, S.images = saved, saved_images
         if txt:find(needle, 1, true) then out[#out + 1] = widget end
     end
     for _, child in ipairs(widget) do S.find_taps(child, needle, out) end
@@ -303,6 +307,7 @@ local modules = {
                 readSetting = function(_, k) return store[k] end,
                 saveSetting = function(_, k, v) store[k] = v end,
                 flush = function() store._flushed = true end,
+                purge = function() S.docsettings[path] = nil S.purged[#S.purged + 1] = path end,
             }
         end,
     },

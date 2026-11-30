@@ -11,9 +11,50 @@ python scripts/package.py             # crea dist/tascabile-e-ink-v<versione>.zi
 
 Un solo file: `TASCABILE_TEST=test_sources luajit tests/run.lua`.
 
-## Esito al 28/11/2026 (eseguiti sul PC Windows 11 con LuaJIT 2.1 via lupa)
+## Esito al 30/11/2026 (v0.7.0)
 
-**68 test superati, 0 falliti** · 54 file Lua compilati senza errori · ZIP
+**104 test automatici superati, 0 falliti** (v0.7.0: `test_update.lua` con 6 test
+su SHA-256, release di GitHub, download verificato e installazione con ripristino; v0.6.0: `test_batcave.lua` con 9 test, di
+cui 3 sulla rotta immagini del gateway: pagine di un capitolo, errori senza nuovi
+tentativi, copertine; v0.4.0: test del Network Gateway in `test_gateway.lua`; prove
+dal vero in `docs/GATEWAY.md`) (PC Windows 11, LuaJIT 2.1 via lupa);
+luacheck con la configurazione di KOReader: 0 errori (2 avvisi già presenti in
+`util/html.lua`).
+
+### Prove nell'emulatore di KOReader (WSL, 30/11/2026)
+
+Nuova categoria, tra i test simulati e il Kindle: **KOReader vero** (commit
+`f748eaa96`, emulatore SDL in `~/koreader-dev`), widget, eventi, rete, TLS,
+sottoprocessi, decodifica immagini e lettore reali; schermo e tocchi emulati
+(`scripts/emulatore.sh`, Xvfb + xdotool + screenshot). Dati reali di MangaWorld.
+
+| Prova | Colorsoft 1264×1680 colori | Paperwhite 1072×1448 B/N |
+| --- | --- | --- |
+| Apertura dal menu ☰, Home, Esplora, barra in basso | ✔ | ✔ |
+| "Cerca titoli": finestra + ricerca "one piece" (MangaWorld 7, WeebCentral 5 risultati) | ✔ (prima: nulla) | ✔ |
+| MangaWorld → Più letti (copertine reali) → One Piece (1202 capitoli, 135 pagine) | ✔ | ✔ |
+| Vai al capitolo 1050 → pagina 18/135 con ▶ | ✔ | ✔ |
+| Menu download e cestino | ✔ (prima: nulla) | ✔ |
+| "5 da Capitolo 1050": 5 CBZ reali (18–21 pagine, ~25 MB ciascuno) | — | ✔ |
+| Capitolo 180: 10 doppie pagine → 20 pagine 902×1385, ordine destra→sinistra verificato a occhio | ✔ (lettura online) | ✔ (download) |
+| Lettore: pagina intera, una per schermata, tocco a sinistra = avanti (62 → 63) | ✔ | parziale (prima del fix zoom) |
+| Fine capitolo → "Capitolo successivo" → 181 scaricato e aperto nello stesso lettore | ✔ | — |
+| Chiusura del lettore → Tascabile riaperto con "Continua: Capitolo 181", 180 letto | ✔ | — |
+
+Limiti dell'emulatore: tastiera fisica del PC (la tastiera a schermo del Kindle non
+compare), il Paperwhite emulato mostra le copertine a colori (lo schermo SDL è a
+colori; l'interfaccia di Tascabile invece usa i grigi), nessuna misura di tempi o
+memoria del Kindle, nessun refresh e-ink reale.
+
+### Storico
+
+Aggiornamento 29/11/2026 (v0.2.2): **79 test superati, 0 falliti** (v0.2.2: modalità pagina, impostazioni KOReader azzerate per i file nuovi, convivenza con SimpleUI; v0.2.1: uscita con la X ed eliminazione rapida; v0.2.0, nuovi:
+`test_spreads.lua` con 5 test, più 2 in `test_ui_smoke.lua`: fine del capitolo con
+`switchDocument`, modalità notte). Il backend immagini reale di KOReader
+(`downloads/image_koreader.lua`) non si può eseguire sul PC: nei test è sostituito da
+uno finto, quindi decodifica e JPEG reali vanno provati sul Kindle.
+
+v0.1.0: **68 test superati, 0 falliti** · 54 file Lua compilati senza errori · ZIP
 verificato (apertura del plugin estratto dallo ZIP, 4 sezioni costruite).
 
 La pipeline GitHub Actions (`.github/workflows/ci.yml`) è scritta ma **non è ancora

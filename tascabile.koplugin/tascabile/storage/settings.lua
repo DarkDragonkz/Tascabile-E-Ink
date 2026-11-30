@@ -24,7 +24,13 @@ Settings.DEFAULTS = {
     return_after_reading = true,  -- riapre Tascabile quando si chiude un capitolo
     show_adult = false,           -- mostra i titoli segnalati come 18+ dalle fonti
     keep_read_downloads = true,   -- conserva i CBZ dopo la lettura
-    sources = { mangaworld = true, weebcentral = true, readcomicsonline = true },
+    spreads = "split",            -- doppie pagine: split (dividi in due) | keep (lascia intere)
+    chapter_end = "ask",          -- fine capitolo: ask (scelta di Tascabile) | koreader (azione di KOReader)
+    gateway_url = nil,            -- Network Gateway personale: https://host[:porta] (inserito dall'utente)
+    gateway_token = nil,          -- token Bearer (64 caratteri esadecimali): mai nel codice né nei log
+    update_check = true,          -- controllo automatico su GitHub Releases (una volta al giorno)
+    update_last_check = 0,        -- ora dell'ultimo controllo (os.time)
+    sources = { mangaworld = true, weebcentral = true, readcomicsonline = true, batcave = true },
 }
 
 local VALID = {
@@ -33,6 +39,9 @@ local VALID = {
     library_columns = { [2] = true, [3] = true },
     library_sort = { title = true, last_read = true, updated = true, added = true, unread = true, source = true },
     chapter_order = { asc = true, desc = true },
+    spreads = { split = true, keep = true },
+    chapter_end = { ask = true, koreader = true },
+    update_check = { [true] = true, [false] = true },
 }
 
 function Settings.open(path)
@@ -63,9 +72,34 @@ function Settings:set(key, value)
     if VALID[key] and not VALID[key][value] then
         return nil, "valore non valido per " .. key
     end
+    if key == "gateway_url" and value ~= nil then
+        local parsed, why = require("tascabile/network/gateway").parse_origin(value)
+        if not parsed then return nil, why end
+        value = parsed.origin
+    elseif key == "gateway_token" and value ~= nil then
+        value = tostring(value):gsub("%s", ""):lower()
+        if not require("tascabile/network/gateway").valid_token(value) then
+            return nil, "Il token deve avere 64 caratteri esadecimali"
+        end
+    end
     self.store.data[key] = value
     self.store:mark_dirty()
     return true
+end
+
+--- Rimuove indirizzo e token del Network Gateway, anche dalla copia di sicurezza
+-- giornaliera (`settings.lua.bak`), che altrimenti conserverebbe il token di ieri.
+function Settings:clear_gateway()
+    self.store.data.gateway_url = nil
+    self.store.data.gateway_token = nil
+    self.store:mark_dirty()
+    local ok, err = self.store:save()
+    if ok then
+        local fs = require("tascabile/util/fs")
+        local bak = self.store.path .. ".bak"
+        if fs.is_file(bak) then fs.copy(self.store.path, bak) end
+    end
+    return ok, err
 end
 
 function Settings:source_enabled(id)

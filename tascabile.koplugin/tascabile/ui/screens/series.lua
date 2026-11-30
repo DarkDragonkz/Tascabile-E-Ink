@@ -82,18 +82,108 @@ function Series:top_bar()
             title = self:selected_count() .. " selezionati",
             actions = {
                 { icon = "download", callback = function() self:download_selected() end },
+                { icon = "delete", callback = function() self:delete_selected() end },
                 { icon = "check", callback = function() self:mark_selected(true) end },
                 { icon = "close", callback = function() self.selecting = false self.selected = {} self.app:refresh() end },
             },
         }
     end
-    return {
-        title = self.entry.title,
-        actions = {
-            { icon = "download", callback = function() self:download_menu() end },
-            { icon = "more", callback = function() self:more_menu() end },
-        },
-    }
+    local actions = { { icon = "search", callback = function() self:ask_chapter() end } }
+    actions[#actions + 1] = { icon = "download", callback = function() self:download_menu() end }
+    if self.source then
+        actions[#actions + 1] = { icon = "delete", callback = function() self:delete_menu() end }
+    end
+    actions[#actions + 1] = { icon = "more", callback = function() self:more_menu() end }
+    return { title = self.entry.title, actions = actions }
+end
+
+--- Capitolo cercato: numero esatto, altrimenti il più vicino; testo non numerico
+-- confrontato con etichetta e titolo. Restituisce la posizione nell'elenco mostrato.
+function Series.find_chapter(list, query)
+    query = text.trim(tostring(query or "")):lower():gsub(",", ".")
+    if query == "" then return nil end
+    local n = tonumber(query) or text.first_number(query)
+    if n then
+        local best, best_d
+        for i, ch in ipairs(list) do
+            if ch.number then
+                local d = math.abs(ch.number - n)
+                if not best_d or d < best_d then best, best_d = i, d end
+                if d == 0 then return i, true end
+            end
+        end
+        if best then return best, false end
+    end
+    for i, ch in ipairs(list) do
+        local hay = ((ch.label or "") .. " " .. (ch.title or "")):lower()
+        if hay:find(query, 1, true) then return i, true end
+    end
+    return nil
+end
+
+--- Pagina che contiene la posizione `index` dell'elenco.
+function Series:page_of(index)
+    local first, rest = self.first_rows or 3, self.rest_rows or 10
+    if index <= first then return 1 end
+    return 2 + math.floor((index - first - 1) / rest)
+end
+
+--- "Vai al capitolo": porta alla pagina del capitolo e lo evidenzia (▶).
+function Series:ask_chapter()
+    local list = self:chapters()
+    if #list == 0 then return self.app:notice("Nessun capitolo da cercare") end
+    local nums = {}
+    for _, ch in ipairs(list) do if ch.number then nums[#nums + 1] = ch.number end end
+    table.sort(nums)
+    local hint = #nums > 0 and string.format("Numero, da %s a %s", text.number_label(nums[1]), text.number_label(nums[#nums]))
+        or "Numero o titolo"
+    C.ask("Vai al capitolo", hint, "Vai", function(value)
+        local index, exact = Series.find_chapter(list, value)
+        if not index then return self.app:notice("Nessun capitolo trovato") end
+        self.highlight = list[index].id
+        self.page = self:page_of(index)
+        self.app:refresh("flip")
+        if not exact then self.app:notice("Capitolo più vicino: " .. (list[index].label or "")) end
+    end)
+end
+
+--- Elimina CBZ della serie: già letti, tutti, oppure una selezione.
+function Series:delete_menu()
+    local app, lib, queue = self.app, self.app.ctx.library, self.app.ctx.queue
+    local function is_read(_, id) return lib:is_read(self.key, id) end
+    local read_n = queue:count_downloads(self.key, is_read)
+    local all_n = queue:count_downloads(self.key)
+    if all_n == 0 then return app:notice("Nessun capitolo scaricato in questa serie") end
+    local function run(label, filter)
+        app:confirm("Eliminare " .. label .. "?\nI progressi di lettura restano salvati.", "Elimina", function()
+            local n = queue:delete_downloads(self.key, filter)
+            app:notice(n .. (n == 1 and " capitolo eliminato" or " capitoli eliminati"))
+            app:refresh()
+        end)
+    end
+    app:menu("Elimina capitoli scaricati", {
+        { text = "Già letti (" .. read_n .. ")", enabled = read_n > 0, callback = function()
+            run(read_n .. (read_n == 1 and " capitolo già letto" or " capitoli già letti"), is_read)
+        end },
+        { text = "Tutti gli scaricati (" .. all_n .. ")", callback = function()
+            run("tutti i " .. all_n .. " capitoli scaricati", nil)
+        end },
+        { text = "Seleziona capitoli…", callback = function() self.selecting = true app:refresh() end },
+    })
+end
+
+function Series:delete_selected()
+    local app, queue = self.app, self.app.ctx.queue
+    local selected = self.selected
+    local n = queue:count_downloads(self.key, function(_, id) return selected[id] ~= nil end)
+    if n == 0 then return app:notice("Nessuno dei capitoli selezionati è scaricato") end
+    app:confirm("Eliminare " .. n .. (n == 1 and " capitolo scaricato" or " capitoli scaricati") .. "?\nI progressi di lettura restano salvati.",
+        "Elimina", function()
+            queue:delete_downloads(self.key, function(_, id) return selected[id] ~= nil end)
+            self.selecting, self.selected = false, {}
+            app:notice(n .. (n == 1 and " capitolo eliminato" or " capitoli eliminati"))
+            app:refresh()
+        end)
 end
 
 -- ----------------------------------------------------------------- dati --
@@ -149,43 +239,54 @@ function Series:toggle_library()
     else
         lib:add(self.key)
         lib:save()
-        self.app:toast("Aggiunto alla libreria")
+        self.app:notice("Aggiunto alla libreria")
         self.app:refresh()
     end
 end
 
 function Series:enqueue(ids)
-    if #ids == 0 then return self.app:toast("Nessun capitolo da scaricare") end
+    if #ids == 0 then return self.app:notice("Nessun capitolo da scaricare") end
     local ctx = self.app.ctx
     self.app:online(function()
         local added = ctx.queue:enqueue(self.key, ids)
         if ctx.queue.paused then
-            self.app:toast(added .. " capitoli in coda (coda in pausa: riprendila da Download)", 3)
+            self.app:notice(added .. " capitoli in coda (coda in pausa: riprendila da Download)", 3)
         else
-            self.app:toast(added .. " capitoli in coda")
+            self.app:notice(added .. " capitoli in coda")
         end
         self.app:refresh()
     end)
 end
 
 function Series:download_menu()
-    if not self.source then return self.app:toast("Serie locale: i file sono già sul dispositivo") end
+    if not self.source then return self.app:notice("Serie locale: i file sono già sul dispositivo") end
     local lib = self.app.ctx.library
     local data = lib:chapter_data(self.key)
-    local function pick(filter, limit)
+    local function pick(filter, limit, from_id)
         local ids = {}
         local start = false
         local next_ch = self:next_to_read()
+        from_id = from_id or (next_ch and next_ch.id)
         for _, ch in ipairs(data.chapters) do
-            if next_ch and ch.id == next_ch.id then start = true end
+            if ch.id == from_id then start = true end
             if filter(ch, start) and not lib:download(self.key, ch.id) then ids[#ids + 1] = ch.id end
             if limit and #ids >= limit then break end
         end
         return ids
     end
-    self.app:menu("Scarica capitoli", {
-        { text = "Prossimi 5 da leggere", callback = function() self:enqueue(pick(function(ch, s) return s and not data.read[ch.id] end, 5)) end },
-        { text = "Prossimi 10 da leggere", callback = function() self:enqueue(pick(function(ch, s) return s and not data.read[ch.id] end, 10)) end },
+    local items = {}
+    -- after "Vai al capitolo": download from the chapter that was found
+    local marked = self.highlight and lib:find_chapter(self.key, self.highlight)
+    if marked then
+        for _, n in ipairs({ 5, 10, 25 }) do
+            items[#items + 1] = { text = string.format("%d da %s", n, marked.label or ""), callback = function()
+                self:enqueue(pick(function(_, s) return s end, n, marked.id))
+            end }
+        end
+    end
+    items[#items + 1] = { text = "Prossimi 5 da leggere", callback = function() self:enqueue(pick(function(ch, s) return s and not data.read[ch.id] end, 5)) end }
+    items[#items + 1] = { text = "Prossimi 10 da leggere", callback = function() self:enqueue(pick(function(ch, s) return s and not data.read[ch.id] end, 10)) end }
+    for _, it in ipairs({
         { text = "Tutti i non letti", callback = function() self:enqueue(pick(function(ch) return not data.read[ch.id] end)) end },
         { text = "Tutti (" .. #data.chapters .. ")", callback = function()
             self.app:confirm("Scaricare tutti i " .. #data.chapters .. " capitoli?", "Scarica", function()
@@ -193,7 +294,8 @@ function Series:download_menu()
             end)
         end },
         { text = "Seleziona capitoli…", callback = function() self.selecting = true self.app:refresh() end },
-    })
+    }) do items[#items + 1] = it end
+    self.app:menu("Scarica capitoli", items)
 end
 
 function Series:download_selected()
@@ -241,7 +343,7 @@ function Series:collections_menu()
     items[#items + 1] = { text = "+ Nuova raccolta…", callback = function()
         app:prompt("Nuova raccolta", "", "Nome", "Crea", function(name)
             local ok, err = lib:create_collection(name)
-            if not ok then return app:toast("Raccolta non creata: " .. tostring(err)) end
+            if not ok then return app:notice("Raccolta non creata: " .. tostring(err)) end
             lib:set_in_collection(self.key, require("tascabile/util/text").trim(name), true)
             lib:save()
             app:refresh()
@@ -272,9 +374,8 @@ function Series:more_menu()
             app:refresh("flip")
         end },
         { text = "Riferimento alla fonte (QR)", enabled = entry.url ~= nil, callback = function()
-            local UIManager = require("ui/uimanager")
             local QRMessage = require("ui/widget/qrmessage")
-            UIManager:show(QRMessage:new({ text = entry.url, width = math.floor(app.dimen.w * 0.7), height = math.floor(app.dimen.w * 0.7) }))
+            require("tascabile/ui/present").show(QRMessage:new({ text = entry.url, width = math.floor(app.dimen.w * 0.7), height = math.floor(app.dimen.w * 0.7) }))
         end },
         { text = entry.in_library and "Rimuovi dalla libreria" or "Aggiungi alla libreria", callback = function() self:toggle_library() end },
     })
@@ -388,7 +489,7 @@ end
 
 function Series:chapter_row(ch, data, w)
     local app, theme = self.app, self.app.theme
-    local lib, queue = app.ctx.library, app.ctx.queue
+    local queue = app.ctx.queue
     local read = data.read[ch.id]
     local progress = data.progress[ch.id]
     local dl = data.downloads[ch.id]
@@ -396,6 +497,8 @@ function Series:chapter_row(ch, data, w)
     local mark
     if self.selecting then
         mark = self.selected[ch.id] and "☑" or "☐"
+    elseif self.highlight == ch.id then
+        mark = "▶"
     elseif read then
         mark = "✓"
     elseif progress and (progress.percent or 0) > 0 then
@@ -439,7 +542,7 @@ end
 
 
 function Series:build(w, h)
-    local app, theme = self.app, self.app.theme
+    local theme = self.app.theme
     local pager_h = C.px(48)
     local row_h = C.px(60) + math.max(1, C.px(1))
     local list, data = self:chapters()
@@ -453,9 +556,8 @@ function Series:build(w, h)
             top[#top + 1] = C.vspace(C.px(12))
             local box = C.textbox(theme, desc, w - C.px(32), 15, { color = theme.text2, height = C.px(66) })
             top[#top + 1] = C.tap(C.hgroup({ C.hspace(C.px(16)), box }), function()
-                local UIManager = require("ui/uimanager")
                 local TextViewer = require("ui/widget/textviewer")
-                UIManager:show(TextViewer:new({ title = self.entry.title, text = desc .. "\n\n" .. table.concat(self.entry.genres or {}, " · ") }))
+                require("tascabile/ui/present").show(TextViewer:new({ title = self.entry.title, text = desc .. "\n\n" .. table.concat(self.entry.genres or {}, " · ") }))
             end)
         end
         if self.entry.genres and #self.entry.genres > 0 then
@@ -465,8 +567,8 @@ function Series:build(w, h)
         end
         top[#top + 1] = C.vspace(C.px(8))
     else
-        local order = app.ctx.settings:get("chapter_order") == "desc" and "dal più recente" or "dal primo"
-        top[#top + 1] = C.row(theme, w, { title = self.entry.title, right = #list .. " · " .. order, chevron = false, height = C.px(48), size = 17 })
+        top[#top + 1] = C.row(theme, w, { title = "Vai al capitolo…", right = #list .. (self.entry.kind == "comic" and " issue" or " capitoli"), chevron = false,
+            height = C.px(48), size = 17, callback = function() self:ask_chapter() end })
     end
     top[#top + 1] = C.separator(theme, w)
 
@@ -503,7 +605,7 @@ function Series:build(w, h)
         items[#items + 1] = C.separator(theme, w)
     end
     return C.vgroup({
-        C.left(w, h - pager_h, C.vgroup(items)),
+        C.top(w, h - pager_h, C.vgroup(items)),
         C.pager(theme, w, self.page, pages, function(p) self:on_page(p - self.page) end),
     })
 end

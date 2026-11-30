@@ -110,7 +110,9 @@ end
 -- @param u string URL assoluto
 -- @param allowed lista di host consentiti (`"*.dominio"` accetta i sottodomini)
 -- @return true oppure false, motivo
-function M.validate(u, allowed)
+--- @param allowed lista di host (anche "*.dominio") o nil
+-- @param port porta ammessa oltre alla 443 (solo il Network Gateway dell'utente)
+function M.validate(u, allowed, port)
     if type(u) ~= "string" or #u > 2048 then return false, "URL non valido" end
     if u:find("[%c%s]") then return false, "URL con caratteri non validi" end
     local p = M.parse(u)
@@ -118,7 +120,7 @@ function M.validate(u, allowed)
     if p.scheme ~= "https" then return false, "Sono ammessi solo URL https" end
     if p.userinfo then return false, "URL con credenziali non ammesso" end
     if p.host == "" or is_private_host(p.host) then return false, "Host non ammesso" end
-    if p.port and p.port ~= 443 then return false, "Porta non ammessa" end
+    if p.port and p.port ~= 443 and p.port ~= port then return false, "Porta non ammessa" end
     if allowed and not host_allowed(p.host, allowed) then
         return false, "Host non consentito per questa fonte: " .. p.host
     end

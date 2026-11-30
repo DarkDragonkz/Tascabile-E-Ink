@@ -74,14 +74,21 @@ function Covers:_pump()
     local entry = table.remove(self.queue, 1)
     self.running = true
     local http = self.ctx.http
+    -- covers of a source whose images need the Network Gateway (BatCave) go through it
+    local via = self.ctx.image_source and self.ctx:image_source(entry.url)
     local base = self.dir .. "/" .. hash.key(entry.url)
     Async.run(function()
         local part = base .. ".part"
-        local kind, err = http:download_image(entry.url, part, {
-            headers = entry.referer and { Referer = entry.referer } or nil,
-            max_bytes = MAX_COVER,
-            retries = 1,
-        })
+        local kind, err
+        if via then
+            kind, err = via:download_image(entry.url, part, { max_bytes = MAX_COVER })
+        else
+            kind, err = http:download_image(entry.url, part, {
+                headers = entry.referer and { Referer = entry.referer } or nil,
+                max_bytes = MAX_COVER,
+                retries = 1,
+            })
+        end
         if not kind then return nil, err end
         local final = base .. "." .. kind
         os.remove(final)

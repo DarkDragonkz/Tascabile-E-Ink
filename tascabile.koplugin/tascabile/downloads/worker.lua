@@ -12,11 +12,14 @@ Passaggi:
 3. download di ogni pagina in una cartella di lavoro (`.part` → rinomina),
    saltando quelle già presenti e valide: un download interrotto riprende;
 4. controllo del tipo di ogni file (JPEG/PNG/WebP/GIF) e dei limiti di dimensione;
+4b. divisione delle doppie pagine (`tascabile/downloads/spread`), se attiva;
 5. creazione del CBZ (`.part`), verifica CRC completa, rinomina finale;
 6. pulizia della cartella di lavoro.
 ]]
 
 local Http = require("tascabile/network/http")
+local ImageSize = require("tascabile/util/imagesize")
+local Spread = require("tascabile/downloads/spread")
 local fs = require("tascabile/util/fs")
 local hash = require("tascabile/util/hash")
 local model = require("tascabile/core/model")
@@ -41,7 +44,7 @@ local function xml_escape(s)
     return (tostring(s or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"))
 end
 
---- ComicInfo.xml: metadati letti da molti lettori di fumetti (non da KOReader).
+--- ComicInfo.xml: metadati letti da molti lettori di fumetti (in KOReader con il plugin ComicMeta).
 function Worker.comic_info(series, chapter, page_count, rtl)
     local lines = {
         '<?xml version="1.0" encoding="utf-8"?>',
@@ -121,12 +124,18 @@ function Worker.download(job)
         end
         if not existing then
             local part = fs.join(work, string.format("%04d.part", i))
-            local kind, derr = source.http:download_image(page_url, part, {
-                allowed_hosts = source.image_hosts,
+            local kind, derr = source:download_image(page_url, part, {
                 headers = headers,
                 max_bytes = max_image,
             })
             if not kind then
+                if derr and derr.kind == "cloudflare" and source.gateway and not source:images_via_gateway() then
+                    -- pages came through the gateway; this source's images are fetched
+                    -- directly and the image host answered with its anti-bot check
+                    derr.message = "Il Network Gateway ha fornito le pagine del capitolo, ma il server delle immagini ("
+                        .. (page_url:match("^https://([^/]+)") or "?") .. ") risponde al Kindle con una verifica anti-bot. "
+                        .. "Per questa fonte il gateway non scarica le immagini."
+                end
                 return nil, derr
             end
             local final = fs.join(work, string.format("%04d.%s", i, kind == "jpg" and "jpg" or kind))
@@ -141,12 +150,12 @@ function Worker.download(job)
         write_progress(job.progress_path, i, #pages)
     end
 
+    local files, split_count = Worker.page_files_in_order(work, pages, present, job)
     local entries = {}
-    for i = 1, #pages do
-        local name = present[i].name
-        entries[#entries + 1] = { name = string.format("%03d.%s", i, name:match("%.(%a+)$")), path = fs.join(work, name) }
+    for i, path in ipairs(files) do
+        entries[#entries + 1] = { name = string.format("%03d.%s", i, path:match("%.(%a+)$")), path = path }
     end
-    entries[#entries + 1] = { name = "ComicInfo.xml", data = Worker.comic_info(series, chapter, #pages, job.rtl) }
+    entries[#entries + 1] = { name = "ComicInfo.xml", data = Worker.comic_info(series, chapter, #files, job.rtl) }
 
     local dir = dest:match("^(.*)/[^/]+$")
     local ok, merr = fs.mkdirp(dir)
@@ -165,8 +174,59 @@ function Worker.download(job)
     os.remove(dest)
     local rok, rerr = os.rename(part, dest)
     if not rok then return nil, { kind = "fs", message = tostring(rerr) } end
+    local strip = Worker.is_strip(files)
     fs.remove_tree(work, job.work_root)
-    return { path = dest, size = fs.size(dest), pages = #pages }
+    return { path = dest, size = fs.size(dest), pages = #files, split = split_count > 0 and split_count or nil,
+             strip = strip or nil }
+end
+
+--- true se la maggior parte delle pagine è una striscia verticale (webtoon:
+-- altezza > 2 × larghezza). Serve a scegliere lo scorrimento continuo nel lettore.
+function Worker.is_strip(files)
+    local tall, known = 0, 0
+    for _, path in ipairs(files) do
+        local w, h = ImageSize.from_file(path, 262144)
+        if w and h then
+            known = known + 1
+            if h > w * 2 then tall = tall + 1 end
+        end
+    end
+    return known > 0 and tall * 2 > known
+end
+
+local function image_backend(job)
+    if job.image_backend then return job.image_backend end
+    local ok, backend = pcall(require, "tascabile/downloads/image_koreader")
+    if ok and backend.available() then return backend end
+    return nil
+end
+
+--- Elenco ordinato dei file da mettere nel CBZ. Con `job.spreads == "split"` ogni
+-- doppia pagina diventa due file JPEG (`0007-1.jpg`, `0007-2.jpg`) in ordine di
+-- lettura; se la divisione non riesce si tiene l'immagine intera.
+-- @return files, numero di doppie pagine divise
+function Worker.page_files_in_order(work, pages, present, job)
+    local backend = job.spreads == "split" and image_backend(job) or nil
+    local files, split_count = {}, 0
+    for i = 1, #pages do
+        local path = fs.join(work, present[i].name)
+        local done = false
+        if backend then
+            local w, h = ImageSize.from_file(path)
+            if Spread.is_spread(w, h) and w * h <= Spread.MAX_PIXELS then
+                local a = fs.join(work, string.format("%04d-1.jpg", i))
+                local b = fs.join(work, string.format("%04d-2.jpg", i))
+                if Spread.split(path, a, b, job.spread_rtl, backend) then
+                    files[#files + 1] = a
+                    files[#files + 1] = b
+                    split_count = split_count + 1
+                    done = true
+                end
+            end
+        end
+        if not done then files[#files + 1] = path end
+    end
+    return files, split_count
 end
 
 return Worker

@@ -248,9 +248,9 @@ T.test("Read Comics Online: la verifica Cloudflare è un errore esplicito", func
     T.ok(RCO.notice, "la UI mostra l'avviso")
 end)
 
-T.test("registro: tre fonti con contratto completo", function()
+T.test("registro: quattro fonti con contratto completo", function()
     local defs = Registry.definitions()
-    T.eq(#defs, 3)
+    T.eq(#defs, 4)
     for _, def in ipairs(defs) do
         for _, field in ipairs({ "id", "name", "lang", "kind", "base_url", "hosts", "listings", "reading_direction" }) do
             T.ok(def[field] ~= nil, def.id .. " senza " .. field)

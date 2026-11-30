@@ -32,6 +32,7 @@ function Queue.new(ctx, opts)
         paused = false,
         clock = opts.clock or os.time,
         schedule = opts.schedule,
+        image_backend = opts.image_backend, -- tests only; nil = KOReader's
     }, Queue)
     self.store = Store.open({
         path = ctx.data_dir .. "/queue.lua",
@@ -185,6 +186,11 @@ function Queue:start()
         },
         progress_path = progress_path,
         rtl = source.reading_direction == "rtl" and settings:get("manga_rtl"),
+        -- the order of split halves follows the content (manga: right page first),
+        -- not the page-turn preference
+        spreads = settings:get("spreads"),
+        spread_rtl = source.reading_direction == "rtl",
+        image_backend = self.image_backend,
     }
     self.current = { job = job, progress_path = progress_path }
     self:_notify({ type = "start", job = job })
@@ -199,6 +205,9 @@ function Queue:start()
         if info then
             info.at = self.clock()
             info.temporary = job.temporary or nil
+            -- a new file: KOReader settings left from an older file at the same path
+            -- (zoom, crop, continuous mode, page count) no longer apply
+            require("tascabile/reader/bridge").purge_doc_settings(info.path)
             ctx.library:set_download(job.key, job.chapter, info)
             ctx.library:save()
             local _, index = self:find(job.key, job.chapter)
@@ -294,6 +303,7 @@ function Queue:delete_download(key, chapter_id)
     if info and info.path then
         local root = info.temporary and self.ctx:online_dir() or self.ctx:download_dir()
         if require("tascabile/util/text").is_inside(root, info.path) then
+            require("tascabile/reader/bridge").purge_doc_settings(info.path)
             os.remove(info.path)
             -- remove the series folder when it becomes empty
             local dir = info.path:match("^(.*)/[^/]+$")
@@ -303,6 +313,50 @@ function Queue:delete_download(key, chapter_id)
     self.ctx.library:set_download(key, chapter_id, nil)
     self.ctx.library:save()
     self:_notify({ type = "delete" })
+end
+
+--- Elimina più CBZ scaricati (non quelli della cache online) di una serie, o di
+-- tutte le serie con `key = nil`. `filter(key, chapter_id)` sceglie quali; senza
+-- filtro tutti. I progressi di lettura restano. Restituisce il numero di file eliminati.
+function Queue:delete_downloads(key, filter)
+    local lib = self.ctx.library
+    local keys = {}
+    if key then
+        keys[1] = key
+    else
+        local seen = {}
+        for _, ref in pairs(lib.data.paths) do
+            if not seen[ref.key] then seen[ref.key] = true keys[#keys + 1] = ref.key end
+        end
+    end
+    local targets = {}
+    for _, k in ipairs(keys) do
+        for chapter_id, info in pairs(lib:chapter_data(k).downloads) do
+            if not info.temporary and (not filter or filter(k, chapter_id)) then
+                targets[#targets + 1] = { k, chapter_id }
+            end
+        end
+    end
+    for _, t in ipairs(targets) do self:delete_download(t[1], t[2]) end
+    return #targets
+end
+
+--- Quanti CBZ permanenti corrispondono a `filter` (stessa logica di `delete_downloads`).
+function Queue:count_downloads(key, filter)
+    local lib = self.ctx.library
+    local n = 0
+    local keys = {}
+    if key then
+        keys[key] = true
+    else
+        for _, ref in pairs(lib.data.paths) do keys[ref.key] = true end
+    end
+    for k in pairs(keys) do
+        for chapter_id, info in pairs(lib:chapter_data(k).downloads) do
+            if not info.temporary and (not filter or filter(k, chapter_id)) then n = n + 1 end
+        end
+    end
+    return n
 end
 
 --- Cache "online": tiene i capitoli temporanei entro il limite (MB).

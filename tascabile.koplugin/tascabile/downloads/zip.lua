@@ -188,4 +188,20 @@ function M.verify(path)
     return #entries
 end
 
+--- Contenuto di una voce "stored" (da `M.list`), con controllo del CRC.
+-- @return dati oppure nil, errore
+function M.read(path, e)
+    if e.method ~= 0 then return nil, "voce compressa non supportata: " .. e.name end
+    local f = io.open(path, "rb")
+    if not f then return nil, "impossibile aprire l'archivio" end
+    f:seek("set", e.offset)
+    local lh = f:read(30)
+    if not lh or #lh ~= 30 or lh:sub(1, 4) ~= "PK\3\4" then f:close() return nil, "intestazione locale non valida: " .. e.name end
+    f:seek("set", e.offset + 30 + read_u16(lh, 27) + read_u16(lh, 29))
+    local data = e.size > 0 and f:read(e.size) or ""
+    f:close()
+    if not data or #data ~= e.size or M.crc32(data) ~= e.crc then return nil, "dati danneggiati: " .. e.name end
+    return data
+end
+
 return M

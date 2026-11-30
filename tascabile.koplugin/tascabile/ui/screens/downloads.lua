@@ -24,12 +24,36 @@ function Downloads:top_bar()
     return {
         title = "Download",
         actions = {
+            { icon = "delete", callback = function() self:delete_read() end },
             { icon = q.paused and "play" or "pause", callback = function()
                 if q.paused then q:resume() else q:pause() end
                 self.app:refresh()
             end },
         },
     }
+end
+
+--- Elimina i CBZ già letti di tutte le serie (i progressi restano).
+function Downloads:delete_read()
+    local app, lib, q = self.app, self.app.ctx.library, self.app.ctx.queue
+    local function is_read(key, id) return lib:is_read(key, id) end
+    local n = q:count_downloads(nil, is_read)
+    local all_n = q:count_downloads(nil)
+    app:menu("Elimina capitoli scaricati", {
+        { text = "Già letti, in tutte le serie (" .. n .. ")", enabled = n > 0, callback = function()
+            app:confirm("Eliminare " .. n .. " capitoli già letti?\nI progressi di lettura restano salvati.", "Elimina", function()
+                local done = q:delete_downloads(nil, is_read)
+                app:notice(done .. " capitoli eliminati")
+                app:refresh()
+            end)
+        end },
+        { text = "Svuota la cache della lettura online", callback = function()
+            local removed = q:evict_online(0)
+            app:notice(removed .. " capitoli rimossi dalla cache")
+            app:refresh()
+        end },
+        { text = "Scaricati in totale: " .. all_n .. " (per eliminarne altri apri la serie)", enabled = false },
+    })
 end
 
 function Downloads:rows()

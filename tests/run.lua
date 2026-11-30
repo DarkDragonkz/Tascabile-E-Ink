@@ -19,6 +19,10 @@ local files = {
     "test_storage",
     "test_sources",
     "test_downloads",
+    "test_spreads",
+    "test_gateway",
+    "test_batcave",
+    "test_update",
     "test_ui_smoke",
 }
 

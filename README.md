@@ -4,7 +4,8 @@ Lettore di **manga e comics** per **KOReader**, pensato per il **Kindle Colorsof
 cerca, organizza, scarica e leggi direttamente dall'e-reader, senza computer,
 smartphone o server sempre acceso.
 
-- **Fonti:** MangaWorld (italiano), WeebCentral (inglese), Read Comics Online (inglese,
+- **Fonti:** MangaWorld (italiano), WeebCentral (inglese), BatCave (inglese, tramite il
+  tuo Network Gateway), Read Comics Online (inglese,
   oggi bloccata da Cloudflare: vedi sotto).
 - **Interfaccia propria** con Home, Libreria, Esplora e Altro, copertine protagoniste,
   temi Paper / Sepia / High Contrast / Scuro, layout paginati senza animazioni.
@@ -12,23 +13,28 @@ smartphone o server sempre acceso.
   luce, refresh), manga da destra a sinistra, ripresa dall'ultima pagina.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache.
 
-> **Stato: v0.1.0, prima milestone.** Logica, parser e flussi sono coperti da 68 test
-> automatici; l'interfaccia è verificata solo in simulazione. **Non è ancora stato
-> provato su un Kindle reale.** Dettagli in [`docs/STATO.md`](docs/STATO.md) e
-> [`docs/TEST.md`](docs/TEST.md).
+> **Stato: v0.7.0.** Logica, parser e flussi sono coperti da 104 test automatici e il
+> percorso MangaWorld è provato nell'emulatore di KOReader (Colorsoft e Paperwhite).
+> Sul Kindle vero sono state provate solo le versioni 0.1–0.2 in parte; la v0.3.0 non
+> ancora.
+> Dettagli in [`docs/STATO.md`](docs/STATO.md) e [`docs/TEST.md`](docs/TEST.md).
 
 ## Installazione
 
 Requisiti: Kindle con jailbreak e **KOReader** installato (versione di riferimento
 v2026.07.1, pacchetto `kindlehf` per il Colorsoft).
 
-1. Scarica `tascabile-e-ink-v<versione>.zip` dalla pagina Releases (o crealo con
+1. Scarica `tascabile-e-ink-v<versione>.zip` dalla pagina
+   [Releases](https://github.com/DarkDragonkz/Tascabile-E-Ink/releases) (o crealo con
    `python scripts/package.py`). Facoltativo: confronta l'hash con il file `.sha256`.
 2. Estrai lo ZIP: contiene la cartella `tascabile.koplugin`.
 3. Collega il Kindle al PC e copia `tascabile.koplugin` in `koreader/plugins/`
    (sul Kindle: `/mnt/us/koreader/plugins/tascabile.koplugin`).
 4. Riavvia KOReader.
 5. Apri **☰ (menu principale) → Tascabile**.
+
+Con **SimpleUI** puoi aggiungere una scheda "Fumetti" alla sua barra in basso: vedi
+[`docs/SIMPLEUI.md`](docs/SIMPLEUI.md).
 
 Il plugin non modifica firmware, jailbreak o file di sistema: scrive solo nelle sue
 cartelle (vedi sotto).
@@ -41,18 +47,39 @@ cartelle (vedi sotto).
    capitolo in **Continua a leggere**.
 3. **Download** di 2–3 capitoli, poi Wi-Fi spento: devono aprirsi dalla scheda e dal
    FileManager (`/mnt/us/Tascabile/Manga/…`).
-4. Se qualcosa non va: screenshot (gesture o *Strumenti → Screenshot*) e il file
+4. Novità v0.2.0: riscarica un capitolo con doppie pagine (es. One Piece 180 su
+   MangaWorld, dopo averlo eliminato) e controlla che ogni tavola sia una pagina
+   intera; arriva all'ultima pagina e prova *Capitolo successivo*; con la modalità
+   notte di KOReader attiva apri Tascabile e controlla che sia scuro.
+5. Se qualcosa non va: screenshot (gesture o *Strumenti → Screenshot*) e il file
    `/mnt/us/koreader/crash.log`.
 
 ## Aggiornamento
 
-1. (Consigliato) **Altro → Crea un backup**.
-2. Sostituisci la cartella `koreader/plugins/tascabile.koplugin` con quella nuova.
-3. Riavvia KOReader. Libreria e progressi stanno in `koreader/settings/tascabile/` e
-   non vengono toccati; i dati vecchi vengono migrati automaticamente.
+Dalla v0.7.0 gli aggiornamenti arrivano dal Kindle:
 
-Scarica gli aggiornamenti solo dalle Releases del progetto: Tascabile non scarica né
-esegue codice da internet.
+- **Automatico**: all'apertura di Tascabile, al massimo una volta al giorno e solo se
+  il Wi-Fi è già acceso, il plugin chiede a GitHub l'ultima release stabile di
+  [questo repository](https://github.com/DarkDragonkz/Tascabile-E-Ink/releases). Se è
+  più recente propone **Installa**: niente si installa senza conferma.
+- **A mano**: *Altro → Controlla aggiornamenti*. *Altro → Controllo automatico*
+  lo spegne.
+- Installazione: lo ZIP si usa solo se il suo SHA-256 coincide con il file `.sha256`
+  della stessa release e se la versione al suo interno coincide con il tag; la cartella
+  del plugin viene sostituita (con ripristino di quella vecchia in caso di errore) e
+  KOReader va riavviato. Libreria, progressi e impostazioni stanno in
+  `koreader/settings/tascabile/` e non vengono toccati.
+- L'unica richiesta è a `api.github.com` / `github.com` e non contiene dati
+  dell'utente. Mai codice dall'ultimo commit di un ramo.
+
+A mano, come prima: sostituisci la cartella `koreader/plugins/tascabile.koplugin` con
+quella nuova e riavvia KOReader.
+
+### Pubblicare una versione (sviluppo)
+
+Aggiorna `Context.VERSION` e `CHANGELOG.md`, poi crea il tag `vX.Y.Z` su `main` e
+pubblicalo: la CI esegue i test, ricostruisce lo ZIP (non compresso, così il plugin lo
+legge senza librerie esterne) e pubblica la release con il file `.sha256`.
 
 ## Disinstallazione
 

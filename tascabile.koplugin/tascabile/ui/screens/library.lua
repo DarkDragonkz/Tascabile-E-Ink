@@ -103,7 +103,7 @@ function Screen:manage_collections()
     local items = { { text = "+ Nuova raccolta…", callback = function()
         app:prompt("Nuova raccolta", "", "Nome", "Crea", function(name)
             local ok, err = lib:create_collection(name)
-            if not ok then app:toast("Raccolta non creata: " .. tostring(err)) end
+            if not ok then app:notice("Raccolta non creata: " .. tostring(err)) end
             lib:save()
             app:refresh()
         end)

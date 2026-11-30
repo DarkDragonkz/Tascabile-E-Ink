@@ -17,6 +17,7 @@ local HorizontalSpan = require("ui/widget/horizontalspan")
 local ImageWidget = require("ui/widget/imagewidget")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LeftContainer = require("ui/widget/container/leftcontainer")
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local OverlapGroup = require("ui/widget/overlapgroup")
 local RightContainer = require("ui/widget/container/rightcontainer")
 local TextBoxWidget = require("ui/widget/textboxwidget")
@@ -128,6 +129,12 @@ function C.left(w, h, child)
     return LeftContainer:new({ dimen = Geom:new({ w = w, h = h }), child })
 end
 
+--- Area w×h con il contenuto in alto a sinistra (LeftContainer lo centra in verticale:
+-- nell'emulatore le schermate più corte avevano un vuoto sopra il contenuto).
+function C.top(w, h, child)
+    return WidgetContainer:new({ dimen = Geom:new({ w = w, h = h }), child })
+end
+
 function C.right(w, h, child)
     return RightContainer:new({ dimen = Geom:new({ w = w, h = h }), child })
 end
@@ -155,12 +162,16 @@ function C.overlap(w, h, items)
 end
 
 --- Icona SVG del plugin (invertita nel tema scuro).
+-- In modalità notte l'icona resta scura e la inverte lo schermo, come lo sfondo:
+-- con `original_in_nightmode` KOReader re-invertirebbe tutto il riquadro e intorno
+-- all'icona comparirebbe un quadrato chiaro.
 function C.icon(theme, name, size)
     return ImageWidget:new({
         file = C.ICON_DIR .. "/" .. name .. ".svg",
         width = size, height = size,
         alpha = true,
-        invert = theme.dark or nil,
+        invert = (theme.dark and not theme.night) or nil,
+        original_in_nightmode = not theme.night,
     })
 end
 
@@ -235,7 +246,13 @@ end
 function C.row(theme, w, opts)
     local pad = C.px(16)
     local h = opts.height or C.px(opts.subtitle and 64 or 52)
-    local right_w = opts.right and C.px(90) or C.px(28)
+    local right_w = C.px(28)
+    if opts.right then
+        -- as wide as the label needs (at most 40% of the row): "MangaWorld" was cut to
+        -- "MangaWor…" with a fixed width (seen in the emulator on both screens)
+        local natural = C.text(theme, opts.right, 15):getSize().w + C.px(4)
+        right_w = math.max(C.px(90), math.min(natural, math.floor(w * 0.4)))
+    end
     local text_w = w - pad * 2 - right_w - (opts.leading and (opts.leading_w or C.px(36)) or 0)
     local lines = { C.text(theme, opts.title, opts.size or 19, { bold = opts.bold, max_width = text_w }) }
     if opts.subtitle then
@@ -287,8 +304,9 @@ function C.top_bar(theme, w, opts)
     local slot = C.px(52)
     local left_items = { C.hspace(pad) }
     local used = pad * 2
-    if opts.back then
-        left_items[#left_items + 1] = C.tap(C.center(slot, h, C.icon(theme, "back", icon)), opts.back, nil, slot, h)
+    if opts.back or opts.close then
+        left_items[#left_items + 1] = C.tap(C.center(slot, h, C.icon(theme, opts.back and "back" or "close", icon)),
+            opts.back or opts.close, nil, slot, h)
         used = used + slot
     end
     local actions = {}
@@ -331,15 +349,50 @@ function C.bottom_nav(theme, w, active, on_select, h)
 end
 
 --- Controllo di pagina: "‹  2 / 7  ›".
+--- Richiesta di un testo o numero in un dialogo (aperto dopo il tocco, vedi ui/present).
+-- `opts.number`: tastiera numerica.
+function C.ask(title, hint, ok_text, on_ok, opts)
+    opts = opts or {}
+    local InputDialog = require("ui/widget/inputdialog")
+    local UIManager = require("ui/uimanager")
+    local dialog
+    dialog = InputDialog:new({
+        title = title,
+        input = opts.value or "",
+        input_hint = hint,
+        input_type = opts.number and "number" or nil,
+        text_type = opts.password and "password" or nil,
+        buttons = { {
+            { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = ok_text or "OK", is_enter_default = true, callback = function()
+                local value = dialog:getInputText()
+                UIManager:close(dialog)
+                on_ok(value)
+            end },
+        } },
+    })
+    return require("tascabile/ui/present").show(dialog, function(d) d:onShowKeyboard() end)
+end
+
+--- Barra delle pagine: ‹ e › cambiano pagina (pressione lunga: prima e ultima);
+-- un tocco sul numero chiede la pagina a cui andare.
 function C.pager(theme, w, page, pages, on_change)
     local h = C.px(48)
     if pages <= 1 then return C.vspace(h) end
     local side = C.px(80)
     local prev = C.tap(C.center(side, h, C.text(theme, "‹", 30, { color = page > 1 and theme.text or theme.text2 })),
-        function() if page > 1 then on_change(page - 1) end end, nil, side, h)
+        function() if page > 1 then on_change(page - 1) end end,
+        function() if page > 1 then on_change(1) end end, side, h)
     local nxt = C.tap(C.center(side, h, C.text(theme, "›", 30, { color = page < pages and theme.text or theme.text2 })),
-        function() if page < pages then on_change(page + 1) end end, nil, side, h)
-    local label = C.center(w - side * 2, h, C.text(theme, string.format("%d / %d", page, pages), 16, { color = theme.text2 }))
+        function() if page < pages then on_change(page + 1) end end,
+        function() if page < pages then on_change(pages) end end, side, h)
+    local label = C.tap(C.center(w - side * 2, h, C.text(theme, string.format("%d / %d", page, pages), 16, { color = theme.text2 })),
+        function()
+            C.ask("Vai alla pagina", string.format("1–%d", pages), "Vai", function(value)
+                local n = tonumber(value)
+                if n then on_change(math.max(1, math.min(pages, math.floor(n)))) end
+            end, { number = true })
+        end, nil, w - side * 2, h)
     return C.hgroup({ prev, label, nxt })
 end
 

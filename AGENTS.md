@@ -1,6 +1,6 @@
 # Tascabile E-Ink — istruzioni per gli assistenti AI
 
-> Leggere prima di modificare il progetto. Aggiornato al **28/11/2026** (v0.1.0).
+> Leggere prima di modificare il progetto. Aggiornato al **30/11/2026** (v0.7.0).
 > Il codice e lo stato Git restano la fonte di verità: se divergono da questo file,
 > mostrare l'evidenza e correggere il file.
 
@@ -18,25 +18,65 @@
 ## 2. Regole del proprietario (vincolanti)
 
 - Nessun repository remoto creato o pubblicato senza autorizzazione esplicita.
+  **30/11/2026:** l'utente ha autorizzato il repository **pubblico**
+  `DarkDragonkz/Tascabile-E-Ink` per gli aggiornamenti dal Kindle. Altri repository
+  o cambi di visibilità richiedono una nuova autorizzazione.
 - Nessuna nuova fonte senza autorizzazione. Fonti approvate: **MangaWorld**,
-  **Read Comics Online**, **WeebCentral** (aggiunta su richiesta il 28/11/2026).
+  **Read Comics Online**, **WeebCentral** (aggiunta su richiesta il 28/11/2026),
+  **BatCave** (aggiunta su richiesta il 30/11/2026, solo tramite il Network Gateway).
 - Non aggirare DRM, paywall, CAPTCHA, verifiche Cloudflare o altri controlli.
   Se una fonte non è accessibile dal Kindle, dirlo in modo esplicito (vedi RCO).
 - Non dichiarare funzionante ciò che non è stato verificato; distinguere sempre test
   reali, simulati e su dispositivo (`docs/TEST.md`).
 - Nessuna dipendenza non disponibile su KOReader/Kindle; niente Node, Python o binari
   sul dispositivo. Rust/C/WASM solo con necessità dimostrata.
+- **Aggiornamenti del plugin (deciso il 29/11/2026):** ammessi anche dal dispositivo,
+  ma **solo da GitHub Releases** del progetto e **solo dopo aver verificato l'hash
+  `.sha256`** pubblicato con la release. Mai dall'ultimo commit di un ramo.
+  **30/11/2026:** controllo automatico all'apertura (una volta al giorno, solo con la
+  rete già attiva, disattivabile) e installazione **sempre con conferma**
+  (`core/updater.lua`). Gli ZIP delle release sono "stored" (non compressi): il plugin
+  li legge con `downloads/zip.lua`.
+- **Estensioni delle fonti (deciso il 29/11/2026):** ammesse, ma **solo descrittive in
+  JSON** (indirizzi, selettori, filtri): nessun codice Lua scaricato ed eseguito.
+  Ogni nuova fonte resta soggetta all'autorizzazione dell'utente.
+- **Server esterni / FlareSolverr (aggiornato il 30/11/2026):** l'utente ha
+  FlareSolverr in funzione su un **suo server**, che considera sicuro, e ne approva
+  l'uso per le fonti protette da Cloudflare (supera la regola iniziale "non aggirare
+  verifiche Cloudflare" per questo caso). Vincoli: opzione **facoltativa** e spenta
+  finché l'utente non inserisce l'indirizzo del suo server; nessun servizio pubblico o
+  di terzi; nessuna credenziale nel codice o nei log; se il server non risponde, la
+  fonte torna all'errore esplicito di oggi. Il progetto Tascabile per Paperback usa un
+  "Network Gateway" self-hosted (Docker + Caddy + FlareSolverr) con API proprie.
+  Priorità: dopo la fonte italiana.
+- **Priorità (30/11/2026):** prima la fonte italiana (MangaWorld), poi le altre.
+- **Dispositivi:** Kindle Colorsoft (colori) **e** Kindle Paperwhite (bianco e nero):
+  provare ogni modifica dell'interfaccia su entrambi gli schermi.
 - Nessuna misura di prestazioni o autonomia senza test sul dispositivo.
 - Niente segnaposto al posto delle implementazioni; milestone piccole e verificabili.
 
-## 3. Stato al 28/11/2026
+## 3. Stato al 30/11/2026 (v0.7.0)
 
-- 68 test automatici superati (vedi `docs/TEST.md`), 54 file Lua compilati, ZIP
-  `dist/tascabile-e-ink-v0.1.0.zip` verificato. **Mai provato sul Kindle reale.**
+- 104 test automatici superati (vedi `docs/TEST.md`), luacheck di KOReader senza
+  errori, ZIP `dist/tascabile-e-ink-v0.7.0.zip`.
+- **Network Gateway** (client in `network/gateway.lua`, `docs/GATEWAY.md`): usare
+  **solo** il Tascabile Network Gateway dell'utente, mai FlareSolverr direttamente (è
+  privato su 127.0.0.1); nessuna eccezione per `http://` o la porta 8191. Indirizzo e
+  token solo nelle impostazioni del plugin: mai nel codice, negli esempi versionati,
+  nei test, nei log o nei messaggi d'errore. Su errore nessun nuovo tentativo.
+  Le immagini di BatCave (pagine e copertine) passano dalla rotta
+  `POST /v1/sources/batcave/image` (flag `gateway_images` della fonte), aggiunta al
+  progetto Tascabile nel branch `feat/gateway-images` (pubblicato il 30/11/2026) e
+  provata nell'emulatore con il server reale aggiornato (copertine e un capitolo).
+- **Emulatore KOReader (WSL):** percorso MangaWorld completo provato su Colorsoft e
+  Paperwhite (ricerca, catalogo, scheda, vai al capitolo, download, doppie pagine,
+  lettore, fine capitolo, ritorno). Dettagli in `docs/TEST.md`.
+- **Kindle reale:** solo la v0.1.0 è stata provata (un capitolo MangaWorld scaricato e
+  aperto nel lettore); la v0.2.0 si apriva ma non permetteva di uscire (corretto nella v0.2.1). Le altre novità della v0.2.x non sono ancora state provate.
 - MangaWorld: dominio `www.mangaworld.me`; HTML server-side (il JSON `$MC` di Paperback
   non esiste più). WeebCentral: raggiungibile, ID ULID. Read Comics Online:
   `403 cf-mitigated: challenge` su ogni pagina HTML per client non browser.
-- CI scritta, non ancora eseguita (repository solo locale).
+- Repository pubblico `DarkDragonkz/Tascabile-E-Ink`; la CI pubblica le release dai tag `vX.Y.Z`.
 
 ## 4. Architettura (dettagli in `docs/ARCHITETTURA.md`)
 
@@ -60,7 +100,11 @@
 3. Per la UI: rispettare `docs/DESIGN.md` (paginazione, niente animazioni, testo in
    grigi, aree di tocco ampie); aggiungere il caso a `tests/test_ui_smoke.lua` e
    verificare che la schermata entri nell'altezza (`assert_fits`).
-4. Verificare: `luajit scripts/check_syntax.lua .` e `luajit tests/run.lua`
+4. Verificare: `luajit scripts/check_syntax.lua .` e `luajit tests/run.lua`;
+   poi nell'emulatore KOReader in WSL con `scripts/emulatore.sh start colorsoft` e
+   `start paperwhite` (tocchi e screenshot: vedi l'intestazione dello script).
+   Attenzione: mai chiamare un metodo del widget principale come un campo letto da
+   UIManager (`toast`, `modal`, `invisible`…): vedi `ui/app.lua`.
    (su Windows `python scripts/lua.py …`, con `pip install lupa`).
 5. Pacchetto: `python scripts/package.py`. Versione in
    `tascabile/core/context.lua` (`Context.VERSION`) + `CHANGELOG.md`; il tag `vX.Y.Z`
@@ -69,6 +113,9 @@
 
 ## 6. Prossimi passi suggeriti (non approvati)
 
+0. **29/11/2026, prima prova sul Kindle:** capitolo MangaWorld scaricato, CBZ aperto
+   nel lettore nativo (foto dell'utente). Idee per la v0.2 e convivenza con il plugin
+   *Apple Books Experience* dell'utente: `docs/PROGETTI-SIMILI.md`.
 1. **Fase 8 — prova sul Kindle Colorsoft** con screenshot e `crash.log`; correggere
    layout, font, refresh e tempi.
 2. Mockup visivi delle schermate per validare il design prima delle rifiniture.

@@ -16,15 +16,87 @@ end
 local function on_off(v) return v and "Attivo" or "Disattivo" end
 
 function More:choose_folder(title, current, on_choose)
-    local UIManager = require("ui/uimanager")
     local PathChooser = require("ui/widget/pathchooser")
-    UIManager:show(PathChooser:new({
+    require("tascabile/ui/present").show(PathChooser:new({
         title = title,
         path = current,
         select_directory = true,
         select_file = false,
         onConfirm = function(path) on_choose(path) end,
     }))
+end
+
+--- Network Gateway personale: indirizzo, token (mai mostrato), verifica, rimozione.
+function More:gateway_rows(row)
+    local app, ctx = self.app, self.app.ctx
+    local s = ctx.settings
+    local Gateway = require("tascabile/network/gateway")
+    local origin = s:get("gateway_url")
+    local has_token = Gateway.valid_token(s:get("gateway_token"))
+    local function apply(key, value)
+        local ok, err = s:set(key, value)
+        if not ok then return app:alert(err) end
+        s:save()
+        ctx:reload_gateway()
+        app:refresh()
+    end
+    row({ title = "Indirizzo", subtitle = "Per le fonti protette (BatCave, Read Comics Online)",
+        right = origin and (Gateway.parse_origin(origin) or {}).host or "Non impostato", callback = function()
+        C.ask("Indirizzo del Network Gateway", "https://server[:porta]", "Salva", function(value)
+            value = (value or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            apply("gateway_url", value ~= "" and value or nil)
+        end, { value = origin or "" })
+    end })
+    row({ title = "Token", subtitle = "Non viene mai mostrato né scritto nei registri",
+        right = has_token and "Impostato" or "Non impostato", callback = function()
+        C.ask("Token del Network Gateway", "64 caratteri esadecimali (vuoto = rimuovi)", "Salva", function(value)
+            value = (value or ""):gsub("%s", "")
+            apply("gateway_token", value ~= "" and value or nil)
+        end, { password = true })
+    end })
+    row({ title = "Verifica connessione", subtitle = ctx.gateway and "Controlla il server e le fonti attive" or "Inserisci prima indirizzo e token",
+        callback = function()
+        local gateway = ctx.gateway
+        if not gateway then return app:notice("Inserisci prima indirizzo e token") end
+        app:notice("Verifica del Network Gateway…", 2)
+        app:task(self, function()
+            local healthy, herr = gateway:health()
+            if not healthy then return nil, herr end
+            return gateway:status()
+        end, function(status, err)
+            if not status then return app:alert(err and err.message or "Network Gateway: errore") end
+            local lines, rco, no_images = {}, false, {}
+            for _, src in ipairs(type(status.sources) == "table" and status.sources or {}) do
+                if type(src) == "table" and type(src.id) == "string" then
+                    local state = src.enabled == true and (src.images == true and " — attiva, immagini comprese" or " — attiva")
+                        or " — non attiva"
+                    lines[#lines + 1] = "• " .. src.id .. state
+                    if src.id == "readcomicsonline" and src.enabled == true then rco = true end
+                    -- sources whose images need the gateway, on a server without the image route
+                    for _, own in ipairs(ctx:all_sources()) do
+                        if own.gateway_id == src.id and own.gateway_images and src.enabled == true and src.images ~= true then
+                            no_images[#no_images + 1] = own.name
+                        end
+                    end
+                end
+            end
+            app:alert("Network Gateway raggiungibile e token accettato.\n\nFonti del registro:\n"
+                .. (#lines > 0 and table.concat(lines, "\n") or "(nessuna)")
+                .. (#no_images > 0 and ("\n\n" .. table.concat(no_images, ", ")
+                    .. ": il gateway non scarica ancora le immagini. Aggiornalo e ricostruiscilo sul server.") or "")
+                .. (rco and "\n\nRead Comics Online passerà dal gateway."
+                    or "\n\nRead Comics Online non è ancora attiva sul gateway: va aggiunta sul server."))
+        end)
+    end })
+    if origin or has_token then
+        row({ title = "Rimuovi indirizzo e token", callback = function()
+            app:confirm("Rimuovere indirizzo e token del Network Gateway?", "Rimuovi", function()
+                s:clear_gateway()
+                ctx:reload_gateway()
+                app:refresh()
+            end)
+        end })
+    end
 end
 
 function More:rows()
@@ -56,6 +128,24 @@ function More:rows()
     section("Lettura")
     row({ title = "Manga da destra a sinistra", subtitle = "Si applica ai capitoli aperti per la prima volta",
         right = on_off(s:get("manga_rtl")), callback = function() s:set("manga_rtl", not s:get("manga_rtl")) s:save() app:refresh() end })
+    row({ title = "Doppie pagine", subtitle = "Immagini larghe divise in due pagine al download",
+        right = s:get("spreads") == "split" and "Dividi" or "Lascia intere", callback = function()
+        app:menu("Doppie pagine", {
+            { text = (s:get("spreads") == "split" and "✓ " or "") .. "Dividi in due pagine (manga: prima la destra)",
+              callback = function() s:set("spreads", "split") s:save() app:refresh() end },
+            { text = (s:get("spreads") == "keep" and "✓ " or "") .. "Lascia intere",
+              callback = function() s:set("spreads", "keep") s:save() app:refresh() end },
+        })
+    end })
+    row({ title = "Fine del capitolo", subtitle = "Cosa mostrare all'ultima pagina",
+        right = s:get("chapter_end") == "ask" and "Capitolo successivo" or "Come KOReader", callback = function()
+        app:menu("Fine del capitolo", {
+            { text = (s:get("chapter_end") == "ask" and "✓ " or "") .. "Proponi il capitolo successivo",
+              callback = function() s:set("chapter_end", "ask") s:save() app:refresh() end },
+            { text = (s:get("chapter_end") == "koreader" and "✓ " or "") .. "Usa l'azione di fine documento di KOReader",
+              callback = function() s:set("chapter_end", "koreader") s:save() app:refresh() end },
+        })
+    end })
     row({ title = "Torna a Tascabile dopo la lettura", right = on_off(s:get("return_after_reading")),
         callback = function() s:set("return_after_reading", not s:get("return_after_reading")) s:save() app:refresh() end })
     row({ title = "Contenuti per adulti", subtitle = "Titoli segnalati 18+ dalle fonti",
@@ -71,6 +161,9 @@ function More:rows()
 
     section("Download")
     local queue = ctx.queue
+    row({ title = "Elimina capitoli già letti", subtitle = "In tutte le serie; i progressi restano",
+        right = tostring(queue:count_downloads(nil, function(key, id) return ctx.library:is_read(key, id) end)),
+        callback = function() require("tascabile/ui/screens/downloads").new(app):delete_read() end })
     row({ title = "Coda dei download", right = #queue:jobs() .. (queue.paused and " · in pausa" or ""),
         callback = function() app:push(require("tascabile/ui/screens/downloads").new(app)) end })
     row({ title = "Cartella dei download", subtitle = ctx:download_dir(), callback = function()
@@ -86,7 +179,7 @@ function More:rows()
             end }
         end
         items[#items + 1] = { text = "Svuota ora", callback = function()
-            local removed = queue:evict_online(0) app:toast(removed .. " capitoli rimossi dalla cache") app:refresh()
+            local removed = queue:evict_online(0) app:notice(removed .. " capitoli rimossi dalla cache") app:refresh()
         end }
         app:menu("Cache online", items)
     end })
@@ -99,15 +192,18 @@ function More:rows()
     end })
 
     section("Fonti")
-    row({ title = "Gestione delle fonti", subtitle = "MangaWorld, WeebCentral, Read Comics Online",
+    row({ title = "Gestione delle fonti", subtitle = "MangaWorld, WeebCentral, Read Comics Online, BatCave",
         callback = function() app:push(require("tascabile/ui/screens/sources").new(app)) end })
+
+    section("Network Gateway (facoltativo)")
+    self:gateway_rows(row)
 
     section("Dati")
     row({ title = "Importa una cartella di file", subtitle = "CBZ, CBR e PDF già presenti sul dispositivo", callback = function()
         self:choose_folder("Cartella da importare", ctx:download_dir(), function(path)
             local Importer = require("tascabile/storage/importer")
             local series, files = Importer.import_folder(ctx.library, path)
-            app:toast(series .. " serie e " .. files .. " file importati", 3)
+            app:notice(series .. " serie e " .. files .. " file importati", 3)
             app:refresh()
         end)
     end })
@@ -118,9 +214,8 @@ function More:rows()
         app:alert(ok and ("Backup salvato in:\n" .. path) or ("Backup non riuscito: " .. tostring(err)))
     end })
     row({ title = "Ripristina un backup", callback = function()
-        local UIManager = require("ui/uimanager")
         local PathChooser = require("ui/widget/pathchooser")
-        UIManager:show(PathChooser:new({
+        require("tascabile/ui/present").show(PathChooser:new({
             title = "Scegli il file di backup",
             path = ctx:download_dir(),
             select_directory = false, select_file = true,
@@ -143,7 +238,14 @@ function More:rows()
 
     section("Informazioni")
     row({ title = "Tascabile E-Ink", right = "v" .. ctx.VERSION, chevron = false })
-    row({ title = "Aggiornamenti", subtitle = "Scarica le nuove versioni solo da GitHub Releases del progetto", chevron = false })
+    row({ title = "Controlla aggiornamenti", subtitle = "Da GitHub Releases, con verifica SHA-256",
+        callback = function() require("tascabile/core/updater").check_now(app) end })
+    row({ title = "Controllo automatico", subtitle = "All'apertura, una volta al giorno, solo con il Wi-Fi acceso",
+        right = s:get("update_check") == false and "Spento" or "Attivo", callback = function()
+        s:set("update_check", s:get("update_check") == false)
+        s:save()
+        app:refresh()
+    end })
     return rows
 end
 
@@ -183,7 +285,7 @@ function More:build(w, h)
         end
     end
     return C.vgroup({
-        C.left(w, h - pager_h, C.vgroup(items)),
+        C.top(w, h - pager_h, C.vgroup(items)),
         C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end),
     })
 end

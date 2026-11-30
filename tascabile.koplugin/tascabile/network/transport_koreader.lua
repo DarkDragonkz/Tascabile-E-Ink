@@ -38,13 +38,15 @@ return function(req)
         return base_sink(chunk, err)
     end
 
-    socketutil:set_timeout(BLOCK_TIMEOUT, TOTAL_TIMEOUT)
+    -- the Network Gateway may take up to 75 s to renew its cookies: longer timeouts on request
+    socketutil:set_timeout(req.block_timeout or BLOCK_TIMEOUT, req.total_timeout or TOTAL_TIMEOUT)
     local client = req.url:match("^https://") and https or http
     local ok, res, code, headers = pcall(function()
         local r, c, h = client.request({
             url = req.url,
             method = req.method or "GET",
             headers = req.headers,
+            source = req.body and require("ltn12").source.string(req.body) or nil,
             sink = limited_sink,
             redirect = false,
         })

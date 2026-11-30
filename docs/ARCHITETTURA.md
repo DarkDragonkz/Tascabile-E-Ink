@@ -72,7 +72,8 @@ su CBZ scaricato.
 orizzontale, rotazione, contrasto, colore/grigi, refresh, luce e temperatura sono
 quelli maturi di KOReader; progressi affidabili; file apribili anche dal FileManager.
 *Svantaggi:* si attende il download del capitolo prima della prima pagina; nessuna
-navigazione per vignette. La lettura webtoon verticale usa la modalità a scorrimento
+navigazione sequenziale per vignette (KOReader offre solo lo zoom su una vignetta con
+pressione lunga). La lettura webtoon verticale usa la modalità a scorrimento
 continuo di KOReader (*Menu → Pagina → Scorrimento continuo*).
 *Dettagli:* prima dell'apertura si imposta `inverse_reading_order` (manga RTL) e
 `last_page`, **solo se** il file non ha già preferenze. I progressi tornano in
@@ -115,6 +116,27 @@ i crawler: Tascabile fa richieste solo su azione dell'utente.
 Serie `fonte:id` con l'id più stabile dell'URL (MangaWorld `linkId/slug` come in
 Tascabile; WeebCentral ULID senza slug; RCO slug). Capitoli con l'id della fonte. Un
 cambio di titolo non duplica la serie e non perde i progressi.
+
+### ADR-009 — Doppie pagine divise nel CBZ (v0.2.0)
+*Contesto:* prima prova sul Kindle, MangaWorld serve alcuni capitoli come scansioni
+con due tavole affiancate; in verticale risultano piccole.
+*Decisione:* durante il download (nel sottoprocesso) le dimensioni si leggono
+dall'intestazione (`util/imagesize`, senza decodificare); un'immagine con
+larghezza > 1,1 × altezza viene decodificata con `ui/renderimage`, ritagliata con
+`Blitbuffer:viewport` e salvata in due JPEG (qualità 90) in ordine di lettura (manga:
+destra poi sinistra). L'originale non entra nel CBZ, ma se qualcosa non riesce si usa
+l'immagine intera. Limite 40 Mpx per la memoria.
+*Alternative scartate:* ruotare la pagina (KOReader lo fa già con la rotazione dello
+schermo); dividere al momento della lettura (il lettore nativo apre documenti fissi).
+
+### ADR-010 — Fine del capitolo gestita da Tascabile (v0.2.0)
+*Contesto:* l'azione di fine documento di KOReader è globale e può essere cambiata
+da altri plugin (es. *Apple Books Experience* imposta la scheda di stato).
+*Decisione:* per i soli documenti della libreria si avvolge `onEndOfBook` dell'istanza
+`ui.status` del lettore aperto (idea di suwayomi.koplugin): Tascabile segna il
+capitolo come letto e propone *Capitolo successivo / Torna a Tascabile / Resta qui*.
+Con l'impostazione "Come KOReader" il gestore nativo resta l'unico. Il capitolo
+successivo si apre con `ReaderUI:switchDocument` nello stesso lettore.
 
 ## Contratto delle fonti
 

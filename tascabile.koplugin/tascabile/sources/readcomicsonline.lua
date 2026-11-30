@@ -42,8 +42,10 @@ local ReadComicsOnline = Base.extend({
     },
     filters = {},
     notice = "Dal 28/11/2026 il sito risponde a ogni client non browser con una verifica Cloudflare "
-        .. "che KOReader non può completare. Tascabile non aggira la verifica: finché resta attiva, "
-        .. "la fonte non è utilizzabile dal Kindle.",
+        .. "che KOReader non può completare da solo. Si può usare con un tuo Network Gateway che abbia "
+        .. "questa fonte nel registro (Altro → Network Gateway).",
+    -- id of this source in the user's Tascabile Network Gateway registry
+    gateway_id = "readcomicsonline",
 })
 
 local function series_id_from(href)

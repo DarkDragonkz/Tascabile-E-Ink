@@ -117,6 +117,13 @@ T.test("UI: ricerca globale raggruppata per fonte, errore esplicito per RCO", fu
     assert_fits("ricerca")
 end)
 
+T.test("UI: il widget di Tascabile non usa campi riservati di UIManager (toast, modal)", function()
+    -- a `toast` method made KOReader treat Tascabile as a toast: dialogs opened under it
+    for _, field in ipairs({ "toast", "modal", "invisible" }) do
+        T.eq(app[field], nil, "campo riservato: " .. field)
+    end
+end)
+
 T.test("UI: scheda serie con 403 capitoli, stati e paginazione", function()
     local search = app:current()
     app:open_series(search.groups[1].result.items[1])
@@ -132,12 +139,52 @@ T.test("UI: scheda serie con 403 capitoli, stati e paginazione", function()
     T.ok(screen.rest_rows >= 8, "capitoli nelle pagine successive: " .. tostring(screen.rest_rows))
     T.ok(screen:page_count() > 10)
     screen:on_page(1)
-    T.contains(screen_text(), "403 · dal più recente")
+    T.contains(screen_text(), "403 capitoli")
     assert_fits("scheda serie pagina 2")
     screen:on_page(-1)
 end)
 
 local cbz_path
+T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", function()
+    local Series = require("tascabile/ui/screens/series")
+    local screen = app:current()
+    T.eq(screen.key, "mangaworld:2278/berserk")
+    local list = screen:chapters()
+    local i, exact = Series.find_chapter(list, "380")
+    T.eq(list[i].number, 380)
+    T.eq(exact, true)
+    local j, exact2 = Series.find_chapter(list, "9999")
+    T.ok(j, "capitolo più vicino")
+    T.eq(exact2, false)
+    T.eq(Series.find_chapter(list, ""), nil)
+    -- through the dialog: search icon, type the number, Go
+    S.tap(app, "search.svg")
+    local dialog = S.last("input")
+    T.ok(dialog, "finestra Vai al capitolo")
+    T.contains(dialog.input_hint, "Numero")
+    S.next_input = "100"
+    dialog.buttons[1][2].callback()
+    local idx = Series.find_chapter(list, "100")
+    T.eq(screen.page, screen:page_of(idx))
+    T.ok(screen.page > 1)
+    local txt = screen_text()
+    T.contains(txt, "▶")
+    T.contains(txt, "Capitolo 100")
+    assert_fits("scheda serie dopo Vai al capitolo")
+    -- pager: tap on "N / M" asks the page
+    S.tap(app, " / ")
+    local pd = S.last("input")
+    S.next_input = "1"
+    pd.buttons[1][2].callback()
+    T.eq(screen.page, 1)
+    -- download menu after "Vai al capitolo": from the chapter found
+    S.tap(app, "download.svg")
+    local menu = S.last("buttons")
+    T.contains(menu.buttons[1][1].text, "5 da Capitolo 100")
+    screen.highlight = nil
+    S.shown = {}
+end)
+
 T.test("UI: lettura online → CBZ temporaneo → lettore KOReader (manga RTL)", function()
     local screen = app:current()
     S.tap(app, "Inizia: Capitolo 00.01")
@@ -149,6 +196,11 @@ T.test("UI: lettura online → CBZ temporaneo → lettore KOReader (manga RTL)",
     T.ok(cbz_path:find("/cache/online/", 1, true), cbz_path)
     T.ok(require("tascabile/downloads/zip").verify(cbz_path))
     T.eq(S.docsettings[cbz_path].inverse_reading_order, true, "manga da destra a sinistra")
+    T.eq(S.docsettings[cbz_path].kopt_page_scroll, 0, "una pagina per schermata, non scorrimento continuo")
+    T.eq(S.docsettings[cbz_path].zoom_mode, "page", "tavola intera, non adattata alla larghezza")
+    local purged = false
+    for _, p in ipairs(S.purged) do if p == cbz_path then purged = true end end
+    T.ok(purged, "impostazioni di un eventuale file vecchio eliminate dopo il download")
     T.ok(app.closed, "Tascabile si chiude per lasciare spazio al lettore")
     local _ = screen
 end)
@@ -232,6 +284,67 @@ T.test("UI: download in coda, pausa e ripresa", function()
     app:pop()
 end)
 
+T.test("UI: eliminazione rapida dei capitoli scaricati", function()
+    local key = "mangaworld:2278/berserk"
+    local chapters = ctx.library:chapter_data(key).chapters
+    T.ok(ctx.library:download(key, chapters[2].id) and ctx.library:download(key, chapters[3].id), "due capitoli scaricati")
+    local path2 = ctx.library:download(key, chapters[2].id).path
+    ctx.library:set_read(key, chapters[2].id, true)
+    ctx.library:save()
+    app:open_series(ctx.library:get(key))
+    -- trash icon in the series top bar → "Già letti (1)"
+    S.tap(app, "delete.svg")
+    local menu = S.last("buttons")
+    T.contains(menu.buttons[1][1].text, "Già letti (1)")
+    T.contains(menu.buttons[2][1].text, "Tutti gli scaricati (2)")
+    menu.buttons[1][1].callback()
+    S.last("confirm").ok_callback()
+    T.eq(ctx.library:download(key, chapters[2].id), nil, "letto: eliminato")
+    T.eq(require("tascabile/util/fs").is_file(path2), false)
+    T.eq(S.purged[#S.purged], path2, "eliminate anche le impostazioni KOReader del file")
+    T.ok(ctx.library:download(key, chapters[3].id), "non letto: resta")
+    T.eq(ctx.library:is_read(key, chapters[2].id), true, "il progresso resta")
+    -- selection → trash
+    local screen = app:current()
+    screen.selecting = true
+    screen.selected = { [chapters[3].id] = true }
+    app:refresh()
+    S.tap(app, "delete.svg")
+    S.last("confirm").ok_callback()
+    T.eq(ctx.library:download(key, chapters[3].id), nil)
+    T.eq(screen.selecting, false)
+    app:pop()
+end)
+
+T.test("UI: widget a tutto schermo con nome (come se lo aspetta SimpleUI)", function()
+    T.eq(app._sui_keep_homescreen, nil, "nessun flag interno di SimpleUI")
+    T.eq(app.covers_fullscreen, true)
+    T.eq(app.name, "tascabile")
+end)
+
+T.test("UI: le schermate principali si chiudono con la X (il Kindle non ha il tasto Indietro)", function()
+    app:switch("home")
+    local stack = app:stack()
+    while #stack > 1 do app:pop() end
+    S.render(app)
+    local images = table.concat(S.images, "\n")
+    T.contains(images, "close.svg")
+    -- inside a pushed screen the same place shows "back"
+    app:push(require("tascabile/ui/screens/downloads").new(app))
+    S.render(app)
+    T.contains(table.concat(S.images, "\n"), "back.svg")
+    app:pop()
+    local closed = false
+    local on_close = app.on_close
+    app.on_close = function() closed = true end
+    S.tap(app, "close.svg")
+    T.ok(app.closed and closed, "Tascabile chiuso")
+    -- reopen a fresh app for the following tests
+    app = App:new({ ctx = ctx })
+    app.on_close = on_close
+    app:show()
+end)
+
 T.test("UI: impostazioni, temi e gestione fonti", function()
     app:switch("more")
     local txt = screen_text()
@@ -243,7 +356,7 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
         screen_text()
     end
     app:push(require("tascabile/ui/screens/sources").new(app))
-    T.contains(screen_text(), "non aggira verifiche anti-bot")
+    T.contains(screen_text(), "Network Gateway")
     app:pop()
 end)
 
@@ -262,4 +375,84 @@ T.test("tema: contrasto del testo sufficiente in tutti i temi", function()
         T.ok(Theme.contrast_ratio(p.text2, p.bg) >= 4.5, id .. " testo secondario/sfondo")
         T.ok(Theme.contrast_ratio(p.on_accent, p.accent) >= 3, id .. " pulsante principale")
     end
+end)
+
+T.test("tema: modalità notte di KOReader → tema Scuro con colori pre-invertiti", function()
+    local Theme = require("tascabile/ui/theme")
+    local BB = {
+        gray = function(v) return { gray = v } end,
+        ColorRGB32 = function(r, g, b) return { r = r, g = g, b = b } end,
+    }
+    T.eq(Theme.invert_hex("#EAE6DA"), "#151925")
+    local night = Theme.new("paper", true, BB, true)
+    T.eq(night.id, "dark")
+    T.eq(night.night, true)
+    local dark_bg = Theme.PALETTES.dark.bg
+    local r, g, b = tonumber(dark_bg:sub(2, 3), 16), tonumber(dark_bg:sub(4, 5), 16), tonumber(dark_bg:sub(6, 7), 16)
+    T.same(night.bg, { r = 255 - r, g = 255 - g, b = 255 - b }, "lo schermo invertito mostra lo sfondo Scuro")
+    -- text: dark theme text is light, pre-inverted it is drawn dark
+    T.ok(night.text.gray > 0.5, "testo disegnato scuro, appare chiaro")
+    local day = Theme.new("dark", true, BB, false)
+    T.ok(day.text.gray < 0.5)
+    -- icons: not inverted by us and not re-inverted by KOReader in night mode
+    local C = require("tascabile/ui/components")
+    local icon = C.icon(night, "home", 40)
+    T.eq(icon.invert, nil)
+    T.eq(icon.original_in_nightmode, false)
+    local day_icon = C.icon(day, "home", 40)
+    T.eq(day_icon.invert, true)
+    T.eq(day_icon.original_in_nightmode, true)
+end)
+
+T.test("Lettore: fine capitolo → capitolo successivo nello stesso lettore", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local ReaderUI = package.loaded["apps/reader/readerui"]
+    local native_calls, switched = 0, nil
+    local reader_ui
+    reader_ui = {
+        menu = { registerToMainMenu = function() end },
+        document = { file = cbz_path, getPageCount = function() return 24 end },
+        getCurrentPage = function() return 24 end,
+        handleEvent = function() end,
+        status = { onEndOfBook = function() native_calls = native_calls + 1 end },
+        switchDocument = function(_, path, seamless) switched = { path = path, seamless = seamless } end,
+    }
+    ReaderUI.instance = reader_ui
+    local plugin = Plugin:new({ ui = reader_ui })
+    plugin:onReaderReady()
+    plugin:onReaderReady() -- a second ReaderReady must not wrap twice
+    reader_ui.status:onEndOfBook()
+    T.eq(native_calls, 0, "l'azione di fine documento di KOReader non parte")
+    S.flush()
+    local dialog = S.shown[#S.shown]
+    T.eq(dialog.name, "tascabile_chapter_end")
+    T.contains(dialog.buttons[1][1].text, "Capitolo successivo: Capitolo 00.02")
+    local key = "mangaworld:2278/berserk"
+    local current = plugin:tracking().chapter
+    local nxt = ctx.library:adjacent_chapter(key, current, 1)
+    local next_info = ctx.library:download(key, nxt.id)
+    T.eq(dialog.buttons[1][1].text:find("da scaricare", 1, true) ~= nil, next_info == nil, "indicazione del download")
+    T.eq(ctx.library:is_read(key, current), true, "ultima pagina: capitolo letto")
+    -- tapping again at the end does not open a second dialog
+    local shown = #S.shown
+    reader_ui.status:onEndOfBook()
+    T.eq(#S.shown, shown)
+    -- next chapter: downloaded in the cache, then opened with switchDocument
+    S.opened = {}
+    dialog.buttons[1][1].callback()
+    S.flush()
+    T.ok(switched, "switchDocument usato")
+    T.eq(#S.opened, 0, "nessun nuovo lettore")
+    T.eq(switched.path, ctx.library:download(key, nxt.id).path)
+    T.eq(switched.seamless, true)
+    T.eq(require("tascabile/reader/bridge").state.switching, true)
+    -- with the KOReader option the native action runs
+    ctx.settings:set("chapter_end", "koreader")
+    S.shown = {}
+    reader_ui.status:onEndOfBook()
+    T.eq(native_calls, 1)
+    ctx.settings:set("chapter_end", "ask")
+    ReaderUI.instance = nil
+    require("tascabile/reader/bridge").state.switching = false
 end)

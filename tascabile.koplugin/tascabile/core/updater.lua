@@ -1,0 +1,273 @@
+--[[--
+Aggiornamenti del plugin da **GitHub Releases** (regola del proprietario, 29/11/2026).
+
+- Solo l'ultima release pubblicata (non bozze né pre-release) del repository
+  `Updater.REPO`, mai l'ultimo commit di un ramo.
+- Lo ZIP si installa solo se il suo SHA-256 coincide con il file `.sha256`
+  pubblicato nella stessa release, se contiene la cartella del plugin con i file
+  essenziali e se la versione scritta dentro coincide con il tag.
+- Controllo automatico all'apertura di Tascabile al massimo una volta al giorno,
+  solo con la rete già attiva e disattivabile; l'installazione chiede sempre
+  conferma. L'unica richiesta è a GitHub e non contiene dati dell'utente.
+- Installazione: estrazione in `<plugin>.update`, scambio delle cartelle con
+  ripristino della vecchia se qualcosa va storto, poi riavvio di KOReader.
+]]
+
+local fs = require("tascabile/util/fs")
+local json = require("tascabile/util/json")
+local sha256 = require("tascabile/util/sha256")
+local zip = require("tascabile/downloads/zip")
+
+local Updater = {}
+
+Updater.REPO = "DarkDragonkz/Tascabile-E-Ink"
+Updater.API = "https://api.github.com/repos/" .. Updater.REPO .. "/releases/latest"
+-- release assets redirect from github.com to GitHub's download hosts
+Updater.HOSTS = { "api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com" }
+Updater.MAX_ZIP = 20 * 1024 * 1024
+Updater.CHECK_INTERVAL = 24 * 3600
+local PREFIX = "tascabile.koplugin/"
+local REQUIRED = { "main.lua", "_meta.lua", "tascabile/core/context.lua" }
+
+local function fail(message) return { kind = "update", message = message } end
+
+--- "v1.2.3" o "1.2.3" → { 1, 2, 3 }, oppure nil.
+function Updater.parse_version(text)
+    local a, b, c = tostring(text or ""):match("^v?(%d+)%.(%d+)%.(%d+)$")
+    if not a then return nil end
+    return { tonumber(a), tonumber(b), tonumber(c) }
+end
+
+--- `a` è più recente di `b`?
+function Updater.newer(a, b)
+    local va, vb = Updater.parse_version(a), Updater.parse_version(b)
+    if not va or not vb then return false end
+    for i = 1, 3 do
+        if va[i] ~= vb[i] then return va[i] > vb[i] end
+    end
+    return false
+end
+
+--- Dati utili della risposta di `releases/latest`, oppure nil, errore.
+function Updater.parse_release(text)
+    local data = json.decode(text or "")
+    if type(data) ~= "table" or type(data.tag_name) ~= "string" then return nil, fail("Risposta di GitHub non valida.") end
+    if data.draft == true or data.prerelease == true then return nil, fail("Nessuna versione stabile pubblicata.") end
+    local tag = data.tag_name
+    if not Updater.parse_version(tag) or not tag:match("^v") then return nil, fail("Versione della release non valida: " .. tag) end
+    local version = tag:sub(2)
+    local zip_name = "tascabile-e-ink-" .. tag .. ".zip"
+    local base = "https://github.com/" .. Updater.REPO .. "/releases/download/" .. tag .. "/"
+    local rel = { tag = tag, version = version, zip_name = zip_name }
+    for _, asset in ipairs(type(data.assets) == "table" and data.assets or {}) do
+        if type(asset) == "table" and asset.browser_download_url == base .. tostring(asset.name) then
+            if asset.name == zip_name then
+                rel.zip_url = asset.browser_download_url
+                rel.size = tonumber(asset.size)
+            elseif asset.name == zip_name .. ".sha256" then
+                rel.sha_url = asset.browser_download_url
+            end
+        end
+    end
+    if not rel.zip_url or not rel.sha_url then return nil, fail("La release " .. tag .. " non contiene lo ZIP e il file .sha256.") end
+    if rel.size and rel.size > Updater.MAX_ZIP then return nil, fail("Il pacchetto della release è troppo grande.") end
+    rel.notes = type(data.body) == "string" and data.body or ""
+    return rel
+end
+
+--- Ultima release: { available = bool, release } oppure nil, errore.
+function Updater.check(http, current)
+    local text, err = http:get_text(Updater.API, {
+        allowed_hosts = Updater.HOSTS,
+        headers = { Accept = "application/vnd.github+json", ["X-GitHub-Api-Version"] = "2022-11-28" },
+        max_bytes = 1024 * 1024,
+        retries = 0,
+    })
+    if not text then
+        if err and err.kind == "not_found" then return nil, fail("Nessuna versione pubblicata su GitHub.") end
+        return nil, fail("GitHub non raggiungibile: " .. tostring(err and err.message or err and err.kind or "errore di rete"))
+    end
+    local rel, perr = Updater.parse_release(text)
+    if not rel then return nil, perr end
+    return { available = Updater.newer(rel.version, current), release = rel }
+end
+
+--- Scarica lo ZIP della release in `dir` e ne verifica lo SHA-256.
+-- @return percorso dello ZIP oppure nil, errore
+function Updater.download(http, rel, dir)
+    local text, err = http:get_text(rel.sha_url, { allowed_hosts = Updater.HOSTS, headers = { Accept = "*/*" }, max_bytes = 4096 })
+    if not text then return nil, fail("Impossibile scaricare il file .sha256: " .. tostring(err and err.kind)) end
+    local expected, name = text:match("^%s*(%x+)%s+%*?(%S+)")
+    if not expected or #expected ~= 64 or name ~= rel.zip_name then return nil, fail("File .sha256 della release non valido.") end
+    fs.mkdirp(dir)
+    local path = dir .. "/" .. rel.zip_name
+    local resp, derr = http:request(rel.zip_url, {
+        allowed_hosts = Updater.HOSTS,
+        headers = { Accept = "application/octet-stream" },
+        sink_path = path,
+        max_bytes = Updater.MAX_ZIP,
+    })
+    if not resp then
+        os.remove(path)
+        return nil, fail("Download non riuscito: " .. tostring(derr and derr.kind))
+    end
+    local actual = sha256.file(path)
+    if actual ~= expected:lower() then
+        os.remove(path)
+        return nil, fail("Lo SHA-256 del pacchetto non corrisponde a quello della release: aggiornamento scartato.")
+    end
+    return path
+end
+
+local function safe_relative(rel)
+    return rel ~= "" and not rel:find("..", 1, true) and not rel:find("\\", 1, true)
+        and rel:sub(1, 1) ~= "/" and not rel:find("[%c]")
+end
+
+--- Installa lo ZIP verificato al posto della cartella `plugin_dir`.
+-- @return true oppure nil, errore (la cartella attuale resta com'era)
+function Updater.install(zip_path, plugin_dir, version)
+    local parent = plugin_dir:match("^(.*)/[^/]+$")
+    if not parent then return nil, fail("Cartella del plugin sconosciuta.") end
+    local entries, err = zip.list(zip_path)
+    if not entries then return nil, fail("Pacchetto non valido: " .. tostring(err)) end
+    local files, seen = {}, {}
+    for _, e in ipairs(entries) do
+        if e.name:sub(1, #PREFIX) ~= PREFIX then return nil, fail("Pacchetto non valido: file fuori dalla cartella del plugin.") end
+        local rel = e.name:sub(#PREFIX + 1)
+        if rel ~= "" and rel:sub(-1) ~= "/" then
+            if not safe_relative(rel) then return nil, fail("Pacchetto non valido: percorso non sicuro.") end
+            files[#files + 1] = { entry = e, rel = rel }
+            seen[rel] = e
+        end
+    end
+    for _, rel in ipairs(REQUIRED) do
+        if not seen[rel] then return nil, fail("Pacchetto incompleto: manca " .. rel .. ".") end
+    end
+    local context_src = zip.read(zip_path, seen["tascabile/core/context.lua"])
+    local inside = context_src and context_src:match('Context%.VERSION = "([^"]+)"')
+    if inside ~= version then return nil, fail("La versione nel pacchetto non coincide con la release.") end
+
+    local staging, old = plugin_dir .. ".update", plugin_dir .. ".old"
+    if fs.exists(staging) then fs.remove_tree(staging, parent) end
+    for _, item in ipairs(files) do
+        local data, rerr = zip.read(zip_path, item.entry)
+        local target = staging .. "/" .. item.rel
+        local ok = data and fs.mkdirp(target:match("^(.*)/[^/]+$"))
+        local f = ok and io.open(target, "wb")
+        if not f or not f:write(data) then
+            if f then f:close() end
+            fs.remove_tree(staging, parent)
+            return nil, fail("Estrazione non riuscita: " .. tostring(rerr or item.rel))
+        end
+        f:close()
+    end
+    if fs.exists(old) then fs.remove_tree(old, parent) end
+    local ok, rerr = os.rename(plugin_dir, old)
+    if not ok then
+        fs.remove_tree(staging, parent)
+        return nil, fail("Impossibile sostituire la cartella del plugin: " .. tostring(rerr))
+    end
+    ok, rerr = os.rename(staging, plugin_dir)
+    if not ok then
+        os.rename(old, plugin_dir)
+        fs.remove_tree(staging, parent)
+        return nil, fail("Impossibile sostituire la cartella del plugin: " .. tostring(rerr))
+    end
+    fs.remove_tree(old, parent)
+    return true
+end
+
+-- ------------------------------------------------------------- interfaccia --
+
+local function excerpt(notes)
+    -- first section of the changelog (the release notes are the whole CHANGELOG.md)
+    local body = notes:match("##%s*%[[^\n]*\n(.-)\n##%s*%[") or notes
+    body = body:gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if #body > 600 then body = body:sub(1, 600):gsub("[\128-\191]*$", ""):gsub("%S*$", "") .. "…" end
+    return body
+end
+
+local function restart()
+    local UIManager = require("ui/uimanager")
+    if type(UIManager.restartKOReader) == "function" then
+        UIManager:restartKOReader()
+    elseif type(UIManager.quit) == "function" then
+        UIManager:quit()
+    end
+end
+
+function Updater.install_flow(app, rel)
+    local ctx = app.ctx
+    if not ctx.plugin_dir then return app:alert("Cartella del plugin sconosciuta: aggiorna copiando lo ZIP a mano.") end
+    if Updater.busy then return end
+    Updater.busy = true
+    app:notice("Scarico e verifico Tascabile " .. rel.version .. "…", 3)
+    local dir = ctx.data_dir .. "/update"
+    require("tascabile/network/async").run(function()
+        local path, err = Updater.download(ctx.http, rel, dir)
+        if not path then return nil, err end
+        local ok, ierr = Updater.install(path, ctx.plugin_dir, rel.version)
+        os.remove(path)
+        if not ok then return nil, ierr end
+        return rel.version
+    end, function(version, err)
+        Updater.busy = false
+        if not version then
+            return app:alert("Aggiornamento non riuscito:\n" .. tostring(err and err.message or err)
+                .. "\n\nLa versione installata non è cambiata.")
+        end
+        Updater.installed = version
+        app:confirm("Tascabile aggiornato alla versione " .. version
+            .. " (SHA-256 verificato).\n\nRiavvia KOReader per usarla.", "Riavvia", restart)
+    end)
+end
+
+function Updater.offer(app, rel)
+    local notes = excerpt(rel.notes or "")
+    app:confirm("È disponibile Tascabile E-Ink " .. rel.version .. " (installata: " .. app.ctx.VERSION .. ")."
+        .. (notes ~= "" and ("\n\n" .. notes) or "")
+        .. "\n\nScaricarla da GitHub e installarla?", "Installa", function()
+        Updater.install_flow(app, rel)
+    end)
+end
+
+--- Controllo richiesto dall'utente (Altro → Aggiornamenti).
+function Updater.check_now(app)
+    local ctx = app.ctx
+    if Updater.installed then return app:alert("Aggiornamento installato: riavvia KOReader.") end
+    app:notice("Controllo degli aggiornamenti…", 2)
+    require("tascabile/network/async").run(function()
+        return Updater.check(ctx.http, ctx.VERSION)
+    end, function(result, err)
+        ctx.settings:set("update_last_check", os.time())
+        ctx.settings:save()
+        if not result then return app:alert(tostring(err and err.message or err)) end
+        if result.available then return Updater.offer(app, result.release) end
+        app:alert("Hai già l'ultima versione (" .. ctx.VERSION .. ").")
+    end)
+end
+
+--- Controllo automatico all'apertura: una volta al giorno, solo con la rete attiva,
+-- in silenzio se non c'è niente di nuovo o se GitHub non risponde.
+function Updater.auto_check(app)
+    local ctx = app.ctx
+    local s = ctx.settings
+    if s:get("update_check") == false or Updater.installed or Updater.checking then return end
+    local last = tonumber(s:get("update_last_check")) or 0
+    local now = os.time()
+    if now >= last and now - last < Updater.CHECK_INTERVAL then return end
+    local ok_nm, NetworkMgr = pcall(require, "ui/network/manager")
+    if not ok_nm or type(NetworkMgr.isConnected) ~= "function" or not NetworkMgr:isConnected() then return end
+    Updater.checking = true
+    require("tascabile/network/async").run(function()
+        return Updater.check(ctx.http, ctx.VERSION)
+    end, function(result)
+        Updater.checking = false
+        s:set("update_last_check", now)
+        s:save()
+        if result and result.available then Updater.offer(app, result.release) end
+    end)
+end
+
+return Updater

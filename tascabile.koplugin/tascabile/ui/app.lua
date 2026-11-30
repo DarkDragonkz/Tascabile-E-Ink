@@ -29,9 +29,15 @@ local VerticalGroup = require("ui/widget/verticalgroup")
 local Async = require("tascabile/network/async")
 local C = require("tascabile/ui/components")
 local Theme = require("tascabile/ui/theme")
+local Present = require("tascabile/ui/present")
 
 local Screen = Device.screen
 
+-- NOTE: UIManager reads some *fields* of shown widgets: `toast`, `modal`,
+-- `covers_fullscreen`, `is_always_active`, `dithered`, `invisible`… A method with one
+-- of those names changes how KOReader stacks the widget and routes input. Until
+-- v0.2.2 a `toast` method made Tascabile a "toast": dialogs opened under it and taps
+-- went through it (download, delete and search seemed to do nothing).
 local App = InputContainer:extend({
     name = "tascabile",
     covers_fullscreen = true,
@@ -67,7 +73,7 @@ end
 
 function App:_load_theme()
     local color = Screen.isColorEnabled and Screen:isColorEnabled() or false
-    self.theme = Theme.new(self.ctx.settings:get("theme"), color, Blitbuffer)
+    self.theme = Theme.new(self.ctx.settings:get("theme"), color, Blitbuffer, Screen.night_mode and true or false)
 end
 
 function App:set_theme(id)
@@ -147,7 +153,12 @@ function App:rebuild()
     local screen = stack[#stack]
     local bar = screen.top_bar and screen:top_bar() or {}
     bar.title = bar.title or screen.title or ""
-    if #stack > 1 then bar.back = function() self:pop() end end
+    if #stack > 1 then
+        bar.back = function() self:pop() end
+    else
+        -- the Kindle has no Back key: the root screens need a visible way out
+        bar.close = function() self:close() end
+    end
     local top = C.top_bar(theme, w, bar)
     local nav = C.bottom_nav(theme, w, self.tab, function(id) self:switch(id) end)
     local content_h = h - top:getSize().h - nav:getSize().h
@@ -162,7 +173,7 @@ function App:rebuild()
         VerticalGroup:new({
             align = "left",
             top,
-            C.left(w, content_h, content),
+            C.top(w, content_h, content),
             nav,
         }),
     })
@@ -279,16 +290,16 @@ function App:online(fn)
     end
 end
 
-function App:toast(text, seconds)
-    UIManager:show(InfoMessage:new({ text = text, timeout = seconds or 2 }))
+function App:notice(text, seconds)
+    Present.show(InfoMessage:new({ text = text, timeout = seconds or 2 }))
 end
 
 function App:alert(text)
-    UIManager:show(InfoMessage:new({ text = text }))
+    Present.show(InfoMessage:new({ text = text }))
 end
 
 function App:confirm(text, ok_text, on_ok)
-    UIManager:show(ConfirmBox:new({ text = text, ok_text = ok_text or "OK", cancel_text = "Annulla", ok_callback = on_ok }))
+    Present.show(ConfirmBox:new({ text = text, ok_text = ok_text or "OK", cancel_text = "Annulla", ok_callback = on_ok }))
 end
 
 --- Menu di scelte: `items` = { { text, callback, enabled } … } uno per riga.
@@ -306,8 +317,7 @@ function App:menu(title, items)
         } }
     end
     dialog = ButtonDialog:new({ title = title, title_align = "center", buttons = buttons })
-    UIManager:show(dialog)
-    return dialog
+    return Present.show(dialog)
 end
 
 --- Richiesta di testo (ricerca, nome raccolta).
@@ -330,8 +340,7 @@ function App:prompt(title, value, hint, ok_text, on_ok)
             },
         } },
     })
-    UIManager:show(dialog)
-    dialog:onShowKeyboard()
+    Present.show(dialog, function(d) d:onShowKeyboard() end)
 end
 
 function App:show()

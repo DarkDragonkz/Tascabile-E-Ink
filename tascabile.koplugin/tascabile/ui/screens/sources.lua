@@ -46,9 +46,10 @@ function Sources:build(w, h)
         items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.text(theme,
             (source.lang == "it" and "Italiano" or "Inglese") .. " · " .. (source.kind == "comic" and "Comics" or "Manga") .. " · " .. source.base_url:gsub("^https://", ""),
             14, { color = theme.text2, max_width = w - C.px(32) }) })
-        if source.notice then
+        local notice, limited = source:notice_text()
+        if notice then
             items[#items + 1] = C.vspace(C.px(4))
-            items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.textbox(theme, "⚠ " .. source.notice, w - C.px(32), 14, { color = theme.text2 }) })
+            items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.textbox(theme, (limited and "⚠ " or "") .. notice, w - C.px(32), 14, { color = theme.text2 }) })
         end
         if status then
             items[#items + 1] = C.vspace(C.px(4))
@@ -69,7 +70,7 @@ function Sources:build(w, h)
     end
     items[#items + 1] = C.vspace(C.px(8))
     items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.textbox(theme,
-        "Tascabile legge solo pagine pubbliche delle fonti, non aggira verifiche anti-bot, paywall o DRM e non esegue codice dei siti.",
+        "Tascabile legge solo pagine pubbliche delle fonti, non aggira paywall o DRM e non esegue codice dei siti. Le verifiche anti-bot passano solo dal tuo Network Gateway, se lo imposti.",
         w - C.px(32), 14, { color = theme.text2 }) })
     return C.vgroup(items)
 end

@@ -45,7 +45,7 @@ function History:build(w, h)
         on_hold = function(item) app:open_series(item.entry) end,
     })
     self.pages = math.max(1, math.ceil(#items / L.per_page))
-    return C.vgroup({ C.left(w, h - pager_h, body), C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end) })
+    return C.vgroup({ C.top(w, h - pager_h, body), C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end) })
 end
 
 return History

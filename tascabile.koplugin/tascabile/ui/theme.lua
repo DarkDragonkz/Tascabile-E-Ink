@@ -74,13 +74,27 @@ end
 -- @param name id del tema
 -- @param color_enabled boolean rendering a colori attivo
 -- @param Blitbuffer modulo ffi/blitbuffer (iniettato per i test)
-function Theme.new(name, color_enabled, Blitbuffer)
+--- Colore invertito ("#RRGGBB"), per disegnare sotto la modalità notte.
+function Theme.invert_hex(hex)
+    local r, g, b = hex_to_rgb(hex)
+    return string.format("#%02X%02X%02X", 255 - r, 255 - g, 255 - b)
+end
+
+--- @param night boolean modalità notte di KOReader attiva: lo schermo inverte tutto
+-- quello che si disegna. Si usa allora la palette Scuro con i colori già invertiti,
+-- così sullo schermo appare esattamente il tema Scuro (né un tema chiaro invertito,
+-- né il tema Scuro invertito due volte, che tornerebbe chiaro).
+function Theme.new(name, color_enabled, Blitbuffer, night)
+    if night then name = "dark" end
     local palette = Theme.PALETTES[name] or Theme.PALETTES.paper
-    local t = { id = Theme.PALETTES[name] and name or "paper", palette = palette, dark = palette.dark, color = color_enabled }
+    local t = { id = Theme.PALETTES[name] and name or "paper", palette = palette, dark = palette.dark,
+                color = color_enabled, night = night and true or false }
     local function gray(hex)
+        if night then hex = Theme.invert_hex(hex) end
         return Blitbuffer.gray(1 - Theme.luminance(hex) / 255)
     end
     local function rgb(hex)
+        if night then hex = Theme.invert_hex(hex) end
         if color_enabled and Blitbuffer.ColorRGB32 then
             local r, g, b = hex_to_rgb(hex)
             return Blitbuffer.ColorRGB32(r, g, b, 0xFF)

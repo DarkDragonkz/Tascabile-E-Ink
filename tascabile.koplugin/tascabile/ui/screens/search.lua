@@ -47,13 +47,31 @@ function Search:on_enter()
     end)
 end
 
+--- Risultati per fonte che entrano in `h`: 3 con poche fonti, meno con quattro o più
+-- (con BatCave le fonti sono quattro e la ricerca usciva dallo schermo).
+function Search:per_group(h)
+    local with_results, fixed = 0, 0
+    for _, group in ipairs(self.groups) do
+        fixed = fixed + C.px(66) -- title + gap
+        if group.result and #group.result.items > 0 then
+            with_results = with_results + 1
+        else
+            fixed = fixed + C.px(90) -- loading, error text or "no results"
+        end
+    end
+    if with_results == 0 then return PER_GROUP end
+    local per = math.floor((h - fixed) / (with_results * C.px(97)))
+    return math.max(1, math.min(PER_GROUP, per))
+end
+
 function Search:build(w, h)
     local app, theme = self.app, self.app.theme
     local items = {}
+    local per_group = self:per_group(h)
     for _, group in ipairs(self.groups) do
         local source = group.source
         local count = group.result and #group.result.items or 0
-        local more = group.result and (count > PER_GROUP or group.result.has_more)
+        local more = group.result and (count > per_group or group.result.has_more)
         items[#items + 1] = C.section_title(theme, w, source.name, more and "Tutti" or nil, function()
             local Catalog = require("tascabile/ui/screens/catalog")
             app:push(Catalog.new(app, { source = source, query = self.query }))
@@ -67,8 +85,8 @@ function Search:build(w, h)
             items[#items + 1] = C.row(theme, w, { title = "Nessun risultato", chevron = false, height = C.px(48) })
         else
             local shown = {}
-            for i = 1, math.min(PER_GROUP, count) do shown[i] = group.result.items[i] end
-            items[#items + 1] = (Grid.build_list(app, self, shown, 1, w, C.px(97) * PER_GROUP, {
+            for i = 1, math.min(per_group, count) do shown[i] = group.result.items[i] end
+            items[#items + 1] = (Grid.build_list(app, self, shown, 1, w, C.px(97) * per_group, {
                 on_tap = function(item) app:open_series(item) end,
             }))
         end

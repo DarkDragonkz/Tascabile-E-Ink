@@ -35,6 +35,8 @@ local function context()
     if not shared.ctx then
         local Context = require("tascabile/core/context")
         shared.ctx = Context.new()
+        -- where updates from GitHub Releases are installed
+        shared.ctx.plugin_dir = plugin_dir
         logger.info("Tascabile: dati in", shared.ctx.data_dir, "download in", shared.ctx:download_dir())
     end
     return shared.ctx
@@ -67,6 +69,9 @@ end
 function Tascabile:open(series_key)
     local ok, err = pcall(function()
         local ctx = context()
+        -- gateway.txt copied from the PC: imported once (then deleted) before any
+        -- screen is built, so every screen uses the gateway from the start
+        local imported = ctx:import_gateway_file()
         local C = require("tascabile/ui/components")
         C.ICON_DIR = (plugin_dir or "plugins/tascabile.koplugin") .. "/icons"
         local App = require("tascabile/ui/app")
@@ -78,6 +83,12 @@ function Tascabile:open(series_key)
             app:open_series(ctx.library:get(series_key))
         end
         app:show()
+        if imported then
+            app:alert(imported)
+        else
+            -- at most once a day, only with the network already on; installing asks first
+            require("tascabile/core/updater").auto_check(app)
+        end
         -- downloads left in the queue resume when the user comes back
         if #ctx.queue:jobs() > 0 and not ctx.queue.paused then ctx.queue:start() end
     end)
@@ -111,6 +122,85 @@ function Tascabile:onReaderReady()
     if t and self.ui.getCurrentPage then
         t.page = self.ui:getCurrentPage()
     end
+    if t then self:install_chapter_end() end
+end
+
+--- Fine del capitolo: per i soli CBZ di Tascabile si avvolge il gestore
+-- `onEndOfBook` di QUESTA istanza di ReaderStatus (idea di suwayomi.koplugin).
+-- Così la scelta "capitolo successivo" compare qualunque sia l'azione di fine
+-- documento globale di KOReader (anche quella impostata da altri plugin), e gli
+-- altri documenti non sono toccati.
+function Tascabile:install_chapter_end()
+    local status = self.ui.status
+    if not status or rawget(status, "_tascabile_end") or type(status.onEndOfBook) ~= "function" then return end
+    local native = status.onEndOfBook
+    local plugin = self
+    status.onEndOfBook = function(this, ...)
+        local ok, handled = pcall(plugin.handle_chapter_end, plugin)
+        if not ok then logger.warn("Tascabile: fine capitolo:", handled) end
+        if ok and handled then return true end
+        return native(this, ...)
+    end
+    status._tascabile_end = true
+end
+
+function Tascabile:handle_chapter_end()
+    local t = self:tracking()
+    if not t then return false end
+    local ctx = context()
+    if ctx.settings:get("chapter_end") ~= "ask" then return false end
+    -- the dialog opens on the next tick: a second tap on the last page must not open another
+    if self._chapter_end_open then return true end
+    -- last page reached: the chapter counts as read
+    local pages = self.ui.document and self.ui.document:getPageCount()
+    if pages then
+        t.page = pages
+        ctx.library:set_progress(t.key, t.chapter, pages, pages)
+        ctx.library:save()
+    end
+    local nxt = ctx.library:adjacent_chapter(t.key, t.chapter, 1)
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local dialog
+    local buttons = {}
+    if nxt then
+        local downloaded = ctx.library:download(t.key, nxt.id) ~= nil
+        buttons[#buttons + 1] = { {
+            text = "Capitolo successivo: " .. (nxt.label or "") .. (downloaded and "" or " (da scaricare)"),
+            callback = function()
+                UIManager:close(dialog)
+                self:adjacent(1)
+            end,
+        } }
+    end
+    buttons[#buttons + 1] = {
+        {
+            text = "Torna a Tascabile",
+            callback = function()
+                UIManager:close(dialog)
+                local state = bridge().state
+                state.reopen = true -- even with "Torna a Tascabile dopo la lettura" off
+                state.reopen_series = t.key
+                UIManager:nextTick(function()
+                    if self.ui.status and self.ui.document then self.ui.status:openFileBrowser() end
+                end)
+            end,
+        },
+        { text = "Resta qui", callback = function() UIManager:close(dialog) end },
+    }
+    dialog = ButtonDialog:new({
+        name = "tascabile_chapter_end",
+        title = nxt and "Capitolo finito." or "Capitolo finito.\nÈ l'ultimo capitolo disponibile.",
+        title_align = "center",
+        buttons = buttons,
+    })
+    local on_close = dialog.onCloseWidget
+    dialog.onCloseWidget = function(this, ...)
+        self._chapter_end_open = nil
+        if on_close then return on_close(this, ...) end
+    end
+    self._chapter_end_open = true
+    require("tascabile/ui/present").show(dialog)
+    return true
 end
 
 function Tascabile:onPageUpdate(pageno)
@@ -153,7 +243,7 @@ function Tascabile:adjacent(step)
         return
     end
     self:save_progress()
-    local ok, err = bridge().read_adjacent(context(), t.key, t.chapter, step, { from_reader = true })
+    local ok, err = bridge().read_adjacent(context(), t.key, t.chapter, step, { from_reader = true, reader_ui = self.ui })
     if not ok and err then UIManager:show(InfoMessage:new({ text = err, timeout = 3 })) end
 end
 

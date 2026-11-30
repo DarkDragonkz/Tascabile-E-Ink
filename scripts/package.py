@@ -35,7 +35,8 @@ def version() -> str:
 
 def add(zf: zipfile.ZipFile, arcname: str, data: bytes) -> None:
     info = zipfile.ZipInfo(arcname, FIXED_DATE)
-    info.compress_type = zipfile.ZIP_DEFLATED
+    # stored: the plugin reads its own updates with downloads/zip.lua (no inflate)
+    info.compress_type = zipfile.ZIP_STORED
     info.external_attr = 0o644 << 16
     zf.writestr(info, data)
 

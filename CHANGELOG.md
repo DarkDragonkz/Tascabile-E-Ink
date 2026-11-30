@@ -2,6 +2,198 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.7.0] — 2026-11-30
+
+### Aggiunto
+- **Aggiornamenti dal Kindle** da GitHub Releases di `DarkDragonkz/Tascabile-E-Ink`:
+  controllo automatico all'apertura (al massimo una volta al giorno, solo con il Wi-Fi
+  già acceso, disattivabile in *Altro → Controllo automatico*) e *Altro → Controlla
+  aggiornamenti*. L'installazione chiede sempre conferma, verifica lo SHA-256 con il
+  file `.sha256` della release e la versione nel pacchetto, sostituisce la cartella del
+  plugin con ripristino in caso di errore e propone il riavvio di KOReader.
+- SHA-256 in Lua puro (`util/sha256.lua`) e lettura delle voci ZIP (`zip.read`).
+
+### Cambiato
+- Gli ZIP delle release sono non compressi ("stored"), così il plugin li legge senza
+  librerie esterne.
+
+## [0.6.0] — 2026-11-30
+
+### Aggiunto
+- BatCave: pagine dei capitoli e copertine scaricate dal **Network Gateway** con la
+  nuova rotta `POST /v1/sources/batcave/image` (aggiunta al progetto Tascabile nel
+  branch `feat/gateway-images`). Il Kindle non contatta mai direttamente
+  `img.batcave.biz` né `batcave.biz/uploads`, che gli rispondevano con la verifica
+  anti-bot. Una sola richiesta per immagine, nessun nuovo tentativo, file controllato
+  e rimosso su errore.
+- "Verifica connessione" indica quali fonti del gateway scaricano anche le immagini e
+  avvisa se il server va aggiornato.
+
+### Da sapere
+- Serve il gateway aggiornato e ricostruito sul server (branch `feat/gateway-images`
+  del progetto Tascabile); con un gateway vecchio BatCave mostra "aggiorna e
+  ricostruisci il gateway".
+- Provato nell'emulatore con il gateway reale aggiornato: copertine e capitolo
+  BatCave (34 pagine) nel lettore nativo. Non ancora provato sul Kindle vero.
+
+## [0.5.2] — 2026-11-30
+
+### Corretto
+- Subito dopo l'importazione di `gateway.txt` (o dopo aver cambiato indirizzo e
+  token) le schermate già aperte usavano ancora la rete diretta: BatCave mostrava
+  "verifica anti-bot" anche sugli elenchi. Ora l'importazione avviene prima di
+  costruire le schermate e le fonti già in uso seguono il gateway. Provato
+  nell'emulatore con il gateway reale: elenchi, scheda e capitoli di BatCave arrivano
+  dal gateway.
+
+### Limite confermato (emulatore, 30/11/2026)
+- Le immagini di BatCave (`img.batcave.biz`, copertine in `batcave.biz/uploads`)
+  ricevono la verifica anti-bot quando le scarica KOReader: il capitolo non si apre.
+  Serve una via per le immagini sul gateway (lato server).
+
+## [0.5.1] — 2026-11-30
+
+### Corretto
+- BatCave sul Kindle: il capitolo non si apriva con l'errore generico "verifica
+  anti-bot". Le pagine arrivano dal gateway, ma le **immagini** (`img.batcave.biz`)
+  si scaricano direttamente e il loro server risponde al Kindle con una verifica
+  anti-bot. Ora il messaggio lo dice esplicitamente. Il contratto del gateway oggi
+  serve solo testo: per leggere BatCave serve una via per le immagini lato server.
+
+## [0.5.0] — 2026-11-30
+
+### Aggiunto
+- **Fonte BatCave** (`batcave.biz`, comics in inglese), su richiesta dell'utente:
+  ultimi aggiornamenti, più votati, ricerca, scheda con editore/anno/autori, capitoli
+  dal JSON della pagina e pagine dall'API del lettore. Le pagine passano dal Network
+  Gateway dell'utente (fonte `batcave` già nel suo registro); immagini e copertine
+  dirette. Senza gateway: errore esplicito. Parser provati sulle pagine reali del
+  27/10/2026 del progetto Tascabile.
+- Richieste POST anche sulla rete diretta.
+
+### Corretto
+- Ricerca globale: con quattro fonti i risultati per fonte si riducono per entrare
+  nello schermo.
+
+## [0.4.1] — 2026-11-30
+
+### Aggiunto
+- **Configurazione del Network Gateway dal PC:** un file `gateway.txt` copiato in
+  `koreader/settings/tascabile/` (righe `indirizzo = …` e `token = …`) viene importato
+  all'apertura di Tascabile e subito eliminato, anche se non valido. Modello in
+  `docs/gateway.txt.esempio`.
+
+## [0.4.0] — 2026-11-30
+
+### Aggiunto
+- **Network Gateway (facoltativo)** per le fonti protette da Cloudflare: client del
+  Tascabile Network Gateway dell'utente (`POST /v1/sources/{id}/fetch`, Bearer).
+  Read Comics Online passa dal gateway per le pagine HTML quando indirizzo e token sono
+  impostati in *Altro → Network Gateway*; le immagini restano dirette. Attesa fino a
+  60 s, nessun nuovo tentativo, errori chiari (token, fonte non nel registro, verifica,
+  pausa con `Retry-After`, limite di richieste). Il token non viene mai mostrato, né
+  scritto in registri o messaggi; "Rimuovi" lo cancella anche dalla copia di
+  sicurezza. Dettagli in `docs/GATEWAY.md`.
+- Decoder JSON (`util/json.decode`) e richieste POST con timeout lunghi nel trasporto.
+
+### Note
+- Sul server il registro contiene oggi solo `batcave`: Read Comics Online va aggiunta
+  lato server (voce proposta in `docs/GATEWAY.md`).
+
+## [0.3.0] — 2026-11-30
+
+Prima versione provata nell'**emulatore di KOReader** (WSL, schermi Colorsoft
+1264×1680 a colori e Paperwhite 1072×1448 in bianco e nero) con dati reali di
+MangaWorld. Non ancora provata sul Kindle.
+
+### Corretto
+- **Download, cestino e "Cerca titoli" non facevano nulla.** Il widget di Tascabile
+  aveva un metodo `toast`: KOReader lo trattava come un messaggio effimero, apriva
+  menu e finestre *sotto* Tascabile e lasciava passare il tocco. Metodo rinominato
+  `notice`; i dialoghi si aprono ora dopo la fine del tocco (`ui/present`).
+- **Ricerca: "table: 0x…" al posto dei risultati.** Il processo di rete restituiva
+  un errore finto anche quando riusciva (`ok and err or {…}` in `network/async`).
+- **Tavola tagliata in basso nel lettore:** lo zoom predefinito di KOReader è
+  "larghezza pagina"; per i capitoli di Tascabile si imposta "pagina intera"
+  (larghezza solo per i webtoon), se il file non ha già una preferenza.
+- Contenuto delle schermate centrato in verticale con un vuoto in alto: ora parte
+  dall'alto.
+- Etichette a destra troncate ("MangaWor…").
+
+### Aggiunto
+- **Vai al capitolo** nella scheda della serie (lente in alto o riga "Vai al
+  capitolo…"): numero esatto o il più vicino, anche testo; porta alla pagina giusta
+  e segna il capitolo con ▶. Esempio provato: One Piece, 1202 capitoli, 1050 →
+  pagina 18 di 135.
+- **Scarica da quel capitolo:** dopo "Vai al capitolo" il menu di download offre
+  5, 10 o 25 capitoli a partire da quello trovato.
+- **Vai alla pagina:** un tocco sul numero "N / M" in fondo a ogni elenco chiede la
+  pagina; pressione lunga su ‹ e › porta alla prima e all'ultima.
+- `scripts/emulatore.sh`: prova del plugin nell'emulatore KOReader in WSL (tocchi,
+  testo, screenshot) per Colorsoft, Paperwhite e Paperwhite 5.
+
+### Rimosso
+- Il flag `_sui_keep_homescreen` aggiunto nella 0.2.2: la barra di SimpleUI non
+  compariva perché nelle impostazioni di SimpleUI era disattivata
+  (`simpleui_bar_enabled = false`, visto nel registro e nelle impostazioni del Kindle
+  il 29/11/2026). Tascabile torna a non usare parti interne di SimpleUI.
+
+## [0.2.2] — 2026-11-29
+
+Correzioni dalla prova sul Kindle della v0.2.1.
+
+### Corretto
+- **Tavole tagliate a metà nel lettore** dopo aver riscaricato un capitolo: il CBZ era
+  giusto (la copertina in standby era corretta), ma KOReader riusava le impostazioni
+  salvate per il file vecchio e la modalità a scorrimento continuo. Ora:
+  - eliminando o riscaricando un capitolo si eliminano anche le impostazioni di
+    KOReader di quel file (`.sdr`);
+  - i capitoli si aprono **una pagina per schermata**; lo scorrimento continuo si usa
+    solo per le strisce verticali (webtoon), riconosciute dalle proporzioni.
+- **Barra di SimpleUI sparita dopo aver chiuso Tascabile:** Tascabile chiede a
+  SimpleUI (con il suo flag `_sui_keep_homescreen`) di lasciare la Home aperta sotto,
+  così riappare con la sua barra alla chiusura.
+
+## [0.2.1] — 2026-11-29
+
+Correzioni dalla prova sul Kindle della v0.2.0.
+
+### Corretto
+- **Non si poteva uscire da Tascabile sul Kindle** (nessun tasto Indietro): le
+  schermate principali hanno ora una **X** in alto a sinistra che chiude Tascabile;
+  nelle schermate interne lo stesso posto resta la freccia Indietro.
+
+### Aggiunto
+- **Eliminazione rapida dei capitoli scaricati** (i progressi restano):
+  - scheda serie, icona cestino: *Già letti*, *Tutti gli scaricati*, *Seleziona
+    capitoli…*; in selezione multipla il cestino elimina i selezionati;
+  - Download (cestino) e Altro: *Elimina capitoli già letti* in tutte le serie, e
+    svuotamento della cache della lettura online.
+
+## [0.2.0] — 2026-11-29
+
+Correzioni dopo la prima prova sul Kindle (capitolo MangaWorld scaricato e aperto) e
+idee prese da progetti simili (`docs/PROGETTI-SIMILI.md`). Non ancora provata sul Kindle.
+
+### Aggiunto
+- **Doppie pagine divise al download:** un'immagine più larga che alta diventa due
+  pagine, per i manga prima la metà destra. Decodifica, ritaglio e JPEG con le
+  funzioni di KOReader; se la divisione non riesce resta l'immagine intera.
+  Impostazione *Altro → Doppie pagine* (Dividi / Lascia intere).
+- **Fine del capitolo:** all'ultima pagina di un capitolo di Tascabile compare
+  *Capitolo successivo / Torna a Tascabile / Resta qui*, qualunque sia l'azione di
+  fine documento di KOReader (anche se impostata da altri plugin). Il capitolo viene
+  segnato come letto. Impostazione *Altro → Fine del capitolo*.
+- **Passaggio al capitolo successivo dentro lo stesso lettore** (`switchDocument`),
+  senza chiudere e riaprire KOReader.
+- **Modalità notte di KOReader:** Tascabile usa il tema Scuro con i colori già
+  invertiti, così appare scuro (prima tornava chiaro) e le icone non hanno riquadri.
+
+### Modificato
+- Documentazione: zoom sulle vignette di KOReader (pressione lunga) e plugin di terzi
+  per la lettura vignetta per vignetta; convivenza con *Apple Books Experience*;
+  regole su aggiornamenti (solo Release con hash) ed estensioni (solo JSON).
+
 ## [0.1.0] — 2026-11-28
 
 Prima milestone installabile (non ancora provata sul Kindle).

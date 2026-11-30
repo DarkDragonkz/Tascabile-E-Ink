@@ -1,0 +1,5 @@
+# Network Gateway di Tascabile E-Ink (modello, senza valori veri)
+# Copia il file sul Kindle in: koreader/settings/tascabile/gateway.txt
+# Tascabile lo legge all'apertura, salva i valori e lo elimina.
+indirizzo = https://server.example:8445
+token = 64-caratteri-esadecimali-qui

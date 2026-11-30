@@ -35,6 +35,18 @@ Async.force_sync = false
 
 --- Avvia `task`. `on_done(result, err)` viene chiamato nel processo principale.
 -- @return handle con `:cancel()` e `.done`
+--- Testo inviato dal sottoprocesso: esito di `pcall(task)` serializzato.
+-- NOTE: not `ok and err or {...}`: with ok = true and err = nil that yields the crash
+-- table, and every successful task came back with a fake error (found in the KOReader
+-- emulator on 30/11/2026: the search screen showed "table: 0x…" instead of results).
+function Async.payload(ok, result, err)
+    local failure
+    if ok then failure = err else failure = { kind = "crash", message = tostring(result) } end
+    local sok, encoded = pcall(serialize.encode, { ok = ok, result = ok and result or nil, err = failure })
+    if sok then return encoded end
+    return serialize.encode({ ok = false, err = { kind = "crash", message = "risultato non serializzabile" } })
+end
+
 function Async.run(task, on_done, opts)
     opts = opts or {}
     local handle = { done = false, cancelled = false }
@@ -56,15 +68,7 @@ function Async.run(task, on_done, opts)
     end
 
     local pid, read_fd = ffiutil.runInSubProcess(function(_, write_fd)
-        local ok, result, err = pcall(task)
-        local payload
-        local sok, encoded = pcall(serialize.encode, {
-            ok = ok,
-            result = ok and result or nil,
-            err = ok and err or { kind = "crash", message = tostring(result) },
-        })
-        payload = sok and encoded or serialize.encode({ ok = false, err = { kind = "crash", message = "risultato non serializzabile" } })
-        ffiutil.writeToFD(write_fd, payload, true)
+        ffiutil.writeToFD(write_fd, Async.payload(pcall(task)), true)
     end, true)
 
     if not pid then
