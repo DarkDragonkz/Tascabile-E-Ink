@@ -2,6 +2,17 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.7.1] — 2026-11-30
+
+### Corretto
+- La finestra "È disponibile Tascabile E-Ink …" mostrava le novità in markdown grezzo
+  (titoli, asterischi, righe spezzate): ora un punto per riga, solo la versione nuova.
+
+### Verificato
+- Nell'emulatore, dalla release reale v0.7.0 su GitHub: controllo automatico
+  all'apertura, conferma, download, SHA-256, sostituzione della cartella, riavvio di
+  KOReader e "Hai già l'ultima versione".
+
 ## [0.7.0] — 2026-11-30
 
 ### Aggiunto

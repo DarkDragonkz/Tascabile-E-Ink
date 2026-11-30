@@ -155,3 +155,14 @@ T.test("aggiornamenti: pacchetti non validi lasciano il plugin com'era", functio
     f:close()
     T.contains(refused(damaged, "9.1.0", "CRC").message, "danneggiati")
 end)
+
+T.test("aggiornamenti: novità senza markdown, solo la prima versione", function()
+    local notes = "# Changelog\n\nFormato: Keep a Changelog.\n\n## [0.7.1] — 2026-11-30\n\n### Corretto\n"
+        .. "- **Novità** leggibili: niente `markdown`\n  su più righe.\n- Secondo punto.\n\n## [0.7.0] — 2026-11-30\n- vecchio\n"
+    T.eq(Updater.excerpt(notes), "• Novità leggibili: niente markdown su più righe.\n• Secondo punto.")
+    local long = "## [1.0.0]\n- " .. string.rep("parola ", 200) .. "\n## [0.9.0]\n"
+    local text = Updater.excerpt(long)
+    T.ok(#text <= 510, #text)
+    T.ok(text:find("…$"))
+    T.eq(Updater.excerpt(""), "")
+end)

@@ -180,12 +180,26 @@ end
 
 -- ------------------------------------------------------------- interfaccia --
 
-local function excerpt(notes)
-    -- first section of the changelog (the release notes are the whole CHANGELOG.md)
-    local body = notes:match("##%s*%[[^\n]*\n(.-)\n##%s*%[") or notes
-    body = body:gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if #body > 600 then body = body:sub(1, 600):gsub("[\128-\191]*$", ""):gsub("%S*$", "") .. "…" end
-    return body
+--- Novità leggibili sull'e-reader: la prima sezione del CHANGELOG (le note della
+-- release sono il file intero) senza markdown, un punto per riga.
+function Updater.excerpt(notes)
+    local body = (notes or ""):gsub("\r", "")
+    body = body:match("##%s*%[[^\n]*\n(.-)\n##%s*%[") or body:match("##%s*%[[^\n]*\n(.*)$") or body
+    local items = {}
+    for line in (body .. "\n"):gmatch("([^\n]*)\n") do
+        if line:match("^%s*[-*]%s") then
+            items[#items + 1] = (line:gsub("^%s*[-*]%s+", ""))
+        elseif line:match("%S") and not line:match("^%s*#") and #items > 0 then
+            items[#items] = items[#items] .. " " .. (line:gsub("^%s+", ""))
+        end
+    end
+    local text = table.concat(items, "\n• ")
+    text = (#items > 0 and "• " or "") .. text
+    text = text:gsub("%*%*", ""):gsub("`", ""):gsub("%*", "")
+    if #text > 500 then
+        text = (text:sub(1, 500):match("^(.*)%s") or text:sub(1, 500)) .. " …"
+    end
+    return text
 end
 
 local function restart()
@@ -224,7 +238,7 @@ function Updater.install_flow(app, rel)
 end
 
 function Updater.offer(app, rel)
-    local notes = excerpt(rel.notes or "")
+    local notes = Updater.excerpt(rel.notes)
     app:confirm("È disponibile Tascabile E-Ink " .. rel.version .. " (installata: " .. app.ctx.VERSION .. ")."
         .. (notes ~= "" and ("\n\n" .. notes) or "")
         .. "\n\nScaricarla da GitHub e installarla?", "Installa", function()
