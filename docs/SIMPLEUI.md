@@ -25,9 +25,15 @@ Note:
 
 - SimpleUI ammette al massimo **6 schede**: con le 5 predefinite ne resta una.
 - Un nome lungo viene troncato sotto l'icona ("Fumetti e…"): "Fumetti" entra intero.
-- **Icona**: nella stessa finestra si può scegliere un simbolo Nerd Font oppure
-  **Sfoglia…** e un file SVG, per esempio quelli di Tascabile in
-  `koreader/plugins/tascabile.koplugin/icons/` (`library.svg`, `explore.svg`).
+- **Icona di Tascabile** (dalla v0.7.3): all'avvio Tascabile copia la sua icona
+  (una tavola a vignette con un fumetto) in `koreader/settings/simpleui/sui_icons/
+  tascabile.svg`, la cartella delle icone personali di SimpleUI, solo se SimpleUI è
+  installato. Per usarla: **Impostazioni** di SimpleUI → seconda pagina → **Azioni
+  rapide** → **Azioni rapide personalizzate** → matita accanto all'azione di
+  Tascabile → **Icona** → **tascabile** → **Salva**. Provato nell'emulatore
+  (30/11/2026): la scheda mostra l'icona con lo stesso spessore delle altre.
+- In alternativa si può scegliere un simbolo Nerd Font oppure **Sfoglia…** e un
+  altro file SVG.
 - Chiudendo Tascabile con la **X** si torna a SimpleUI con la sua barra.
 - L'azione resta salvata nelle impostazioni di SimpleUI anche dopo il riavvio e
   dopo un aggiornamento di Tascabile (usa il metodo `open` del plugin).

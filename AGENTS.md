@@ -1,6 +1,6 @@
 # Tascabile E-Ink — istruzioni per gli assistenti AI
 
-> Leggere prima di modificare il progetto. Aggiornato al **30/11/2026** (v0.7.2).
+> Leggere prima di modificare il progetto. Aggiornato al **30/11/2026** (v0.7.3).
 > Il codice e lo stato Git restano la fonte di verità: se divergono da questo file,
 > mostrare l'evidenza e correggere il file.
 
@@ -55,10 +55,10 @@
 - Nessuna misura di prestazioni o autonomia senza test sul dispositivo.
 - Niente segnaposto al posto delle implementazioni; milestone piccole e verificabili.
 
-## 3. Stato al 30/11/2026 (v0.7.2)
+## 3. Stato al 30/11/2026 (v0.7.3)
 
-- 105 test automatici superati (vedi `docs/TEST.md`), luacheck di KOReader senza
-  errori, ZIP `dist/tascabile-e-ink-v0.7.2.zip`.
+- 106 test automatici superati (vedi `docs/TEST.md`), luacheck di KOReader senza
+  errori, ZIP `dist/tascabile-e-ink-v0.7.3.zip`.
 - **Network Gateway** (client in `network/gateway.lua`, `docs/GATEWAY.md`): usare
   **solo** il Tascabile Network Gateway dell'utente, mai FlareSolverr direttamente (è
   privato su 127.0.0.1); nessuna eccezione per `http://` o la porta 8191. Indirizzo e

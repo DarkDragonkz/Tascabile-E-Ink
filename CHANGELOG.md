@@ -2,6 +2,16 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.7.3] — 2026-11-30
+
+### Aggiunto
+- **Icona di Tascabile per la barra di SimpleUI** (`icons/tascabile.svg`: una tavola a
+  vignette con un fumetto, 48×48 e tratto spesso come le icone della barra). Se
+  SimpleUI è installato, all'avvio Tascabile la copia tra le sue icone personali
+  (`settings/simpleui/sui_icons/tascabile.svg`): si sceglie in *Azioni rapide
+  personalizzate → matita → Icona → tascabile*. Passi in `docs/SIMPLEUI.md`; provato
+  nell'emulatore.
+
 ## [0.7.2] — 2026-11-30
 
 ### Cambiato

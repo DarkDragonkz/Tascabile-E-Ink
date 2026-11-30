@@ -475,3 +475,22 @@ T.test("Lettore: fine capitolo → capitolo successivo nello stesso lettore", fu
     ReaderUI.instance = nil
     require("tascabile/reader/bridge").state.switching = false
 end)
+
+T.test("SimpleUI: icona di Tascabile copiata tra le icone personali solo se SimpleUI c'è", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    package.loaded["libs/libkoreader-lfs"] = package.loaded["libs/libkoreader-lfs"] or require("lfs")
+    local fs = require("tascabile/util/fs")
+    local settings_dir = require("datastorage"):getSettingsDir()
+    local target = settings_dir .. "/simpleui/sui_icons/tascabile.svg"
+    local source = fs.read(T.root .. "/tascabile.koplugin/icons/tascabile.svg")
+    T.ok(source and source:find("<svg", 1, true), "icona nel plugin")
+    fs.remove_tree(settings_dir .. "/simpleui", settings_dir)
+    Plugin._shared.simpleui_icon_done = nil
+    Plugin._offer_simpleui_icon()
+    T.eq(fs.is_file(target), false, "senza SimpleUI non si crea niente")
+    fs.mkdirp(settings_dir .. "/simpleui")
+    Plugin._shared.simpleui_icon_done = nil
+    Plugin._offer_simpleui_icon()
+    T.eq(fs.read(target), source)
+    fs.remove_tree(settings_dir .. "/simpleui", settings_dir)
+end)

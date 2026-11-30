@@ -46,10 +46,42 @@ local function bridge()
     return require("tascabile/reader/bridge")
 end
 
+--- Icona per la barra di SimpleUI: copia `icons/tascabile.svg` nella cartella delle
+-- icone personali di SimpleUI (`settings/simpleui/sui_icons`), così compare in
+-- *Modifica azione rapida → Icona*. Solo se SimpleUI è già stato usato su questo
+-- dispositivo; scrive solo quel file e solo se manca o è cambiato.
+local function offer_simpleui_icon()
+    if shared.simpleui_icon_done or not plugin_dir then return end
+    shared.simpleui_icon_done = true
+    local ok_ds, DataStorage = pcall(require, "datastorage")
+    local ok_lfs, lfs = pcall(require, "libs/libkoreader-lfs")
+    if not (ok_ds and ok_lfs) then return end
+    local sui = DataStorage:getSettingsDir() .. "/simpleui"
+    if lfs.attributes(sui, "mode") ~= "directory" then return end
+    local icons = sui .. "/sui_icons"
+    if lfs.attributes(icons, "mode") ~= "directory" and not lfs.mkdir(icons) then return end
+    local src = io.open(plugin_dir .. "/icons/tascabile.svg", "rb")
+    if not src then return end
+    local data = src:read("*a")
+    src:close()
+    local target = icons .. "/tascabile.svg"
+    local cur = io.open(target, "rb")
+    local same = cur and cur:read("*a") == data
+    if cur then cur:close() end
+    if same then return end
+    local out = io.open(target, "wb")
+    if out then
+        out:write(data)
+        out:close()
+    end
+end
+Tascabile._offer_simpleui_icon = offer_simpleui_icon -- tests
+
 function Tascabile:init()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
     if not self.ui.document then
+        pcall(offer_simpleui_icon)
         local state = bridge().state
         if state.reopen then
             state.reopen = false
