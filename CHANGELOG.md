@@ -2,6 +2,17 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.8.1] — 2026-12-03
+
+### Corretto
+- I nuovi CBZ distinguono serie e capitoli omonimi. La ripresa verifica le pagine già scaricate e la cache conserva i file in apertura o in lettura.
+- La libreria convalida i backup prima del ripristino. Gli errori di scrittura e di backup giornaliero vengono segnalati.
+- Gli intervalli HTTP valgono anche tra sottoprocessi. Un'importazione fallita conserva la configurazione precedente del Network Gateway.
+- L'aggiornamento verifica i file prima della sostituzione e conserva una copia recuperabile se il ripristino fallisce.
+
+### Verificato
+- 145 test offline, inclusi i tre stili sulle dimensioni simulate di Colorsoft e Paperwhite. Le correzioni restano da provare sul Kindle.
+
 ## [0.8.0] — 2026-11-30
 
 ### Aggiunto

@@ -13,8 +13,8 @@ smartphone o server sempre acceso.
   luce, refresh), manga da destra a sinistra, ripresa dall'ultima pagina.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache.
 
-> **Stato: v0.8.0.** Logica, parser e flussi sono coperti da 107 test automatici e il
-> percorso MangaWorld è provato nell'emulatore di KOReader (Colorsoft e Paperwhite).
+> **Stato: v0.8.1.** Logica, parser e flussi sono coperti da 145 test automatici.
+> Il percorso MangaWorld è stato provato nell'emulatore di KOReader (Colorsoft e Paperwhite) nelle versioni precedenti.
 > Le prove sul Kindle vero risalgono alle versioni 0.1–0.2 e coprono solo una parte
 > del flusso. I dettagli delle prove successive nell'emulatore sono nel changelog.
 > Dettagli in [`docs/STATO.md`](docs/STATO.md) e [`docs/TEST.md`](docs/TEST.md).

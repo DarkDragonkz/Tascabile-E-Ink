@@ -1,4 +1,4 @@
-# Stato delle funzionalità — v0.8.0
+# Stato delle funzionalità — v0.8.1
 
 > **Prove storiche nell'emulatore KOReader (30/11/2026):** dalla v0.3.0 ricerca, catalogo, scheda serie, vai al
 > capitolo, download, doppie pagine divise, lettore, fine capitolo e ritorno provati con
