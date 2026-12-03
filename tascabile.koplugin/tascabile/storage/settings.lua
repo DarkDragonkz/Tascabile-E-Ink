@@ -3,6 +3,8 @@ Impostazioni di Tascabile con valori predefiniti e validazione.
 ]]
 
 local Store = require("tascabile/storage/store")
+local fs = require("tascabile/util/fs")
+local serialize = require("tascabile/util/serialize")
 
 local Settings = {}
 Settings.__index = Settings
@@ -65,7 +67,7 @@ function Settings:get(key)
     if v == nil then
         local d = Settings.DEFAULTS[key]
         if type(d) == "table" then
-            d = require("tascabile/util/serialize").copy(d)
+            d = serialize.copy(d)
             self.store.data[key] = d
         end
         return d
@@ -74,38 +76,67 @@ function Settings:get(key)
     return v
 end
 
-function Settings:set(key, value)
-    if VALID[key] and not VALID[key][value] then
-        return nil, "valore non valido per " .. key
-    end
+local function gateway_value(key, value)
     if key == "gateway_url" and value ~= nil then
         local parsed, why = require("tascabile/network/gateway").parse_origin(value)
-        if not parsed then return nil, why end
+        if not parsed then return nil, "Indirizzo del Network Gateway non valido (" .. why .. ")" end
         value = parsed.origin
     elseif key == "gateway_token" and value ~= nil then
         value = tostring(value):gsub("%s", ""):lower()
         if not require("tascabile/network/gateway").valid_token(value) then
-            return nil, "Il token deve avere 64 caratteri esadecimali"
+            return nil, "Token del Network Gateway non valido (servono 64 caratteri esadecimali)"
         end
     end
-    self.store.data[key] = value
+    return value
+end
+
+function Settings:set(key, value)
+    if VALID[key] and not VALID[key][value] then
+        return nil, "valore non valido per " .. key
+    end
+    local normalized, err = gateway_value(key, value)
+    if err then return nil, err end
+    self.store.data[key] = normalized
     self.store:mark_dirty()
     return true
+end
+
+--- Convalida entrambi i valori e ripristina lo stato in memoria se il salvataggio fallisce.
+function Settings:save_gateway(address, token)
+    local origin, address_err = gateway_value("gateway_url", address)
+    if address_err then return nil, address_err end
+    local credential, token_err = gateway_value("gateway_token", token)
+    if token_err then return nil, token_err end
+    local store, data = self.store, self.store.data
+    if store.read_only then return nil, "Impossibile salvare le impostazioni del Network Gateway: file di una versione più recente" end
+    local old_address, old_token = data.gateway_url, data.gateway_token
+    local old_day, old_dirty, old_pending = data._backup_day, store.dirty, store.backup_pending
+    local backup = store.path .. ".bak"
+    if (old_token and old_token ~= credential or not origin and not credential)
+        and (fs.is_file(store.path) or fs.is_file(backup)) then
+        -- Conserve a copy of the other preferences without retaining the retired token.
+        local sanitized = serialize.copy(data)
+        sanitized.gateway_url, sanitized.gateway_token = nil, nil
+        sanitized._backup_day = os.date("%Y%m%d", store.clock())
+        local success = fs.write_atomic(backup, serialize.encode(sanitized, false))
+        if not success then return nil, "Impossibile ripulire il backup delle impostazioni del Network Gateway" end
+        data._backup_day, store.backup_pending = sanitized._backup_day, false
+    end
+    data.gateway_url, data.gateway_token = origin, credential
+    store:mark_dirty()
+    local ok, warning = store:save()
+    if not ok then
+        data.gateway_url, data.gateway_token = old_address, old_token
+        data._backup_day, store.dirty, store.backup_pending = old_day, old_dirty, old_pending
+        return nil, "Impossibile salvare le impostazioni del Network Gateway"
+    end
+    return true, warning
 end
 
 --- Rimuove indirizzo e token del Network Gateway, anche dalla copia di sicurezza
 -- giornaliera (`settings.lua.bak`), che altrimenti conserverebbe il token di ieri.
 function Settings:clear_gateway()
-    self.store.data.gateway_url = nil
-    self.store.data.gateway_token = nil
-    self.store:mark_dirty()
-    local ok, err = self.store:save()
-    if ok then
-        local fs = require("tascabile/util/fs")
-        local bak = self.store.path .. ".bak"
-        if fs.is_file(bak) then fs.copy(self.store.path, bak) end
-    end
-    return ok, err
+    return self:save_gateway(nil, nil)
 end
 
 function Settings:source_enabled(id)

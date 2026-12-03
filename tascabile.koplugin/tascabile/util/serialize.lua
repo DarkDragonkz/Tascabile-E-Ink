@@ -4,11 +4,8 @@ Serializzazione deterministica di tabelle Lua (solo dati) e lettura sicura.
 Usata per i file della libreria, le impostazioni, i backup e per passare i
 risultati dai sottoprocessi di rete al processo principale.
 
-Sicurezza: `decode` accetta soltanto testo che inizia con `return`, lo esegue
-in un ambiente vuoto (nessuna funzione globale disponibile) e rifiuta risultati
-che contengono funzioni, userdata o thread. I file sono scritti esclusivamente
-da Tascabile, ma un file corrotto o manomesso non può comunque chiamare
-`os`, `io` o `require`.
+Il lettore riconosce i valori letterali scritti da `encode`: stringhe, numeri,
+booleani e tabelle. Non carica né esegue il contenuto come codice Lua.
 ]]
 
 local M = {}
@@ -104,42 +101,129 @@ function M.encode(value, pretty)
     return table.concat(out)
 end
 
-local function validate(v, depth)
-    local tv = type(v)
-    if tv == "table" then
-        if depth > 64 then return false end
-        for k, val in pairs(v) do
-            if not validate(k, depth + 1) or not validate(val, depth + 1) then return false end
-        end
+local ESCAPES = {
+    a = "\a", b = "\b", f = "\f", n = "\n", r = "\r", t = "\t", v = "\v",
+    ["\\"] = "\\", ['"'] = '"', ["'"] = "'", ["\n"] = "\n", ["\r"] = "\n",
+}
+
+local function read_data(body)
+    local pos = 1
+
+    local function invalid()
+        error("formato dati non valido al byte " .. pos, 0)
+    end
+
+    local function space()
+        local _, last = body:find("^%s*", pos)
+        pos = last + 1
+    end
+
+    local function take(literal)
+        space()
+        if body:sub(pos, pos + #literal - 1) ~= literal then return false end
+        pos = pos + #literal
         return true
     end
-    return tv == "string" or tv == "number" or tv == "boolean"
+
+    local function require_token(literal)
+        if not take(literal) then invalid() end
+    end
+
+    local function quoted(quote)
+        local chunks = {}
+        local special = quote == '"' and '[\\"\r\n]' or "[\\'\r\n]"
+        pos = pos + 1
+        while true do
+            local last = body:find(special, pos)
+            if not last then invalid() end
+            chunks[#chunks + 1] = body:sub(pos, last - 1)
+            local char = body:sub(last, last)
+            pos = last + 1
+            if char == quote then return table.concat(chunks) end
+            if char ~= "\\" then invalid() end
+
+            local digits = body:match("^%d%d?%d?", pos)
+            if digits then
+                local byte = tonumber(digits)
+                if byte > 255 then invalid() end
+                chunks[#chunks + 1] = string.char(byte)
+                pos = pos + #digits
+            else
+                local escaped = body:sub(pos, pos)
+                if not ESCAPES[escaped] then invalid() end
+                chunks[#chunks + 1] = ESCAPES[escaped]
+                pos = pos + (escaped == "\r" and body:sub(pos + 1, pos + 1) == "\n" and 2 or 1)
+            end
+        end
+    end
+
+    local value
+    local function entries(depth)
+        if depth > 64 then invalid() end
+        local result, seen, index = {}, {}, 1
+        while not take("}") do
+            local key
+            if take("[") then
+                key = value(depth + 1)
+                require_token("]")
+                require_token("=")
+            else
+                local start = pos
+                local name = body:match("^([%a_][%w_]*)", start)
+                if is_identifier(name) then
+                    pos = start + #name
+                    if take("=") then key = name else pos = start end
+                end
+                if not key then
+                    key = index
+                    index = index + 1
+                end
+            end
+            if key == nil or key ~= key or seen[key] then invalid() end
+            seen[key] = true
+            result[key] = value(depth + 1)
+            if not take(",") and not take(";") then
+                require_token("}")
+                break
+            end
+        end
+        return result
+    end
+
+    function value(depth)
+        if take("{") then return entries(depth) end
+        local first = body:sub(pos, pos)
+        if first == '"' or first == "'" then return quoted(first) end
+        if take("math.huge") then return math.huge end
+        if take("-math.huge") then return -math.huge end
+        if take("0/0") then return 0 / 0 end
+        local number = body:match("^%-?%d+%.?%d*[eE][+-]?%d+", pos)
+            or body:match("^%-?%d+%.?%d*", pos)
+        if number then
+            pos = pos + #number
+            return tonumber(number)
+        end
+        local atom = body:match("^[%a_][%w_]*", pos)
+        if atom ~= "true" and atom ~= "false" and atom ~= "nil" then invalid() end
+        pos = pos + #atom
+        if atom ~= "nil" then return atom == "true" end
+    end
+
+    space()
+    if body:match("^[%a_][%w_]*", pos) ~= "return" then invalid() end
+    pos = pos + #"return"
+    local result = value(0)
+    space()
+    if pos <= #body then invalid() end
+    return result
 end
 
 --- Legge un testo prodotto da `encode`.
--- @return value oppure nil, messaggio di errore
 function M.decode(text)
     if type(text) ~= "string" then return nil, "contenuto mancante" end
     local body = text:gsub("^\239\187\191", "") -- BOM UTF-8
-    if not body:match("^%s*return[%s{\"%-%d]") then
-        return nil, "formato non riconosciuto"
-    end
-    local loader = loadstring or load
-    local chunk, err = loader(body, "=tascabile-data")
-    if not chunk then return nil, err end
-    local env = { math = { huge = math.huge } }
-    if setfenv then
-        setfenv(chunk, env)
-    else
-        -- Lua 5.2+: rebuild the chunk with an explicit environment
-        chunk, err = load(body, "=tascabile-data", "t", env)
-        if not chunk then return nil, err end
-    end
-    local ok, result = pcall(chunk)
+    local ok, result = pcall(read_data, body)
     if not ok then return nil, result end
-    if result ~= nil and not validate(result, 0) then
-        return nil, "contenuto non valido"
-    end
     return result
 end
 

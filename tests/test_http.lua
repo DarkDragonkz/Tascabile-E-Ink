@@ -94,6 +94,55 @@ T.test("http: download immagine con controllo del tipo", function()
     T.eq(io.open(dir .. "/2.part", "rb"), nil, "file non valido rimosso")
 end)
 
+T.test("trasporto KOReader: un errore alla chiusura del download rimuove il file parziale", function()
+    local name = "tascabile/network/transport_koreader"
+    local path = T.tmpdir("transport-close") .. "/image.part"
+    local original_open = io.open
+    local file = assert(io.open(path, "wb"))
+    local function request(req)
+        assert(req.sink(T.JPEG))
+        assert(req.sink(nil))
+        return 1, 200, {}
+    end
+    local original, stubs = {}, {
+        ["socket.http"] = { request = request },
+        ["ssl.https"] = { request = request },
+        socketutil = {
+            set_timeout = function() end,
+            reset_timeout = function() end,
+            file_sink = function(handle)
+                return function(chunk)
+                    if chunk then return handle:write(chunk) end
+                    handle:close()
+                    return 1
+                end
+            end,
+        },
+    }
+    for module, stub in pairs(stubs) do
+        original[module], package.loaded[module] = package.loaded[module], stub
+    end
+    local loaded_transport = package.loaded[name]
+    package.loaded[name] = nil
+    io.open = function(target, mode)
+        if target ~= path then return original_open(target, mode) end
+        return {
+            write = function(_, chunk) return file:write(chunk) end,
+            flush = function() return file:flush() end,
+            close = function() file:close() return nil, "spazio esaurito" end,
+        }
+    end
+    local ok, response = pcall(function()
+        return require(name)({ url = "https://example.test/image.jpg", sink_path = path })
+    end)
+    io.open = original_open
+    for module in pairs(stubs) do package.loaded[module] = original[module] end
+    package.loaded[name] = loaded_transport
+    T.ok(ok, response)
+    T.contains(response.error, "spazio esaurito")
+    T.eq(require("tascabile/util/fs").is_file(path), false)
+end)
+
 T.test("http: intervallo minimo tra richieste allo stesso host", function()
     local now, waits = 100, {}
     local transport = T.fake_transport({ ["https://weebcentral.com/a"] = "a" })
@@ -105,6 +154,61 @@ T.test("http: intervallo minimo tra richieste allo stesso host", function()
     c:get_text("https://weebcentral.com/a", { allowed_hosts = { "weebcentral.com" } })
     c:get_text("https://weebcentral.com/a", { allowed_hosts = { "weebcentral.com" } })
     T.same(waits, { 2 })
+end)
+
+T.test("http: il contesto usa le attese di LuaSocket per limite e retry", function()
+    local Context = require("tascabile/core/context")
+    local old_socket = package.loaded.socket
+    local now, calls = 100, {}
+    package.loaded.socket = {
+        gettime = function() return now end,
+        sleep = function(seconds) now = now + seconds end,
+    }
+    local ok, err = pcall(function()
+        local ctx = Context.new({
+            data_dir = T.tmpdir("http-context"),
+            transport = function(req)
+                calls[#calls + 1] = now
+                return { status = req.url:match("/retry$") and #calls == 3 and 503 or 200, body = "ok" }
+            end,
+        })
+        local host = "https://weebcentral.com"
+        T.eq(ctx.http:get_text(host .. "/a"), "ok")
+        T.eq(ctx.http:get_text(host .. "/b"), "ok")
+        T.eq(ctx.http:get_text("https://example.test/retry"), "ok")
+        T.same(calls, { 100, 102, 102, 103.5 })
+    end)
+    package.loaded.socket = old_socket
+    assert(ok, err)
+end)
+
+T.test("http: contesti indipendenti condividono l'ultima richiesta allo stesso host", function()
+    local Context = require("tascabile/core/context")
+    local fs = require("tascabile/util/fs")
+    local original_lock = fs.lfs.lock
+    if not original_lock then fs.lfs.lock = function() return true end end
+    local old_socket = package.loaded.socket
+    local now, calls = 100, {}
+    package.loaded.socket = {
+        gettime = function() return now end,
+        sleep = function(seconds) now = now + seconds end,
+    }
+    local ok, err = pcall(function()
+        local opts = {
+            data_dir = T.tmpdir("http-shared"),
+            transport = function()
+                calls[#calls + 1] = now
+                return { status = 200, body = "ok" }
+            end,
+        }
+        local first, second = Context.new(opts), Context.new(opts)
+        T.eq(first.http:get_text("https://weebcentral.com/a"), "ok")
+        T.eq(second.http:get_text("https://weebcentral.com/b"), "ok")
+        T.same(calls, { 100, 102 })
+    end)
+    fs.lfs.lock = original_lock
+    package.loaded.socket = old_socket
+    assert(ok, err)
 end)
 
 T.test("http: riconoscimento dei formati immagine", function()

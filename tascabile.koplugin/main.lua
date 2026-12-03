@@ -60,19 +60,13 @@ local function offer_simpleui_icon()
     if lfs.attributes(sui, "mode") ~= "directory" then return end
     local icons = sui .. "/sui_icons"
     if lfs.attributes(icons, "mode") ~= "directory" and not lfs.mkdir(icons) then return end
-    local src = io.open(plugin_dir .. "/icons/tascabile.svg", "rb")
-    if not src then return end
-    local data = src:read("*a")
-    src:close()
+    local fs = require("tascabile/util/fs")
+    local data = fs.read(plugin_dir .. "/icons/tascabile.svg")
+    if not data then return end
     local target = icons .. "/tascabile.svg"
-    local cur = io.open(target, "rb")
-    local same = cur and cur:read("*a") == data
-    if cur then cur:close() end
-    if same then return end
-    local out = io.open(target, "wb")
-    if out then
-        out:write(data)
-        out:close()
+    if fs.read(target) ~= data then
+        local ok, err = fs.write_atomic(target, data)
+        if not ok then logger.warn("Tascabile: copia dell'icona SimpleUI non riuscita:", err) end
     end
 end
 Tascabile._offer_simpleui_icon = offer_simpleui_icon -- tests
@@ -82,7 +76,9 @@ function Tascabile:init()
     self.ui.menu:registerToMainMenu(self)
     if not self.ui.document then
         pcall(offer_simpleui_icon)
-        local state = bridge().state
+        local Bridge = bridge()
+        Bridge.file_manager_ready()
+        local state = Bridge.state
         if state.reopen then
             state.reopen = false
             local key = state.reopen_series
@@ -143,18 +139,29 @@ function Tascabile:tracking()
         local file = self.ui.document.file
         local ctx = context()
         local key, chapter = ctx.library:find_by_path(file)
+        if not key and self._opening and self._opening.path == file then
+            key, chapter = self._opening.key, self._opening.chapter
+        end
         self._tracking = key and { key = key, chapter = chapter } or false
     end
     return self._tracking or nil
 end
 
 function Tascabile:onReaderReady()
+    local path = self.ui.document and self.ui.document.file
+    local request = bridge().take_opening(path)
+    self._opening = request or self._opening
+    if request then bridge().state.switching = false end
     self._tracking = nil
     local t = self:tracking()
     if t and self.ui.getCurrentPage then
         t.page = self.ui:getCurrentPage()
     end
     if t then
+        if not self._pinned_path then
+            if not self._opening then context().queue:pin_file(path) end
+            self._pinned_path = path
+        end
         self:install_chapter_end()
         self:hide_footer()
     end
@@ -208,8 +215,7 @@ function Tascabile:handle_chapter_end()
     local pages = self.ui.document and self.ui.document:getPageCount()
     if pages then
         t.page = pages
-        ctx.library:set_progress(t.key, t.chapter, pages, pages)
-        ctx.library:save()
+        self:save_progress()
     end
     local nxt = ctx.library:adjacent_chapter(t.key, t.chapter, 1)
     local ButtonDialog = require("ui/widget/buttondialog")
@@ -268,10 +274,23 @@ function Tascabile:save_progress()
     local pages = self.ui.document and self.ui.document:getPageCount()
     local page = t.page or (self.ui.getCurrentPage and self.ui:getCurrentPage()) or 1
     ctx.library:set_progress(t.key, t.chapter, page, pages)
-    ctx.library:save()
+    local saved, err = ctx.library:save()
+    if not saved then
+        logger.warn("Tascabile: salvataggio dei progressi non riuscito:", err)
+    elseif err then
+        logger.warn("Tascabile:", err)
+    end
 end
 
 function Tascabile:onCloseDocument()
+    local path = self._pinned_path
+    if path then
+        local queue = context().queue
+        self._pinned_path = nil
+        -- CloseDocument precede la chiusura del file. Una riapertura di KOReader
+        -- carica lo stesso CBZ al tick dopo: lascia che il nuovo ReaderReady lo protegga.
+        UIManager:tickAfterNext(function() queue:unpin_file(path) end)
+    end
     local t = self:tracking()
     if not t then return end
     local ok, err = pcall(function() self:save_progress() end)
@@ -296,7 +315,7 @@ function Tascabile:adjacent(step)
         return
     end
     self:save_progress()
-    local ok, err = bridge().read_adjacent(context(), t.key, t.chapter, step, { from_reader = true, reader_ui = self.ui })
+    local ok, err = bridge().read_adjacent(context(), t.key, t.chapter, step, { reader_ui = self.ui })
     if not ok and err then UIManager:show(InfoMessage:new({ text = err, timeout = 3 })) end
 end
 
@@ -347,8 +366,12 @@ function Tascabile:addToMainMenu(menu_items)
                     callback = function()
                         local t = self:tracking()
                         if t then
-                            context().queue:enqueue(t.key, { t.chapter })
-                            UIManager:show(InfoMessage:new({ text = "Il capitolo viene conservato nella cartella dei download.", timeout = 3 }))
+                            local ctx = context()
+                            ctx.queue:enqueue(t.key, { t.chapter })
+                            local info = ctx.library:download(t.key, t.chapter)
+                            local text = info and not info.temporary and "Capitolo conservato nella cartella dei download."
+                                or "Impossibile conservare il capitolo nella cartella dei download."
+                            UIManager:show(InfoMessage:new({ text = text, timeout = 3 }))
                         end
                     end,
                 },

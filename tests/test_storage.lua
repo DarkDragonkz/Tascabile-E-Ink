@@ -217,3 +217,236 @@ T.test("importer: cartelle → serie locali, file → capitoli già scaricati", 
     T.eq(lib:find_by_path(dir .. "/Watchmen.pdf"), "local:" .. dir .. "/Watchmen.pdf")
     T.eq(lib:get(key).in_library, true)
 end)
+
+local function with_override(target, field, replacement, run)
+    local original = target[field]
+    target[field] = replacement
+    local ok, err = xpcall(run, debug.traceback)
+    target[field] = original
+    if not ok then error(err, 0) end
+end
+
+local replace_target = fs.replace and fs or os
+local replace_field = fs.replace and "replace" or "rename"
+
+T.test("fs: apertura, scrittura corta, write, flush, close e rename proteggono il file precedente", function()
+    local path = T.tmpdir("fs-errors") .. "/doc.lua"
+    T.ok(fs.write_atomic(path, "originale"))
+    local open, replace = io.open, replace_target[replace_field]
+    for _, failure in ipairs({ "open", "short", "write", "flush", "close", "rename" }) do
+        with_override(io, "open", function(name, mode)
+            if name ~= path .. ".tmp" then return open(name, mode) end
+            if failure == "open" then return nil, "open simulato" end
+            local file = assert(open(name, mode))
+            return {
+                write = function(_, data)
+                    if failure == "write" then return nil, "write simulato" end
+                    if failure == "short" then
+                        assert(file:write(data:sub(1, 1)))
+                        return 1
+                    end
+                    return file:write(data)
+                end,
+                flush = function()
+                    if failure == "flush" then return nil, "flush simulato" end
+                    return file:flush()
+                end,
+                close = function()
+                    local ok, err = file:close()
+                    if failure == "close" then return nil, "close simulato" end
+                    return ok, err
+                end,
+            }
+        end, function()
+            with_override(replace_target, replace_field, function(src, dst)
+                if dst == path and failure == "rename" then return nil, "rename simulato" end
+                return replace(src, dst)
+            end, function()
+                local ok, err = fs.write_atomic(path, "nuovo")
+                T.eq(ok, nil, failure)
+                T.contains(err, failure == "short" and "incompleta" or failure)
+            end)
+        end)
+        T.eq(fs.read(path), "originale", failure)
+        T.eq(fs.exists(path .. ".tmp"), false, failure)
+    end
+end)
+
+T.test("store: errore di backup distinto dal salvataggio e ritentato senza altre modifiche", function()
+    local path = T.tmpdir("store-backup-retry") .. "/doc.lua"
+    local s = Store.open({ path = path, clock = function() return 1700000000 end })
+    s.data.value = "originale"
+    T.ok(s:save())
+    s.data.value = "nuovo"
+    s:mark_dirty()
+    with_override(fs, "copy", function() return nil, "spazio esaurito" end, function()
+        local ok, warning = s:save()
+        T.ok(ok)
+        T.contains(warning, "Backup giornaliero")
+        T.contains(warning, "spazio esaurito")
+    end)
+    T.eq(s.data._backup_day, nil)
+    T.eq(s.dirty, false)
+    T.eq(fs.exists(path .. ".bak"), false)
+    T.eq(Store.open({ path = path }).data.value, "nuovo")
+    T.ok(s:save())
+    T.ok(s.data._backup_day)
+    T.ok(fs.is_file(path .. ".bak"))
+    T.eq(Store.open({ path = path .. ".bak" }).data.value, "nuovo")
+    T.ok(os.remove(path .. ".bak"))
+    s.data.value = "aggiornato"
+    s:mark_dirty()
+    T.ok(s:save())
+    T.ok(fs.is_file(path .. ".bak"), "recupera anche un backup mancante con _backup_day già registrato")
+end)
+
+T.test("store: salvataggio fallito se il percorso della cartella è un file", function()
+    local base = T.tmpdir("store-mkdir") .. "/file"
+    T.ok(fs.write_atomic(base, "non sono una cartella"))
+    local s = Store.open({ path = base .. "/doc.lua" })
+    local ok, err = s:save()
+    T.eq(ok, nil)
+    T.ok(err)
+    T.ok(s.dirty)
+    T.eq(fs.read(base), "non sono una cartella")
+end)
+
+T.test("library: backup parziali, tipi e riferimenti errati sono rifiutati prima di scrivere", function()
+    local serialize = require("tascabile/util/serialize")
+    local dir = T.tmpdir("lib-invalid-backup")
+    local lib = new_library(dir)
+    local key = lib:upsert({ source = "mangaworld", id = "1/x", title = "X" }).key
+    lib:add(key)
+    lib:set_chapters(key, sample_chapters())
+    lib:set_progress(key, "c1", 2, 10)
+    local cbz = dir .. "/c1.cbz"
+    T.ok(fs.write_atomic(cbz, "PK"))
+    lib:set_download(key, "c1", { path = cbz })
+    T.ok(lib:save())
+    local path = dir .. "/backup.lua"
+    T.ok(lib:backup_to(path))
+    local good = assert(fs.read(path))
+    local old_index = assert(fs.read(dir .. "/library.lua"))
+    local mutations = {
+        function(bundle) bundle.library = { _schema = 1 }; bundle.chapters = {} end,
+        function(bundle) bundle.version = 2 end,
+        function(bundle) bundle.chapters = nil end,
+        function(bundle) bundle.chapters[key] = nil end,
+        function(bundle) bundle.chapters[key]._schema = 2 end,
+        function(bundle) bundle.chapters[key].progress.c1.page = "due" end,
+        function(bundle) bundle.library.paths[cbz].chapter = "c3" end,
+        function(bundle) bundle.library.paths[cbz] = nil end,
+    }
+    for _, mutate in ipairs(mutations) do
+        local bundle = assert(serialize.decode(good))
+        mutate(bundle)
+        local invalid = serialize.encode(bundle)
+        T.ok(fs.write_atomic(path, invalid))
+        local ok, err = lib:restore_from(path)
+        T.eq(ok, nil)
+        T.ok(err)
+        T.eq(lib:progress(key, "c1").page, 2)
+        T.eq(fs.read(dir .. "/library.lua"), old_index)
+        T.eq(fs.read(path), invalid)
+        T.eq(fs.exists(dir .. "/before-restore.lua"), false)
+    end
+end)
+
+T.test("library: ripristino annullato se fallisce la copia di sicurezza o la sostituzione finale", function()
+    local dir = T.tmpdir("lib-restore-io")
+    local lib = new_library(dir)
+    local key = lib:upsert({ source = "mangaworld", id = "1/x", title = "X" }).key
+    lib:add(key)
+    lib:set_chapters(key, sample_chapters())
+    lib:set_progress(key, "c1", 2, 10)
+    local path = dir .. "/backup.lua"
+    T.ok(lib:backup_to(path))
+    local source_backup = assert(fs.read(path))
+
+    lib:set_progress(key, "c1", 5, 10)
+    T.ok(lib:save())
+    lib:set_progress(key, "c1", 6, 10) -- modifiche ancora in memoria
+    local index = dir .. "/library.lua"
+    local before = dir .. "/before-restore.lua"
+    local chapter = lib:_chapter_path(key)
+    local disk_index, disk_chapter = fs.read(index), fs.read(chapter)
+    T.ok(fs.write_atomic(before, "backup di sicurezza precedente"))
+
+    local write = fs.write_atomic
+    with_override(fs, "write_atomic", function(name, data)
+        if name == before or name == before .. ".restore-new" then return nil, "disco pieno" end
+        return write(name, data)
+    end, function()
+        local ok, err = lib:restore_from(path)
+        T.eq(ok, nil)
+        T.contains(err, "disco pieno")
+    end)
+    T.eq(lib:progress(key, "c1").page, 6)
+    T.eq(fs.read(index), disk_index)
+    T.eq(fs.read(chapter), disk_chapter)
+    T.eq(fs.read(before), "backup di sicurezza precedente")
+
+    local replace = replace_target[replace_field]
+    with_override(replace_target, replace_field, function(from, to)
+        if to == index and (from == index .. ".restore-new" or from == index .. ".tmp") then
+            return nil, "rinomina finale fallita"
+        end
+        return replace(from, to)
+    end, function()
+        local ok, err = lib:restore_from(path)
+        T.eq(ok, nil)
+        T.contains(err, "rinomina finale fallita")
+    end)
+    T.eq(lib:progress(key, "c1").page, 6)
+    T.eq(new_library(dir):progress(key, "c1").page, 5)
+    T.eq(fs.read(index), disk_index)
+    T.eq(fs.read(chapter), disk_chapter)
+    T.eq(fs.read(before), "backup di sicurezza precedente")
+    T.eq(fs.read(path), source_backup)
+    T.ok(lib:restore_from(path))
+    T.eq(lib:progress(key, "c1").page, 2)
+    T.eq(new_library(dir):progress(key, "c1").page, 2)
+    T.ok(lib:restore_from(before))
+    T.eq(lib:progress(key, "c1").page, 6)
+end)
+
+T.test("library: il ripristino di un backup precedente non riattiva progressi rimossi", function()
+    local dir = T.tmpdir("lib-restore-removed")
+    local lib = new_library(dir)
+    local old = dir .. "/backup.lua"
+    T.ok(lib:backup_to(old))
+    local meta = { source = "mangaworld", id = "1/x", title = "X" }
+    local key = lib:upsert(meta).key
+    lib:add(key)
+    lib:set_chapters(key, sample_chapters())
+    lib:set_progress(key, "c1", 4, 10)
+    T.ok(lib:save())
+    T.ok(lib:restore_from(old))
+    local reopened = new_library(dir)
+    T.eq(reopened:get(key), nil)
+    reopened:upsert(meta)
+    T.eq(reopened:progress(key, "c1"), nil)
+    T.ok(reopened:restore_from(dir .. "/before-restore.lua"))
+    T.eq(reopened:progress(key, "c1").page, 4)
+end)
+
+T.test("library: una collisione ereditata conserva associazione e progressi corretti", function()
+    local dir = T.tmpdir("lib-old-collision")
+    local lib = new_library(dir)
+    local a = lib:upsert({ source = "mangaworld", id = "1/x", title = "X" }).key
+    local b = lib:upsert({ source = "weebcentral", id = "1/y", title = "X" }).key
+    local path = dir .. "/Titolo.cbz"
+    T.ok(fs.write_atomic(path, "PK"))
+    lib:set_download(b, "c1", { path = path })
+    lib:set_progress(a, "c1", 3, 10)
+    local ok, err = lib:set_download(a, "c1", { path = path })
+    T.eq(ok, nil)
+    T.ok(err)
+    lib:chapter_data(a).downloads.c1 = { path = path } -- vecchia collisione ancora su disco
+    T.eq(lib:download(a, "c1"), nil)
+    T.ok(lib:download(b, "c1"))
+    T.ok(lib:set_download(a, "c1", nil))
+    T.eq(lib:find_by_path(path), b)
+    T.eq(lib:progress(a, "c1").page, 3)
+    T.eq(fs.read(path), "PK")
+end)

@@ -35,9 +35,10 @@ progetto Tascabile (commit `ebecb77`, 30/11/2026).
    ```
 
 2. Collega il Kindle e copialo in `koreader/settings/tascabile/gateway.txt`.
-3. Apri Tascabile: il file viene letto, indirizzo e token vengono salvati nelle
-   impostazioni e il file **viene eliminato subito** (anche se non è valido), perché
-   contiene il token in chiaro. Un messaggio dice se l'importazione è riuscita.
+3. Apri Tascabile. Il plugin legge il file e lo elimina prima di applicare le
+   impostazioni, perché contiene il token in chiaro. Se la rimozione, la convalida
+   o il salvataggio falliscono, un messaggio indica l'errore e la configurazione
+   precedente resta attiva.
 4. *Altro → Network Gateway → Verifica connessione*.
 
 Non mettere `gateway.txt` nella cartella del plugin (viene sostituita a ogni

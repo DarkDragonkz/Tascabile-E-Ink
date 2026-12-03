@@ -42,14 +42,14 @@ function Downloads:delete_read()
     app:menu("Elimina capitoli scaricati", {
         { text = "Già letti, in tutte le serie (" .. n .. ")", enabled = n > 0, callback = function()
             app:confirm("Eliminare " .. n .. " capitoli già letti?\nI progressi di lettura restano salvati.", "Elimina", function()
-                local done = q:delete_downloads(nil, is_read)
-                app:notice(done .. " capitoli eliminati")
+                local done, err = q:delete_downloads(nil, is_read)
+                app:notice(done .. (done == 1 and " capitolo eliminato" or " capitoli eliminati") .. (err and "\n" .. err or ""))
                 app:refresh()
             end)
         end },
         { text = "Svuota la cache della lettura online", callback = function()
-            local removed = q:evict_online(0)
-            app:notice(removed .. " capitoli rimossi dalla cache")
+            local removed, err = q:evict_online(0)
+            app:notice(removed .. " capitoli rimossi dalla cache" .. (err and "\n" .. err or ""))
             app:refresh()
         end },
         { text = "Scaricati in totale: " .. all_n .. " (per eliminarne altri apri la serie)", enabled = false },

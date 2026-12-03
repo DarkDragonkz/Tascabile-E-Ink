@@ -127,6 +127,125 @@ T.test("aggiornamenti: installazione con scambio delle cartelle", function()
     T.eq(fs.exists(p .. ".update"), false)
 end)
 
+T.test("aggiornamenti: errore di chiusura nello staging lascia il plugin intatto", function()
+    local dir = T.tmpdir("upd-close")
+    local p = plugin(dir)
+    local zpath = package(dir, "9.1.0")
+    local open = io.open
+    io.open = function(path, mode)
+        local f, err = open(path, mode)
+        if f and mode == "wb" and path:sub(1, #(p .. ".update/main.lua")) == p .. ".update/main.lua" then
+            return {
+                write = function() return true end,
+                flush = function() return true end,
+                close = function() f:close() return nil, "spazio esaurito" end,
+            }
+        end
+        return f, err
+    end
+    local called, ok, err = pcall(Updater.install, zpath, p, "9.1.0")
+    io.open = open
+    T.ok(called, ok)
+    T.eq(ok, nil)
+    T.contains(err.message, "spazio esaurito")
+    T.eq(fs.read(p .. "/main.lua"), "-- main old")
+    T.eq(fs.exists(p .. ".update"), false)
+end)
+
+T.test("aggiornamenti: ripristino fallito conserva la cartella originale e la indica", function()
+    local dir = T.tmpdir("upd-rollback")
+    local p = plugin(dir)
+    local zpath = package(dir, "9.1.0")
+    local rename = os.rename
+    os.rename = function(from, to)
+        if to == p then return nil, "rinomina fallita" end
+        return rename(from, to)
+    end
+    local called, ok, err = pcall(Updater.install, zpath, p, "9.1.0")
+    os.rename = rename
+    T.ok(called, ok)
+    T.eq(ok, nil)
+    T.eq(fs.read(p .. ".old/main.lua"), "-- main old")
+    T.contains(err.message, p .. ".old")
+end)
+
+T.test("aggiornamenti: un aggiornamento interrotto conserva la copia di ripristino", function()
+    local dir = T.tmpdir("upd-interrupted")
+    local p = plugin(dir)
+    local zpath = package(dir, "9.1.0")
+    assert(os.rename(p, p .. ".old"))
+    assert(fs.mkdirp(p .. ".update"))
+    local ok, err = Updater.install(zpath, p, "9.1.0")
+    T.eq(ok, nil)
+    T.eq(fs.read(p .. ".old/main.lua"), "-- main old")
+    T.contains(err.message, p .. ".old")
+end)
+
+T.test("aggiornamenti: installazione e download della coda si escludono", function()
+    local Async = require("tascabile/network/async")
+    local Queue = require("tascabile/downloads/queue")
+    local dir = T.tmpdir("upd-queue")
+    local ctx = { plugin_dir = plugin(dir), data_dir = dir }
+    ctx.queue = Queue.new(ctx)
+    local started = 0
+    ctx.queue._next_job = function() started = started + 1 end
+    local alert, pending, restart_message
+    local app = {
+        ctx = ctx,
+        notice = function() end,
+        alert = function(_, message) alert = message end,
+        confirm = function(_, message) restart_message = message end,
+    }
+    local run = Async.run
+    local rel = { version = "9.1.0" }
+    Async.run = function(_, on_done) pending = on_done end
+    local ok, err = pcall(function()
+        ctx.queue.current = { job = {} }
+        Updater.install_flow(app, rel)
+        T.contains(alert, "download in corso")
+        T.eq(pending, nil)
+        ctx.queue.current = nil
+        Updater.install_flow(app, rel)
+        T.eq(type(pending), "function")
+        ctx.queue:start()
+        T.eq(started, 0)
+        pending(nil, { message = "Download dell'aggiornamento fallito" })
+        T.eq(started, 1)
+        T.contains(alert, "Download dell'aggiornamento fallito")
+        Updater.install_flow(app, rel)
+        pending(rel.version)
+        ctx.queue:start()
+        T.eq(started, 1, "i download attendono il riavvio anche dopo un aggiornamento riuscito")
+        T.contains(restart_message, "Riavvia KOReader")
+    end)
+    Async.run = run
+    Updater.busy, Updater.installed = false, nil
+    T.ok(ok, err)
+end)
+
+T.test("aggiornamenti: il controllo terminato dopo la chiusura non offre installazione", function()
+    local Async = require("tascabile/network/async")
+    local checked_at, pending, offered
+    local settings = {
+        set = function(_, _, value) checked_at = value end,
+        save = function() return true end,
+    }
+    local app = {
+        ctx = { VERSION = "0.8.0", settings = settings },
+        notice = function() end,
+        confirm = function() offered = true end,
+    }
+    local run = Async.run
+    Async.run = function(_, on_done) pending = on_done end
+    local ok, err = pcall(Updater.check_now, app)
+    Async.run = run
+    T.ok(ok, err)
+    app.closed = true
+    pending({ available = true, release = { version = "9.1.0" } })
+    T.ok(checked_at)
+    T.eq(offered, nil)
+end)
+
 T.test("aggiornamenti: pacchetti non validi lasciano il plugin com'era", function()
     local dir = T.tmpdir("upd-bad")
     local p = plugin(dir)

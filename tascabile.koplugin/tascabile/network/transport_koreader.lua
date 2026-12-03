@@ -19,13 +19,15 @@ local TOTAL_TIMEOUT = 90
 
 return function(req)
     local chunks, size = {}, 0
+    local total_timeout = req.total_timeout or TOTAL_TIMEOUT
+    local started = os.time()
     local fh
     if req.sink_path then
         local err
         fh, err = io.open(req.sink_path, "wb")
         if not fh then return { error = "file: " .. tostring(err) } end
     end
-    local base_sink = fh and socketutil.file_sink(fh) or socketutil.table_sink(chunks)
+    local table_sink = not fh and socketutil.table_sink(chunks)
     local too_large = false
     local function limited_sink(chunk, err)
         if chunk then
@@ -35,11 +37,17 @@ return function(req)
                 return nil, "too_large"
             end
         end
-        return base_sink(chunk, err)
+        if not fh then return table_sink(chunk, err) end
+        -- Keep the file open until the request returns, so a failed flush/close is observable.
+        if not chunk then return 1 end
+        if total_timeout >= 0 and os.time() - started > total_timeout then
+            return nil, socketutil.SINK_TIMEOUT_CODE
+        end
+        return fh:write(chunk)
     end
 
     -- the Network Gateway may take up to 75 s to renew its cookies: longer timeouts on request
-    socketutil:set_timeout(req.block_timeout or BLOCK_TIMEOUT, req.total_timeout or TOTAL_TIMEOUT)
+    socketutil:set_timeout(req.block_timeout or BLOCK_TIMEOUT, total_timeout)
     local client = req.url:match("^https://") and https or http
     local ok, res, code, headers = pcall(function()
         local r, c, h = client.request({
@@ -53,7 +61,12 @@ return function(req)
         return r, c, h
     end)
     socketutil:reset_timeout()
-    if fh then pcall(fh.close, fh) end
+    local output_err
+    if fh then
+        local flushed, flush_err = fh:flush()
+        local closed, close_err = fh:close()
+        if not flushed or not closed then output_err = flush_err or close_err or "chiusura non riuscita" end
+    end
 
     if too_large then
         if req.sink_path then os.remove(req.sink_path) end
@@ -70,6 +83,10 @@ return function(req)
             return { error = "timeout" }
         end
         return { error = msg }
+    end
+    if output_err then
+        os.remove(req.sink_path)
+        return { error = "file: " .. output_err }
     end
     return {
         status = tonumber(code) or 0,

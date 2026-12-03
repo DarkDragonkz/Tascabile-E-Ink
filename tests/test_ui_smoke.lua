@@ -32,7 +32,14 @@ end
 local transport = T.fake_transport(setmetatable({}, { __index = function(_, u) return route(u) end }))
 
 local Context = require("tascabile/core/context")
-local ctx = Context.new({ data_dir = data_dir .. "/tascabile", download_dir = data_dir .. "/Tascabile", transport = transport })
+local function new_context(root)
+    local now = 100
+    return Context.new({
+        data_dir = root .. "/tascabile", download_dir = root .. "/Tascabile", transport = transport,
+        clock = function() return now end, sleep = function(seconds) now = now + seconds end,
+    })
+end
+local ctx = new_context(data_dir)
 local C = require("tascabile/ui/components")
 C.ICON_DIR = T.root .. "/tascabile.koplugin/icons"
 local App = require("tascabile/ui/app")
@@ -198,9 +205,6 @@ T.test("UI: lettura online → CBZ temporaneo → lettore KOReader (manga RTL)",
     T.eq(S.docsettings[cbz_path].inverse_reading_order, true, "manga da destra a sinistra")
     T.eq(S.docsettings[cbz_path].kopt_page_scroll, 0, "una pagina per schermata, non scorrimento continuo")
     T.eq(S.docsettings[cbz_path].zoom_mode, "page", "tavola intera, non adattata alla larghezza")
-    local purged = false
-    for _, p in ipairs(S.purged) do if p == cbz_path then purged = true end end
-    T.ok(purged, "impostazioni di un eventuale file vecchio eliminate dopo il download")
     T.ok(app.closed, "Tascabile si chiude per lasciare spazio al lettore")
     local _ = screen
 end)
@@ -235,8 +239,7 @@ T.test("Lettore: progressi salvati alla chiusura e ritorno a Tascabile", functio
 end)
 
 T.test("UI: Home riaperta mostra Continua a leggere con progresso", function()
-    local app2 = App:new({ ctx = require("tascabile/core/context").new({
-        data_dir = data_dir .. "/tascabile", download_dir = data_dir .. "/Tascabile", transport = transport }) })
+    local app2 = App:new({ ctx = new_context(data_dir) })
     app2:show()
     local txt = S.render(app2)
     T.contains(txt, "Berserk")
@@ -279,7 +282,7 @@ T.test("UI: download in coda, pausa e ripresa", function()
     S.flush()
     T.eq(#ctx.queue:jobs(), 0, "coda completata")
     local info = ctx.library:download(key, chapters[2].id)
-    T.ok(info and info.path:find("/Tascabile/Manga/Berserk/", 1, true), info and info.path)
+    T.ok(info and info.path:find("/Tascabile/Manga/Berserk [", 1, true), info and info.path)
     T.contains(screen_text(), "Scaricati")
     app:pop()
 end)
@@ -289,6 +292,8 @@ T.test("UI: eliminazione rapida dei capitoli scaricati", function()
     local chapters = ctx.library:chapter_data(key).chapters
     T.ok(ctx.library:download(key, chapters[2].id) and ctx.library:download(key, chapters[3].id), "due capitoli scaricati")
     local path2 = ctx.library:download(key, chapters[2].id).path
+    local annotations = { { page = 2, note = "Una nota" } }
+    S.docsettings[path2] = { annotations = annotations, zoom_mode = "pagewidth" }
     ctx.library:set_read(key, chapters[2].id, true)
     ctx.library:save()
     app:open_series(ctx.library:get(key))
@@ -301,7 +306,8 @@ T.test("UI: eliminazione rapida dei capitoli scaricati", function()
     S.last("confirm").ok_callback()
     T.eq(ctx.library:download(key, chapters[2].id), nil, "letto: eliminato")
     T.eq(require("tascabile/util/fs").is_file(path2), false)
-    T.eq(S.purged[#S.purged], path2, "eliminate anche le impostazioni KOReader del file")
+    T.same(S.docsettings[path2].annotations, annotations, "le annotazioni KOReader restano")
+    T.eq(S.docsettings[path2].zoom_mode, "pagewidth", "la preferenza di zoom resta")
     T.ok(ctx.library:download(key, chapters[3].id), "non letto: resta")
     T.eq(ctx.library:is_read(key, chapters[2].id), true, "il progresso resta")
     -- selection → trash
@@ -532,4 +538,123 @@ T.test("UI: tre stili × Colorsoft e Paperwhite, a colori e in bianco e nero: tu
     end
     S.SCREEN_W, S.SCREEN_H = saved_w, saved_h
     for k, v in pairs(saved) do ctx.settings:set(k, v) end
+end)
+
+T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non annulla il lavoro", function()
+    local Bridge = require("tascabile/reader/bridge")
+    local NetworkMgr = require("ui/network/manager")
+    local UIManager = require("ui/uimanager")
+    local original_online = NetworkMgr.runWhenOnline
+    local connect, enqueued, cancelled = nil, 0, 0
+    local job, defer_result
+    NetworkMgr.runWhenOnline = function(_, callback) connect = callback end
+    local test_ctx = {
+        library = {
+            download = function() end,
+            get = function() return { source = "mangaworld" } end,
+        },
+        queue = {
+            find = function() return job end,
+            enqueue = function(_, _, _, opts)
+                enqueued = enqueued + 1
+                if defer_result then
+                    job = job or { temporary = opts.temporary }
+                else
+                    opts.on_done(nil, { message = "Download interrotto" })
+                end
+            end,
+            cancel = function() cancelled = cancelled + 1 job = nil end,
+        },
+    }
+    S.shown = {}
+    Bridge.read(test_ctx, "mangaworld:1/a", "1")
+    UIManager:close(S.last("info"))
+    connect()
+    local after_cancel = enqueued
+    Bridge.read(test_ctx, "mangaworld:1/a", "2")
+    S.flush()
+    connect()
+    local after_error = cancelled
+    local error_message = S.last("info").text
+    local permanent_job = { temporary = false }
+    job, defer_result = permanent_job, true
+    Bridge.read(test_ctx, "mangaworld:1/a", "3")
+    S.flush()
+    connect()
+    UIManager:close(S.last("info"))
+    local after_existing = job
+    job = nil
+    Bridge.read(test_ctx, "mangaworld:1/a", "4")
+    S.flush()
+    connect()
+    UIManager:close(S.last("info"))
+    NetworkMgr.runWhenOnline = original_online
+    T.eq(after_cancel, 0, "la callback Wi-Fi rispetta l'annullamento")
+    T.eq(after_error, 0, "la chiusura del messaggio di avanzamento non annulla il lavoro fallito")
+    T.contains(error_message, "Download interrotto")
+    T.eq(after_existing, permanent_job, "annullare la lettura non cancella un download preesistente")
+    T.eq(cancelled, 1, "si annulla solo il download aggiunto dalla lettura")
+end)
+
+T.test("Lettore: la cache resta leggibile fino alla chiusura, anche oltre il limite", function()
+    local fs = require("tascabile/util/fs")
+    local Bridge = require("tascabile/reader/bridge")
+    local root = T.tmpdir("ui-cache")
+    local test_ctx = new_context(root)
+    local key, chapter = "mangaworld:2278/berserk", "1"
+    local path = test_ctx:online_dir() .. "/cache.cbz"
+    local cbz = fs.read(cbz_path)
+    T.ok(cbz)
+    T.ok(fs.mkdirp(test_ctx:online_dir()))
+    T.ok(fs.write_atomic(path, cbz))
+    test_ctx.library:upsert({ source = "mangaworld", id = "2278/berserk", title = "Berserk", kind = "manga" })
+    test_ctx.library:set_download(key, chapter, { path = path, pages = 24, size = 101 * 1024 * 1024, temporary = true })
+    test_ctx.settings:set("online_cache_mb", 100)
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = test_ctx
+    local plugin = Plugin:new({ ui = {
+        menu = { registerToMainMenu = function() end },
+        document = { file = path, getPageCount = function() return 24 end },
+        getCurrentPage = function() return 3 end,
+    } })
+    S.opened = {}
+    Bridge.read(test_ctx, key, chapter)
+    T.eq(test_ctx.queue:evict_online(0), 0, "Svuota ora durante l'apertura")
+    S.flush()
+    T.eq(S.opened[1], path)
+    plugin:onReaderReady()
+    T.eq(test_ctx.queue:evict_online(0), 0, "Svuota ora durante la lettura")
+    plugin:onCloseDocument()
+    T.ok(fs.is_file(path), "il lettore nativo deve ancora chiudere il documento")
+    local reloaded = Plugin:new({ ui = plugin.ui })
+    require("ui/uimanager"):nextTick(function()
+        -- ReaderUI:reloadDocument riapre lo stesso file nel tick successivo.
+        T.ok(fs.is_file(path), "il CBZ resta disponibile durante la riapertura di KOReader")
+        reloaded:onReaderReady()
+    end)
+    S.flush()
+    T.ok(fs.is_file(path), "il nuovo lettore ha preso in carico il CBZ")
+    reloaded:onCloseDocument()
+    S.flush()
+    T.eq(fs.is_file(path), false, "oltre il limite, il file si elimina dopo la chiusura")
+    T.eq(test_ctx.library:progress(key, chapter).page, 3)
+    Bridge.state.reopen = false
+end)
+
+T.test("UI: la chiusura distingue errore di scrittura e avviso del backup", function()
+    local function close_app(saved, err, for_reader)
+        local a = App:new({ ctx = ctx })
+        a.ctx = { covers = { clear_pending = function() end }, save = function() return saved, err end }
+        S.shown = {}
+        a:show()
+        a:close(for_reader)
+        return S.last("info")
+    end
+    local failed = close_app(nil, "spazio esaurito")
+    T.ok(failed)
+    T.contains(failed.text, "Salvataggio non riuscito: spazio esaurito")
+    local warning = close_app(true, "Backup giornaliero non riuscito")
+    T.eq(warning.text, "Backup giornaliero non riuscito")
+    T.eq(warning.timeout, 4)
+    T.eq(close_app(true, "Backup giornaliero non riuscito", true), nil, "nessun dialogo durante l'apertura del lettore")
 end)

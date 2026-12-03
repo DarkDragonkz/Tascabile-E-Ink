@@ -17,6 +17,7 @@ local Worker = require("tascabile/downloads/worker")
 local fs = require("tascabile/util/fs")
 local hash = require("tascabile/util/hash")
 local serialize = require("tascabile/util/serialize")
+local text = require("tascabile/util/text")
 
 local Queue = {}
 Queue.__index = Queue
@@ -30,6 +31,10 @@ function Queue.new(ctx, opts)
         listeners = {},
         current = nil,
         paused = false,
+        callbacks = {},
+        pins = {},
+        discard_after_use = {},
+        promoted_cache = {},
         clock = opts.clock or os.time,
         schedule = opts.schedule,
         image_backend = opts.image_backend, -- tests only; nil = KOReader's
@@ -47,6 +52,32 @@ function Queue.new(ctx, opts)
     return self
 end
 
+function Queue:pin_file(path)
+    if not path then return false end
+    self.pins[path] = (self.pins[path] or 0) + 1
+    return true
+end
+
+function Queue:unpin_file(path)
+    local pins = self.pins[path]
+    if not pins then return end
+    self.pins[path] = pins > 1 and pins - 1 or nil
+    if not self.pins[path] and text.is_inside(self.ctx:online_dir(), path) then
+        self:evict_online()
+    end
+end
+
+local function callback_key(key, chapter_id)
+    return key .. "\0" .. chapter_id
+end
+
+function Queue:_take_callback(job)
+    local key = callback_key(job.key, job.chapter)
+    local cb = self.callbacks[key]
+    self.callbacks[key] = nil
+    return cb
+end
+
 function Queue:jobs()
     return self.store.data.jobs
 end
@@ -62,9 +93,17 @@ function Queue:off_change(fn)
     end
 end
 
+function Queue:save()
+    return self.store:save()
+end
+
 function Queue:_notify(event)
     self.store:mark_dirty()
-    self.store:save()
+    local ok, message = self:save()
+    if not ok or message then
+        local has_logger, logger = pcall(require, "logger")
+        if has_logger then logger.warn("Tascabile: salvataggio della coda:", message) end
+    end
     for _, fn in ipairs(self.listeners) do pcall(fn, event) end
 end
 
@@ -85,49 +124,74 @@ end
 -- @param opts { temporary = bool, on_done = function(info, err) solo per l'ultimo }
 function Queue:enqueue(key, chapter_ids, opts)
     opts = opts or {}
-    local added = 0
+    local last = chapter_ids[#chapter_ids]
+    local added, promotion_err, last_err, ready = 0
     for _, chapter_id in ipairs(chapter_ids) do
         local existing = self:find(key, chapter_id)
         local downloaded = self.ctx.library:download(key, chapter_id)
-        if downloaded and not opts.temporary and downloaded.temporary then
+        local err
+        if existing then
+            if existing.state == "failed" then existing.state = "queued" existing.error = nil end
+            if not opts.temporary then existing.temporary = nil end
+            downloaded = nil
+        elseif downloaded and not opts.temporary and downloaded.temporary then
             -- promote an online-cache copy to a permanent download
-            self:_promote(key, chapter_id, downloaded)
+            downloaded, err = self:_promote(key, chapter_id, downloaded)
+            promotion_err = promotion_err or err
         elseif not downloaded then
-            if existing then
-                if existing.state == "failed" then existing.state = "queued" existing.error = nil end
-                if not opts.temporary then existing.temporary = nil end
-            else
-                table.insert(self.store.data.jobs, opts.front and 1 or #self.store.data.jobs + 1,
-                    { key = key, chapter = chapter_id, state = "queued", temporary = opts.temporary or nil, added_at = self.clock() })
-                added = added + 1
-            end
+            table.insert(self.store.data.jobs, opts.front and 1 or #self.store.data.jobs + 1,
+                { key = key, chapter = chapter_id, state = "queued", temporary = opts.temporary or nil, added_at = self.clock() })
+            added = added + 1
         end
+        if chapter_id == last then ready, last_err = downloaded, err end
     end
-    if opts.on_done then
-        self.callbacks = self.callbacks or {}
-        self.callbacks[key .. "\0" .. chapter_ids[#chapter_ids]] = opts.on_done
+    if last and opts.on_done and not ready and not last_err then
+        self.callbacks[callback_key(key, last)] = opts.on_done
     end
+    if ready then self:pin_file(ready.path) end
     self:_notify({ type = "enqueue" })
+    if last and opts.on_done and (ready or last_err) then
+        pcall(opts.on_done, ready, last_err and { kind = "fs", message = last_err })
+    end
+    if ready then self:unpin_file(ready.path) end
     self:start()
-    return added
+    return added, promotion_err
+end
+
+function Queue:_available_path(path)
+    return Worker.available_path(path, function(candidate)
+        return self.ctx.library.data.paths[candidate] ~= nil
+    end)
 end
 
 function Queue:_promote(key, chapter_id, info)
-    local entry = self.ctx.library:get(key)
-    local chapter = self.ctx.library:find_chapter(key, chapter_id)
-    if not entry or not chapter then return end
-    local dest = Worker.chapter_path(self.ctx:download_dir(), entry, chapter)
-    if not dest then return end
-    fs.mkdirp(dest:match("^(.*)/[^/]+$"))
-    local ok = os.rename(info.path, dest)
-    if not ok then
-        ok = fs.copy(info.path, dest)
-        if ok then os.remove(info.path) end
+    local lib = self.ctx.library
+    local entry = lib:get(key)
+    local chapter = lib:find_chapter(key, chapter_id)
+    if not entry or not chapter then return nil, "Capitolo non più disponibile nella libreria." end
+    local dest = self:_available_path(Worker.chapter_path(self.ctx:download_dir(), entry, chapter))
+    if not dest then return nil, "Percorso di destinazione non disponibile." end
+    local created, mkdir_err = fs.mkdirp(dest:match("^(.*)/[^/]+$"))
+    if not created then return nil, tostring(mkdir_err) end
+    -- Il lettore potrebbe avere ancora aperto il CBZ temporaneo.
+    local copied, copy_err = fs.copy(info.path, dest)
+    if not copied then return nil, tostring(copy_err) end
+    local promoted = {}
+    for k, v in pairs(info) do promoted[k] = v end
+    promoted.path, promoted.temporary, promoted.at = dest, nil, self.clock()
+    local registered, register_err = lib:set_download(key, chapter_id, promoted)
+    if not registered then
+        os.remove(dest)
+        return nil, register_err
     end
-    if ok then
-        self.ctx.library:set_download(key, chapter_id, { path = dest, size = info.size, pages = info.pages, at = self.clock() })
-        self.ctx.library:save()
+    local saved, save_err = lib:save()
+    if not saved then
+        lib:set_download(key, chapter_id, info)
+        return nil, save_err
     end
+    self.promoted_cache[info.path] = true
+    if not self.pins[info.path] and os.remove(info.path) then self.promoted_cache[info.path] = nil end
+    return promoted
 end
 
 function Queue:_next_job()
@@ -143,33 +207,69 @@ function Queue:progress()
     return data and serialize.decode(data) or nil
 end
 
+function Queue:_fail(job, err, cb)
+    job.state = "failed"
+    job.error = err and err.message or "Errore sconosciuto"
+    job.error_kind = err and err.kind
+    if err and PAUSING_ERRORS[err.kind] then
+        self.paused = true
+        self.store.data.paused = true
+    end
+    self:_notify({ type = "failed", job = job, err = err })
+    if cb then pcall(cb, nil, err) end
+    self:_continue()
+end
+
+function Queue:_complete(job, info, cb)
+    local saved, err = self.ctx.library:save()
+    if not saved then return self:_fail(job, { kind = "fs", message = err }, cb) end
+    if info.temporary and not job.temporary then
+        info, err = self:_promote(job.key, job.chapter, info)
+        if not info then return self:_fail(job, { kind = "fs", message = err }, cb) end
+    end
+    local _, index = self:find(job.key, job.chapter)
+    if index then table.remove(self.store.data.jobs, index) end
+    if cb then self:pin_file(info.path) end
+    self:_notify({ type = "done", job = job, info = info })
+    if cb then
+        pcall(cb, info)
+        self:unpin_file(info.path)
+    end
+    if info.temporary and (not cb or self.pins[info.path]) then self:evict_online() end
+    self:_continue()
+end
+
 function Queue:start()
-    if self.paused or self.current then return end
+    if self.paused or self.current or self.ctx.update_installing then return end
     local job = self:_next_job()
     if not job then return end
     local ctx = self.ctx
     local entry = ctx.library:get(job.key)
     local chapter = entry and ctx.library:find_chapter(job.key, job.chapter)
     if not entry or not chapter then
-        job.state = "failed"
-        job.error = "Capitolo non più disponibile nella libreria."
-        self:_notify({ type = "failed", job = job })
-        return self:start()
+        return self:_fail(job, { message = "Capitolo non più disponibile nella libreria." }, self:_take_callback(job))
     end
+    -- Un salvataggio o una promozione fallita non richiedono un secondo CBZ.
+    local downloaded = ctx.library:download(job.key, job.chapter)
+    if downloaded then return self:_complete(job, downloaded, self:_take_callback(job)) end
     local source = ctx:source(entry.source)
     if not source then
-        job.state = "failed"
-        job.error = "Fonte non disponibile."
-        self:_notify({ type = "failed", job = job })
-        return self:start()
+        return self:_fail(job, { message = "Fonte non disponibile." }, self:_take_callback(job))
     end
     job.state = "running"
     job.error = nil
-    local progress_path = ctx.data_dir .. "/cache/progress-" .. hash.key(job.key .. job.chapter) .. ".lua"
-    local root = job.temporary and ctx:online_dir() or ctx:download_dir()
+    local progress_path = ctx.data_dir .. "/cache/progress-" .. hash.key(job.key .. "\0" .. job.chapter) .. ".lua"
+    local temporary = job.temporary
+    local root = temporary and ctx:online_dir() or ctx:download_dir()
     local dest
-    if job.temporary then
-        dest = ctx:online_dir() .. "/" .. hash.key(job.key .. "/" .. job.chapter) .. ".cbz"
+    if temporary then
+        dest = root .. "/" .. hash.key(job.key .. "\0" .. job.chapter) .. ".cbz"
+    else
+        dest = Worker.chapter_path(root, entry, chapter)
+    end
+    dest = self:_available_path(dest)
+    if not dest then
+        return self:_fail(job, { kind = "path", message = "Percorso di destinazione non disponibile." }, self:_take_callback(job))
     end
     local series = {
         key = entry.key, id = entry.id, title = entry.title, kind = entry.kind, lang = entry.lang,
@@ -177,7 +277,7 @@ function Queue:start()
     }
     local settings = ctx.settings
     local worker_job = {
-        root = root, work_root = ctx:work_dir(), dest = dest,
+        root = root, work_root = ctx:work_dir(), dest = dest, protect_dest = true,
         series = series, chapter = chapter, source = source,
         settings = {
             max_chapter_mb = settings:get("max_chapter_mb"),
@@ -192,40 +292,22 @@ function Queue:start()
         spread_rtl = source.reading_direction == "rtl",
         image_backend = self.image_backend,
     }
-    self.current = { job = job, progress_path = progress_path }
+    local current = { job = job, progress_path = progress_path }
+    self.current = current
     self:_notify({ type = "start", job = job })
-    self.current.handle = Async.run(function()
+    if self.current ~= current then return end
+    current.handle = Async.run(function()
         return Worker.download(worker_job)
     end, function(info, err)
+        if self.current ~= current then return end
         os.remove(progress_path)
         self.current = nil
-        local cb_key = job.key .. "\0" .. job.chapter
-        local cb = self.callbacks and self.callbacks[cb_key]
-        if self.callbacks then self.callbacks[cb_key] = nil end
-        if info then
-            info.at = self.clock()
-            info.temporary = job.temporary or nil
-            -- a new file: KOReader settings left from an older file at the same path
-            -- (zoom, crop, continuous mode, page count) no longer apply
-            require("tascabile/reader/bridge").purge_doc_settings(info.path)
-            ctx.library:set_download(job.key, job.chapter, info)
-            ctx.library:save()
-            local _, index = self:find(job.key, job.chapter)
-            if index then table.remove(self.store.data.jobs, index) end
-            if job.temporary then self:evict_online() end
-            self:_notify({ type = "done", job = job, info = info })
-        else
-            job.state = "failed"
-            job.error = err and err.message or "Errore sconosciuto"
-            job.error_kind = err and err.kind
-            if err and PAUSING_ERRORS[err.kind] then
-                self.paused = true
-                self.store.data.paused = true
-            end
-            self:_notify({ type = "failed", job = job, err = err })
-        end
-        if cb then pcall(cb, info, err) end
-        self:_continue()
+        local cb = self:_take_callback(job)
+        if not info then return self:_fail(job, err, cb) end
+        info.at, info.temporary = self.clock(), temporary or nil
+        local registered, register_err = ctx.library:set_download(job.key, job.chapter, info)
+        if not registered then return self:_fail(job, { kind = "fs", message = register_err }, cb) end
+        self:_complete(job, info, cb)
     end)
 end
 
@@ -283,7 +365,8 @@ function Queue:cancel(key, chapter_id)
         self.current = nil
     end
     table.remove(self.store.data.jobs, index)
-    local work = self.ctx:work_dir() .. "/" .. hash.key(key .. "/" .. chapter_id)
+    self:_take_callback(job)
+    local work = Worker.work_path(self.ctx:work_dir(), key, chapter_id)
     if fs.is_dir(work) then fs.remove_tree(work, self.ctx:work_dir()) end
     self:_notify({ type = "cancel" })
     self:_continue()
@@ -299,64 +382,64 @@ end
 
 --- Elimina un capitolo scaricato (i progressi di lettura restano).
 function Queue:delete_download(key, chapter_id)
-    local info = self.ctx.library:download(key, chapter_id)
-    if info and info.path then
-        local root = info.temporary and self.ctx:online_dir() or self.ctx:download_dir()
-        if require("tascabile/util/text").is_inside(root, info.path) then
-            require("tascabile/reader/bridge").purge_doc_settings(info.path)
-            os.remove(info.path)
-            -- remove the series folder when it becomes empty
-            local dir = info.path:match("^(.*)/[^/]+$")
-            if dir and #fs.list(dir) == 0 and fs.lfs then fs.lfs.rmdir(dir) end
+    local lib = self.ctx.library
+    local entry = lib:get(key)
+    local info = lib:chapter_data(key).downloads[chapter_id]
+    if not info or not entry then return nil, "Download non disponibile." end
+    if info.local_file or entry.source == "local" then return nil, "Il file fa parte di una cartella importata." end
+    if self.pins[info.path] then return nil, "Il capitolo è in uso." end
+    if info.path and fs.exists(info.path) then
+        local owner, chapter = lib:find_by_path(info.path)
+        if owner == key and chapter == chapter_id then
+            local root = info.temporary and self.ctx:online_dir() or self.ctx:download_dir()
+            if not text.is_inside(root, info.path) then return nil, "Il file è fuori dalla cartella attuale dei download." end
+            local removed, err = os.remove(info.path)
+            if not removed then return nil, tostring(err) end
         end
     end
-    self.ctx.library:set_download(key, chapter_id, nil)
-    self.ctx.library:save()
+    local removed, err = lib:set_download(key, chapter_id, nil)
+    if not removed then return nil, err end
+    local saved, save_err = lib:save()
+    if not saved then return nil, save_err end
     self:_notify({ type = "delete" })
+    return true
 end
 
---- Elimina più CBZ scaricati (non quelli della cache online) di una serie, o di
--- tutte le serie con `key = nil`. `filter(key, chapter_id)` sceglie quali; senza
--- filtro tutti. I progressi di lettura restano. Restituisce il numero di file eliminati.
-function Queue:delete_downloads(key, filter)
+local function permanent_downloads(self, key, filter)
     local lib = self.ctx.library
-    local keys = {}
-    if key then
-        keys[1] = key
-    else
-        local seen = {}
-        for _, ref in pairs(lib.data.paths) do
-            if not seen[ref.key] then seen[ref.key] = true keys[#keys + 1] = ref.key end
-        end
-    end
-    local targets = {}
-    for _, k in ipairs(keys) do
-        for chapter_id, info in pairs(lib:chapter_data(k).downloads) do
-            if not info.temporary and (not filter or filter(k, chapter_id)) then
-                targets[#targets + 1] = { k, chapter_id }
-            end
-        end
-    end
-    for _, t in ipairs(targets) do self:delete_download(t[1], t[2]) end
-    return #targets
-end
-
---- Quanti CBZ permanenti corrispondono a `filter` (stessa logica di `delete_downloads`).
-function Queue:count_downloads(key, filter)
-    local lib = self.ctx.library
-    local n = 0
     local keys = {}
     if key then
         keys[key] = true
     else
         for _, ref in pairs(lib.data.paths) do keys[ref.key] = true end
     end
+    local targets = {}
     for k in pairs(keys) do
-        for chapter_id, info in pairs(lib:chapter_data(k).downloads) do
-            if not info.temporary and (not filter or filter(k, chapter_id)) then n = n + 1 end
+        local entry = lib:get(k)
+        if entry and entry.source ~= "local" then
+            for chapter_id, info in pairs(lib:chapter_data(k).downloads) do
+                if not info.local_file and not info.temporary and (not filter or filter(k, chapter_id)) then
+                    targets[#targets + 1] = { k, chapter_id }
+                end
+            end
         end
     end
-    return n
+    return targets
+end
+
+--- Elimina i download permanenti che corrispondono al filtro. Restituisce
+-- il numero di rimozioni riuscite e l'eventuale primo errore.
+function Queue:delete_downloads(key, filter)
+    local removed, first_err = 0
+    for _, target in ipairs(permanent_downloads(self, key, filter)) do
+        local ok, err = self:delete_download(target[1], target[2])
+        if ok then removed = removed + 1 else first_err = first_err or err end
+    end
+    return removed, first_err
+end
+
+function Queue:count_downloads(key, filter)
+    return #permanent_downloads(self, key, filter)
 end
 
 --- Cache "online": tiene i capitoli temporanei entro il limite (MB).
@@ -364,27 +447,48 @@ function Queue:evict_online(limit_mb)
     limit_mb = limit_mb or self.ctx.settings:get("online_cache_mb")
     local lib = self.ctx.library
     local items, total = {}, 0
+    for path in pairs(self.promoted_cache) do
+        if not self.pins[path] and (os.remove(path) or not fs.exists(path)) then
+            self.promoted_cache[path] = nil
+            self.discard_after_use[path] = nil
+        end
+    end
     local keys = {}
     for _, ref in pairs(lib.data.paths) do keys[ref.key] = true end
     for key in pairs(keys) do
         local cdata = lib:chapter_data(key)
         for chapter_id, info in pairs(cdata.downloads) do
             if info.temporary then
-                items[#items + 1] = { key = key, chapter = chapter_id, size = info.size or 0, at = info.at or 0 }
+                items[#items + 1] = {
+                    key = key, chapter = chapter_id, path = info.path, size = info.size or 0, at = info.at or 0,
+                }
                 total = total + (info.size or 0)
             end
         end
     end
-    table.sort(items, function(a, b) return a.at < b.at end)
+    table.sort(items, function(a, b)
+        if a.at == b.at then return (a.path or "") < (b.path or "") end
+        return a.at < b.at
+    end)
     local limit = limit_mb * 1024 * 1024
-    local removed = 0
+    local removed, first_err = 0
     for _, item in ipairs(items) do
-        if total <= limit then break end
-        self:delete_download(item.key, item.chapter)
-        total = total - item.size
-        removed = removed + 1
+        if item.path and (total > limit or limit == 0 or self.discard_after_use[item.path]) then
+            if self.pins[item.path] then
+                if limit == 0 then self.discard_after_use[item.path] = true end
+            else
+                local ok, err = self:delete_download(item.key, item.chapter)
+                if ok then
+                    self.discard_after_use[item.path] = nil
+                    total = total - item.size
+                    removed = removed + 1
+                else
+                    first_err = first_err or err
+                end
+            end
+        end
     end
-    return removed
+    return removed, first_err
 end
 
 return Queue

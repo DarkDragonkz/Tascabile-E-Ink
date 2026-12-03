@@ -14,6 +14,7 @@ Prima di aprire un capitolo:
   posizione salvata per quel file (es. CBZ riscaricato).
 ]]
 
+local fs = require("tascabile/util/fs")
 local Bridge = {}
 
 --- Stato condiviso tra l'istanza del plugin nel FileManager e quella nel lettore.
@@ -22,6 +23,31 @@ Bridge.state = {
     switching = false,  -- passaggio diretto a un altro capitolo
     reopen_series = nil,
 }
+
+local opening
+
+local function release_opening()
+    local request = opening
+    opening = nil
+    if request then request.ctx.queue:unpin_file(request.path) end
+end
+
+--- Il lettore assume la protezione del file alla ricezione di ReaderReady.
+function Bridge.take_opening(path)
+    if opening and opening.path == path then
+        local request = opening
+        opening = nil
+        return request
+    end
+end
+
+--- KOReader torna al FileManager se l'apertura del CBZ fallisce.
+function Bridge.file_manager_ready()
+    if opening and opening.started then
+        release_opening()
+        Bridge.state.switching = false
+    end
+end
 
 --- Preferenze iniziali del lettore per un capitolo, solo se il file non ne ha già:
 -- direzione, pagina e modo di visualizzazione (`kopt_page_scroll`: 0 = una pagina
@@ -55,23 +81,14 @@ local function seed_doc_settings(path, rtl, page, strip)
     if changed then ds:flush() end
 end
 
---- Elimina le impostazioni del lettore KOReader salvate per un file (cartella
--- `.sdr`): zoom, ritaglio, modalità, pagina. Si usa quando un capitolo viene
--- eliminato o riscaricato, perché quelle impostazioni descrivono il file vecchio
--- (es. pagine intere prima della divisione delle doppie pagine).
-function Bridge.purge_doc_settings(path)
-    local ok, DocSettings = pcall(require, "docsettings")
-    if not ok or not DocSettings or not path then return false end
-    local pok = pcall(function()
-        local ds = DocSettings:open(path)
-        if ds.purge then ds:purge() end
-    end)
-    return pok
+local function reader_is_current(reader, document)
+    return not reader or (require("apps/reader/readerui").instance == reader and reader.document == document)
 end
 
 --- Apre un file già presente sul dispositivo.
 function Bridge.open_file(ctx, path, key, chapter_id, opts)
     opts = opts or {}
+    if not fs.is_file(path) then return nil, "Il file di questo capitolo non è più sul dispositivo." end
     local entry = key and ctx.library:get(key)
     local source = entry and ctx:source(entry.source)
     local rtl
@@ -89,22 +106,41 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
         ctx.library:set_progress(key, chapter_id, p.page or 1, p.pages)
         ctx.library:save()
     end
-    Bridge.state.reopen_series = key
-    if opts.app then opts.app:close() end
+    local reader = opts.reader_ui
+    local document = reader and reader.document
     local UIManager = require("ui/uimanager")
     local ReaderUI = require("apps/reader/readerui")
-    Bridge.state.switching = opts.from_reader or false
+    local request = { ctx = ctx, path = path, key = key, chapter = chapter_id }
+    ctx.queue:pin_file(path)
+    release_opening()
+    opening = request
+    Bridge.state.reopen_series = key
+    if opts.app then opts.app:close(true) end
     UIManager:nextTick(function()
+        if opening ~= request then return end
+        if not fs.is_file(path) or not reader_is_current(reader, document) then
+            release_opening()
+            return
+        end
+        request.started = true
         -- from an open chapter: switch document inside the same reader (like
         -- KOReader's "Open next file"), so the screen is not rebuilt twice
-        local reader = opts.reader_ui
-        if reader and ReaderUI.instance == reader and reader.document and reader.switchDocument then
-            reader:switchDocument(path, true)
+        Bridge.state.switching = ReaderUI.instance ~= nil
+        local ok, err
+        if reader and reader.switchDocument then
+            ok, err = pcall(reader.switchDocument, reader, path, true)
         else
-            Bridge.state.switching = opts.from_reader and ReaderUI.instance ~= nil or false
-            ReaderUI:showReader(path)
+            ok, err = pcall(ReaderUI.showReader, ReaderUI, path)
+        end
+        if not ok then
+            if opening == request then release_opening() end
+            Bridge.state.switching = false
+            require("logger").warn("Tascabile: apertura del capitolo non riuscita:", err)
+            local InfoMessage = require("ui/widget/infomessage")
+            UIManager:show(InfoMessage:new({ text = "Impossibile aprire il capitolo nel lettore." }))
         end
     end)
+    return true
 end
 
 --- Legge un capitolo: apre il CBZ se c'è, altrimenti lo scarica nella cache
@@ -123,37 +159,66 @@ function Bridge.read(ctx, key, chapter_id, opts)
     local InfoMessage = require("ui/widget/infomessage")
     local message
     local cancelled = false
+    local requested_job
+    local queue = ctx.queue
+    local reader = opts.reader_ui
+    local document = reader and reader.document
+    local function active()
+        return not cancelled and not (opts.app and opts.app.closed) and reader_is_current(reader, document)
+    end
+    local function close_message()
+        message.dismiss_callback = nil
+        UIManager:close(message)
+    end
+    local function done(done_info, err)
+        if cancelled then return end
+        close_message()
+        if not active() then return end
+        local error_message = err and err.message or ""
+        if done_info then
+            local ok, open_err = Bridge.open_file(ctx, done_info.path, key, chapter_id, opts)
+            if ok then return end
+            error_message = open_err
+        end
+        UIManager:show(InfoMessage:new({ text = "Impossibile aprire il capitolo.\n\n" .. error_message }))
+    end
     message = InfoMessage:new({
         text = "Preparazione del capitolo…\nLe pagine vengono scaricate e poi aperte nel lettore.\n\nTocca per annullare.",
         dismiss_callback = function()
             cancelled = true
-            ctx.queue:cancel(key, chapter_id)
+            -- Un download già accodato (o reso permanente nel frattempo) ha una richiesta propria.
+            if requested_job and queue:find(key, chapter_id) == requested_job
+                    and (opts.permanent or requested_job.temporary) then
+                queue:cancel(key, chapter_id)
+            end
         end,
     })
-    require("tascabile/ui/present").show(message)
     local function start()
-        ctx.queue:enqueue(key, { chapter_id }, {
+        if not active() then
+            if not cancelled then close_message() end
+            return
+        end
+        local available = ctx.library:download(key, chapter_id)
+        if available then return done(available) end
+        local existing = queue:find(key, chapter_id)
+        queue:enqueue(key, { chapter_id }, {
             temporary = not opts.permanent,
             front = true,
-            on_done = function(done_info, err)
-                if cancelled then return end
-                UIManager:close(message)
-                if done_info then
-                    Bridge.open_file(ctx, done_info.path, key, chapter_id, opts)
-                else
-                    UIManager:show(InfoMessage:new({ text = "Impossibile aprire il capitolo.\n\n" .. (err and err.message or "") }))
-                end
-            end,
+            on_done = done,
         })
+        if not existing then requested_job = queue:find(key, chapter_id) end
         -- a paused queue would never start: reading is an explicit request
-        if ctx.queue.paused then ctx.queue:resume() end
+        if queue.paused then queue:resume() end
     end
-    local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok and NetworkMgr and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(start)
-    else
-        start()
-    end
+    require("tascabile/ui/present").show(message, function()
+        if not active() then return close_message() end
+        local ok, NetworkMgr = pcall(require, "ui/network/manager")
+        if ok and NetworkMgr and NetworkMgr.runWhenOnline then
+            NetworkMgr:runWhenOnline(start)
+        else
+            start()
+        end
+    end)
     return true
 end
 

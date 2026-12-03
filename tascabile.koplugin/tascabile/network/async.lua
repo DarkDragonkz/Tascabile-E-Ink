@@ -50,6 +50,7 @@ end
 function Async.run(task, on_done, opts)
     opts = opts or {}
     local handle = { done = false, cancelled = false }
+    handle.cancel = function() handle.cancelled = true end
     local ffiutil = (not Async.force_sync and not opts.sync) and subprocess_api() or nil
     local UIManager = scheduler()
 
@@ -63,7 +64,6 @@ function Async.run(task, on_done, opts)
         local ok, result, err = pcall(task)
         if not ok then finish(nil, { kind = "crash", message = tostring(result) })
         else finish(result, err) end
-        handle.cancel = function() handle.cancelled = true end
         return handle
     end
 
@@ -72,9 +72,7 @@ function Async.run(task, on_done, opts)
     end, true)
 
     if not pid then
-        local ok, result, err = pcall(task)
-        if not ok then finish(nil, { kind = "crash", message = tostring(result) }) else finish(result, err) end
-        handle.cancel = function() handle.cancelled = true end
+        finish(nil, { kind = "crash", message = "Impossibile avviare il processo di rete." })
         return handle
     end
 

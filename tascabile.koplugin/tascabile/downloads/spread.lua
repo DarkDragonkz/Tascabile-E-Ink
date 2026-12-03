@@ -12,6 +12,7 @@ un backend finto. Il modulo non modifica mai il file originale.
 ]]
 
 local Spread = {}
+local fs = require("tascabile/util/fs")
 
 --- Rapporto larghezza/altezza oltre il quale un'immagine è una doppia pagina.
 Spread.RATIO = 1.1
@@ -66,10 +67,15 @@ function Spread.split(src, out1, out2, rtl, backend, quality)
         os.remove(tmp2)
         return nil, werr
     end
-    os.remove(out1)
-    os.remove(out2)
-    os.rename(tmp1, out1)
-    os.rename(tmp2, out2)
+    local moved, move_err = fs.replace(tmp1, out1)
+    if moved then moved, move_err = fs.replace(tmp2, out2) end
+    if not moved then
+        os.remove(tmp1)
+        os.remove(tmp2)
+        os.remove(out1)
+        os.remove(out2)
+        return nil, move_err
+    end
     return true
 end
 

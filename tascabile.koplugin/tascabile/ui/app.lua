@@ -23,6 +23,7 @@ local GestureRange = require("ui/gesturerange")
 local InfoMessage = require("ui/widget/infomessage")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local InputDialog = require("ui/widget/inputdialog")
+local logger = require("logger")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 
@@ -376,14 +377,24 @@ function App:show()
     UIManager:show(self, "full")
 end
 
-function App:close()
+function App:close(for_reader)
     if self.closed then return end
     self.closed = true
     for owner in pairs(self.tasks) do self:cancel_tasks(owner) end
     self.ctx.covers:clear_pending()
-    self.ctx:save()
+    local saved, err = self.ctx:save()
     UIManager:close(self, "full")
     if self.on_close then self.on_close() end
+    if err then
+        local message = saved and err or ("Salvataggio non riuscito: " .. tostring(err))
+        if for_reader then
+            logger.warn("Tascabile:", message)
+        elseif saved then
+            self:notice(message, 4)
+        else
+            self:alert(message)
+        end
+    end
 end
 
 return App

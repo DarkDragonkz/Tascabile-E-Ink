@@ -24,6 +24,7 @@ local fs = require("tascabile/util/fs")
 local hash = require("tascabile/util/hash")
 local model = require("tascabile/core/model")
 local serialize = require("tascabile/util/serialize")
+local sha256 = require("tascabile/util/sha256")
 local text = require("tascabile/util/text")
 local zip = require("tascabile/downloads/zip")
 
@@ -31,13 +32,30 @@ local Worker = {}
 
 local MB = 1024 * 1024
 
---- Percorso finale del CBZ: <radice>/Manga|Comics/<Titolo>/<Capitolo 001>.cbz
+--- I nomi restano leggibili, con un identificatore distinto per serie e capitolo.
 function Worker.chapter_path(root, series, chapter)
+    if not series.key or not chapter.id then return nil end
     local folder = series.kind == model.KIND_COMIC and "Comics" or "Manga"
-    local title = text.safe_filename(series.title or series.id, 80)
-    local path = fs.join(root, folder, title, model.chapter_filename(chapter, series.kind))
+    local title = text.safe_filename(series.title or series.id, 80) .. " [" .. sha256.hex(series.key):sub(1, 16) .. "]"
+    local filename = model.chapter_filename(chapter, series.kind):sub(1, -5)
+        .. " [" .. sha256.hex(chapter.id):sub(1, 16) .. "].cbz"
+    local path = fs.join(root, folder, title, filename)
     if not text.is_inside(root, path) then return nil end
     return path
+end
+
+--- Evita di adottare o sostituire file già presenti, inclusi quelli non indicizzati.
+function Worker.available_path(path, reserved)
+    if not path then return nil end
+    for i = 1, 100 do
+        local candidate = i == 1 and path or path:sub(1, -5) .. " (" .. i .. ").cbz"
+        if not fs.exists(candidate) and not (reserved and reserved(candidate)) then return candidate end
+    end
+    return nil
+end
+
+function Worker.work_path(root, key, chapter_id)
+    return fs.join(root, hash.key(key .. "\0" .. chapter_id))
 end
 
 local function xml_escape(s)
@@ -78,6 +96,31 @@ local function page_files(dir)
     return present
 end
 
+local function page_fingerprint(path, max_bytes)
+    local size = fs.size(path)
+    if not size or size > max_bytes then return nil end
+    local file = io.open(path, "rb")
+    if not file then return nil end
+    local chunk = file:read(64 * 1024)
+    local kind = chunk and Http.image_kind(chunk:sub(1, 16))
+    local bytes, crc, read_err = 0, nil, nil
+    if kind then
+        while chunk do
+            bytes = bytes + #chunk
+            if bytes > size then break end
+            crc = zip.crc32(chunk, crc)
+            chunk, read_err = file:read(64 * 1024)
+        end
+    end
+    if not file:close() or read_err or not kind or bytes ~= size then return nil end
+    return { size = size, crc = crc, kind = kind }
+end
+
+local function split_paths(work, index)
+    return fs.join(work, string.format("%04d-1.jpg", index)),
+        fs.join(work, string.format("%04d-2.jpg", index))
+end
+
 --- Scarica un capitolo.
 -- @param job { root, work_root, series = {key,id,title,kind,lang,author,url}, chapter = {...},
 --              dest (opzionale), source (istanza), settings = {max_chapter_mb,max_image_mb,min_free_mb},
@@ -87,7 +130,8 @@ function Worker.download(job)
     local source = job.source
     local series, chapter = job.series, job.chapter
     local settings = job.settings or {}
-    local dest = job.dest or Worker.chapter_path(job.root, series, chapter)
+    local protected = not job.dest or job.protect_dest
+    local dest = job.dest or Worker.available_path(Worker.chapter_path(job.root, series, chapter))
     if not dest then return nil, { kind = "path", message = "Percorso di destinazione non valido." } end
 
     local free_space = job.free_space or fs.free_space
@@ -100,11 +144,13 @@ function Worker.download(job)
 
     local pages, err = source:pages(series.id, chapter.id)
     if not pages then return nil, err end
+    if #pages == 0 then return nil, { kind = "integrity", message = "Il capitolo non contiene pagine." } end
     if #pages > 2000 then return nil, { kind = "limit", message = "Troppe pagine nel capitolo." } end
 
-    local work = fs.join(job.work_root, hash.key(series.key .. "/" .. chapter.id))
+    local work = Worker.work_path(job.work_root, series.key, chapter.id)
     if not text.is_inside(job.work_root, work) then return nil, { kind = "path", message = "Cartella di lavoro non valida." } end
-    fs.mkdirp(work)
+    local created, work_err = fs.mkdirp(work)
+    if not created then return nil, { kind = "fs", message = tostring(work_err) } end
 
     local max_image = (settings.max_image_mb or 30) * MB
     local max_total = (settings.max_chapter_mb or 250) * MB
@@ -113,16 +159,32 @@ function Worker.download(job)
     local total_bytes = 0
     for i, page_url in ipairs(pages) do
         local existing = present[i]
+        local url_hash = sha256.hex(page_url)
+        local metadata_path = fs.join(work, string.format("page-%04d.lua", i))
+        local fingerprint
         if existing then
-            local f = io.open(fs.join(work, existing.name), "rb")
-            local head = f and f:read(16)
-            if f then f:close() end
-            if not Http.image_kind(head) then
-                os.remove(fs.join(work, existing.name))
+            local raw = fs.read(metadata_path)
+            local cached = raw and serialize.decode(raw)
+            local path = fs.join(work, existing.name)
+            if type(cached) == "table" and cached.url == url_hash then
+                fingerprint = page_fingerprint(path, max_image)
+            end
+            if not fingerprint or fingerprint.size ~= cached.size or fingerprint.crc ~= cached.crc
+                    or fingerprint.kind ~= existing.ext then
+                os.remove(path)
+                os.remove(metadata_path)
                 existing = nil
             end
         end
         if not existing then
+            -- I ritagli della pagina precedente non sono riutilizzabili.
+            local left, right = split_paths(work, i)
+            for _, path in ipairs({ left, right }) do
+                if fs.exists(path) then
+                    local removed, remove_err = os.remove(path)
+                    if not removed then return nil, { kind = "fs", message = tostring(remove_err) } end
+                end
+            end
             local part = fs.join(work, string.format("%04d.part", i))
             local kind, derr = source:download_image(page_url, part, {
                 headers = headers,
@@ -138,12 +200,27 @@ function Worker.download(job)
                 end
                 return nil, derr
             end
-            local final = fs.join(work, string.format("%04d.%s", i, kind == "jpg" and "jpg" or kind))
-            os.rename(part, final)
+            fingerprint = page_fingerprint(part, max_image)
+            if not fingerprint or fingerprint.kind ~= kind then
+                os.remove(part)
+                return nil, { kind = "integrity", message = "Pagina scaricata non valida." }
+            end
+            local final = fs.join(work, string.format("%04d.%s", i, kind))
+            local renamed, rename_err = fs.replace(part, final)
+            if not renamed then
+                os.remove(part)
+                return nil, { kind = "fs", message = tostring(rename_err) }
+            end
+            fingerprint.url = url_hash
+            local saved, save_err = fs.write_atomic(metadata_path, serialize.encode(fingerprint))
+            if not saved then
+                os.remove(final)
+                return nil, { kind = "fs", message = tostring(save_err) }
+            end
             existing = { name = final:match("[^/]+$") }
             present[i] = existing
         end
-        total_bytes = total_bytes + (fs.size(fs.join(work, existing.name)) or 0)
+        total_bytes = total_bytes + fingerprint.size
         if total_bytes > max_total then
             return nil, { kind = "too_large", message = "Il capitolo supera il limite di " .. (settings.max_chapter_mb or 250) .. " MB." }
         end
@@ -151,8 +228,14 @@ function Worker.download(job)
     end
 
     local files, split_count = Worker.page_files_in_order(work, pages, present, job)
-    local entries = {}
+    local entries, final_bytes = {}, 0
     for i, path in ipairs(files) do
+        local size = fs.size(path)
+        if not size then return nil, { kind = "fs", message = "Pagina mancante." } end
+        final_bytes = final_bytes + size
+        if size > max_image or final_bytes > max_total then
+            return nil, { kind = "too_large", message = "Le pagine preparate superano i limiti di download." }
+        end
         entries[#entries + 1] = { name = string.format("%03d.%s", i, path:match("%.(%a+)$")), path = path }
     end
     entries[#entries + 1] = { name = "ComicInfo.xml", data = Worker.comic_info(series, chapter, #files, job.rtl) }
@@ -171,9 +254,15 @@ function Worker.download(job)
         os.remove(part)
         return nil, { kind = "integrity", message = "Verifica del CBZ non riuscita: " .. tostring(verr) }
     end
-    os.remove(dest)
-    local rok, rerr = os.rename(part, dest)
-    if not rok then return nil, { kind = "fs", message = tostring(rerr) } end
+    if protected and fs.exists(dest) then
+        os.remove(part)
+        return nil, { kind = "path", message = "La destinazione del CBZ è già occupata." }
+    end
+    local rok, rerr = fs.replace(part, dest)
+    if not rok then
+        os.remove(part)
+        return nil, { kind = "fs", message = tostring(rerr) }
+    end
     local strip = Worker.is_strip(files)
     fs.remove_tree(work, job.work_root)
     return { path = dest, size = fs.size(dest), pages = #files, split = split_count > 0 and split_count or nil,
@@ -214,8 +303,7 @@ function Worker.page_files_in_order(work, pages, present, job)
         if backend then
             local w, h = ImageSize.from_file(path)
             if Spread.is_spread(w, h) and w * h <= Spread.MAX_PIXELS then
-                local a = fs.join(work, string.format("%04d-1.jpg", i))
-                local b = fs.join(work, string.format("%04d-2.jpg", i))
+                local a, b = split_paths(work, i)
                 if Spread.split(path, a, b, job.spread_rtl, backend) then
                     files[#files + 1] = a
                     files[#files + 1] = b

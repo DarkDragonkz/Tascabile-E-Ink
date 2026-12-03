@@ -16,6 +16,7 @@ require("tascabile/util/fs").mkdirp(tmp)
 local files = {
     "test_util",
     "test_http",
+    "test_async",
     "test_storage",
     "test_sources",
     "test_downloads",

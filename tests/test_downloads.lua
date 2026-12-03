@@ -54,6 +54,26 @@ T.test("zip: scrittura, elenco e verifica CRC", function()
     T.contains(err, "danneggiati")
 end)
 
+T.test("zip: un errore al close invalida il CBZ temporaneo", function()
+    local path = T.tmpdir("zip-close") .. "/chapter.cbz.part"
+    local open = io.open
+    io.open = function(name, mode)
+        local f, err = open(name, mode)
+        if not f or name ~= path or mode ~= "wb" then return f, err end
+        return {
+            write = function(_, data) return f:write(data) end,
+            flush = function() return f:flush() end,
+            close = function() f:close() return nil, "disco pieno" end,
+        }
+    end
+    local called, ok, err = pcall(zip.write, path, { { name = "001.jpg", data = T.JPEG } })
+    io.open = open
+    T.ok(called, ok)
+    T.eq(ok, nil)
+    T.contains(err, "disco pieno")
+    T.eq(fs.exists(path), false)
+end)
+
 T.test("zip: rifiuta nomi pericolosi e file troncati", function()
     local dir = T.tmpdir("zip-bad")
     local ok, err = zip.write(dir .. "/a.cbz", { { name = "../evil.jpg", data = "x" } })
@@ -70,14 +90,16 @@ T.test("worker: capitolo completo in CBZ verificato", function()
     local info, err = Worker.download(job)
     T.ok(info, err and err.message)
     T.eq(info.pages, 24)
-    T.eq(info.path, job.root .. "/Manga/Berserk/Capitolo 386.cbz")
+    T.eq(info.path, Worker.chapter_path(job.root, SERIES, CHAPTER))
+    T.contains(info.path, "/Manga/Berserk [")
+    T.contains(info.path, "/Capitolo 386 [")
     local entries = zip.list(info.path)
     T.eq(#entries, 25)
     T.eq(entries[1].name, "001.jpg")
     T.eq(entries[24].name, "024.jpg")
     T.eq(entries[25].name, "ComicInfo.xml")
     T.eq(zip.verify(info.path), 25)
-    T.eq(fs.is_dir(job.work_root .. "/" .. require("tascabile/util/hash").key(SERIES.key .. "/" .. CHAPTER.id)), false, "cartella di lavoro rimossa")
+    T.eq(fs.is_dir(Worker.work_path(job.work_root, SERIES.key, CHAPTER.id)), false, "cartella di lavoro rimossa")
     T.eq(fs.is_file(info.path .. ".part"), false)
     -- every image request carried the MangaWorld referer
     local images = 0
@@ -142,9 +164,356 @@ end)
 
 T.test("worker: percorsi sicuri anche con titoli ostili", function()
     local root = "/mnt/us/Tascabile"
-    local p = Worker.chapter_path(root, { title = "../../../etc", kind = "manga" }, { number = 1 })
+    local p = Worker.chapter_path(root, { key = "test:1", title = "../../../etc", kind = "manga" }, { id = "1", number = 1 })
     T.ok(require("tascabile/util/text").is_inside(root, p), p)
-    T.eq(p, "/mnt/us/Tascabile/Manga/_.._.._etc/Capitolo 001.cbz")
-    local c = Worker.chapter_path(root, { title = "Batman (2016-)", kind = "comic" }, { number = 4, title = "" })
-    T.eq(c, "/mnt/us/Tascabile/Comics/Batman (2016-)/Issue 004.cbz")
+    T.contains(p, "/mnt/us/Tascabile/Manga/_.._.._etc [")
+    T.contains(p, "/Capitolo 001 [")
+    local c = Worker.chapter_path(root, { key = "test:2", title = "Batman (2016-)", kind = "comic" }, { id = "4", number = 4 })
+    T.contains(c, "/mnt/us/Tascabile/Comics/Batman (2016-) [")
+    T.contains(c, "/Issue 004 [")
+end)
+
+local function test_source()
+    local source = {
+        calls = {}, urls = { "page-a", "page-b" },
+        images = { ["page-a"] = T.JPEG .. "A", ["page-b"] = T.JPEG .. "B" },
+    }
+    function source:pages() return self.urls end
+    function source:image_headers() return {} end
+    function source:download_image(url, part)
+        self.calls[#self.calls + 1] = url
+        if not self.images[url] then return nil, { kind = "network", message = "interrotto" } end
+        T.ok(fs.write_atomic(part, self.images[url]))
+        return Http.image_kind(self.images[url])
+    end
+    return source
+end
+
+T.test("worker: i CBZ omonimi conservano contenuti e identità distinti", function()
+    local source = test_source()
+    local job = job_for({}, { source = source })
+    local foreign = job.root .. "/Manga/Berserk/Capitolo 386.cbz"
+    T.ok(fs.mkdirp(foreign:match("^(.+)/")))
+    T.ok(fs.write_atomic(foreign, "CBZ preesistente"))
+    local first = T.ok(Worker.download(job))
+    local first_bytes = T.ok(fs.read(first.path))
+    local other_series = { key = "weebcentral:2", id = "2", title = "Berserk", kind = "manga" }
+    local other_chapter = { id = "another", title = "", number = 386, label = "Capitolo 386" }
+    source.images["page-a"] = T.JPEG .. "A seconda fonte"
+    job.series = other_series
+    local second = T.ok(Worker.download(job))
+    T.ok(second.path ~= first.path)
+    T.eq(fs.read(first.path), first_bytes)
+    T.eq(fs.read(foreign), "CBZ preesistente")
+    job.series, job.chapter = SERIES, other_chapter
+    local third = T.ok(Worker.download(job))
+    T.ok(third.path ~= first.path and third.path ~= second.path)
+    for _, titles in ipairs({ { "A/B", "A_B" }, { ("A"):rep(80) .. "B", ("A"):rep(80) .. "C" } }) do
+        T.ok(Worker.chapter_path(job.root, { key = "mangaworld:1", title = titles[1] }, CHAPTER)
+            ~= Worker.chapter_path(job.root, { key = "mangaworld:2", title = titles[2] }, CHAPTER))
+    end
+end)
+
+T.test("worker: una destinazione generata già occupata resta intatta", function()
+    local job = job_for({}, { source = test_source() })
+    local occupied = Worker.chapter_path(job.root, job.series, job.chapter)
+    T.ok(fs.mkdirp(occupied:match("^(.+)/")))
+    T.ok(fs.write_atomic(occupied, "non gestito dal plugin"))
+    local info = T.ok(Worker.download(job))
+    T.ok(info.path ~= occupied)
+    T.eq(fs.read(occupied), "non gestito dal plugin")
+    T.eq(zip.verify(info.path), 3)
+end)
+
+T.test("worker: il CBZ precedente resta intatto se fallisce la rinomina", function()
+    local job = job_for({}, { source = test_source() })
+    job.dest = job.root .. "/precedente.cbz"
+    T.ok(fs.write_atomic(job.dest, "CBZ precedente"))
+    local rename = os.rename
+    os.rename = function(from, to)
+        if to == job.dest then return nil, "errore simulato" end
+        return rename(from, to)
+    end
+    local success, info, err = pcall(Worker.download, job)
+    os.rename = rename
+    T.ok(success, info)
+    T.eq(info, nil)
+    T.eq(err.kind, "fs")
+    T.eq(fs.read(job.dest), "CBZ precedente")
+end)
+
+T.test("worker: riutilizza solo pagine della ripresa con URL e contenuto invariati", function()
+    local source = test_source()
+    local job = job_for({}, { source = source })
+    source.urls = { "page-a", "page-b", "page-c" }
+    local _, err = Worker.download(job)
+    T.eq(err.kind, "network")
+    local work = Worker.work_path(job.work_root, SERIES.key, CHAPTER.id)
+    T.ok(fs.write_atomic(work .. "/0001.jpg", T.JPEG .. "X")) -- still has a JPEG signature
+    source.urls = { "page-a", "page-d", "page-c" }
+    source.images["page-c"], source.images["page-d"] = T.JPEG .. "C", T.JPEG .. "D"
+    source.calls = {}
+    local info = T.ok(Worker.download(job))
+    T.same(source.calls, { "page-a", "page-d", "page-c" })
+    local cbz = T.ok(fs.read(info.path))
+    T.contains(cbz, T.JPEG .. "A")
+    T.contains(cbz, T.JPEG .. "D")
+    T.ok(not cbz:find(T.JPEG .. "B", 1, true))
+    T.ok(not cbz:find(T.JPEG .. "X", 1, true))
+end)
+
+local function queue_context()
+    local Context = require("tascabile/core/context")
+    local ctx = Context.new({
+        data_dir = T.tmpdir("queue-data"), download_dir = T.tmpdir("queue-books"),
+        transport = function() error("rete inattesa") end,
+    })
+    local source = test_source()
+    function ctx:source() return source end
+    ctx.library:upsert({
+        key = SERIES.key, id = SERIES.id, source = "mangaworld", title = SERIES.title, kind = SERIES.kind,
+    })
+    ctx.library:set_chapters(SERIES.key, { CHAPTER })
+    return ctx
+end
+
+T.test("coda: il capitolo in apertura supera il limite e si libera dopo la lettura", function()
+    local ctx = queue_context()
+    T.ok(ctx.settings:set("online_cache_mb", 100))
+    local original_download = Worker.download
+    Worker.download = function(job)
+        local info, err = original_download(job)
+        if info then info.size = 101 * 1024 * 1024 end
+        return info, err
+    end
+    local path, exists_on_done, exists_after_clear
+    local success, err = pcall(ctx.queue.enqueue, ctx.queue, SERIES.key, { CHAPTER.id }, {
+        temporary = true,
+        on_done = function(info)
+            path = info and info.path
+            exists_on_done = path and fs.is_file(path)
+            if exists_on_done and ctx.queue.pin_file then
+                ctx.queue:pin_file(path)
+                ctx.queue:evict_online(0)
+                exists_after_clear = fs.is_file(path)
+            end
+        end,
+    })
+    Worker.download = original_download
+    T.ok(success, err)
+    T.eq(exists_on_done, true)
+    T.eq(exists_after_clear, true)
+    T.eq(fs.is_file(path), true)
+    ctx.queue:unpin_file(path)
+    T.eq(fs.is_file(path), false)
+    T.eq(ctx.library:download(SERIES.key, CHAPTER.id), nil)
+end)
+
+T.test("coda: promozione richiesta durante download raggiunge la cartella permanente", function()
+    local ctx = queue_context()
+    local Async = require("tascabile/network/async")
+    local run = Async.run
+    local task, on_done
+    Async.run = function(work, callback)
+        task, on_done = work, callback
+        return { cancel = function() end }
+    end
+    local success, err = pcall(function()
+        ctx.queue:enqueue(SERIES.key, { CHAPTER.id }, { temporary = true })
+        ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+    end)
+    Async.run = run
+    T.ok(success, err)
+    local result = T.ok(task())
+    local cache_path = result.path
+    on_done(result)
+    local info = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    T.eq(info.temporary, nil)
+    T.ok(require("tascabile/util/text").is_inside(ctx:download_dir(), info.path))
+    T.eq(fs.is_file(cache_path), false)
+    T.eq(zip.verify(info.path), 3)
+end)
+
+T.test("coda: copia promossa e CBZ aperto convivono fino all'ultimo rilascio", function()
+    local ctx = queue_context()
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id }, { temporary = true })
+    local info = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    local bytes = T.ok(fs.read(info.path))
+    info.strip = true
+    ctx.queue:pin_file(info.path)
+    ctx.queue:pin_file(info.path)
+    local _, err = ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+    T.eq(err, nil)
+    local promoted = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    T.eq(promoted.temporary, nil)
+    T.eq(promoted.strip, true)
+    T.eq(fs.read(promoted.path), bytes)
+    T.eq(fs.read(info.path), bytes)
+    ctx.queue:unpin_file(info.path)
+    T.eq(fs.is_file(info.path), true)
+    ctx.queue:unpin_file(info.path)
+    T.eq(fs.is_file(info.path), false)
+    T.eq(fs.read(promoted.path), bytes)
+end)
+
+T.test("coda: Svuota ora rimanda anche i capitoli piccoli fino alla chiusura", function()
+    local ctx = queue_context()
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id }, { temporary = true })
+    local info = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    ctx.queue:pin_file(info.path)
+    T.eq(ctx.queue:evict_online(0), 0)
+    T.eq(fs.is_file(info.path), true)
+    ctx.queue:unpin_file(info.path)
+    T.eq(fs.is_file(info.path), false)
+end)
+
+T.test("coda: dopo un errore di salvataggio riprova usando il CBZ esistente", function()
+    local ctx = queue_context()
+    local save = ctx.library.save
+    ctx.library.save = function() return nil, "errore su disco" end
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+    T.eq(ctx.queue:state(SERIES.key, CHAPTER.id), "failed")
+    local info = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    local bytes = T.ok(fs.read(info.path))
+    local calls = #ctx:source().calls
+    ctx.library.save = save
+    ctx.queue:retry_failed()
+    T.eq(ctx.queue:state(SERIES.key, CHAPTER.id), nil)
+    T.eq(#ctx:source().calls, calls)
+    local saved = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    T.eq(saved.path, info.path)
+    T.eq(fs.read(saved.path), bytes)
+end)
+
+T.test("coda: il salvataggio del contesto recupera un errore di scrittura", function()
+    local ctx = queue_context()
+    local write = fs.write_atomic
+    fs.write_atomic = function(path, data)
+        if path == ctx.queue.store.path then return nil, "disco pieno" end
+        return write(path, data)
+    end
+    local called, ok, err = pcall(function()
+        ctx.queue:pause()
+        return ctx:save()
+    end)
+    fs.write_atomic = write
+    T.ok(called, ok)
+    T.eq(ok, nil)
+    T.contains(err, "disco pieno")
+    T.ok(ctx:save())
+    local Queue = require("tascabile/downloads/queue")
+    T.eq(Queue.new(ctx).paused, true)
+end)
+
+T.test("coda: annullamento scarta la callback e ignora l'esito di un worker obsoleto", function()
+    local ctx = queue_context()
+    local Async = require("tascabile/network/async")
+    local run = Async.run
+    local callbacks = {}
+    Async.run = function(_, callback)
+        callbacks[#callbacks + 1] = callback
+        return { cancel = function() end }
+    end
+    local called = 0
+    local ok, err = pcall(function()
+        ctx.queue:enqueue(SERIES.key, { CHAPTER.id }, { on_done = function() called = called + 1 end })
+        ctx.queue:cancel(SERIES.key, CHAPTER.id)
+        ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+    end)
+    Async.run = run
+    T.ok(ok, err)
+    T.eq(#callbacks, 2)
+    callbacks[1](nil, { kind = "network", message = "vecchio tentativo" })
+    T.eq(ctx.queue:state(SERIES.key, CHAPTER.id), "running")
+    callbacks[2](nil, { kind = "network", message = "nuovo tentativo" })
+    T.eq(ctx.queue:state(SERIES.key, CHAPTER.id), "failed")
+    T.eq(ctx.queue:jobs()[1].error, "nuovo tentativo")
+    T.eq(called, 0)
+end)
+
+T.test("coda: rispetta cartelle cambiate, file importati e metadati KOReader", function()
+    local ctx = queue_context()
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+    local info = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    local original_dir = ctx:download_dir()
+    local sidecar = info.path:gsub("%.cbz$", ".sdr")
+    T.ok(fs.mkdirp(sidecar))
+    T.ok(fs.write_atomic(sidecar .. "/metadata.cbz.lua", "annotazioni"))
+    ctx.download_override = T.tmpdir("queue-changed-dir")
+    local removed, err = ctx.queue:delete_downloads(SERIES.key)
+    T.eq(removed, 0)
+    T.contains(err, "fuori dalla cartella")
+    T.eq(fs.is_file(info.path), true)
+    T.eq(ctx.library:download(SERIES.key, CHAPTER.id).path, info.path)
+    ctx.download_override = original_dir
+    T.ok(ctx.queue:delete_download(SERIES.key, CHAPTER.id))
+    T.eq(fs.is_file(info.path), false)
+    T.eq(fs.read(sidecar .. "/metadata.cbz.lua"), "annotazioni")
+    local imported = original_dir .. "/importato.cbz"
+    T.ok(fs.write_atomic(imported, "file dell'utente"))
+    ctx.library:upsert({ key = "local:importato", id = "importato", source = "local", title = "Importato", kind = "manga" })
+    ctx.library:set_chapters("local:importato", { CHAPTER })
+    T.ok(ctx.library:set_download("local:importato", CHAPTER.id, { path = imported, local_file = true }))
+    T.eq(ctx.queue:count_downloads(nil), 0)
+    T.eq(ctx.queue:delete_downloads(nil), 0)
+    T.eq(fs.read(imported), "file dell'utente")
+end)
+
+local function wide_page_job()
+    local source = test_source()
+    source.urls = { "page-a" }
+    local png = "\137PNG\r\n\26\n\0\0\0\13IHDR\0\0\7\8\0\0\5\20" .. ("p"):rep(32)
+    source.images["page-a"], source.images["page-b"] = png .. "A", png .. "B"
+    local crops = { count = 0, size = 600 * 1024 }
+    local backend = {
+        load = function(path) return T.ok(fs.read(path)) end,
+        size = function() return 1800, 1300 end,
+        write_rect = function(image, _, dst)
+            crops.count = crops.count + 1
+            local jpeg = T.JPEG:sub(1, -3) .. image:sub(-1):rep(crops.size) .. "\255\217"
+            return fs.write_atomic(dst, jpeg)
+        end,
+        free = function() end,
+    }
+    local job = job_for({}, {
+        source = source,
+        spreads = "split",
+        image_backend = backend,
+        settings = { max_chapter_mb = 1 },
+    })
+    return job, source, crops
+end
+
+T.test("worker: limite applicato dopo il ritaglio e metà rigenerate quando cambia la pagina", function()
+    local job, source, crops = wide_page_job()
+    local info, err = Worker.download(job)
+    T.eq(info, nil)
+    T.eq(err.kind, "too_large")
+    T.eq(crops.count, 2)
+    T.eq(fs.is_file(Worker.chapter_path(job.root, job.series, job.chapter)), false)
+    source.urls = { "page-b" }
+    crops.size = 200
+    info = T.ok(Worker.download(job))
+    T.eq(crops.count, 4)
+    T.eq(info.pages, 2)
+    local contents = T.ok(fs.read(info.path))
+    T.contains(contents, ("B"):rep(200))
+    T.ok(not contents:find(("A"):rep(200), 1, true))
+end)
+
+T.test("worker: conserva la pagina intera se un ritaglio non può essere installato", function()
+    local job, _, crops = wide_page_job()
+    crops.size = 200
+    local rename = os.rename
+    os.rename = function(from, to)
+        if to:match("/0001%-2%.jpg$") then return nil, "errore simulato" end
+        return rename(from, to)
+    end
+    local ok, info = pcall(Worker.download, job)
+    os.rename = rename
+    T.ok(ok, info)
+    T.ok(info)
+    T.eq(info.pages, 1)
+    T.eq(info.split, nil)
+    T.eq(zip.verify(info.path), 2)
 end)

@@ -185,6 +185,12 @@ local function dialog_class(kind)
     return cls
 end
 local InfoMessage = dialog_class("info")
+function InfoMessage:onCloseWidget()
+    if self.dismiss_callback then
+        self.dismiss_callback()
+        self.dismiss_callback = nil
+    end
+end
 local ConfirmBox = dialog_class("confirm")
 local ButtonDialog = dialog_class("buttons")
 local InputDialog = dialog_class("input")
@@ -198,6 +204,7 @@ local QRMessage = dialog_class("qr")
 local UIManager = {}
 function UIManager:show(w) S.shown[#S.shown + 1] = w end
 function UIManager:close(w)
+    w:handleEvent({ name = "CloseWidget" })
     for i = #S.shown, 1, -1 do
         if S.shown[i] == w then table.remove(S.shown, i) end
     end
@@ -205,6 +212,7 @@ end
 function UIManager:setDirty() S.dirty = S.dirty + 1 end
 function UIManager:scheduleIn(_, fn) S.scheduled[#S.scheduled + 1] = fn end
 function UIManager:nextTick(fn) S.scheduled[#S.scheduled + 1] = fn end
+function UIManager:tickAfterNext(fn) self:nextTick(function() self:nextTick(fn) end) end
 function UIManager:unschedule(fn)
     for i = #S.scheduled, 1, -1 do
         if S.scheduled[i] == fn then table.remove(S.scheduled, i) end

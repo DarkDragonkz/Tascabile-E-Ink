@@ -14,8 +14,8 @@ verifica TLS del certificato e dell'hostname attiva per impostazione
 predefinita), nei test una funzione che legge le fixture.
 ]]
 
+local fs = require("tascabile/util/fs")
 local url = require("tascabile/util/url")
-
 local Http = {}
 Http.__index = Http
 
@@ -34,6 +34,7 @@ local MESSAGES = {
     not_found = "Contenuto non trovato sulla fonte (404).",
     rate_limited = "La fonte ha chiesto di rallentare (429). Riprova tra qualche minuto.",
     server = "La fonte ha un problema temporaneo.",
+    local_io = "Impossibile aggiornare la cache delle richieste. Controlla lo spazio disponibile.",
     http = "Risposta inattesa dalla fonte.",
 }
 
@@ -63,30 +64,70 @@ function Http.is_challenge(resp)
     return false
 end
 
---- @param opts table { transport, user_agent, clock, sleep, retries, min_interval = { [host] = secondi } }
+--- @param opts table { transport, user_agent, clock, sleep, retries, min_interval, rate_limit_dir }
 function Http.new(opts)
     opts = opts or {}
+    local has_socket, socket = pcall(require, "socket")
     return setmetatable({
         transport = assert(opts.transport, "http: transport mancante"),
         user_agent = opts.user_agent or Http.DEFAULT_UA,
-        clock = opts.clock or os.time,
-        sleep = opts.sleep or function() end,
+        clock = opts.clock or (has_socket and socket.gettime) or os.time,
+        sleep = opts.sleep or (has_socket and socket.sleep) or function(seconds)
+            require("socket").sleep(seconds)
+        end,
         retries = opts.retries or 2,
         min_interval = opts.min_interval or {},
+        rate_limit_dir = fs.lfs and fs.lfs.lock and opts.rate_limit_dir,
         last_request = {},
         log = opts.log,
     }, Http)
 end
 
+-- The file lock survives concurrent forks and is released on close or process exit.
+-- Keep the timestamp in a separate file so an interrupted write leaves the previous one intact.
+local function reserve_turn(self, path, interval)
+    local lock, err = io.open(path .. ".lock", "ab")
+    if not lock then return nil, err end
+    local locked
+    for _ = 1, 100 do
+        locked, err = fs.lfs.lock(lock, "w")
+        if locked then break end
+        self.sleep(0.02)
+    end
+    if not locked then
+        lock:close()
+        return nil, err
+    end
+    local last = tonumber((fs.read(path)))
+    local now = self.clock()
+    -- If the system clock went backwards, begin a new interval.
+    local wait = last and last <= now and math.max(0, last + interval - now) or 0
+    local saved = true
+    if wait == 0 then saved, err = fs.write_atomic(path, string.format("%.6f", now)) end
+    lock:close()
+    if not saved then return nil, err end
+    return wait
+end
+
 function Http:_wait_turn(host)
     local interval = self.min_interval[host]
-    if not interval then return end
+    if not interval then return true end
+    if self.rate_limit_dir then
+        local path = self.rate_limit_dir .. "/request-" .. host
+        while true do
+            local wait, err = reserve_turn(self, path, interval)
+            if not wait then return nil, make_error("local_io", { detail = err }) end
+            if wait == 0 then return true end
+            self.sleep(wait)
+        end
+    end
     local last = self.last_request[host]
     if last then
         local wait = last + interval - self.clock()
         if wait > 0 then self.sleep(wait) end
     end
     self.last_request[host] = self.clock()
+    return true
 end
 
 --- Richiesta con redirect, retry e controlli.
@@ -129,7 +170,8 @@ function Http:_attempt(target, opts, max_bytes)
     local last_err
     for attempt = 0, retries do
         if attempt > 0 then self.sleep(attempt * 1.5) end
-        self:_wait_turn(host)
+        local ready, wait_err = self:_wait_turn(host)
+        if not ready then return nil, wait_err end
         local resp = self.transport({
             url = target,
             method = opts.method or "GET",
@@ -174,7 +216,8 @@ function Http:raw(target, opts)
     local headers = { ["User-Agent"] = self.user_agent, ["Accept-Encoding"] = "identity" }
     for k, v in pairs(opts.headers or {}) do headers[k] = v end
     if opts.body then headers["Content-Length"] = tostring(#opts.body) end
-    self:_wait_turn(url.parse(target).host)
+    local ready, wait_err = self:_wait_turn(url.parse(target).host)
+    if not ready then return nil, wait_err end
     local resp = self.transport({
         url = target,
         method = opts.method or "GET",

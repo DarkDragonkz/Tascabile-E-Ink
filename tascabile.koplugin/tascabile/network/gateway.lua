@@ -87,7 +87,7 @@ end
 function Gateway.from_settings(settings, http)
     local origin = settings:get("gateway_url")
     local token = settings:get("gateway_token")
-    if not origin or not Gateway.valid_token(token) then return nil end
+    if not Gateway.valid_token(token) or not Gateway.parse_origin(origin) then return nil end
     return Gateway.new({ origin = origin, token = token, http = http })
 end
 

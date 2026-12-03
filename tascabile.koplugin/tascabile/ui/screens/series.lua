@@ -39,8 +39,14 @@ function Series.new(app, item)
 end
 
 function Series:on_leave()
-    self.app.ctx.queue:off_change(self.queue_listener)
-    self.app.ctx:save()
+    local app = self.app
+    app.ctx.queue:off_change(self.queue_listener)
+    local ok, message = app.ctx:save()
+    if not ok then
+        app:notice("Salvataggio non riuscito: " .. tostring(message))
+    elseif message then
+        app:notice(message)
+    end
 end
 
 function Series:on_enter()
@@ -156,8 +162,8 @@ function Series:delete_menu()
     if all_n == 0 then return app:notice("Nessun capitolo scaricato in questa serie") end
     local function run(label, filter)
         app:confirm("Eliminare " .. label .. "?\nI progressi di lettura restano salvati.", "Elimina", function()
-            local n = queue:delete_downloads(self.key, filter)
-            app:notice(n .. (n == 1 and " capitolo eliminato" or " capitoli eliminati"))
+            local n, err = queue:delete_downloads(self.key, filter)
+            app:notice(n .. (n == 1 and " capitolo eliminato" or " capitoli eliminati") .. (err and "\n" .. err or ""))
             app:refresh()
         end)
     end
@@ -179,9 +185,9 @@ function Series:delete_selected()
     if n == 0 then return app:notice("Nessuno dei capitoli selezionati è scaricato") end
     app:confirm("Eliminare " .. n .. (n == 1 and " capitolo scaricato" or " capitoli scaricati") .. "?\nI progressi di lettura restano salvati.",
         "Elimina", function()
-            queue:delete_downloads(self.key, function(_, id) return selected[id] ~= nil end)
+            local removed, err = queue:delete_downloads(self.key, function(_, id) return selected[id] ~= nil end)
             self.selecting, self.selected = false, {}
-            app:notice(n .. (n == 1 and " capitolo eliminato" or " capitoli eliminati"))
+            app:notice(removed .. (removed == 1 and " capitolo eliminato" or " capitoli eliminati") .. (err and "\n" .. err or ""))
             app:refresh()
         end)
 end
@@ -248,8 +254,10 @@ function Series:enqueue(ids)
     if #ids == 0 then return self.app:notice("Nessun capitolo da scaricare") end
     local ctx = self.app.ctx
     self.app:online(function()
-        local added = ctx.queue:enqueue(self.key, ids)
-        if ctx.queue.paused then
+        local added, err = ctx.queue:enqueue(self.key, ids)
+        if err then
+            self.app:notice(err)
+        elseif ctx.queue.paused then
             self.app:notice(added .. " capitoli in coda (coda in pausa: riprendila da Download)", 3)
         else
             self.app:notice(added .. " capitoli in coda")
@@ -397,7 +405,8 @@ function Series:chapter_menu(ch)
         if downloaded and not downloaded.temporary then
             items[#items + 1] = { text = "Elimina il file scaricato", callback = function()
                 app:confirm("Eliminare il CBZ di “" .. ch.label .. "”?\nIl progresso di lettura resta salvato.", "Elimina", function()
-                    queue:delete_download(self.key, ch.id)
+                    local ok, err = queue:delete_download(self.key, ch.id)
+                    if not ok then app:notice(err) end
                     app:refresh()
                 end)
             end }

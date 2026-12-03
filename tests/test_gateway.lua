@@ -231,3 +231,90 @@ T.test("gateway: importazione una tantum da gateway.txt (file sempre eliminato)"
     fs.write_atomic(file, "indirizzo =\ntoken =\n")
     T.contains(ctx:import_gateway_file(), "non conteneva")
 end)
+
+T.test("gateway: importazione invalida o non salvabile conserva la configurazione precedente", function()
+    local Context = require("tascabile/core/context")
+    local fs = require("tascabile/util/fs")
+    local ctx = Context.new({ data_dir = T.tmpdir("gw-import-preserve"), transport = T.fake_transport({}) })
+    T.ok(ctx.settings:set("gateway_url", ORIGIN))
+    T.ok(ctx.settings:set("gateway_token", TOKEN))
+    T.ok(ctx.settings:save())
+    ctx:reload_gateway()
+    local saved_settings = fs.read(ctx.settings.store.path)
+    local file = ctx.data_dir .. "/gateway.txt"
+    T.ok(fs.write_atomic(file, "url=https://new.example.test\ntoken=invalido\n"))
+    T.contains(ctx:import_gateway_file(), "Token del Network Gateway non valido")
+    T.eq(ctx.gateway.origin, ORIGIN)
+    T.eq(ctx.settings:get("gateway_url"), ORIGIN)
+    T.eq(fs.read(ctx.settings.store.path), saved_settings)
+    T.eq(fs.is_file(file), false)
+
+    T.ok(fs.write_atomic(file, "url=https://new.example.test\ntoken=" .. string.rep("cd", 32) .. "\n"))
+    local original_write = fs.write_atomic
+    fs.write_atomic = function(path, data)
+        if path == ctx.settings.store.path then return nil, "spazio esaurito" end
+        return original_write(path, data)
+    end
+    local ok, msg = pcall(ctx.import_gateway_file, ctx)
+    fs.write_atomic = original_write
+    T.ok(ok, msg)
+    T.contains(msg, "Impossibile salvare")
+    T.eq(ctx.gateway.origin, ORIGIN)
+    T.eq(ctx.settings:get("gateway_url"), ORIGIN)
+    T.eq(ctx.settings:get("gateway_token"), TOKEN)
+    T.eq(fs.read(ctx.settings.store.path), saved_settings)
+    T.eq(fs.is_file(file), false)
+
+    T.ok(fs.write_atomic(file, "url=https://new.example.test\ntoken=" .. string.rep("cd", 32) .. "\n"))
+    local original_remove = fs.remove
+    fs.remove = function(path)
+        if path == file then return nil, "permesso negato" end
+        return original_remove(path)
+    end
+    ok, msg = pcall(ctx.import_gateway_file, ctx)
+    fs.remove = original_remove
+    T.ok(ok, msg)
+    T.contains(msg, "Impossibile eliminare gateway.txt")
+    T.eq(ctx.settings:get("gateway_url"), ORIGIN)
+    T.eq(fs.read(ctx.settings.store.path), saved_settings)
+    T.eq(fs.is_file(file), true)
+    T.ok(fs.remove(file))
+end)
+
+T.test("gateway: una pulizia fallita del backup lascia le impostazioni disponibili per riprovare", function()
+    local Settings = require("tascabile/storage/settings")
+    local fs = require("tascabile/util/fs")
+    local path = T.tmpdir("gateway-clear-backup") .. "/settings.lua"
+    local settings = Settings.open(path)
+    T.ok(settings:set("gateway_url", ORIGIN))
+    T.ok(settings:set("gateway_token", TOKEN))
+    T.ok(settings:save())
+    T.ok(fs.copy(path, path .. ".bak"))
+    local original = fs.write_atomic
+    fs.write_atomic = function(target, data)
+        if target == path .. ".bak" then return nil, "spazio esaurito" end
+        return original(target, data)
+    end
+    local ok, cleared, message = pcall(settings.clear_gateway, settings)
+    fs.write_atomic = original
+    T.ok(ok, cleared)
+    T.eq(cleared, nil)
+    T.contains(message, "Impossibile ripulire il backup")
+    T.eq(settings:get("gateway_token"), TOKEN)
+    T.eq(Settings.open(path):get("gateway_token"), TOKEN)
+    T.ok(settings:clear_gateway())
+    T.eq(Settings.open(path):get("gateway_token"), nil)
+    T.eq(fs.read(path .. ".bak"):find(TOKEN, 1, true), nil)
+end)
+
+T.test("gateway: un indirizzo già salvato ma invalido lascia spento il client", function()
+    local Context = require("tascabile/core/context")
+    local fs = require("tascabile/util/fs")
+    local dir = T.tmpdir("gateway-invalid-on-start")
+    T.ok(fs.write_atomic(dir .. "/settings.lua", serialize.encode({
+        _schema = 1, gateway_url = "indirizzo non valido", gateway_token = TOKEN,
+    })))
+    local ctx = Context.new({ data_dir = dir, transport = T.fake_transport({}) })
+    T.eq(ctx.gateway, nil)
+    T.ok(ctx:source("mangaworld"))
+end)

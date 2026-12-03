@@ -15,8 +15,8 @@ smartphone o server sempre acceso.
 
 > **Stato: v0.8.0.** Logica, parser e flussi sono coperti da 107 test automatici e il
 > percorso MangaWorld è provato nell'emulatore di KOReader (Colorsoft e Paperwhite).
-> Sul Kindle vero sono state provate solo le versioni 0.1–0.2 in parte; la v0.3.0 non
-> ancora.
+> Le prove sul Kindle vero risalgono alle versioni 0.1–0.2 e coprono solo una parte
+> del flusso. I dettagli delle prove successive nell'emulatore sono nel changelog.
 > Dettagli in [`docs/STATO.md`](docs/STATO.md) e [`docs/TEST.md`](docs/TEST.md).
 
 ## Installazione
@@ -98,7 +98,7 @@ legge senza librerie esterne) e pubblica la release con il file `.sha256`.
 | --- | --- |
 | Plugin | `/mnt/us/koreader/plugins/tascabile.koplugin/` |
 | Libreria, impostazioni, coda, copertine, cache | `/mnt/us/koreader/settings/tascabile/` |
-| Capitoli scaricati (configurabile in Altro) | `/mnt/us/Tascabile/Manga/<Titolo>/Capitolo 001.cbz`, `/mnt/us/Tascabile/Comics/<Titolo>/Issue 001.cbz` |
+| Capitoli scaricati (configurabile in Altro) | `/mnt/us/Tascabile/Manga/` o `/mnt/us/Tascabile/Comics/`; i nuovi percorsi includono identificatori di serie e capitolo, quelli già registrati restano utilizzabili |
 | Backup ed esportazioni | nella cartella dei download |
 
 ## Fonti e limiti

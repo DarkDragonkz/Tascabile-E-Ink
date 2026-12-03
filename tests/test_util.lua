@@ -19,9 +19,25 @@ T.test("serialize: rifiuta codice e funzioni", function()
     local v, err = serialize.decode("return os.exit(1)")
     T.eq(v, nil)
     T.ok(err)
-    T.eq(serialize.decode("return { f = print }").f, nil, "print non esiste nell'ambiente vuoto")
+    T.eq(serialize.decode("return { f = print }"), nil, "i nomi senza un valore letterale sono rifiutati")
     T.eq(serialize.decode("return (function() return 1 end)"), nil)
     T.eq(serialize.decode("return { loadstring('x') }"), nil)
+end)
+
+T.test("serialize: compatibilità con letterali prodotti da LuaJIT e rifiuto delle espressioni", function()
+    local utf8 = "Più \" \\ letti\r\n"
+    local bytes = {}
+    for i = 0, 255 do bytes[#bytes + 1] = string.char(i) end
+    local values = {
+        [false] = "chiave booleana", [-3] = utf8, value = table.concat(bytes),
+        infinity = math.huge, negative_infinity = -math.huge, n = 2.5e-80, hole = { nil, false, 1 },
+    }
+    T.same(serialize.decode(serialize.encode(values)), values)
+    local nan = T.ok(serialize.decode(serialize.encode({ n = 0 / 0 }))).n
+    T.ok(nan ~= nan)
+    T.same(serialize.decode("\239\187\191return { value = 'vecchio backup' }"), { value = "vecchio backup" })
+    T.eq(serialize.decode("return { valore = 1 + 2 }"), nil)
+    T.eq(serialize.decode('return { data = "valida" } testo'), nil)
 end)
 
 T.test("html: entità, anche doppiamente codificate", function()

@@ -15,6 +15,8 @@ local fs = require("tascabile/util/fs")
 local hash = require("tascabile/util/hash")
 local model = require("tascabile/core/model")
 local text = require("tascabile/util/text")
+local Backup = require("tascabile/storage/backup")
+local serialize = require("tascabile/util/serialize")
 
 local Library = {}
 Library.__index = Library
@@ -171,18 +173,25 @@ function Library:_chapter_path(key)
     return self.dir .. "/chapters/" .. hash.key(key) .. ".lua"
 end
 
+local function chapter_defaults(key)
+    return { key = key, chapters = {}, read = {}, progress = {}, downloads = {} }
+end
+
+function Library:_open_chapter_store(key, preserve_files)
+    return Store.open({
+        path = self:_chapter_path(key),
+        schema = 1,
+        clock = self.clock,
+        preserve_files = preserve_files,
+        defaults = function() return chapter_defaults(key) end,
+    })
+end
+
 --- Dati dei capitoli di una serie (caricati alla prima richiesta).
 function Library:chapter_data(key)
     local store = self.chapter_stores[key]
     if not store then
-        store = Store.open({
-            path = self:_chapter_path(key),
-            schema = 1,
-            clock = self.clock,
-            defaults = function()
-                return { key = key, chapters = {}, read = {}, progress = {}, downloads = {} }
-            end,
-        })
+        store = self:_open_chapter_store(key)
         self.chapter_stores[key] = store
     end
     return store.data, store
@@ -240,7 +249,9 @@ function Library:_refresh_counts(key)
     local unread, downloaded = 0, 0
     for _, ch in ipairs(data.chapters) do
         if not data.read[ch.id] then unread = unread + 1 end
-        if data.downloads[ch.id] then downloaded = downloaded + 1 end
+        local info = data.downloads[ch.id]
+        local ref = info and info.path and self.data.paths[info.path]
+        if ref and ref.key == key and ref.chapter == ch.id then downloaded = downloaded + 1 end
     end
     entry.unread_count = unread
     entry.downloaded_count = downloaded
@@ -313,9 +324,19 @@ end
 -- ------------------------------------------------------------- download --
 
 function Library:set_download(key, chapter_id, info)
+    if not self.data.series[key] then return nil, "serie sconosciuta" end
+    if info then
+        local ref = self.data.paths[info.path]
+        if ref and (ref.key ~= key or ref.chapter ~= chapter_id) then
+            return nil, "il file è già associato a un altro capitolo"
+        end
+    end
     local data, store = self:chapter_data(key)
     local old = data.downloads[chapter_id]
-    if old and old.path then self.data.paths[old.path] = nil end
+    local old_ref = old and old.path and self.data.paths[old.path]
+    if old_ref and old_ref.key == key and old_ref.chapter == chapter_id then
+        self.data.paths[old.path] = nil
+    end
     data.downloads[chapter_id] = info
     if info and info.path then
         self.data.paths[info.path] = { key = key, chapter = chapter_id }
@@ -323,11 +344,13 @@ function Library:set_download(key, chapter_id, info)
     store:mark_dirty()
     self.store:mark_dirty()
     self:_refresh_counts(key)
+    return true
 end
 
 function Library:download(key, chapter_id)
     local info = self:chapter_data(key).downloads[chapter_id]
-    if info and info.path and fs.is_file(info.path) then return info end
+    local ref = info and info.path and self.data.paths[info.path]
+    if ref and ref.key == key and ref.chapter == chapter_id and fs.is_file(info.path) then return info end
     return nil
 end
 
@@ -416,49 +439,74 @@ end
 -- -------------------------------------------------------------- salvataggio --
 
 function Library:save()
-    local ok, err = self.store:save()
+    local ok, message = self.store:save()
     for _, store in pairs(self.chapter_stores) do
-        local cok, cerr = store:save()
-        if not cok then ok, err = cok, cerr end
+        local saved, err = store:save()
+        if ok and (not saved or message == nil) then ok, message = saved, err end
     end
-    return ok, err
+    return ok, message
+end
+
+function Library:_snapshot()
+    local bundle = { kind = "tascabile-backup", version = 1, created_at = self.clock(), library = self.data, chapters = {} }
+    local series = type(self.data.series) == "table" and self.data.series or {}
+    for key in pairs(series) do
+        local store = self.chapter_stores[key] or self:_open_chapter_store(key, true)
+        bundle.chapters[key] = store.data
+    end
+    return bundle
 end
 
 --- Backup completo ripristinabile: indice e capitoli in un unico file.
 function Library:backup_to(path)
-    self:save()
-    local serialize = require("tascabile/util/serialize")
-    local bundle = { kind = "tascabile-backup", version = 1, created_at = self.clock(), library = self.data, chapters = {} }
-    for key, entry in pairs(self.data.series) do
-        local _ = entry
-        bundle.chapters[key] = self:chapter_data(key)
-    end
-    return fs.write_atomic(path, serialize.encode(bundle, true))
+    local snapshot = self:_snapshot()
+    local valid, why = Backup.validate(snapshot)
+    if not valid then return nil, why end
+    local encoded, contents = pcall(serialize.encode, snapshot, true)
+    if not encoded then return nil, contents end
+    return fs.write_atomic(path, contents)
 end
 
 function Library:restore_from(path)
-    local serialize = require("tascabile/util/serialize")
     local textdata, err = fs.read(path)
     if not textdata then return nil, err end
     local bundle, derr = serialize.decode(textdata)
-    if type(bundle) ~= "table" or bundle.kind ~= "tascabile-backup" or type(bundle.library) ~= "table" then
-        return nil, derr or "file di backup non valido"
+    if derr then return nil, derr end
+    local valid, why = Backup.validate(bundle)
+    if not valid then return nil, why end
+    if self.store.read_only then return nil, "libreria creata da una versione più recente di Tascabile" end
+
+    local files = { { path = self.dir .. "/before-restore.lua", data = self:_snapshot(), pretty = true } }
+    local stores = {}
+    for key, cdata in pairs(bundle.chapters) do
+        local store = self:_open_chapter_store(key, true)
+        local current = self.chapter_stores[key]
+        if store.read_only or (current and current.read_only) then
+            return nil, "capitoli creati da una versione più recente di Tascabile"
+        end
+        cdata._backup_day = nil
+        store.data, store.dirty, store.recovered, store.load_error = cdata, false, false, nil
+        stores[key] = store
+        files[#files + 1] = { path = store.path, data = cdata }
     end
-    if (tonumber(bundle.library._schema) or 0) > self.store.schema then
-        return nil, "backup creato da una versione più recente di Tascabile"
+    for key in pairs(files[1].data.chapters) do
+        if not stores[key] then
+            local store = self.chapter_stores[key] or self:_open_chapter_store(key, true)
+            if store.read_only then return nil, "capitoli creati da una versione più recente di Tascabile" end
+            local empty = chapter_defaults(key)
+            empty._schema = store.schema
+            files[#files + 1] = { path = store.path, data = empty }
+        end
     end
-    self:backup_to(self.dir .. "/before-restore.lua")
-    self.store.data = bundle.library
-    self.store:_migrate()
-    self.data = self.store.data
-    self.store:mark_dirty()
-    self.chapter_stores = {}
-    for key, cdata in pairs(bundle.chapters or {}) do
-        local _, store = self:chapter_data(key)
-        store.data = cdata
-        store:mark_dirty()
-    end
-    return self:save()
+    bundle.library._backup_day = nil
+    files[#files + 1] = { path = self.store.path, data = bundle.library }
+    local ok, save_error = Backup.install(files)
+    if not ok then return nil, save_error end
+
+    self.data, self.store.data, self.chapter_stores = bundle.library, bundle.library, stores
+    self.store.dirty, self.store.backup_pending = false, false
+    self.store.recovered, self.store.load_error = false, nil
+    return true
 end
 
 --- Esportazione leggibile da altri programmi (JSON).

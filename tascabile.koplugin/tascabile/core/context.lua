@@ -36,7 +36,7 @@ local function default_download_dir()
     return home:gsub("/+$", "") .. "/Tascabile"
 end
 
---- @param opts { data_dir, download_dir, transport } (tutti facoltativi; usati dai test)
+--- @param opts { data_dir, download_dir, transport, clock, sleep } (facoltativi, usati dai test)
 function Context.new(opts)
     opts = opts or {}
     local self = setmetatable({}, Context)
@@ -51,7 +51,10 @@ function Context.new(opts)
     fs.mkdirp(data_dir .. "/cache")
     self.settings = Settings.open(data_dir .. "/settings.lua")
     self.library = Library.open(data_dir .. "/library")
-    self.http = Registry.http_client({ transport = opts.transport })
+    self.http = Registry.http_client({
+        transport = opts.transport, clock = opts.clock, sleep = opts.sleep,
+        rate_limit_dir = data_dir .. "/cache",
+    })
     self.sources = {}
     self:reload_gateway()
     self.download_override = opts.download_dir
@@ -100,14 +103,16 @@ end
 --- Importazione una tantum di indirizzo e token del Network Gateway da un file
 -- preparato sul PC: `koreader/settings/tascabile/gateway.txt`, con le righe
 -- `indirizzo = https://…` e `token = …` (accettati anche `url` / `address`).
--- Il file viene **sempre eliminato** dopo la lettura, riuscita o no, perché contiene
--- il token in chiaro. Restituisce un messaggio per l'utente, oppure nil se il file
--- non c'è. Il messaggio non contiene mai il token.
+-- Rimuove il file prima di applicare le impostazioni perché contiene il token in chiaro.
+-- Restituisce un messaggio per l'utente, oppure nil se il file non c'è.
 function Context:import_gateway_file()
     local path = self.data_dir .. "/gateway.txt"
     if not fs.is_file(path) then return nil end
-    local text = fs.read(path) or ""
-    os.remove(path)
+    local text = fs.read(path)
+    if not fs.remove(path) then
+        return "Impossibile eliminare gateway.txt. Il file contiene il token in chiaro. Nessuna impostazione importata."
+    end
+    if not text then return "Impossibile leggere gateway.txt. Il file è stato eliminato." end
     local values = {}
     for line in (text:gsub("^\239\187\191", "") .. "\n"):gmatch("([^\r\n]*)\r?\n") do
         local key, value = line:match("^%s*([%a_]+)%s*[=:]%s*(.-)%s*$")
@@ -118,16 +123,12 @@ function Context:import_gateway_file()
     if not address or address == "" or not token or token == "" then
         return "Il file gateway.txt non conteneva indirizzo e token: non è stato importato ed è stato eliminato."
     end
-    local ok, err = self.settings:set("gateway_url", address)
-    if not ok then return "Indirizzo del Network Gateway non valido (" .. tostring(err) .. "): file eliminato, nulla importato." end
-    ok = self.settings:set("gateway_token", token)
-    if not ok then
-        self.settings:clear_gateway()
-        return "Token del Network Gateway non valido (servono 64 caratteri esadecimali): file eliminato, nulla importato."
-    end
-    self.settings:save()
+    local ok, warning = self.settings:save_gateway(address, token)
+    if not ok then return warning .. ". File eliminato, nessuna impostazione importata." end
     self:reload_gateway()
-    return "Network Gateway importato da gateway.txt (il file è stato eliminato).\n\nProva in Altro → Network Gateway → Verifica connessione."
+    local message = "Network Gateway importato da gateway.txt (il file è stato eliminato)."
+    if warning then message = message .. "\n" .. warning end
+    return message .. "\n\nProva in Altro → Network Gateway → Verifica connessione."
 end
 
 --- (Ri)crea il client del Network Gateway dalle impostazioni e lo collega alle fonti.
@@ -159,9 +160,11 @@ end
 function Context:save()
     local ok1, e1 = self.library:save()
     local ok2, e2 = self.settings:save()
+    local ok3, e3 = self.queue:save()
     if not ok1 then return nil, e1 end
     if not ok2 then return nil, e2 end
-    return true
+    if not ok3 then return nil, e3 end
+    return true, e1 or e2 or e3
 end
 
 return Context

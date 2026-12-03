@@ -55,6 +55,11 @@ function M.mtime(path)
     return nil
 end
 
+local function nofollow_mode(path)
+    if lfs and lfs.symlinkattributes then return lfs.symlinkattributes(path, "mode") end
+    return M.is_dir(path) and "directory" or nil
+end
+
 --- Crea la cartella e tutte quelle intermedie.
 function M.mkdirp(path)
     if M.is_dir(path) then return true end
@@ -62,7 +67,9 @@ function M.mkdirp(path)
         local acc = path:sub(1, 1) == "/" and "/" or ""
         for part in path:gmatch("[^/]+") do
             acc = (acc == "" or acc:sub(-1) == "/") and (acc .. part) or (acc .. "/" .. part)
-            if lfs.attributes(acc, "mode") == nil then
+            local mode = lfs.attributes(acc, "mode")
+            if mode and mode ~= "directory" then return nil, "non è una cartella: " .. acc end
+            if not mode then
                 local ok, err = lfs.mkdir(acc)
                 if not ok and lfs.attributes(acc, "mode") ~= "directory" then return nil, err end
             end
@@ -78,40 +85,69 @@ end
 function M.read(path)
     local f, err = io.open(path, "rb")
     if not f then return nil, err end
-    local data = f:read("*a")
-    f:close()
+    local data, read_err = f:read("*a")
+    local closed, close_err = f:close()
+    if not data then return nil, read_err end
+    if not closed then return nil, close_err end
     return data
 end
 
---- Scrittura atomica: file temporaneo nella stessa cartella, poi rinomina.
--- In caso di errore il file originale resta intatto.
-function M.write_atomic(path, data)
+--- Sostituisce un file senza cancellare preventivamente la destinazione.
+function M.replace(src, dst)
+    if not is_windows then return os.rename(src, dst) end
+    -- Il runtime C di Windows non sostituisce un file esistente con rename.
+    local ffi = require("ffi")
+    ffi.cdef[[int __stdcall MoveFileExA(const char *, const char *, unsigned long);]]
+    if ffi.C.MoveFileExA(src, dst, 1) ~= 0 then return true end -- MOVEFILE_REPLACE_EXISTING
+    return nil, "impossibile rinominare " .. src .. " in " .. dst
+end
+
+local function write_chunk(file, data)
+    local ok, err = file:write(data)
+    if not ok then return nil, err or "scrittura non riuscita" end
+    if type(ok) == "number" and ok ~= #data then return nil, "scrittura incompleta" end
+    return true
+end
+
+local function write_then_replace(path, write)
     local tmp = path .. ".tmp"
+    if nofollow_mode(tmp) == "link" then return nil, "file temporaneo non valido: " .. tmp end
     local f, err = io.open(tmp, "wb")
     if not f then return nil, err end
-    local ok, werr = f:write(data)
+    local ok, write_err = write(f)
+    if ok then ok, write_err = f:flush() end
+    local closed, close_err = f:close()
+    if ok and not closed then ok, write_err = nil, close_err end
+    if ok then ok, write_err = M.replace(tmp, path) end
     if not ok then
-        f:close()
         os.remove(tmp)
-        return nil, werr
-    end
-    f:flush()
-    f:close()
-    -- rename() replaces the target atomically on POSIX; Windows (tests only)
-    -- refuses to overwrite, so remove the old file first there.
-    if is_windows then os.remove(path) end
-    local rok, rerr = os.rename(tmp, path)
-    if not rok then
-        os.remove(tmp)
-        return nil, rerr
+        return nil, write_err or "salvataggio del file non riuscito"
     end
     return true
 end
 
+--- Scrive un nuovo file nella stessa cartella e lo installa solo a scrittura completata.
+function M.write_atomic(path, data)
+    return write_then_replace(path, function(f) return write_chunk(f, data) end)
+end
+
 function M.copy(src, dst)
-    local data, err = M.read(src)
-    if not data then return nil, err end
-    return M.write_atomic(dst, data)
+    return write_then_replace(dst, function(out)
+        local input, err = io.open(src, "rb")
+        if not input then return nil, err end
+        local ok = true
+        while ok do
+            local data, read_err = input:read(64 * 1024)
+            if not data then
+                if read_err then ok, err = nil, read_err end
+                break
+            end
+            ok, err = write_chunk(out, data)
+        end
+        local closed, close_err = input:close()
+        if not ok then return nil, err end
+        return closed, close_err
+    end)
 end
 
 function M.remove(path)
@@ -146,19 +182,33 @@ end
 -- Il controllo impedisce cancellazioni fuori dalle cartelle di Tascabile.
 function M.remove_tree(path, guard_root)
     local text = require("tascabile/util/text")
-    if not guard_root or not text.is_inside(guard_root, path) or path == guard_root then
+    local root = guard_root and guard_root:gsub("/+$", "")
+    local allowed = root and path:sub(1, #root + 1) == root .. "/" and text.is_inside(guard_root, path)
+    if not allowed then
         return nil, "percorso non consentito"
     end
-    for _, name in ipairs(M.list(path)) do
-        local child = path .. "/" .. name
-        if M.is_dir(child) then
-            M.remove_tree(child, guard_root)
-        else
-            os.remove(child)
+
+    local parent = root
+    for part in path:sub(#root + 2):gmatch("[^/]+") do
+        if part == "." or part == ".." or part:find("\\", 1, true)
+            or (parent ~= root and nofollow_mode(parent) == "link") then
+            return nil, "percorso non consentito"
         end
+        parent = M.join(parent, part)
     end
-    if lfs then return lfs.rmdir(path) end
-    return os.remove(path)
+    if parent == root then return nil, "percorso non consentito" end
+
+    local function remove_entry(entry)
+        if nofollow_mode(entry) == "directory" then
+            for _, name in ipairs(M.list(entry)) do
+                local ok, err = remove_entry(M.join(entry, name))
+                if not ok then return nil, err end
+            end
+            if lfs then return lfs.rmdir(entry) end
+        end
+        return os.remove(entry)
+    end
+    return remove_entry(parent)
 end
 
 --- Spazio libero in byte (nil se non determinabile).

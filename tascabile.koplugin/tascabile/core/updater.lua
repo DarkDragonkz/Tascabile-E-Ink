@@ -99,7 +99,8 @@ function Updater.download(http, rel, dir)
     if not text then return nil, fail("Impossibile scaricare il file .sha256: " .. tostring(err and err.kind)) end
     local expected, name = text:match("^%s*(%x+)%s+%*?(%S+)")
     if not expected or #expected ~= 64 or name ~= rel.zip_name then return nil, fail("File .sha256 della release non valido.") end
-    fs.mkdirp(dir)
+    local created, dir_err = fs.mkdirp(dir)
+    if not created then return nil, fail("Impossibile creare la cartella di aggiornamento: " .. tostring(dir_err)) end
     local path = dir .. "/" .. rel.zip_name
     local resp, derr = http:request(rel.zip_url, {
         allowed_hosts = Updater.HOSTS,
@@ -125,7 +126,7 @@ local function safe_relative(rel)
 end
 
 --- Installa lo ZIP verificato al posto della cartella `plugin_dir`.
--- @return true oppure nil, errore (la cartella attuale resta com'era)
+-- @return true oppure nil, errore (incluso il percorso della copia se il ripristino fallisce)
 function Updater.install(zip_path, plugin_dir, version)
     local parent = plugin_dir:match("^(.*)/[^/]+$")
     if not parent then return nil, fail("Cartella del plugin sconosciuta.") end
@@ -149,20 +150,27 @@ function Updater.install(zip_path, plugin_dir, version)
     if inside ~= version then return nil, fail("La versione nel pacchetto non coincide con la release.") end
 
     local staging, old = plugin_dir .. ".update", plugin_dir .. ".old"
-    if fs.exists(staging) then fs.remove_tree(staging, parent) end
+    if fs.exists(old) then
+        return nil, fail("Aggiornamento precedente da verificare. La copia precedente è in " .. old
+            .. ". Se manca la cartella del plugin, ripristinala rinominando questa copia a KOReader chiuso.")
+    end
+    if fs.exists(staging) then
+        local removed, remove_err = fs.remove_tree(staging, parent)
+        if not removed then return nil, fail("Impossibile pulire la cartella di aggiornamento: " .. tostring(remove_err)) end
+    end
     for _, item in ipairs(files) do
         local data, rerr = zip.read(zip_path, item.entry)
         local target = staging .. "/" .. item.rel
-        local ok = data and fs.mkdirp(target:match("^(.*)/[^/]+$"))
-        local f = ok and io.open(target, "wb")
-        if not f or not f:write(data) then
-            if f then f:close() end
-            fs.remove_tree(staging, parent)
-            return nil, fail("Estrazione non riuscita: " .. tostring(rerr or item.rel))
+        local ok, werr
+        if data then
+            ok, werr = fs.mkdirp(target:match("^(.*)/[^/]+$"))
+            if ok then ok, werr = fs.write_atomic(target, data) end
         end
-        f:close()
+        if not ok then
+            fs.remove_tree(staging, parent)
+            return nil, fail("Estrazione non riuscita: " .. tostring(rerr or werr or item.rel))
+        end
     end
-    if fs.exists(old) then fs.remove_tree(old, parent) end
     local ok, rerr = os.rename(plugin_dir, old)
     if not ok then
         fs.remove_tree(staging, parent)
@@ -170,8 +178,12 @@ function Updater.install(zip_path, plugin_dir, version)
     end
     ok, rerr = os.rename(staging, plugin_dir)
     if not ok then
-        os.rename(old, plugin_dir)
+        local restored = os.rename(old, plugin_dir)
         fs.remove_tree(staging, parent)
+        if not restored then
+            return nil, fail("Impossibile ripristinare la cartella del plugin. A KOReader chiuso, rinomina "
+                .. old .. " in " .. plugin_dir .. ".")
+        end
         return nil, fail("Impossibile sostituire la cartella del plugin: " .. tostring(rerr))
     end
     fs.remove_tree(old, parent)
@@ -212,10 +224,14 @@ local function restart()
 end
 
 function Updater.install_flow(app, rel)
+    if app.closed then return end
     local ctx = app.ctx
     if not ctx.plugin_dir then return app:alert("Cartella del plugin sconosciuta: aggiorna copiando lo ZIP a mano.") end
     if Updater.busy then return end
+    if Updater.installed then return app:alert("Aggiornamento installato: riavvia KOReader.") end
+    if ctx.queue.current then return app:alert("Attendi la fine del download in corso prima di installare l'aggiornamento.") end
     Updater.busy = true
+    ctx.update_installing = true
     app:notice("Scarico e verifico Tascabile " .. rel.version .. "…", 3)
     local dir = ctx.data_dir .. "/update"
     require("tascabile/network/async").run(function()
@@ -228,12 +244,16 @@ function Updater.install_flow(app, rel)
     end, function(version, err)
         Updater.busy = false
         if not version then
-            return app:alert("Aggiornamento non riuscito:\n" .. tostring(err and err.message or err)
-                .. "\n\nLa versione installata non è cambiata.")
+            if fs.is_dir(ctx.plugin_dir) then
+                ctx.update_installing = nil
+                ctx.queue:start()
+            end
+            return app:alert("Aggiornamento non riuscito:\n" .. tostring(err and err.message or err))
         end
+        -- La coda riparte con i moduli della nuova installazione dopo il riavvio.
         Updater.installed = version
         app:confirm("Tascabile aggiornato alla versione " .. version
-            .. " (SHA-256 verificato).\n\nRiavvia KOReader per usarla.", "Riavvia", restart)
+            .. " (SHA-256 verificato).\n\nRiavvia KOReader per usarla e riprendere i download.", "Riavvia", restart)
     end)
 end
 
@@ -256,6 +276,7 @@ function Updater.check_now(app)
     end, function(result, err)
         ctx.settings:set("update_last_check", os.time())
         ctx.settings:save()
+        if app.closed then return end
         if not result then return app:alert(tostring(err and err.message or err)) end
         if result.available then return Updater.offer(app, result.release) end
         app:alert("Hai già l'ultima versione (" .. ctx.VERSION .. ").")
@@ -280,7 +301,7 @@ function Updater.auto_check(app)
         Updater.checking = false
         s:set("update_last_check", now)
         s:save()
-        if result and result.available then Updater.offer(app, result.release) end
+        if not app.closed and result and result.available then Updater.offer(app, result.release) end
     end)
 end
 

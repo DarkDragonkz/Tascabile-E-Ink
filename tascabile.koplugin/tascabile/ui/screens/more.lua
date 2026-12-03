@@ -32,26 +32,26 @@ function More:gateway_rows(row)
     local s = ctx.settings
     local Gateway = require("tascabile/network/gateway")
     local origin = s:get("gateway_url")
-    local has_token = Gateway.valid_token(s:get("gateway_token"))
-    local function apply(key, value)
-        local ok, err = s:set(key, value)
-        if not ok then return app:alert(err) end
-        s:save()
+    local token = s:get("gateway_token")
+    local has_token = Gateway.valid_token(token)
+    local function applied(ok, warning)
+        if not ok then return app:alert(warning) end
         ctx:reload_gateway()
         app:refresh()
+        if warning then app:alert(warning) end
     end
     row({ title = "Indirizzo", subtitle = "Per le fonti protette (BatCave, Read Comics Online)",
         right = origin and (Gateway.parse_origin(origin) or {}).host or "Non impostato", callback = function()
         C.ask("Indirizzo del Network Gateway", "https://server[:porta]", "Salva", function(value)
             value = (value or ""):gsub("^%s+", ""):gsub("%s+$", "")
-            apply("gateway_url", value ~= "" and value or nil)
+            applied(s:save_gateway(value ~= "" and value or nil, token))
         end, { value = origin or "" })
     end })
     row({ title = "Token", subtitle = "Non viene mai mostrato né scritto nei registri",
         right = has_token and "Impostato" or "Non impostato", callback = function()
         C.ask("Token del Network Gateway", "64 caratteri esadecimali (vuoto = rimuovi)", "Salva", function(value)
             value = (value or ""):gsub("%s", "")
-            apply("gateway_token", value ~= "" and value or nil)
+            applied(s:save_gateway(origin, value ~= "" and value or nil))
         end, { password = true })
     end })
     row({ title = "Verifica connessione", subtitle = ctx.gateway and "Controlla il server e le fonti attive" or "Inserisci prima indirizzo e token",
@@ -91,9 +91,7 @@ function More:gateway_rows(row)
     if origin or has_token then
         row({ title = "Rimuovi indirizzo e token", callback = function()
             app:confirm("Rimuovere indirizzo e token del Network Gateway?", "Rimuovi", function()
-                s:clear_gateway()
-                ctx:reload_gateway()
-                app:refresh()
+                applied(s:clear_gateway())
             end)
         end })
     end
@@ -206,7 +204,9 @@ function More:rows()
             end }
         end
         items[#items + 1] = { text = "Svuota ora", callback = function()
-            local removed = queue:evict_online(0) app:notice(removed .. " capitoli rimossi dalla cache") app:refresh()
+            local removed, err = queue:evict_online(0)
+            app:notice(removed .. " capitoli rimossi dalla cache" .. (err and "\n" .. err or ""))
+            app:refresh()
         end }
         app:menu("Cache online", items)
     end })
@@ -246,7 +246,9 @@ function More:rows()
             title = "Scegli il file di backup",
             path = ctx:download_dir(),
             select_directory = false, select_file = true,
-            file_filter = function(name) return name:match("^Tascabile%-backup.*%.lua$") ~= nil end,
+            file_filter = function(name)
+                return name == "before-restore.lua" or name:match("^Tascabile%-backup.*%.lua$") ~= nil
+            end,
             onConfirm = function(file)
                 app:confirm("Sostituire libreria e progressi con il backup?\nLo stato attuale viene salvato in before-restore.lua.", "Ripristina", function()
                     local ok, err = ctx.library:restore_from(file)

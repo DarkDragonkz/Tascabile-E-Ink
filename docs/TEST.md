@@ -57,8 +57,9 @@ uno finto, quindi decodifica e JPEG reali vanno provati sul Kindle.
 v0.1.0: **68 test superati, 0 falliti** · 54 file Lua compilati senza errori · ZIP
 verificato (apertura del plugin estratto dallo ZIP, 4 sezioni costruite).
 
-La pipeline GitHub Actions (`.github/workflows/ci.yml`) è scritta ma **non è ancora
-stata eseguita**: il repository esiste solo in locale.
+La pipeline GitHub Actions del repository pubblico (`.github/workflows/ci.yml`)
+configura su `main` e nelle pull request il controllo sintattico, il test offline
+e la creazione del pacchetto. Il job di pubblicazione richiede un tag di versione.
 
 ## Tre categorie, distinte
 

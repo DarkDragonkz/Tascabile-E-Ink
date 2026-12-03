@@ -93,10 +93,11 @@ conteggio dell'annidamento. I parser sono funzioni pure testate sulle fixture re
 Nessun JavaScript dei siti viene eseguito.
 
 ### ADR-006 — Cortesia verso le fonti
-Intervallo minimo per host (MangaWorld 1 s, WeebCentral 2 s, RCO 1 s), un capitolo
-alla volta, 2 s di pausa tra un capitolo e l'altro, retry con attesa crescente,
-niente controlli automatici in background. `Crawl-delay: 10` di WeebCentral riguarda
-i crawler: Tascabile fa richieste solo su azione dell'utente.
+Intervallo minimo per gli host configurati (MangaWorld 1 s, WeebCentral 2 s,
+RCO 1 s), condiviso dai sottoprocessi tramite un file di stato con lock.
+La coda scarica un capitolo alla volta e attende 2 s prima del successivo.
+I retry del client diretto usano un'attesa crescente. Il Network Gateway mantiene
+un solo tentativo per richiesta.
 
 ### ADR-007 — Sicurezza
 - Solo `https://`; host consentiti per ogni fonte (redirect compresi); vietati IP
@@ -108,8 +109,8 @@ i crawler: Tascabile fa richieste solo su azione dell'utente.
 - Nomi di file ripuliti (niente `..`, separatori, caratteri non validi su FAT);
   ogni percorso è verificato dentro la cartella di Tascabile prima di scrivere o
   cancellare; lo ZIP rifiuta voci con percorsi pericolosi.
-- I file di dati si leggono in un ambiente Lua vuoto e si rifiuta tutto ciò che non è
-  dato puro.
+- Un parser legge la sintassi dei file di dati prodotti dal plugin senza eseguirla.
+  Il ripristino di un backup controlla anche lo schema e i riferimenti tra file.
 - Nessuna telemetria; nessun dato personale raccolto.
 
 ### ADR-008 — ID stabili
@@ -152,8 +153,8 @@ Vedi l'intestazione di `tascabile/sources/base.lua`. Per aggiungere una fonte:
 | --- | --- |
 | Plugin | `/mnt/us/koreader/plugins/tascabile.koplugin/` |
 | Dati (libreria, impostazioni, coda, copertine, cache) | `/mnt/us/koreader/settings/tascabile/` |
-| Download | `/mnt/us/Tascabile/Manga/<Titolo>/Capitolo 001.cbz`, `…/Comics/<Titolo>/Issue 001.cbz` (configurabile) |
-| Capitoli letti online | `…/settings/tascabile/cache/online/` (eliminati oltre il limite, predefinito 300 MB) |
+| Download | `/mnt/us/Tascabile/Manga/` o `…/Comics/` (configurabile). I nuovi percorsi includono suffissi derivati dagli ID della serie e del capitolo. I percorsi registrati in precedenza restano validi. |
+| Capitoli letti online | `…/settings/tascabile/cache/online/` (limite predefinito 300 MB, superabile mentre un capitolo è in apertura o in lettura) |
 
 Su dispositivi diversi dal Kindle la cartella predefinita dei download è
 `<cartella home di KOReader>/Tascabile`.

@@ -1,18 +1,18 @@
-# Stato delle funzionalità — v0.5.0 (30/11/2026)
+# Stato delle funzionalità — v0.8.0
 
-> **Emulatore KOReader (30/11/2026, v0.3.0):** ricerca, catalogo, scheda serie, vai al
+> **Prove storiche nell'emulatore KOReader (30/11/2026):** dalla v0.3.0 ricerca, catalogo, scheda serie, vai al
 > capitolo, download, doppie pagine divise, lettore, fine capitolo e ritorno provati con
-> KOReader vero e dati MangaWorld su schermo Colorsoft e Paperwhite. Vedi `docs/TEST.md`.
+> KOReader vero e dati MangaWorld su schermo Colorsoft e Paperwhite. Nella v0.8.0 sono
+> stati provati i tre stili su entrambi i profili e le copertine in bianco e nero sul
+> profilo Colorsoft. Vedi `docs/TEST.md` e `CHANGELOG.md`.
 
-> **Prova sul Kindle (29/11/2026, v0.1.0):** un capitolo di MangaWorld (One Piece 180)
-> è stato scaricato, salvato in CBZ e aperto nel lettore nativo. Le voci sotto restano
-> "○" finché non vengono provate una per una; le novità della v0.2.0 non sono ancora
-> state provate sul dispositivo.
+> **Prova storica sul Kindle (29/11/2026, v0.1.0):** un capitolo di MangaWorld (One Piece 180)
+> è stato scaricato, salvato in CBZ e aperto nel lettore nativo. La resa e il comportamento
+> della v0.8.0 sul dispositivo restano da verificare.
 
 Legenda: **✔ testato** (test automatici reali) · **◐ simulato** (UI con stub, logica
 reale) · **○ da provare sul Kindle** · **✗ non disponibile** (con motivo).
-Nessuna voce è stata provata sul dispositivo: tutto ciò che riguarda schermo, Wi-Fi e
-lettore reale è almeno "○".
+Le prove nell'emulatore e sul Kindle riportano versione e data.
 
 ## Fonti
 
@@ -21,7 +21,7 @@ lettore reale è almeno "○".
 | MangaWorld (IT) | ✔ ultimi capitoli, più letti, più votati, nuove aggiunte · filtri stato/tipologia/genere/ordine | ✔ | ✔ | ✔ volumi e capitoli | ✔ | ○ (sito raggiungibile da client HTTP semplice il 28/11) |
 | WeebCentral (EN) | ✔ ultimi aggiornamenti, popolari, più seguiti, recenti · filtri | ✔ | ✔ | ✔ | ✔ | ○ (raggiungibile il 28/11) |
 | Read Comics Online (EN) | ✔ parser | ✔ parser | ✔ parser | ✔ parser (annual, varianti) | ✔ parser | ✗ diretta: **verifica Cloudflare** su ogni pagina HTML (errore esplicito) · ○ tramite il Network Gateway dell'utente (v0.4.0, `docs/GATEWAY.md`): client pronto, fonte da aggiungere al registro del server |
-| BatCave (EN) | ✔ ultimi aggiornamenti, più votati (parser su pagine reali 27/10/2026) | ✔ | ✔ editore, anno, autori, generi | ✔ dal JSON `window.__DATA__` | ✔ API del lettore (37 pagine) | ✔ elenchi, scheda e capitoli tramite il gateway reale (emulatore 30/11/2026) · ✔ immagini e copertine tramite la rotta immagini del gateway (v0.6.0): capitolo aperto nell'emulatore con il gateway reale aggiornato (30/11/2026) · ○ Kindle vero |
+| BatCave (EN) | ✔ ultimi aggiornamenti, più votati (parser su pagine reali 27/10/2026) | ✔ | ✔ editore, anno, autori, generi | ✔ dal JSON `window.__DATA__` | ✔ API del lettore (37 pagine) | elenchi, scheda e capitoli provati nell'emulatore con il gateway reale il 30/11/2026. A partire dalla v0.6.0 anche immagini e copertine passano dal gateway e un capitolo è stato aperto nell'emulatore · ○ Kindle vero |
 
 ## Interfaccia
 
@@ -31,13 +31,15 @@ lettore reale è almeno "○".
 | Barra superiore + barra inferiore Home/Libreria/Esplora/Altro, pile indipendenti | ◐ |
 | Home: Continua a leggere (dati reali, offline) con copertina, capitolo, avanzamento, ripresa | ◐ |
 | Home: accessi a manga IT, manga EN, comics EN, aggiornamenti, download, fonti | ◐ |
-| Libreria: griglia 2/3 colonne o elenco, filtri (preferiti, 4 stati, manga, comics, scaricati, raccolte, fonte), 6 ordinamenti | ✔ logica · ◐ UI |
+| Libreria: griglia da 2 a 4 colonne o elenco, filtri (preferiti, 4 stati, manga, comics, scaricati, raccolte, fonte), 6 ordinamenti | ✔ logica · ◐ UI |
 | Raccolte personalizzate (crea, elimina, assegna) | ✔ logica · ◐ UI |
 | Esplora: ricerca globale raggruppata per fonte o su una fonte, cataloghi, filtri, paginazione, errori | ◐ |
 | Scheda serie: metadati, inizia/continua, libreria, stato, preferiti, raccolte, scarica (5/10/non letti/tutti/selezione), aggiorna, segna letto, ordine, QR del riferimento alla fonte | ◐ |
 | Stati dei capitoli: letto, non letto, parziale, scaricato, in coda, in download; selezione multipla | ◐ |
-| Temi Paper, Sepia, High Contrast, Scuro (non toccano le tavole) | ✔ contrasto · ○ resa |
+| Stili Libreria, Scaffale, Indice e modalità bianco e nero, anche per le copertine | ◐ misure su Colorsoft e Paperwhite · ○ resa sul Kindle |
+| Temi Paper, Sepia, Bianco, High Contrast, Scuro per l'interfaccia | ✔ contrasto · ○ resa |
 | Paginazione senza scorrimento, refresh completo configurabile, copertine raggruppate | ◐ ○ |
+| Azione rapida e icona per SimpleUI | ◐ copia dell'icona · ○ Kindle · prova storica nell'emulatore il 30/11/2026 (`docs/SIMPLEUI.md`) |
 
 ## Lettura e download
 
@@ -50,6 +52,7 @@ lettore reale è almeno "○".
 | Progressi: pagina salvata alla chiusura e alla sospensione, segnato letto all'ultima pagina, ripresa | ◐ ○ |
 | Capitolo successivo/precedente dal menu del lettore, nello stesso lettore (`switchDocument`) | ◐ ○ |
 | Fine del capitolo: *Capitolo successivo / Torna a Tascabile / Resta qui*, segnato letto, indipendente dall'azione di fine documento globale | ◐ ○ |
+| Barra di stato nascosta per impostazione predefinita nei capitoli del plugin, anche con Apple Books Experience | ◐ ○ · prova storica nell'emulatore, v0.7.2 |
 | Doppie pagine divise al download (manga: prima la destra), con ripiego sull'immagine intera | ✔ logica (backend immagini finto) · ○ decodifica e JPEG reali di KOReader |
 | Modalità notte di KOReader: tema Scuro pre-invertito, icone senza riquadri | ✔ colori · ○ resa |
 | Download singolo e multiplo, coda persistente, pausa, ripresa (anche dopo riavvio), annullamento, nuovo tentativo | ✔ |
@@ -57,7 +60,7 @@ lettore reale è almeno "○".
 | Eliminazione dei CBZ con conservazione dei progressi: singola (pressione lunga), già letti, tutti, selezione (scheda serie), già letti in tutte le serie (Download, Altro) | ✔ logica · ◐ UI |
 | Uscita da Tascabile: X nelle schermate principali (il Kindle non ha il tasto Indietro) | ◐ ○ |
 | Importazione di CBZ/CBR/PDF locali da una cartella | ✔ |
-| Cartella dei download configurabile; struttura `Manga/<Titolo>/Capitolo 001.cbz` | ✔ |
+| Cartella dei download configurabile; per i nuovi CBZ, titolo e capitolo leggibili con suffissi derivati dagli ID. I percorsi già registrati restano validi | ✔ |
 | Navigazione per vignette | ○ zoom su una vignetta con pressione lunga, funzione di KOReader (*Panel zoom*); vignetta per vignetta con plugin di terzi (Comic Panel Zoom, Dynamic Panel Zoom), non inclusa in Tascabile |
 | Lettura progressiva pagina per pagina nel lettore nativo | ✗ il lettore apre documenti completi (ADR-003) |
 
@@ -68,15 +71,19 @@ lettore reale è almeno "○".
 | Libreria, progressi, cronologia (200 voci), impostazioni persistenti | ✔ |
 | Migrazioni dello schema, backup giornaliero, ripristino da file corrotto | ✔ |
 | Backup completo ripristinabile, esportazione JSON | ✔ |
+| Aggiornamenti da GitHub Releases, con conferma, SHA-256 e verifica della versione nel pacchetto | ✔ offline · ○ Kindle |
 | AniList, MyAnimeList, ComicVine, sincronizzazione tra dispositivi | ✗ fase successiva (non richieste per la v1) |
 
 ## Limitazioni residue
 
-1. Nessuna prova sul Kindle Colorsoft: layout, font, simboli, tempi e memoria sono
-   stimati. È il prossimo passo (Fase 8).
-2. Read Comics Online non utilizzabile dal Kindle finché il sito mantiene la verifica
-   Cloudflare.
-3. CI su GitHub Actions dal 30/11/2026 (repository pubblico `DarkDragonkz/Tascabile-E-Ink`).
-4. Le icone SVG e alcuni simboli dipendono dal renderer di KOReader: da verificare.
-5. Aggiornamenti dal Kindle da GitHub Releases (v0.7.0): controllo automatico una
-   volta al giorno e installazione con conferma, dopo la verifica dello SHA-256.
+1. La prova storica sul Colorsoft copre il download e l'apertura di un capitolo con
+   la v0.1.0. Layout, font, icone, simboli, refresh, tempi e memoria della v0.8.0
+   richiedono una verifica sui Kindle Colorsoft e Paperwhite.
+2. Read Comics Online mostra un errore esplicito quando il sito risponde con una
+   verifica Cloudflare. Il client può usare il gateway personale se questo offre
+   la fonte nel suo registro.
+3. La CI del repository pubblico `DarkDragonkz/Tascabile-E-Ink` esegue sintassi,
+   suite offline e build. La pubblicazione è riservata ai tag di versione.
+4. Se durante l'aggiornamento manca la cartella `tascabile.koplugin` ma rimane la
+   copia `tascabile.koplugin.old`, chiudi KOReader e rinomina la copia con il nome
+   originale prima di riavviare.

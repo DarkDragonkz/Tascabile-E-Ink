@@ -12,6 +12,7 @@ capitolo; i nomi sono UTF-8 (bit 11).
 ]]
 
 local bit = require("bit")
+local fs = require("tascabile/util/fs")
 local hash = require("tascabile/util/hash")
 
 local M = {}
@@ -91,10 +92,9 @@ function M.write(dest, entries, mtime)
         seen[name] = true
         local data = entry.data
         if not data then
-            local f = io.open(entry.path, "rb")
-            if not f then out:close() os.remove(dest) return nil, "file mancante: " .. tostring(entry.path) end
-            data = f:read("*a")
-            f:close()
+            local read_err
+            data, read_err = fs.read(entry.path)
+            if not data then out:close() os.remove(dest) return nil, read_err end
         end
         local crc = M.crc32(data)
         local size = #data
@@ -113,8 +113,9 @@ function M.write(dest, entries, mtime)
     local cd = table.concat(central)
     local eocd = "PK\5\6" .. u16(0) .. u16(0) .. u16(#entries) .. u16(#entries) .. u32(#cd) .. u32(offset) .. u16(0)
     local ok, werr = out:write(cd .. eocd)
-    out:close()
-    if not ok then os.remove(dest) return nil, werr end
+    if ok then ok, werr = out:flush() end
+    local closed, close_err = out:close()
+    if not ok or not closed then os.remove(dest) return nil, werr or close_err end
     return true
 end
 
@@ -123,10 +124,11 @@ function M.list(path)
     local f, err = io.open(path, "rb")
     if not f then return nil, err end
     local size = f:seek("end")
-    if size < 22 then f:close() return nil, "file troppo piccolo" end
+    if not size or size < 22 then f:close() return nil, "file troppo piccolo" end
     local tail_len = math.min(size, 65557)
     f:seek("set", size - tail_len)
     local tail = f:read(tail_len)
+    if not tail or #tail ~= tail_len then f:close() return nil, "fine archivio troncata" end
     local eocd
     for i = #tail - 21, 1, -1 do
         if tail:sub(i, i + 3) == "PK\5\6" then eocd = i break end
@@ -135,14 +137,17 @@ function M.list(path)
     local count = read_u16(tail, eocd + 10)
     local cd_size = read_u32(tail, eocd + 12)
     local cd_offset = read_u32(tail, eocd + 16)
-    if cd_offset + cd_size > size then f:close() return nil, "directory centrale non valida" end
+    local eocd_offset = size - tail_len + eocd - 1
+    if cd_offset + cd_size > eocd_offset then f:close() return nil, "directory centrale non valida" end
     f:seek("set", cd_offset)
     local cd = f:read(cd_size)
     f:close()
     if not cd or #cd ~= cd_size then return nil, "directory centrale troncata" end
     local entries, pos = {}, 1
     for _ = 1, count do
-        if cd:sub(pos, pos + 3) ~= "PK\1\2" then return nil, "voce della directory centrale non valida" end
+        if pos + 45 > #cd or cd:sub(pos, pos + 3) ~= "PK\1\2" then
+            return nil, "voce della directory centrale non valida"
+        end
         local method = read_u16(cd, pos + 10)
         local crc = read_u32(cd, pos + 16)
         local csize = read_u32(cd, pos + 20)
@@ -151,13 +156,26 @@ function M.list(path)
         local xlen = read_u16(cd, pos + 30)
         local clen = read_u16(cd, pos + 32)
         local offset = read_u32(cd, pos + 42)
+        if pos + 45 + nlen + xlen + clen > #cd or offset + 30 + csize > cd_offset
+                or (method == 0 and csize ~= usize) then
+            return nil, "dimensioni della voce ZIP non valide"
+        end
         entries[#entries + 1] = {
             name = cd:sub(pos + 46, pos + 45 + nlen), method = method, crc = crc,
-            compressed = csize, size = usize, offset = offset,
+            compressed = csize, size = usize, offset = offset, data_end = cd_offset,
         }
         pos = pos + 46 + nlen + xlen + clen
     end
     return entries
+end
+
+local function seek_to_data(f, e)
+    if not f:seek("set", e.offset) then return nil end
+    local lh = f:read(30)
+    if not lh or #lh ~= 30 or lh:sub(1, 4) ~= "PK\3\4" then return nil end
+    local start = e.offset + 30 + read_u16(lh, 27) + read_u16(lh, 29)
+    if start + e.compressed > e.data_end then return nil end
+    return f:seek("set", start)
 end
 
 --- Verifica completa: struttura, nomi sicuri e CRC di ogni voce "stored".
@@ -172,12 +190,8 @@ function M.verify(path)
         if e.name:find("..", 1, true) or e.name:sub(1, 1) == "/" then
             f:close() return nil, "percorso non sicuro nell'archivio: " .. e.name
         end
-        f:seek("set", e.offset)
-        local lh = f:read(30)
-        if not lh or lh:sub(1, 4) ~= "PK\3\4" then f:close() return nil, "intestazione locale non valida: " .. e.name end
+        if not seek_to_data(f, e) then f:close() return nil, "intestazione locale non valida: " .. e.name end
         if e.method == 0 then
-            local nlen, xlen = read_u16(lh, 27), read_u16(lh, 29)
-            f:seek("set", e.offset + 30 + nlen + xlen)
             local data = f:read(e.size) or ""
             if #data ~= e.size or M.crc32(data) ~= e.crc then
                 f:close() return nil, "dati danneggiati: " .. e.name
@@ -194,10 +208,7 @@ function M.read(path, e)
     if e.method ~= 0 then return nil, "voce compressa non supportata: " .. e.name end
     local f = io.open(path, "rb")
     if not f then return nil, "impossibile aprire l'archivio" end
-    f:seek("set", e.offset)
-    local lh = f:read(30)
-    if not lh or #lh ~= 30 or lh:sub(1, 4) ~= "PK\3\4" then f:close() return nil, "intestazione locale non valida: " .. e.name end
-    f:seek("set", e.offset + 30 + read_u16(lh, 27) + read_u16(lh, 29))
+    if not seek_to_data(f, e) then f:close() return nil, "intestazione locale non valida: " .. e.name end
     local data = e.size > 0 and f:read(e.size) or ""
     f:close()
     if not data or #data ~= e.size or M.crc32(data) ~= e.crc then return nil, "dati danneggiati: " .. e.name end
