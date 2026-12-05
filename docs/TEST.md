@@ -11,7 +11,7 @@ python scripts/package.py             # crea dist/tascabile-e-ink-v<versione>.zi
 
 Un solo file: `TASCABILE_TEST=test_sources luajit tests/run.lua`.
 
-## Esito al 05/12/2026 (v0.11.0, non pubblicata: Home e Library di SimpleUI)
+## Esito al 05/12/2026 (v0.11.0: Home e Library di SimpleUI)
 
 **Test automatici (LuaJIT su Linux/WSL):** 170 superati, 0 falliti con l'estensione reale
 di SimpleUI (`TASCABILE_SUI_DIR=…/simpleui.koplugin luajit tests/run.lua`); senza

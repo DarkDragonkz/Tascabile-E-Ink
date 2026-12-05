@@ -4,7 +4,7 @@
 > più in basso servono a creare la scheda «Fumetti e Manga» nella barra di SimpleUI e a
 > darle l'icona di Tascabile.
 >
-> **v0.11.0 (non pubblicata):** Home e Library di SimpleUI diventano l'unico posto per
+> **v0.11.0:** Home e Library di SimpleUI diventano l'unico posto per
 > libri, manga e comics. Serve una piccola estensione di SimpleUI, consegnata a parte
 > come patch: vedi la sezione seguente.
 
@@ -58,7 +58,7 @@ mostra tutto in un posto solo. La scheda di Tascabile nella barra resta **facolt
 
 | Componente | Versione |
 |---|---|
-| Tascabile | 0.11.0 (questo ramo, non pubblicata) |
+| Tascabile | 0.11.0 |
 | SimpleUI | 3.1.1 (commit `f237b22` di `main`) **+ patch `feat/external-content`** |
 | KOReader | quello già usato (riferimento v2026.07.1 `kindlehf`) |
 

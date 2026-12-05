@@ -37,7 +37,7 @@ v2026.07.1, pacchetto `kindlehf` per il Colorsoft).
 C · Indice: vedi [`docs/DESIGN.md`](docs/DESIGN.md)), i **colori** (a colori o bianco
 e nero) e il **tema**.
 
-Con **SimpleUI** Tascabile si apre dentro le sue barre, con il suo aspetto, e offre moduli per la sua Home; puoi aggiungere una scheda "Fumetti" alla sua barra in basso. Dalla v0.11.0 (non ancora pubblicata), con una piccola estensione di SimpleUI consegnata a parte, le serie compaiono nella **Library di SimpleUI** accanto ai libri e il modulo «Continua a leggere» unisce libri, manga e comics nella Home: vedi
+Con **SimpleUI** Tascabile si apre dentro le sue barre, con il suo aspetto, e offre moduli per la sua Home; puoi aggiungere una scheda "Fumetti" alla sua barra in basso. Dalla v0.11.0, con una piccola estensione di SimpleUI consegnata a parte, le serie compaiono nella **Library di SimpleUI** accanto ai libri e il modulo «Continua a leggere» unisce libri, manga e comics nella Home: vedi
 [`docs/SIMPLEUI.md`](docs/SIMPLEUI.md).
 
 Il plugin non modifica firmware, jailbreak o file di sistema: scrive solo nelle sue

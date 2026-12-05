@@ -2,11 +2,12 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
-## [0.11.0] — non pubblicata
+## [0.11.0] — 2026-12-05
 
-Home e Library di SimpleUI come unico ambiente per libri, manga e comics. Richiede, per
-la Library, la patch `feat/external-content` di SimpleUI (consegnata a parte); senza la
-patch tutto resta come nella v0.10.1. Dettagli in `docs/SIMPLEUI.md`.
+Home e Library di SimpleUI come unico ambiente per libri, manga e comics. Per la
+Library serve una piccola estensione di SimpleUI (patch `feat/external-content`, non
+inclusa in questa release); senza l'estensione tutto resta come nella v0.10.1 e il
+nuovo modulo «Continua a leggere» della Home funziona comunque. Dettagli in `docs/SIMPLEUI.md`.
 
 ### Aggiunto
 - **Serie di Tascabile nella Library di SimpleUI** (`ui/simpleui_library.lua`): una voce
