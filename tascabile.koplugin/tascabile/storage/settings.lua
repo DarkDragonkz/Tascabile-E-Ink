@@ -10,7 +10,7 @@ local Settings = {}
 Settings.__index = Settings
 
 Settings.DEFAULTS = {
-    theme = "paper",              -- paper | sepia | bianco | contrast | dark
+    theme = "paper",              -- paper | bianco | contrast | dark (sepia tolto nella v0.8.2: chi lo aveva torna a paper)
     style = "libreria",           -- forma dell'interfaccia: libreria (A) | scaffale (B) | indice (C)
     color_mode = "auto",          -- auto (colori se lo schermo li ha) | gray (sempre bianco e nero)
     library_view = "grid",        -- grid | list
@@ -39,7 +39,7 @@ Settings.DEFAULTS = {
 }
 
 local VALID = {
-    theme = { paper = true, sepia = true, bianco = true, contrast = true, dark = true },
+    theme = { paper = true, bianco = true, contrast = true, dark = true },
     style = { libreria = true, scaffale = true, indice = true },
     color_mode = { auto = true, gray = true },
     library_view = { grid = true, list = true },

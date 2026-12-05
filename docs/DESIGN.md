@@ -46,14 +46,17 @@ scheda.
 
 ## Palette
 
-| Ruolo | Paper (predefinito) | Sepia | High Contrast | Scuro |
+| Ruolo | Paper (predefinito) | Bianco | High Contrast | Scuro |
 | --- | --- | --- | --- | --- |
-| Sfondo | `#EAE6DA` | `#EFE3C8` | `#FFFFFF` | `#1E1E1C` |
-| Superficie | `#DEDACF` | `#E3D4B4` | `#EDEDED` | `#2C2C29` |
-| Testo | `#272722` | `#3A2E1F` | `#000000` | `#F2F0EA` |
-| Testo secondario | `#65635C` | `#6E5D45` | `#333333` | `#B5B2A9` |
-| Accento | `#737F65` | `#8A6A3D` | `#000000` | `#A7B394` |
-| Separatori | `#B9B6AD` | `#C2AE8A` | `#000000` | `#55534D` |
+| Sfondo | `#EDEDED` | `#FAFAFA` | `#FFFFFF` | `#1E1E1E` |
+| Superficie | `#E0E0E0` | `#ECECEC` | `#EDEDED` | `#2C2C2C` |
+| Testo | `#262626` | `#111111` | `#000000` | `#F2F2F2` |
+| Testo secondario | `#5C5C5C` | `#4D4D4D` | `#333333` | `#B5B5B5` |
+| Accento | `#6F7B62` | `#111111` | `#000000` | `#A7B394` |
+| Separatori | `#BDBDBD` | `#C8C8C8` | `#000000` | `#555555` |
+
+Dalla v0.8.2 niente tinte calde: il tema Sepia è stato tolto (richiesta dell'utente) e
+sfondi, superfici, testi e separatori sono grigi neutri; un test lo controlla.
 
 Su schermi in bianco e nero (o con il rendering a colori disattivato in KOReader)
 ogni colore è convertito nella sua luminanza (BT.601), quindi gli stessi temi

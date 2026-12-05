@@ -2,6 +2,19 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.8.2] — 2026-12-04
+
+### Cambiato
+- **Niente più tinta seppia nell'interfaccia**: tolto il tema Sepia e resi grigi
+  neutri gli altri temi, che avevano un fondo leggermente caldo, color carta (Paper
+  ora ha sfondo `#EDEDED`, Bianco `#FAFAFA`, Scuro `#1E1E1E`). Resta colorato solo
+  l'accento verde di Paper e Scuro. Chi aveva scelto Sepia passa a Paper. Le tavole
+  non sono mai state toccate dai temi.
+
+### Verificato
+- 146 test offline con LuaJIT su Linux (come la CI); nell'emulatore Colorsoft la Home
+  di Paper è grigia neutra. Non ancora sul Kindle.
+
 ## [0.8.1] — 2026-12-03
 
 ### Corretto

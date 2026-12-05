@@ -8,9 +8,13 @@ usano RGB; altrimenti ogni colore viene convertito nella sua luminanza
 (scala di grigi a 8 bit), così gli stessi temi funzionano su e-reader in
 bianco e nero. Il testo usa sempre grigi pieni: massima nitidezza su E-Ink.
 
-Paper è la palette iniziale del progetto; Sepia e High Contrast seguono le
+Paper è la palette iniziale del progetto; Bianco e High Contrast seguono le
 stesse regole. Dark è chiaro-su-scuro: utile con la luce frontale bassa, ma
 sul Kaleido produce più ghosting, quindi non è predefinito.
+
+Dalla v0.8.2 (richiesta dell'utente, 04/12/2026) niente tinte calde: il tema
+Sepia è stato tolto e sfondi, superfici, testi e separatori sono grigi neutri
+(R = G = B). Resta colorato solo l'accento verde di Paper e Scuro.
 ]]
 
 local Theme = {}
@@ -18,20 +22,14 @@ local Theme = {}
 Theme.PALETTES = {
     paper = {
         name = "Paper",
-        bg = "#EAE6DA", surface = "#DEDACF", text = "#272722", text2 = "#65635C",
-        accent = "#737F65", on_accent = "#FFFFFF", separator = "#B9B6AD", card = "#F4F1E8",
-        dark = false,
-    },
-    sepia = {
-        name = "Sepia",
-        bg = "#EFE3C8", surface = "#E3D4B4", text = "#3A2E1F", text2 = "#6E5D45",
-        accent = "#8A6A3D", on_accent = "#FFFFFF", separator = "#C2AE8A", card = "#F7EEDA",
+        bg = "#EDEDED", surface = "#E0E0E0", text = "#262626", text2 = "#5C5C5C",
+        accent = "#6F7B62", on_accent = "#FFFFFF", separator = "#BDBDBD", card = "#F7F7F7",
         dark = false,
     },
     bianco = {
         name = "Bianco",
-        bg = "#FAFAF7", surface = "#ECECE6", text = "#111111", text2 = "#4D4D4D",
-        accent = "#111111", on_accent = "#FAFAF7", separator = "#C8C8C1", card = "#FFFFFF",
+        bg = "#FAFAFA", surface = "#ECECEC", text = "#111111", text2 = "#4D4D4D",
+        accent = "#111111", on_accent = "#FAFAFA", separator = "#C8C8C8", card = "#FFFFFF",
         dark = false,
     },
     contrast = {
@@ -43,12 +41,12 @@ Theme.PALETTES = {
     },
     dark = {
         name = "Scuro",
-        bg = "#1E1E1C", surface = "#2C2C29", text = "#F2F0EA", text2 = "#B5B2A9",
-        accent = "#A7B394", on_accent = "#1E1E1C", separator = "#55534D", card = "#2C2C29",
+        bg = "#1E1E1E", surface = "#2C2C2C", text = "#F2F2F2", text2 = "#B5B5B5",
+        accent = "#A7B394", on_accent = "#1E1E1E", separator = "#555555", card = "#2C2C2C",
         dark = true,
     },
 }
-Theme.ORDER = { "paper", "sepia", "bianco", "contrast", "dark" }
+Theme.ORDER = { "paper", "bianco", "contrast", "dark" }
 
 local function hex_to_rgb(hex)
     hex = hex:gsub("#", "")

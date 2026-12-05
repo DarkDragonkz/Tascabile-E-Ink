@@ -356,7 +356,7 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
     local txt = screen_text()
     T.contains(txt, "Tema")
     T.contains(txt, "Paper")
-    for _, theme in ipairs({ "sepia", "contrast", "dark", "paper" }) do
+    for _, theme in ipairs({ "bianco", "contrast", "dark", "paper" }) do
         app:set_theme(theme)
         T.eq(app.theme.id, theme)
         screen_text()
@@ -657,4 +657,27 @@ T.test("UI: la chiusura distingue errore di scrittura e avviso del backup", func
     T.eq(warning.text, "Backup giornaliero non riuscito")
     T.eq(warning.timeout, 4)
     T.eq(close_app(true, "Backup giornaliero non riuscito", true), nil, "nessun dialogo durante l'apertura del lettore")
+end)
+
+T.test("tema: niente seppia (v0.8.2): grigi neutri e chi aveva Sepia torna a Paper", function()
+    local Theme = require("tascabile/ui/theme")
+    T.eq(Theme.PALETTES.sepia, nil)
+    for _, id in ipairs(Theme.ORDER) do
+        local p = Theme.PALETTES[id]
+        for _, role in ipairs({ "bg", "surface", "text", "text2", "separator", "card" }) do
+            local r, g, b = Theme.hex_to_rgb(p[role])
+            T.ok(r == g and g == b, id .. "." .. role .. " non è un grigio neutro: " .. p[role])
+        end
+    end
+    local Settings = require("tascabile/storage/settings")
+    local dir = T.tmpdir("no-sepia")
+    -- a value saved by v0.8.0 or earlier, written in the real file format
+    local old = Settings.open(dir .. "/settings.lua")
+    old.store.data.theme = "sepia"
+    old.store:mark_dirty()
+    old:save()
+    local raw = io.open(dir .. "/settings.lua", "rb"):read("*a")
+    T.contains(raw, "sepia", "valore vecchio sul disco")
+    local st = Settings.open(dir .. "/settings.lua")
+    T.eq(st:get("theme"), "paper")
 end)

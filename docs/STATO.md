@@ -37,7 +37,7 @@ Le prove nell'emulatore e sul Kindle riportano versione e data.
 | Scheda serie: metadati, inizia/continua, libreria, stato, preferiti, raccolte, scarica (5/10/non letti/tutti/selezione), aggiorna, segna letto, ordine, QR del riferimento alla fonte | ◐ |
 | Stati dei capitoli: letto, non letto, parziale, scaricato, in coda, in download; selezione multipla | ◐ |
 | Stili Libreria, Scaffale, Indice e modalità bianco e nero, anche per le copertine | ◐ misure su Colorsoft e Paperwhite · ○ resa sul Kindle |
-| Temi Paper, Sepia, Bianco, High Contrast, Scuro per l'interfaccia | ✔ contrasto · ○ resa |
+| Temi Paper, Bianco, High Contrast, Scuro per l'interfaccia, in grigi neutri (Sepia tolto nella v0.8.2) | ✔ contrasto · ○ resa |
 | Paginazione senza scorrimento, refresh completo configurabile, copertine raggruppate | ◐ ○ |
 | Azione rapida e icona per SimpleUI | ◐ copia dell'icona · ○ Kindle · prova storica nell'emulatore il 30/11/2026 (`docs/SIMPLEUI.md`) |
 

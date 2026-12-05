@@ -8,12 +8,12 @@ smartphone o server sempre acceso.
   tuo Network Gateway), Read Comics Online (inglese,
   oggi bloccata da Cloudflare: vedi sotto).
 - **Interfaccia propria** con Home, Libreria, Esplora e Altro, copertine protagoniste,
-  temi Paper / Sepia / High Contrast / Scuro, layout paginati senza animazioni.
+  temi Paper / Bianco / High Contrast / Scuro in grigi neutri, layout paginati senza animazioni.
 - **Lettura con il motore di KOReader** (zoom, ritaglio, doppia pagina, colore,
   luce, refresh), manga da destra a sinistra, ripresa dall'ultima pagina.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache.
 
-> **Stato: v0.8.1.** Logica, parser e flussi sono coperti da 145 test automatici.
+> **Stato: v0.8.2.** Logica, parser e flussi sono coperti da 146 test automatici.
 > Il percorso MangaWorld è stato provato nell'emulatore di KOReader (Colorsoft e Paperwhite) nelle versioni precedenti.
 > Le prove sul Kindle vero risalgono alle versioni 0.1–0.2 e coprono solo una parte
 > del flusso. I dettagli delle prove successive nell'emulatore sono nel changelog.
