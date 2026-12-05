@@ -2,6 +2,44 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.11.0] — non pubblicata
+
+Home e Library di SimpleUI come unico ambiente per libri, manga e comics. Richiede, per
+la Library, la patch `feat/external-content` di SimpleUI (consegnata a parte); senza la
+patch tutto resta come nella v0.10.1. Dettagli in `docs/SIMPLEUI.md`.
+
+### Aggiunto
+- **Serie di Tascabile nella Library di SimpleUI** (`ui/simpleui_library.lua`): una voce
+  per serie, anche senza download, con didascalia «Cap. 181 · 30%» o «3 nuovi · …»;
+  filtri Tutti · Libri · Manga · Comics e «Disponibili offline»; ricerca di libri e serie
+  insieme, con la ricerca nelle fonti come riga separata; Esplora fonti, Novità,
+  Download e Impostazioni dal foglio della Library. I CBZ dei capitoli registrati non
+  compaiono come libri doppi (solo per percorso registrato, mai per nome).
+- **Modulo «Continua a leggere: libri, manga e comics»** per la Home di SimpleUI
+  (`ui/simpleui_continue.lua`, spento finché non lo aggiungi): libri e serie insieme, una
+  voce per serie, stessa regola di «Continua» della scheda.
+- **Ritorno alla provenienza:** una serie aperta dalla Library (o dalla Home) accende
+  quella scheda nella barra; «indietro» e l'uscita dal lettore riportano lì, nella stessa
+  cartella e pagina della Library.
+- **Scheda della serie:** filtro dei capitoli Tutti / Non letti / Scaricati / Nuovi,
+  «Dettagli» con trama e metadati, azioni secondarie compatte («In libreria ▾»,
+  «Scarica ▾», «Dettagli ›»), «Vai a…».
+
+### Cambiato
+- **Novità in elenco** (copertina piccola, titolo, fonte, «N nuovi»); il tocco apre la
+  scheda già filtrata sui capitoli nuovi.
+- «Altri titoli» nei dettagli limitati ai primi cinque.
+
+### Corretto
+- **Lettere accentate rovinate nelle trame** («capacit�»): `html.squish` toglieva i byte
+  A0/C2 da qualsiasi carattere UTF-8. Le trame già salvate si correggono quando la serie
+  viene riletta dalla fonte.
+
+### Verifiche
+- 170 test automatici superati (con l'estensione reale di SimpleUI), luacheck senza
+  errori; emulatore Colorsoft e Paperwhite con SimpleUI 3.1.1 + patch. Non provata sul
+  Kindle vero.
+
 ## [0.10.1] — 2026-12-05
 
 ### Cambiato

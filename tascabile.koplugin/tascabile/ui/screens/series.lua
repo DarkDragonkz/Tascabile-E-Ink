@@ -32,7 +32,10 @@ function Series.new(app, item)
         app = app, key = key, entry = entry, page = 1,
         loading = false, error = nil, selecting = false, selected = {},
         description_open = false,
+        -- chapter filter: all, unread, downloaded, new (Novità opens on "new")
+        filter = Series.FILTER_LABELS[app.chapter_filter or ""] and app.chapter_filter or "all",
     }, Series)
+    app.chapter_filter = nil
     self.title = entry.title
     self.source = entry.source ~= "local" and ctx:source(entry.source) or nil
     return self
@@ -161,6 +164,10 @@ end
 --- Porta alla pagina del capitolo `id` e lo evidenzia (▶). La pagina si calcola
 -- in build(), con le righe per pagina appena misurate.
 function Series:go_to(id)
+    local list = self:chapters()
+    local visible = false
+    for _, ch in ipairs(list) do if ch.id == id then visible = true break end end
+    if not visible then self.filter = "all" end
     self.highlight = id
     self.goto_id = id
     self.app:refresh("flip")
@@ -231,15 +238,78 @@ end
 
 -- ----------------------------------------------------------------- dati --
 
+Series.FILTERS = { "all", "unread", "downloaded", "new" }
+Series.FILTER_LABELS = { all = "Tutti", unread = "Non letti", downloaded = "Scaricati", new = "Nuovi" }
+
+--- Il capitolo passa il filtro? "downloaded" vuol dire un file che c'è davvero.
+function Series:passes(ch, data)
+    local f = self.filter or "all"
+    if f == "all" then return true end
+    if f == "unread" then return not data.read[ch.id] end
+    if f == "new" then return data.new and data.new[ch.id] and true or false end
+    if f == "downloaded" then return self.app.ctx.library:download(self.key, ch.id) ~= nil end
+    return true
+end
+
+--- Capitoli mostrati (filtro e ordine applicati) e dati dei capitoli. Il secondo
+-- valore è il numero totale, senza filtro.
 function Series:chapters()
     local data = self.app.ctx.library:chapter_data(self.key)
     local list = {}
-    for i, ch in ipairs(data.chapters) do list[i] = ch end
+    for _, ch in ipairs(data.chapters) do
+        if self:passes(ch, data) then list[#list + 1] = ch end
+    end
     if self.app.ctx.settings:get("chapter_order") == "desc" then
         local n = #list
         for i = 1, math.floor(n / 2) do list[i], list[n - i + 1] = list[n - i + 1], list[i] end
     end
-    return list, data
+    return list, data, #data.chapters
+end
+
+--- Cambia filtro dei capitoli; resta visibile il capitolo in lettura se è nel filtro.
+function Series:set_filter(f)
+    if f == self.filter then return end
+    self.filter = f
+    self.anchor_id, self.page = nil, 1
+    self.app:refresh("flip")
+end
+
+function Series:filter_menu()
+    local buttons = {}
+    for _, f in ipairs(Series.FILTERS) do
+        buttons[#buttons + 1] = { text = (f == self.filter and "✓ " or "") .. Series.FILTER_LABELS[f],
+            callback = function() self:set_filter(f) end }
+    end
+    self.app:menu("Mostra capitoli", buttons)
+end
+
+--- "Dettagli": trama e metadati estesi, fuori dalla scheda per lasciare posto ai capitoli.
+function Series:show_details()
+    local e = self.entry
+    local lines = {}
+    local function add(label, value)
+        if value ~= nil and value ~= "" then lines[#lines + 1] = label .. ": " .. tostring(value) end
+    end
+    add("Autore", e.author)
+    if e.artist ~= e.author then add("Disegni", e.artist) end
+    add("Stato", e.status)
+    add("Fonte", self.source and self.source.name or "File locali")
+    add("Lingua", e.lang == "it" and "Italiano" or (e.lang == "en" and "Inglese" or e.lang))
+    add(e.kind == "comic" and "Issue" or "Capitoli", e.chapter_count)
+    if (e.downloaded_count or 0) > 0 then add("Sul Kindle", e.downloaded_count) end
+    if type(e.genres) == "table" and #e.genres > 0 then add("Generi", table.concat(e.genres, ", ")) end
+    if type(e.alt_titles) == "table" and #e.alt_titles > 0 then
+        -- I primi titoli bastano: alcune fonti ne elencano decine in ogni alfabeto.
+        local MAX = 5
+        local shown = {}
+        for i = 1, math.min(MAX, #e.alt_titles) do shown[i] = e.alt_titles[i] end
+        local more = #e.alt_titles - #shown
+        add("Altri titoli", table.concat(shown, " · ") .. (more > 0 and (" · e altri " .. more) or ""))
+    end
+    local body = table.concat(lines, "\n")
+    if e.description and e.description ~= "" then body = body .. "\n\n" .. e.description end
+    local TextViewer = require("ui/widget/textviewer")
+    require("tascabile/ui/present").show(TextViewer:new({ title = e.title, text = body }))
 end
 
 function Series:selected_count()
@@ -531,30 +601,32 @@ function Series:header_simpleui(w)
     local d = self:header_data()
     local entry = d.entry
     local pad = C.px(20)
-    local cover_w = math.floor(w * 0.25)
+    -- compact cover: the chapter list is the main content of the page
+    local cover_w = math.floor(w * 0.2)
     local cover_h = math.floor(cover_w * 1.5)
     local info_w = w - cover_w - pad * 3
     local facts = {}
-    if entry.status then facts[#facts + 1] = entry.status end
-    facts[#facts + 1] = d.source_name
-    if d.lang then facts[#facts + 1] = d.lang end
-    local count = (entry.chapter_count or 0) .. d.unit
-    if (entry.downloaded_count or 0) > 0 then count = count .. " · " .. entry.downloaded_count .. (entry.downloaded_count == 1 and " scaricato" or " scaricati") end
+    if entry.status and entry.status ~= "" then facts[#facts + 1] = entry.status end
+    facts[#facts + 1] = (entry.chapter_count or 0) .. d.unit
     local info = {
-        C.textbox(theme, entry.title or "", info_w, 24, { bold = true, height = C.px(64) }),
+        C.textbox(theme, entry.title or "", info_w, 22, { bold = true, height = C.px(34) }),
     }
-    if #d.meta > 0 then info[#info + 1] = C.text(theme, table.concat(d.meta, " · "), 17, { max_width = info_w }) end
-    info[#info + 1] = C.vspace(C.px(4))
+    if #d.meta > 0 then info[#info + 1] = C.text(theme, d.meta[1], 16, { max_width = info_w }) end
     info[#info + 1] = C.text(theme, table.concat(facts, " · "), 15, { color = theme.text2, max_width = info_w })
-    info[#info + 1] = C.text(theme, count, 15, { color = theme.text2, max_width = info_w })
-    info[#info + 1] = C.vspace(C.px(12))
+    info[#info + 1] = C.vspace(C.px(10))
     info[#info + 1] = C.button(theme, d.read_label, info_w, d.read, { primary = true, disabled = not d.next_ch, height = C.px(44), size = 17 })
     info[#info + 1] = C.vspace(C.px(8))
-    local half = math.floor((info_w - C.px(8)) / 2)
+    -- secondary actions, compact: library state, download, details (plot and metadata)
+    local gap = C.px(8)
+    local third = math.floor((info_w - gap * 2) / 3)
+    local small = { height = C.px(40), size = 15 }
     info[#info + 1] = C.hgroup({
-        C.button(theme, "Scarica…", half, function() self:download_menu() end, { height = C.px(40), size = 15 }),
-        C.hspace(C.px(8)),
-        C.button(theme, entry.in_library and "✓ In libreria" or "+ Libreria", half, d.status, { height = C.px(40), size = 15, hold = d.toggle }),
+        C.button(theme, entry.in_library and "✓ In libreria ▾" or "+ Libreria", third, d.status,
+            { height = small.height, size = small.size, hold = d.toggle }),
+        C.hspace(gap),
+        C.button(theme, "Scarica ▾", third, function() self:download_menu() end, small),
+        C.hspace(gap),
+        C.button(theme, "Dettagli ›", third, function() self:show_details() end, small),
     })
     local group = C.hgroup({ C.hspace(pad), C.cover(theme, d.cover_path, cover_w, cover_h, entry.title), C.hspace(pad), C.vgroup(info) }, "top")
     return group, group:getSize().h
@@ -775,18 +847,22 @@ end
 function Series:access_bar(w, list, first_page)
     local theme = self.app.theme
     local pad, gap = C.px(16), C.px(8)
-    local bw = math.floor((w - pad * 2 - gap * 2) / 3)
     local desc = self.app.ctx.settings:get("chapter_order") == "desc"
     local opts = { height = C.px(42), size = 15 }
+    local bw = math.floor((w - pad * 2 - gap * 3) / 4)
     local buttons = C.hgroup({
         C.hspace(pad),
-        C.button(theme, "Vai al capitolo…", bw, function() self:ask_chapter() end, opts),
+        C.button(theme, Series.FILTER_LABELS[self.filter or "all"] .. " ▾", bw, function() self:filter_menu() end, opts),
+        C.hspace(gap),
+        C.button(theme, desc and "Recenti ▾" or "Dal primo ▴", bw, function() self:toggle_order() end, opts),
         C.hspace(gap),
         C.button(theme, "In lettura", bw, function() self:show_current() end, opts),
         C.hspace(gap),
-        C.button(theme, desc and "Recenti ▾" or "Dal primo ▴", bw, function() self:toggle_order() end, opts),
+        C.button(theme, "Vai a…", bw, function() self:ask_chapter() end, opts),
     })
-    local info = { #list .. (self.entry.kind == "comic" and " issue" or " capitoli") }
+    local unit = self.entry.kind == "comic" and " issue" or " capitoli"
+    local total = self._total or #list
+    local info = { (self.filter ~= "all") and (#list .. " di " .. total .. unit) or (#list .. unit) }
     local new = self.entry.new_chapters or 0
     if new > 0 then info[#info + 1] = new .. (new == 1 and " nuovo" or " nuovi") end
     if self.loading then
@@ -797,7 +873,7 @@ function Series:access_bar(w, list, first_page)
     local line_h = C.px(34)
     local more_w = 0
     local more
-    if first_page and self.entry.description and self.entry.description ~= "" then
+    if first_page and C.style.id ~= "simpleui" and self.entry.description and self.entry.description ~= "" then
         -- page 1: explicit "Mostra trama" (full text and genres) on the same line
         local t = C.text(theme, "Mostra trama ›", 15, { bold = true })
         more_w = t:getSize().w + pad * 2
@@ -813,7 +889,8 @@ end
 function Series:first_page_top(w)
     local theme = self.app.theme
     local top = { C.vspace(C.px(12)), (self:header(w)) }
-    local desc = C.style.id ~= "indice" and self.entry.description
+    -- inside SimpleUI the plot is in "Dettagli": more chapters on page 1
+    local desc = C.style.id ~= "indice" and C.style.id ~= "simpleui" and self.entry.description
     if desc and desc ~= "" then
         top[#top + 1] = C.vspace(C.px(10))
         local box = C.textbox(theme, desc, w - C.px(32), 15, { color = theme.text2, height = C.px(44) })
@@ -846,14 +923,24 @@ end
 function Series:build(w, h)
     local theme = self.app.theme
     local pager_h = C.px(48)
-    local list, data = self:chapters()
+    local list, data, total = self:chapters()
+    self._total = total
 
     local first_top = self.page == 1 and not self.goto_id and self:first_page_top(w) or nil
     if #list == 0 then
         first_top = first_top or self:first_page_top(w)
-        return C.vgroup({ first_top, self:access_bar(w, list, true), C.separator(theme, w),
-            C.center(w, C.px(120), C.text(theme,
-            self.loading and "Caricamento dei capitoli…" or "Nessun capitolo disponibile", 17, { color = theme.text2 })) })
+        local empty
+        if total > 0 and self.filter ~= "all" then
+            -- nothing in this filter: say so and offer all chapters
+            empty = C.vgroup({
+                C.center(w, C.px(70), C.text(theme, "Nessun capitolo: " .. Series.FILTER_LABELS[self.filter]:lower(), 17, { color = theme.text2 })),
+                C.center(w, C.px(56), C.button(theme, "Mostra tutti", math.floor(w / 2), function() self:set_filter("all") end, { height = C.px(44), size = 16 })),
+            })
+        else
+            empty = C.center(w, C.px(120), C.text(theme,
+                self.loading and "Caricamento dei capitoli…" or "Nessun capitolo disponibile", 17, { color = theme.text2 }))
+        end
+        return C.vgroup({ first_top, self:access_bar(w, list, true), C.separator(theme, w), empty })
     end
 
     -- rows per page with the pager; without it (a single page) the list just has more room

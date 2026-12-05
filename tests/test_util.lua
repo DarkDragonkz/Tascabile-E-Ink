@@ -46,6 +46,12 @@ T.test("html: entità, anche doppiamente codificate", function()
     T.eq(html.decode_entities("&unknown;"), "&unknown;")
 end)
 
+T.test("html: squish non spezza le lettere accentate (UTF-8)", function()
+    -- "à" è C3 A0: il secondo byte coincide con quello dello spazio non separabile
+    T.eq(html.squish("  capacità  di\194\160nuotare. Dovrà «sì» "), "capacità di nuotare. Dovrà «sì»")
+    T.eq(html.squish(nil), "")
+end)
+
 T.test("html: attributi, classi e annidamento", function()
     local doc = '<div class="a b"><div class="x">uno</div><span data-src="d" src="s">due</span></div><div class="b">tre</div>'
     local tag, inner = html.element_with_class(doc, "div", "b")

@@ -1,0 +1,345 @@
+-- Integrazione con la Home e la Library di SimpleUI (v0.11.0), SIMULATA:
+-- - il fornitore di Tascabile (`ui/simpleui_library.lua`) contro un'estensione finta
+--   che rispetta il contratto API 1;
+-- - il modulo "Continua a leggere" (`ui/simpleui_continue.lua`) con una cronologia
+--   di KOReader finta;
+-- - se c'è un checkout di SimpleUI con l'estensione (variabile TASCABILE_SUI_DIR),
+--   anche `features/library/sui_external_content.lua` vero, con stub minimi.
+-- Usa gli stub di KOReader installati da test_ui_smoke (che gira prima).
+local T = require("t")
+local fs = require("tascabile/util/fs")
+local model = require("tascabile/core/model")
+
+local Context = require("tascabile/core/context")
+local function new_context(name)
+    local root = T.tmpdir(name)
+    local now = 5000
+    local ctx = Context.new({
+        data_dir = root .. "/tascabile", download_dir = root .. "/Tascabile",
+        transport = T.fake_transport({}),
+        clock = function() return now end, sleep = function(s) now = now + s end,
+    })
+    ctx._now = function(v) now = v end
+    return ctx, root
+end
+
+local function chapters(n, kind)
+    local list = {}
+    for i = 1, n do list[#list + 1] = { id = "c" .. i, label = (kind == "comic" and "Issue #" or "Capitolo ") .. i, number = i, date = i } end
+    return model.normalize_chapters(list, "asc", kind or "manga")
+end
+
+local function add_series(ctx, source, id, title, kind, n)
+    local key = ctx.library:upsert({ source = source, id = id, title = title, kind = kind or "manga",
+        cover_url = "https://example.org/" .. id .. ".jpg" }).key
+    ctx.library:add(key)
+    ctx.library:set_chapters(key, chapters(n or 10, kind))
+    return key
+end
+
+local function download(ctx, root, key, chapter_id)
+    local path = root .. "/Tascabile/" .. key:gsub("[^%w]", "_") .. "/" .. chapter_id .. ".cbz"
+    fs.mkdirp(path:match("^(.*)/"))
+    local f = assert(io.open(path, "wb")); f:write("PK"); f:close()
+    assert(ctx.library:set_download(key, chapter_id, { path = path, pages = 3 }))
+    return path
+end
+
+-- Finta estensione di SimpleUI: solo il contratto (API 1).
+local function fake_ext()
+    local ext = { API_VERSION = 1, providers = {}, changes = 0 }
+    function ext.register(p) ext.providers[p.id] = p; return true end
+    function ext.changed() ext.changes = ext.changes + 1 end
+    return ext
+end
+
+local function with_fake_simpleui(ext, fn)
+    local saved_core, saved_ext = package.loaded["infra/sui_core"], package.loaded["features/library/sui_external_content"]
+    package.loaded["infra/sui_core"] = { BarInjection = { register = function() end, unregister = function() end } }
+    package.loaded["features/library/sui_external_content"] = ext
+    local SUILibrary = require("tascabile/ui/simpleui_library")
+    SUILibrary._reset()
+    local ok, err = pcall(fn, SUILibrary)
+    SUILibrary._reset()
+    package.loaded["infra/sui_core"] = saved_core
+    package.loaded["features/library/sui_external_content"] = saved_ext
+    if not ok then error(err, 0) end
+end
+
+T.test("Library di SimpleUI: senza l'estensione non si registra niente", function()
+    local SUILibrary = require("tascabile/ui/simpleui_library")
+    SUILibrary._reset()
+    local saved = package.loaded["infra/sui_core"]
+    package.loaded["infra/sui_core"] = nil
+    T.eq(SUILibrary.available(), false, "SimpleUI spento")
+    T.eq(SUILibrary.register(function() end, function() end), false)
+    -- SimpleUI acceso ma senza l'estensione (o con un'altra versione dell'API)
+    package.loaded["infra/sui_core"] = { BarInjection = {} }
+    SUILibrary._reset()
+    package.loaded["features/library/sui_external_content"] = { API_VERSION = 2, register = function() end, changed = function() end }
+    T.eq(SUILibrary.available(), false, "API diversa: si resta come prima")
+    package.loaded["features/library/sui_external_content"] = nil
+    package.loaded["infra/sui_core"] = saved
+    SUILibrary._reset()
+end)
+
+T.test("Library di SimpleUI: una voce per serie, anche senza download; offline solo con file veri", function()
+    local ctx, root = new_context("sui-lib-items")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 300)
+    local bz = add_series(ctx, "weebcentral", "01ABC", "Berserk", "manga", 5)
+    local bm = add_series(ctx, "batcave", "batman", "Batman", "comic", 4)
+    -- One Piece: 120 chapters on the Kindle, still one item
+    for i = 1, 120 do download(ctx, root, op, "c" .. i) end
+    -- Batman: a registered download whose file was deleted
+    local gone = download(ctx, root, bm, "c1")
+    os.remove(gone)
+    ctx.library:set_progress(op, "c181", 2, 20)
+    local ext = fake_ext()
+    with_fake_simpleui(ext, function(SUILibrary)
+        T.ok(SUILibrary.register(function() return ctx end, function() end))
+        local p = ext.providers.tascabile
+        T.ok(p and p.items and p.open and p.owns and p.actions and p.menu and p.search_online, "contratto completo")
+        local items = p.items()
+        T.eq(#items, 3, "tre serie, tre voci (One Piece una volta sola)")
+        local by = {}
+        for _, it in ipairs(items) do by[it.key] = it end
+        T.eq(by[op].offline, true, "capitoli scaricati")
+        T.eq(by[bz].offline, false, "serie senza download: c'è, ma non offline")
+        T.eq(by[bm].offline, false, "file registrato ma cancellato: non è disponibile")
+        T.eq(by[bm].kind, "comic")
+        T.eq(by[op].kind, "manga")
+        T.eq(by[op].caption, "Cap. 181 · 10%", "capitolo e percentuale del capitolo")
+        T.eq(by[bz].caption, "Da leggere")
+        T.ok(not tostring(by[op].caption):find("40%", 1, true), "mai la percentuale della serie")
+        T.eq(by[op].recent_time ~= nil, true, "ultima lettura per l'ordinamento")
+    end)
+end)
+
+T.test("Library di SimpleUI: file della serie riconosciuti solo per percorso registrato", function()
+    local ctx, root = new_context("sui-lib-owns")
+    local a = add_series(ctx, "mangaworld", "9/naruto", "Naruto", "manga", 3)
+    local b = add_series(ctx, "weebcentral", "XYZ", "Naruto", "manga", 3) -- same title, other source
+    local pa = download(ctx, root, a, "c1")
+    local pb = download(ctx, root, b, "c1")
+    -- a local CBZ with the same name, not managed by Tascabile
+    local loose = root .. "/Fumetti/c1.cbz"
+    fs.mkdirp(root .. "/Fumetti")
+    local f = assert(io.open(loose, "wb")); f:write("PK"); f:close()
+    local ext = fake_ext()
+    with_fake_simpleui(ext, function(SUILibrary)
+        SUILibrary.register(function() return ctx end, function() end)
+        local p = ext.providers.tascabile
+        T.eq(p.owns(pa), true)
+        T.eq(p.owns(pb), true)
+        T.eq(p.owns(loose), false, "fumetto locale indipendente: resta un documento")
+        -- moved file: the old path was registered, the new one is not
+        local moved = root .. "/Fumetti/spostato.cbz"
+        os.rename(pb, moved)
+        T.eq(p.owns(moved), false, "file spostato: torna un documento locale")
+        -- same title, two sources: two items with different keys
+        local keys = {}
+        for _, it in ipairs(p.items()) do keys[#keys + 1] = it.key end
+        T.eq(#keys, 2)
+        T.ok(keys[1] ~= keys[2], "titoli uguali da fonti diverse non si uniscono")
+        -- series removed from Tascabile's library: its files are local documents again
+        ctx.library:remove(a)
+        T.eq(p.owns(pa), false, "serie tolta: i file restano visibili come documenti")
+        T.eq(#p.items(), 1)
+    end)
+end)
+
+T.test("Library di SimpleUI: tocco, azioni e voci del menu aprono Tascabile con la provenienza", function()
+    local ctx = new_context("sui-lib-open")
+    local key = add_series(ctx, "mangaworld", "2/berserk", "Berserk", "manga", 5)
+    ctx.library:set_progress(key, "c2", 1, 10)
+    local ext, calls = fake_ext(), {}
+    with_fake_simpleui(ext, function(SUILibrary)
+        SUILibrary.register(function() return ctx end, function(k, tab, opts) calls[#calls + 1] = { k, tab, opts } end)
+        local p = ext.providers.tascabile
+        local fc = { path = "/books", page = 3 }
+        p.open(key, { fc = fc, origin = "library" })
+        T.eq(calls[1][1], key)
+        T.eq(calls[1][3].origin, "library", "la scheda Library resta accesa")
+        T.eq(calls[1][3].library_state.page, 3, "pagina della Library ricordata")
+        T.eq(calls[1][3].library_state.path, "/books")
+        local rows = p.actions(key, { fc = fc })
+        T.contains(rows[1].text, "Riprendi · Cap. 2", "stessa regola di Continua")
+        T.eq(rows[2].text, "Apri la scheda della serie")
+        local labels = {}
+        for _, e in ipairs(p.menu()) do labels[#labels + 1] = e.text end
+        T.eq(table.concat(labels, "|"), "Esplora fonti|Novità|Download|Impostazioni di Tascabile")
+        p.search_online("berserk")
+        T.eq(calls[#calls][2], "search")
+        T.eq(calls[#calls][3].query, "berserk", "ricerca nelle fonti separata, con la parola cercata")
+        -- changes reach SimpleUI
+        local before = ext.changes
+        SUILibrary.changed()
+        T.eq(ext.changes, before + 1)
+    end)
+end)
+
+T.test("Continua a leggere: libri e serie insieme, per ultima lettura, senza doppioni", function()
+    local ctx, root = new_context("sui-continue")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 200)
+    local bz = add_series(ctx, "mangaworld", "2/berserk", "Berserk", "manga", 50)
+    local done = add_series(ctx, "mangaworld", "3/done", "Finita", "manga", 3)
+    local ch = download(ctx, root, op, "c181")
+    ctx._now(1000); ctx.library:set_progress(bz, "c12", 3, 10)
+    ctx._now(2000); ctx.library:set_progress(op, "c181", 2, 20)
+    ctx._now(2500); ctx.library:set_progress(done, "c1", 1, 1)
+    ctx.library:set_status(done, "completed")
+    -- reading times on one scale with KOReader's history
+    ctx.library:get(bz).last_read_at = 1000
+    ctx.library:get(op).last_read_at = 2000
+    ctx.library:get(done).last_read_at = 2500
+    local history = {
+        { file = ch, time = 3000 },                         -- a chapter: its series, not a book
+        { file = "/books/dune.epub", time = 2600 },
+        { file = "/books/finito.epub", time = 2400 },        -- finished book
+        { file = "/books/cancellato.epub", time = 2300 },    -- file gone
+        { file = "/books/lontano.epub", time = 10 },
+    }
+    local progress = {
+        ["/books/dune.epub"] = { percent = 0.42 },
+        ["/books/finito.epub"] = { percent = 1, status = "complete" },
+        ["/books/lontano.epub"] = { percent = 0.05 },
+    }
+    local Continue = require("tascabile/ui/simpleui_continue")
+    local items = Continue.items(ctx, 4, {
+        history = history,
+        progress = function(p) return progress[p] end,
+        exists = function(p) return p ~= "/books/cancellato.epub" end,
+        title = function(p) return p:match("([^/]+)%.epub$") end,
+    })
+    local names = {}
+    for _, it in ipairs(items) do names[#names + 1] = it.kind == "book" and it.title or it.entry.title end
+    T.eq(table.concat(names, "|"), "One Piece|dune|Berserk|lontano",
+        "ordine comune; il capitolo nella cronologia porta avanti la sua serie")
+    for _, it in ipairs(items) do
+        T.ok(not (it.kind == "book" and it.path == ch), "nessun capitolo come libro")
+        T.ok(not (it.kind == "series" and it.key == done), "serie completata fuori")
+    end
+    T.eq(Continue.book_caption(items[2]), "42%", "avanzamento nel documento")
+    -- a series removed from Tascabile: its chapter is a local book again
+    ctx.library:remove(op)
+    items = Continue.items(ctx, 4, { history = history, progress = function(p) return progress[p] end,
+        exists = function() return true end, title = function(p) return p:match("([^/]+)%.%w+$") end })
+    T.eq(items[1].kind, "book", "capitolo di una serie tolta: documento locale")
+end)
+
+T.test("Continua a leggere: il modulo si disegna con libri e serie e rispetta l'altezza", function()
+    local ctx = new_context("sui-continue-build")
+    local key = add_series(ctx, "mangaworld", "2/berserk", "Berserk", "manga", 5)
+    ctx.library:set_progress(key, "c2", 1, 10)
+    local Modules = require("tascabile/ui/simpleui_modules")
+    local Continue = require("tascabile/ui/simpleui_continue")
+    local mod = Continue.module(function() return ctx end, function() end, Modules.layout,
+        function(fn) return fn(require("tascabile/ui/components"), require("tascabile/ui/theme").new("simpleui", true,
+            require("ffi/blitbuffer"), false)) end,
+        function(c) return c and c.col_w or 1000 end)
+    T.eq(mod.id, "tascabile_continue")
+    T.eq(mod.default_on, false, "non cambia il layout dell'utente")
+    for _, w in ipairs({ 1216, 600, 300 }) do
+        local widget = mod.build(w, { col_w = w })
+        T.ok(widget, "si disegna a " .. w)
+        T.ok(widget:getSize().h <= mod.getHeight({ col_w = w }) + 2, "altezza dichiarata a " .. w)
+    end
+end)
+
+-- ------------------------------------------- estensione vera di SimpleUI --
+
+local sui_dir = os.getenv("TASCABILE_SUI_DIR")
+local sui_file = sui_dir and (sui_dir .. "/features/library/sui_external_content.lua")
+if sui_file and fs.is_file(sui_file) then
+    local function load_real()
+        local settings = {}
+        package.loaded["infra/sui_i18n"] = { translate = function(s) return s end }
+        package.loaded["infra/sui_store"] = {
+            readSetting = function(_, k) return settings[k] end,
+            saveSetting = function(_, k, v) settings[k] = v end,
+            isTrue = function(_, k) return settings[k] == true end,
+        }
+        package.loaded["infra/sui_hook_state"] = dofile(sui_dir .. "/infra/sui_hook_state.lua")
+        package.loaded["features/library/sui_virtual_path"] = {
+            isVirtual = function(p) return p:find("/.simpleui-browse", 1, true) ~= nil end,
+            isFlat = function(p) return p:find("/.simpleui-browse/flat", 1, true) ~= nil end,
+            getBaseDir = function(p) return (p:match("^(.-)/%.simpleui%-browse")) or p end,
+        }
+        local util = package.loaded["util"] or {}
+        util.stringLower = util.stringLower or string.lower
+        package.loaded["util"] = util
+        _G.G_reader_settings = _G.G_reader_settings or { readSetting = function() return nil end }
+        local saved = G_reader_settings.readSetting
+        G_reader_settings.readSetting = function(self, k) if k == "home_dir" then return "/home" end return saved(self, k) end
+        package.loaded["features/library/sui_external_content"] = nil
+        local ext = dofile(sui_file)
+        return ext, function() G_reader_settings.readSetting = saved end
+    end
+
+    T.test("SimpleUI (estensione vera): unione, filtri, file nascosti e libro sintetico", function()
+        local ext, restore = load_real()
+        local fc = { name = "filemanager", getCollate = function() return {} end }
+        local files = {
+            { path = "/home/dune.epub", text = "dune.epub" },
+            { path = "/home/Watchmen.cbz", text = "Watchmen.cbz" },
+            { path = "/home/Tascabile/op/c1.cbz", text = "c1.cbz" },
+        }
+        local dirs = { { path = "/home/Libri", text = "Libri/" } }
+        -- without providers the listing is untouched
+        local d0, f0 = ext.filterAndMerge(fc, dirs, files, "/home")
+        T.eq(#d0 + #f0, 4, "senza fornitori non cambia nulla")
+        T.eq(ext.register({ id = "bad" }), nil, "contratto controllato")
+        T.ok(ext.register({
+            id = "tascabile", label = "Tascabile",
+            items = function() return {
+                { key = "mw:1", title = "One Piece", kind = "manga", caption = "Cap. 181 · 10%", offline = true, recent_time = 50 },
+                { key = "wc:2", title = "Berserk", kind = "manga", offline = false },
+                { key = "bc:3", title = "Batman", kind = "comic", offline = true },
+            } end,
+            open = function() end,
+            owns = function(p) return p == "/home/Tascabile/op/c1.cbz" end,
+        }))
+        local d, f = ext.filterAndMerge(fc, dirs, files, "/home")
+        T.eq(#d, 1)
+        T.eq(#f, 5, "2 file + 3 serie; il capitolo posseduto non si ripete")
+        local one = f[3]
+        T.eq(one.text, "One Piece")
+        T.eq(one.recent_time, 50)
+        T.eq(one.percent_finished, nil, "nessuna percentuale della serie")
+        -- elsewhere (another folder) nothing is added
+        local _d2, f2 = ext.filterAndMerge(fc, {}, files, "/home/Tascabile/op")
+        T.eq(#f2, 3, "solo la radice della Library")
+        -- type filter
+        ext.setKind("book")
+        d, f = ext.filterAndMerge(fc, dirs, files, "/home")
+        T.eq(#d, 0, "con un filtro di tipo le cartelle restano in Tutti")
+        T.eq(#f, 1, "Libri: solo dune.epub")
+        ext.setKind("manga")
+        _d2, f = ext.filterAndMerge(fc, dirs, files, "/home")
+        T.eq(#f, 2, "Manga: le due serie manga")
+        ext.setKind("comic")
+        _d2, f = ext.filterAndMerge(fc, dirs, files, "/home")
+        T.eq(#f, 2, "Comics: il CBZ locale e Batman")
+        ext.setKind("all")
+        ext.setOfflineOnly(true)
+        _d2, f = ext.filterAndMerge(fc, dirs, files, "/home")
+        T.eq(#f, 4, "offline: i file e le serie con capitoli disponibili")
+        ext.setOfflineOnly(false)
+        -- synthetic book info: title and caption, no cover file
+        local info = ext._bookInfo(one.path, true)
+        T.eq(info.title, "One Piece")
+        T.eq(info.authors, "Cap. 181 · 10%")
+        T.eq(info.has_cover, false)
+        T.eq(ext.isExternalPath("/home/dune.epub"), false)
+        -- search: words in title
+        local hits = ext.searchItems({ "berserk" })
+        T.eq(#hits, 1)
+        T.eq(hits[1].item.key, "wc:2")
+        ext.unregister("tascabile")
+        T.eq(ext.hasProviders(), false)
+        restore()
+        package.loaded["features/library/sui_external_content"] = nil
+    end)
+else
+    io.write("  (estensione vera di SimpleUI non provata: TASCABILE_SUI_DIR non impostata)\n")
+end

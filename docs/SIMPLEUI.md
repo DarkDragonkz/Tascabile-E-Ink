@@ -3,6 +3,106 @@
 > **Dalla v0.9.0 Tascabile si integra in SimpleUI da solo** (sezione qui sotto). I passi
 > più in basso servono a creare la scheda «Fumetti e Manga» nella barra di SimpleUI e a
 > darle l'icona di Tascabile.
+>
+> **v0.11.0 (non pubblicata):** Home e Library di SimpleUI diventano l'unico posto per
+> libri, manga e comics. Serve una piccola estensione di SimpleUI, consegnata a parte
+> come patch: vedi la sezione seguente.
+
+## Home e Library unificate (v0.11.0)
+
+KOReader legge, Tascabile gestisce fonti, serie, capitoli, download e novità, SimpleUI
+mostra tutto in un posto solo. La scheda di Tascabile nella barra resta **facoltativa**.
+
+### Cosa cambia per chi legge
+
+- **Library di SimpleUI:** accanto a libri e cartelle compaiono le serie di Tascabile
+  (anche quelle senza capitoli scaricati), **una voce per serie**, con la didascalia
+  «Cap. 181 · 30%» (percentuale *del capitolo*, mai della serie) o «3 nuovi · …». I CBZ
+  dei capitoli che Tascabile sa di aver creato non compaiono come libri a parte.
+  Niente file finti: le serie sono voci della lista, non documenti.
+- **Filtri** nel foglio della Library (pressione lunga sulla scheda «Library» in alto):
+  Tutti · Libri · Manga · Comics, e «Disponibili offline». Vista, ordinamento, raccolte
+  e navigazione per autore/serie/tag restano quelli di SimpleUI; filtro e ordinamento
+  restano salvati.
+- **Ricerca** (lente della Library): trova libri e serie insieme; la ricerca nelle fonti
+  è una riga separata, «Cerca «…» nelle fonti di Tascabile».
+- **Toccando una serie** si apre la sua scheda dentro le barre di SimpleUI, con la
+  scheda Library accesa. «Indietro» torna alla Library nella stessa cartella e pagina;
+  dopo la lettura di un capitolo si torna alla scheda, poi alla Library.
+  **Pressione lunga:** Riprendi, Apri la scheda, Mostra le novità.
+- **Scheda della serie:** copertina compatta, un'azione principale, poi «In libreria»,
+  «Scarica» e «Dettagli» (trama, generi, fonte, altri titoli). Filtro dei capitoli
+  Tutti / Non letti / Scaricati / Nuovi, ordine, «In lettura», «Vai a…».
+- **Dal foglio della Library**: Esplora fonti, Novità, Download, Impostazioni di
+  Tascabile. Le Novità sono un elenco (copertina piccola, titolo, fonte, «3 nuovi»):
+  il tocco apre la serie già filtrata sui capitoli nuovi.
+- **Home:** modulo «Continua a leggere: libri, manga e comics» (categoria Books del
+  configuratore della Home, spento finché non lo aggiungi). Libri e serie insieme, una
+  voce per serie, in ordine di lettura; il tocco riprende (libro → lettore, serie → il
+  capitolo indicato da «Continua», o la scheda se non c'è nulla da riprendere).
+  Libri finiti e file cancellati non compaiono. Pressione lunga: il menu dei libri di
+  SimpleUI, o Riprendi / Apri la scheda / Mostra le novità per una serie. Aperta dalla
+  Home, la scheda della serie accende la scheda Home e «indietro» torna lì.
+
+### Come si riconoscono serie e file (niente nomi)
+
+- Una serie è la sua chiave `fonte:id`: due serie con lo stesso titolo da fonti diverse
+  restano due voci.
+- Un CBZ è «di Tascabile» solo se il suo percorso è registrato nella libreria di
+  Tascabile (`library.paths`) **e** la serie è in libreria. Un CBZ spostato, un fumetto
+  locale non gestito da Tascabile o i file di una serie tolta dalla libreria restano
+  libri normali della Library.
+- I duplicati si tolgono solo nella vista; nessun file viene spostato o cancellato.
+
+### Requisiti e versioni
+
+| Componente | Versione |
+|---|---|
+| Tascabile | 0.11.0 (questo ramo, non pubblicata) |
+| SimpleUI | 3.1.1 (commit `f237b22` di `main`) **+ patch `feat/external-content`** |
+| KOReader | quello già usato (riferimento v2026.07.1 `kindlehf`) |
+
+- **Senza la patch** (SimpleUI ufficiale) Tascabile funziona come la v0.10.1: scheda
+  nella barra e moduli della Home; la Library resta solo di SimpleUI. Il nuovo modulo
+  «Continua a leggere» funziona anche senza la patch.
+- **Senza SimpleUI** Tascabile funziona come sempre, da solo.
+- La patch non contiene nulla di Tascabile: è un registro generico di «fornitori di
+  contenuti» (`features/library/sui_external_content.lua`, `API_VERSION = 1`) che
+  qualsiasi plugin può usare; senza fornitori registrati non cambia nulla.
+
+### Installazione (quando lo decidi tu)
+
+1. SimpleUI: applica la patch al tuo checkout di SimpleUI
+   (`git am 0001-*.patch` sul commit `f237b22`) oppure copia la cartella
+   `simpleui.koplugin` già patchata, poi copia `simpleui.koplugin` in
+   `koreader/plugins/` sul Kindle.
+2. Tascabile: copia `tascabile.koplugin` dallo ZIP in `koreader/plugins/`.
+3. Riavvia KOReader.
+4. Attivazione: le serie compaiono subito nella Library. Per la Home: Impostazioni di
+   SimpleUI → Home Screen → Edit Home Screen Layout → pagina → Add Module → Books →
+   «Continua a leggere: libri, manga e comics». Puoi togliere «Recent Books» e
+   «Tascabile: fumetti e manga in lettura» se non ti servono più: lo decidi tu,
+   Tascabile non tocca il tuo layout né le tue schede.
+
+### Tornare indietro
+
+- Rimetti la cartella `simpleui.koplugin` originale (o `git checkout main` nel checkout)
+  e riavvia: la Library torna quella di prima. Le impostazioni dei filtri
+  (`simpleui_ext_kind_filter`, `simpleui_ext_offline_only`) restano inutilizzate e non
+  danno fastidio.
+- Per Tascabile: rimetti la v0.10.1 (release GitHub). Libreria, progressi, raccolte e
+  download non cambiano formato in questa versione.
+- Il modulo «Continua a leggere» si toglie dal configuratore della Home.
+
+### Contratto per altri plugin (SimpleUI → fornitori)
+
+Descritto in testa a `features/library/sui_external_content.lua`. In breve: un
+fornitore registra `{ id, label, items(), open(key, ctx), actions?, owns?, menu?,
+search_online?, search_label? }`; `items()` risponde solo da memoria o file locali
+(niente rete mentre la Library si disegna); `changed(id)` chiede a SimpleUI di
+rileggere; `keepLibrary(widget)` fa sì che, chiudendo la finestra aperta dal fornitore,
+resti la Library. Ogni voce: `key, title, kind, caption?, authors?, cover_file?,
+recent_time?, added_time?, offline, unread?, search_text?`.
 
 ## Novità della v0.10.0
 

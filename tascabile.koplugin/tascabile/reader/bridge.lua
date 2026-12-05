@@ -22,6 +22,7 @@ Bridge.state = {
     reopen = false,     -- riaprire Tascabile quando torna il FileManager
     switching = false,  -- passaggio diretto a un altro capitolo
     reopen_series = nil,
+    origin = nil,       -- { origin = "library" | "home", library_state } della lettura in corso
 }
 
 local opening
@@ -115,6 +116,12 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
     release_opening()
     opening = request
     Bridge.state.reopen_series = key
+    -- where the reader returns: the series page inside SimpleUI's Library when the
+    -- window was opened from there; without a window the caller set it (Home, Library)
+    if opts.app then
+        Bridge.state.origin = opts.app.origin
+            and { origin = opts.app.origin, library_state = opts.app.library_state } or nil
+    end
     if opts.app then opts.app:close(true) end
     UIManager:nextTick(function()
         if opening ~= request then return end

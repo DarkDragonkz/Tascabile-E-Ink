@@ -72,25 +72,54 @@ function Updates:build(w, h)
     end
     local list = {}
     for _, entry in ipairs(app.ctx.library:list("all", "updated")) do
-        if (entry.new_chapters or 0) > 0 then list[#list + 1] = Grid.from_entry(entry) end
+        if (entry.new_chapters or 0) > 0 then list[#list + 1] = entry end
     end
     if #list == 0 then
         items[#items + 1] = C.empty_state(theme, w, C.px(260), "Nessun nuovo capitolo", self.total > 0 and "La libreria è aggiornata." or nil)
         return C.vgroup(items)
     end
-    local cols = Grid.columns(w, app.ctx.settings:get("library_columns"))
     local avail = h - C.px(56) - C.px(20) * math.min(3, #self.errors)
     items[#items + 1] = C.paged(theme, w, avail, function(body_h)
-        local opts = { on_tap = function(item) app:open_series(item.entry) end }
-        local grid, L = Grid.build(app, self, list, self.page, w, body_h, cols, opts)
-        self.pages = math.max(1, math.ceil(#list / L.per_page))
-        if self.page > self.pages then
-            self.page = self.pages
-            grid = Grid.build(app, self, list, self.page, w, body_h, cols, opts)
-        end
-        return grid, self.pages
+        local rows, pages = self:rows(list, w, body_h)
+        return rows, pages
     end, function() return self.page end, function(p) self:on_page(p - self.page) end)
     return C.vgroup(items)
+end
+
+local function new_label(n)
+    return n == 1 and "1 nuovo" or (n .. " nuovi")
+end
+
+--- Elenco delle serie con capitoli nuovi: copertina piccola, titolo, fonte e
+-- quanti capitoli nuovi; il tocco apre la scheda già filtrata sui nuovi.
+function Updates:rows(list, w, body_h)
+    local app, theme = self.app, self.app.theme
+    local row_h, thumb_w, thumb_h = C.px(88), C.px(48), C.px(72)
+    local sep_h = C.separator(theme, w):getSize().h
+    local per_page = math.max(1, math.floor(body_h / (row_h + sep_h)))
+    self.pages = math.max(1, math.ceil(#list / per_page))
+    if self.page > self.pages then self.page = self.pages end
+    local out = {}
+    local first = (self.page - 1) * per_page + 1
+    for i = first, math.min(#list, first + per_page - 1) do
+        local e = list[i]
+        local src = e.source and app.ctx:source(e.source)
+        local path = app:cover_path(self, e.cover_url, Grid.referer_for(e.source))
+        out[#out + 1] = C.row(theme, w, {
+            title = e.title or e.key,
+            subtitle = src and src.name or nil,
+            right = new_label(e.new_chapters),
+            height = row_h,
+            leading = C.cover(theme, path, thumb_w, thumb_h, ""),
+            leading_w = thumb_w + C.px(14),
+            callback = function()
+                app.chapter_filter = "new"
+                app:open_series(e)
+            end,
+        })
+        out[#out + 1] = C.separator(theme, w)
+    end
+    return C.vgroup(out), self.pages
 end
 
 return Updates

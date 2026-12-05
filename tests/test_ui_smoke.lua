@@ -165,7 +165,7 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     T.eq(exact2, false)
     T.eq(Series.find_chapter(list, ""), nil)
     -- through the dialog: search icon, type the number, Go
-    S.tap(app, "Vai al capitolo…")
+    S.tap(app, "Vai a…")
     local dialog = S.last("input")
     T.ok(dialog, "finestra Vai al capitolo")
     T.contains(dialog.input_hint, "Numero")
@@ -267,6 +267,27 @@ T.test("UI: libreria, filtri, elenco e raccolte", function()
     ctx.settings:set("library_view", "grid")
     app:refresh()
     local _ = screen
+end)
+
+T.test("UI: Novità in elenco, il tocco apre la scheda filtrata sui nuovi", function()
+    local key = "mangaworld:2278/berserk"
+    local entry = ctx.library:get(key)
+    local before = entry.new_chapters
+    entry.new_chapters = 3
+    app:switch("updates")
+    local txt = screen_text()
+    T.contains(txt, "Berserk")
+    T.contains(txt, "3 nuovi")
+    T.contains(txt, "MangaWorld", "la fonte sotto il titolo")
+    assert_fits("Novità in elenco")
+    S.tap(app, "Berserk")
+    local series = app:current()
+    T.eq(series.key, key)
+    T.eq(series.filter, "new", "la scheda si apre sui capitoli nuovi")
+    T.eq(app.chapter_filter, nil, "il filtro vale una volta sola")
+    app:pop()
+    entry.new_chapters = before
+    app:switch("library")
 end)
 
 T.test("UI: download in coda, pausa e ripresa", function()
@@ -756,7 +777,7 @@ T.test("SimpleUI: dentro le sue barre (Bar Injection) e moduli per la sua Home",
     a:close()
     -- modules for SimpleUI's Home
     T.ok(Modules.register(function() return ctx end, function() end))
-    T.eq(#registered, 2)
+    T.eq(#registered, 3)
     local C = require("tascabile/ui/components")
     for _, m in ipairs(registered) do
         T.ok(m.id and m.name and m.enabled_key and m.default_on == false, "contratto del modulo " .. tostring(m.id))
@@ -1066,7 +1087,7 @@ T.test("Scheda: pagine dei capitoli senza salti né doppioni (ordine, aggiorname
     -- chapter states in words and marks
     local txt = S.render(a)
     T.contains(txt, "15%")
-    T.contains(txt, "Vai al capitolo…")
+    T.contains(txt, "Vai a…")
     T.contains(txt, "In lettura")
     a:close()
 end)

@@ -70,9 +70,12 @@ function M.decode_entities(s, deep)
 end
 
 --- Riduce gli spazi bianchi consecutivi e taglia gli estremi.
+-- Lo spazio non separabile (U+00A0, byte C2 A0) va sostituito come sequenza:
+-- una classe di caratteri `[\194\160]` toglierebbe quei byte anche da lettere
+-- come "à" (C3 A0), lasciando UTF-8 non valido.
 function M.squish(s)
     if not s then return "" end
-    return (s:gsub("[%s\194\160]+", " "):gsub("^ ", ""):gsub(" $", ""))
+    return (s:gsub("\194\160", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
 end
 
 --- Testo visibile di un frammento HTML (tag rimossi, entità decodificate).

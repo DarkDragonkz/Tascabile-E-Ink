@@ -1,0 +1,251 @@
+--[[--
+Le serie di Tascabile nella Library di SimpleUI (contenuti esterni, contratto
+`features/library/sui_external_content`, API 1: vedi `docs/SIMPLEUI.md`).
+
+Ogni serie salvata è **una voce** della Library, accanto ai libri: anche senza
+capitoli scaricati, e una volta sola anche con centinaia di capitoli sul Kindle.
+SimpleUI la ordina con i libri, la disegna come un libro (copertina dalla cache di
+Tascabile, titolo, didascalia «Cap. 181 · 10%») e ci passa tocchi e pressioni lunghe.
+
+Responsabilità:
+- **Tascabile**: serie, capitoli, download, avanzamento per capitolo; decide quali
+  file sono suoi (`owns`): solo i percorsi registrati per un capitolo di una serie
+  ancora in libreria (`library.data.paths`), mai per titolo o nome del file. Un CBZ
+  spostato, o di una serie tolta dalla libreria, resta un documento locale.
+- **SimpleUI**: elenco, ordinamento, filtri, ricerca, barre.
+- **KOReader**: lettura e avanzamento dentro il documento.
+
+Disegnare la Library non usa la rete: copertine solo se già in cache.
+Con una SimpleUI senza questa estensione non si registra niente e restano la
+scheda e i moduli di prima.
+]]
+
+local logger = require("logger")
+
+local M = {}
+
+M.PROVIDER_ID = "tascabile"
+M.API_VERSION = 1
+
+local registered = false
+local api_cache
+
+--- Estensione dei contenuti esterni di SimpleUI, se c'è e parla la versione 1.
+-- Si cerca solo con SimpleUI attivo (il suo nucleo già caricato).
+function M.api()
+    if api_cache ~= nil then return api_cache or nil end
+    if not package.loaded["infra/sui_core"] then return nil end
+    local ext = package.loaded["features/library/sui_external_content"]
+    if not ext then
+        local ok, mod = pcall(require, "features/library/sui_external_content")
+        ext = ok and mod or nil
+    end
+    if type(ext) == "table" and ext.API_VERSION == M.API_VERSION
+            and type(ext.register) == "function" and type(ext.changed) == "function" then
+        api_cache = ext
+        return ext
+    end
+    api_cache = false
+    return nil
+end
+
+function M.available() return M.api() ~= nil end
+
+--- Didascalia sotto la copertina: il capitolo e quanto è letto *di quel capitolo*,
+-- mai una percentuale della serie; prima le novità se ce ne sono.
+function M.caption(entry)
+    local Grid = require("tascabile/ui/grid")
+    local sub = Grid.from_entry(entry).subtitle
+    if not (entry.last_chapter and (entry.last_chapter.label or entry.last_chapter.id)) then
+        sub = "Da leggere"
+    end
+    local new = tonumber(entry.new_chapters) or 0
+    if new > 0 then
+        sub = (new == 1 and "1 nuovo" or (new .. " nuovi")) .. " · " .. sub
+    end
+    return sub
+end
+
+--- Almeno un capitolo leggibile senza rete: un file registrato che esiste ancora.
+local function offline_keys(library)
+    local fs = require("tascabile/util/fs")
+    local out = {}
+    for path, ref in pairs(library.data.paths or {}) do
+        if ref and ref.key and not out[ref.key] and fs.is_file(path) then out[ref.key] = true end
+    end
+    return out
+end
+
+local listening
+
+--- Voci per SimpleUI: tutte le serie in libreria.
+function M.items(ctx)
+    local library = ctx.library
+    -- a finished or removed download changes "offline" and the captions: one
+    -- listener for the session, on the queue of the shared context
+    if not listening and ctx.queue and ctx.queue.on_change then
+        listening = true
+        ctx.queue:on_change(function() M.changed_soon() end)
+    end
+    local offline = offline_keys(library)
+    local items = {}
+    for _, entry in ipairs(library:list("all", "last_read")) do
+        local cover = entry.cover_url and ctx.covers:path(entry.cover_url) or nil
+        items[#items + 1] = {
+            key = entry.key,
+            title = entry.title or entry.key,
+            authors = entry.author,
+            kind = entry.kind == "comic" and "comic" or "manga",
+            caption = M.caption(entry),
+            cover_file = cover,
+            recent_time = entry.last_read_at,
+            added_time = entry.added_at,
+            offline = offline[entry.key] or false,
+            unread = not (entry.last_chapter and (entry.last_chapter.label or entry.last_chapter.id)),
+            search_text = (type(entry.alt_titles) == "table" and table.concat(entry.alt_titles, " ")
+                or tostring(entry.alt_titles or "")) .. " " .. tostring(entry.source or ""),
+        }
+    end
+    return items
+end
+
+--- Il file appartiene a una serie *in libreria*? Solo per percorso registrato.
+function M.owns(ctx, path)
+    local ref = ctx.library.data.paths and ctx.library.data.paths[path]
+    if not ref then return false end
+    local entry = ctx.library:get(ref.key)
+    return entry ~= nil and entry.in_library == true
+end
+
+--- Stato della Library al momento di entrare in una serie, per ritrovarlo al ritorno.
+function M.library_state(fc)
+    if not fc then return nil end
+    return { path = fc.path, page = fc.page }
+end
+
+--- Rimette la Library dov'era (cartella o vista piatta, pagina): dopo la lettura
+-- KOReader riapre il file manager nella cartella del capitolo.
+function M.restore_library(state)
+    if not state or not state.path then return end
+    local FileManager = package.loaded["apps/filemanager/filemanager"]
+    local fm = FileManager and FileManager.instance
+    local fc = fm and fm.file_chooser
+    if not fc then return end
+    pcall(function()
+        if fc.path ~= state.path then fc:changeToPath(state.path) end
+        if state.page and fc.page ~= state.page and fc.page_num and state.page <= fc.page_num then
+            fc:onGotoPage(state.page)
+        end
+    end)
+end
+
+--- La finestra di Tascabile aperta dalla Library: alla chiusura SimpleUI lascia la
+-- Library a schermo (invece di mostrare la schermata iniziale).
+function M.keep_library(widget)
+    local ext = M.api()
+    if ext and type(ext.keepLibrary) == "function" then pcall(ext.keepLibrary, widget) end
+end
+
+--- Registra il fornitore. `get_ctx()` dà il contesto di Tascabile; `open(key, tab, opts)`
+-- apre Tascabile (scheda di una serie o una sezione).
+function M.register(get_ctx, open)
+    if registered then return true end
+    local ext = M.api()
+    if not ext then return false end
+    local provider = {
+        id = M.PROVIDER_ID,
+        label = "Tascabile",
+        search_label = "Cerca «%1» nelle fonti di Tascabile",
+        items = function() return M.items(get_ctx()) end,
+        owns = function(path) return M.owns(get_ctx(), path) end,
+        open = function(key, sctx)
+            open(key, nil, { origin = "library", library_state = M.library_state(sctx and sctx.fc) })
+        end,
+        actions = function(key, sctx)
+            local tctx = get_ctx()
+            local Resume = require("tascabile/ui/resume")
+            local info = Resume.for_series(tctx.library, key)
+            local state = M.library_state(sctx and sctx.fc)
+            local rows = {}
+            if info.enabled then
+                rows[#rows + 1] = { text = info.text, callback = function()
+                    M.read(tctx, key, info.chapter.id, { origin = "library", library_state = state })
+                end }
+            end
+            rows[#rows + 1] = { text = "Apri la scheda della serie", callback = function()
+                open(key, nil, { origin = "library", library_state = state })
+            end }
+            local entry = tctx.library:get(key)
+            if entry and (entry.new_chapters or 0) > 0 then
+                rows[#rows + 1] = { text = "Mostra le novità (" .. entry.new_chapters .. ")", callback = function()
+                    open(key, nil, { origin = "library", library_state = state, chapter_filter = "new" })
+                end }
+            end
+            return rows
+        end,
+        menu = function()
+            return {
+                { text = "Esplora fonti", callback = function() open(nil, "explore", { origin = "library" }) end },
+                { text = "Novità", callback = function() open(nil, "updates", { origin = "library" }) end },
+                { text = "Download", callback = function() open(nil, "downloads", { origin = "library" }) end },
+                { text = "Impostazioni di Tascabile", callback = function() open(nil, "more", { origin = "library" }) end },
+            }
+        end,
+        search_online = function(query)
+            open(nil, "search", { origin = "library", query = query })
+        end,
+    }
+    local ok, err = ext.register(provider)
+    if not ok then
+        logger.warn("Tascabile: Library di SimpleUI non disponibile:", err)
+        return false
+    end
+    registered = true
+    return true
+end
+
+--- Le serie sono cambiate (download, lettura, libreria): SimpleUI rilegge le voci.
+function M.changed()
+    if not registered then return end
+    local ext = M.api()
+    if ext then pcall(ext.changed, M.PROVIDER_ID) end
+end
+
+local pending
+
+--- Come `changed`, una volta sola per giro dell'interfaccia (la coda avvisa spesso).
+function M.changed_soon()
+    if pending or not registered then return end
+    pending = true
+    require("ui/uimanager"):nextTick(function()
+        pending = false
+        M.changed()
+    end)
+end
+
+function M.is_registered() return registered end
+
+--- Legge un capitolo ricordando da dove si è partiti (per il ritorno dal lettore).
+function M.read(tctx, key, chapter_id, origin)
+    local Bridge = require("tascabile/reader/bridge")
+    Bridge.state.origin = origin
+    local ok, err = Bridge.read(tctx, key, chapter_id, {})
+    if not ok then
+        Bridge.state.origin = nil
+        if err then
+            local InfoMessage = require("ui/widget/infomessage")
+            require("ui/uimanager"):show(InfoMessage:new({ text = err }))
+        end
+    end
+    return ok, err
+end
+
+-- tests
+function M._reset()
+    registered = false
+    api_cache = nil
+    listening = nil
+    pending = nil
+end
+
+return M

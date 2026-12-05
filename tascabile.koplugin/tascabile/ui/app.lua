@@ -192,7 +192,21 @@ function App:push(screen)
     self:refresh("flip")
 end
 
+--- Schermata d'ingresso aperta da fuori (Library o Home di SimpleUI): "indietro"
+-- da lì chiude Tascabile e torna da dove si era partiti, invece di scendere
+-- alla radice della sezione.
+function App:is_entry_screen()
+    local entry = self.entry
+    if not entry or entry.tab ~= self.tab then return false end
+    local stack = self:stack()
+    return stack[#stack] == entry.screen
+end
+
 function App:pop()
+    if self:is_entry_screen() then
+        self:close()
+        return true
+    end
     local stack = self:stack()
     if #stack <= 1 then return false end
     self:_leave(table.remove(stack))
@@ -224,7 +238,7 @@ function App:rebuild()
     local screen = stack[#stack]
     local bar = screen.top_bar and screen:top_bar() or {}
     bar.title = bar.title or screen.title or ""
-    if #stack > 1 then
+    if #stack > 1 or self:is_entry_screen() then
         bar.back = function() self:pop() end
     elseif self.integrated then
         -- SimpleUI's tab bar is the way out: the sections become title-bar tabs
@@ -455,6 +469,7 @@ end
 
 function App:close(for_reader)
     if not self:_teardown() then return end
+    self.closing_for_reader = for_reader and true or nil
     local saved, err = self.ctx:save()
     UIManager:close(self, "full")
     if self.on_close then self.on_close() end

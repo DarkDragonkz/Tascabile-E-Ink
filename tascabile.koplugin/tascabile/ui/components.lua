@@ -232,7 +232,22 @@ function C.cover(theme, path, w, h, title)
     local border = C.px(C.style.cover_border or 0)
     local shadow_px = C.style.cover_shadow and math.max(2, C.px(4)) or 0
     local iw, ih = w - shadow_px - border * 2, h - shadow_px - border * 2
-    if path then
+    if type(path) == "table" and path.bb then
+        -- an image already in memory (a book cover from KOReader's cache), owned
+        -- by this widget; in the gray theme turned to gray like the others
+        local Blitbuffer = require("ffi/blitbuffer")
+        local bb = path.bb
+        if not theme.color and bb.getType and bb:getType() ~= Blitbuffer.TYPE_BB8 then
+            local gray = Blitbuffer.new(bb:getWidth(), bb:getHeight(), Blitbuffer.TYPE_BB8)
+            gray:blitFrom(bb)
+            bb:free()
+            bb = gray
+        end
+        inner = ImageWidget:new({
+            image = bb, image_disposable = true,
+            width = iw, height = ih, scale_factor = 0,
+        })
+    elseif path then
         -- gray theme: gray cover too (a BB8 image from a gray screen is used as it is)
         local gray = (not theme.color) and gray_image(path)
         inner = ImageWidget:new({

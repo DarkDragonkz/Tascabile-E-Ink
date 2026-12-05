@@ -11,6 +11,63 @@ python scripts/package.py             # crea dist/tascabile-e-ink-v<versione>.zi
 
 Un solo file: `TASCABILE_TEST=test_sources luajit tests/run.lua`.
 
+## Esito al 05/12/2026 (v0.11.0, non pubblicata: Home e Library di SimpleUI)
+
+**Test automatici (LuaJIT su Linux/WSL):** 170 superati, 0 falliti con l'estensione reale
+di SimpleUI (`TASCABILE_SUI_DIR=…/simpleui.koplugin luajit tests/run.lua`); senza
+`TASCABILE_SUI_DIR` il caso che carica SimpleUI viene saltato. Sintassi: 133 file, 0
+errori. luacheck di KOReader: Tascabile 0 errori (i 2 avvisi di `util/html.lua` già
+noti); `sui_external_content.lua` 0 avvisi; gli altri file di SimpleUI toccati hanno gli
+stessi avvisi di `main` (45 = 45).
+
+Nuovi casi:
+- `test_simpleui_library.lua`: niente registrazione senza SimpleUI o con un'API diversa;
+  una voce per serie (anche senza download); «offline» solo con file veri; didascalie
+  con la % del capitolo; un CBZ è di Tascabile solo se il percorso è registrato e la serie
+  è in libreria (stesso titolo da fonti diverse, file spostato, serie tolta); apertura,
+  azioni, menu e ricerca nelle fonti con provenienza e stato della Library; «Continua a
+  leggere» con libri e serie in ordine, senza doppioni, senza libri finiti o cancellati;
+  il modulo entra in altezza (1216, 600, 300). Con l'estensione reale: unione nella
+  Library, filtri per tipo e offline, file dei capitoli nascosti, bookinfo sintetico,
+  ricerca, validazione dei fornitori.
+- `test_ui_smoke.lua`: Novità in elenco e tocco → scheda filtrata sui nuovi (il filtro
+  vale una volta).
+- `test_util.lua`: `html.squish` non spezza più le lettere accentate. **Bug trovato
+  nell'emulatore:** la classe `[%s\194\160]` toglieva i byte A0/C2 anche da «à» (C3 A0),
+  da qui «capacit�» nelle trame. Le trame già salvate restano rovinate finché la serie
+  non viene riletta dalla fonte.
+
+**Emulatore Colorsoft (1264×1680) con SimpleUI 3.1.1 + patch, profilo di prova con due
+EPUB, un CBZ locale e le serie di Tascabile:**
+- Library: cartella, EPUB, CBZ locale e One Piece («Cap. 181 · 30%», poi «3 nuovi · …»);
+  niente nastro «New» sulle serie già lette (corretto durante la prova).
+- Foglio della Library: Tutti/Libri/Manga/Comics, «Disponibili offline», voci di
+  Tascabile. Manga → solo One Piece; Comics → solo il CBZ locale. Scegliendo una voce di
+  Tascabile il foglio si chiude (corretto durante la prova).
+- Serie dalla Library: scheda Library accesa; filtro «Scaricati» (2 di 1203), Dettagli;
+  «indietro» → Library (prima andava alla Libreria interna di Tascabile: corretto, con
+  `keepLibrary` di SimpleUI).
+- Riprendi → lettore a pagina 6/20 (30%) → Esci → scheda → indietro → Library.
+- Ricerca «pie»: riga «Cerca «pie» nelle fonti di Tascabile» e One Piece.
+- Home: modulo aggiunto dal configuratore (categoria Books); One Piece, Capes e un libro
+  in ordine di lettura; pressione lunga su una serie; scheda aperta dalla Home con la
+  scheda Home accesa e ritorno alla Home (corretto durante la prova); tocco su One Piece
+  → lettore → Esci → Home.
+- Novità dal foglio della Library: elenco con copertina, fonte e «3 nuovi» (capitoli
+  segnati come nuovi a mano nel profilo di prova); tocco → scheda con «Nuovi», 3 di 1203.
+- Nessun errore Lua nel log.
+
+**Emulatore Paperwhite (1072×1448):** Home con il modulo, Library, scheda della serie.
+
+**Emulatore con SimpleUI ufficiale (3.1.1 senza patch):** il modulo «Continua a leggere»
+funziona; la Library resta quella di SimpleUI (nessuna serie, nessun errore). Anche i
+test automatici con `TASCABILE_SUI_DIR` su SimpleUI senza patch: 169 superati, nessuna
+registrazione.
+
+**Non provato:** Kindle reale (né Colorsoft né Paperwhite); vista piatta con capitoli
+scaricati dentro la cartella home (coperto solo dai test automatici); modalità notte e
+scala dei caratteri di SimpleUI con la Library unificata.
+
 ## Esito al 05/12/2026 (v0.10.0)
 
 **161 test automatici superati, 0 falliti con LuaJIT su Linux**; luacheck di KOReader:

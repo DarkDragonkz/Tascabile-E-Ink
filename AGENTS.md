@@ -1,6 +1,7 @@
 # Tascabile E-Ink — istruzioni per gli assistenti AI
 
-> Leggere prima di modificare il progetto. Aggiornato al **05/12/2026** (v0.10.1: nuova icona).
+> Leggere prima di modificare il progetto. Aggiornato al **05/12/2026** (v0.11.0 locale,
+> non pubblicata: Home e Library di SimpleUI unificate).
 > Il codice e lo stato Git restano la fonte di verità: se divergono da questo file,
 > mostrare l'evidenza e correggere il file.
 
@@ -94,6 +95,20 @@
   non esiste più). WeebCentral: raggiungibile, ID ULID. Read Comics Online:
   `403 cf-mitigated: challenge` su ogni pagina HTML per client non browser.
 - Repository pubblico `DarkDragonkz/Tascabile-E-Ink`; la CI pubblica le release dai tag `vX.Y.Z`.
+- **v0.11.0 (05/12/2026, non pubblicata, su richiesta esplicita):** Home e Library di
+  SimpleUI unificate. L'utente ha **autorizzato modifiche a SimpleUI solo in un ramo o
+  checkout separato**, consegnate come patch (ramo `feat/external-content` su `f237b22`,
+  SimpleUI 3.1.1, in `~/sui-dev/simpleui.koplugin` in WSL): mai sulla copia installata,
+  mai sul repository originale, niente codice di Tascabile o di una fonte in SimpleUI.
+  L'estensione è generica: `features/library/sui_external_content.lua` (registro di
+  fornitori, `API_VERSION = 1`, `keepLibrary`). Lato Tascabile: `ui/simpleui_library.lua`
+  (fornitore, si registra solo se l'API c'è) e `ui/simpleui_continue.lua` (modulo Home).
+  Identità: chiave `fonte:id`; un CBZ è di Tascabile solo se il percorso è in
+  `library.paths` e la serie è in libreria. Provenienza: `opts.origin` in
+  `Tascabile:open`, `Bridge.state.origin` attraverso il lettore, `App.entry` per
+  «indietro». Vincolo della richiesta: **non pubblicare, non fare merge, non installare
+  sul dispositivo** senza una nuova richiesta (prevale sulla pubblicazione automatica).
+  Prove: `docs/TEST.md`; emulatore con `SUI_DIR=… scripts/emulatore.sh start colorsoft`.
 
 ## 4. Architettura (dettagli in `docs/ARCHITETTURA.md`)
 

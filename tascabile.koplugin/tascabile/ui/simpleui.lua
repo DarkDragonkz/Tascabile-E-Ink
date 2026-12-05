@@ -55,6 +55,20 @@ function M.tab_action()
     return nil
 end
 
+--- Da dove è stata aperta la finestra di Tascabile: "library" quando si arriva
+-- dalla Library di SimpleUI (una serie, Esplora fonti…), altrimenti nil.
+M.origin = nil
+
+--- Id della scheda di SimpleUI da tenere accesa: la Library ("home" nella barra di
+-- SimpleUI) se si arriva da lì, altrimenti la scheda di Tascabile, se c'è.
+function M.active_tab()
+    -- the tab of the place Tascabile was opened from: "home" is SimpleUI's
+    -- Library tab, "homescreen" its Home
+    if M.origin == "library" then return "home" end
+    if M.origin == "home" then return "homescreen" end
+    return M.tab_action()
+end
+
 local registered = false
 
 --- Registra la finestra di Tascabile presso SimpleUI (una volta per sessione).
@@ -67,12 +81,12 @@ function M.register(on_inject)
         id = M.INJECTION_ID,
         widget_name = M.WIDGET_NAME,
         is_pageable = false, -- Tascabile has its own pager: no page arrows in the bar
-        get_active_action = function() return M.tab_action() end,
+        get_active_action = function() return M.active_tab() end,
         on_inject = function(widget, info)
             -- SimpleUI builds the bar around a third-party window before asking for
             -- its tab, then lights the tab only in its file manager's bar: light it
             -- in Tascabile's own bar too (seen in the emulator on 05/12/2026)
-            local action = M.tab_action()
+            local action = M.active_tab()
             local bar = loaded("screens/sui_bottombar")
             if action and type(bar) == "table" and type(bar.setActiveTab) == "function" then
                 pcall(bar.setActiveTab, widget, action, info and info.tabs)

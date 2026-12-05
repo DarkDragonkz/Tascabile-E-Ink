@@ -8,6 +8,8 @@ finché l'utente non li sceglie.
   percentuale e capitolo. Tocco: riprende il capitolo; pressione lunga: apre la
   scheda della serie in Tascabile.
 - **Tascabile** (`tascabile_actions`): Cerca, Libreria, Novità, Download.
+- **Continua a leggere** (`tascabile_continue`, `ui/simpleui_continue.lua`): libri di
+  KOReader e serie di Tascabile insieme, per ultima lettura.
 
 Disegnati con i componenti di Tascabile nello stile interno "simpleui", lo stesso
 di Tascabile dentro le barre di SimpleUI.
@@ -212,6 +214,8 @@ function M.register(get_ctx, open)
     local Registry = SUI.module_registry()
     if not Registry then return false end
     local ok, err = pcall(function()
+        -- books and comics together (the first two stay available as alternatives)
+        Registry.register(require("tascabile/ui/simpleui_continue").module(get_ctx, open, layout, with_style, estimated_width))
         Registry.register(M.reading_module(get_ctx, open))
         Registry.register(M.actions_module(open, get_ctx))
     end)

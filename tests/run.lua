@@ -26,6 +26,7 @@ local files = {
     "test_batcave",
     "test_update",
     "test_ui_smoke",
+    "test_simpleui_library",
 }
 
 local only = os.getenv("TASCABILE_TEST")

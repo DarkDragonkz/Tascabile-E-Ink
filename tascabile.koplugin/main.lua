@@ -84,8 +84,13 @@ function Tascabile:init()
             SUI.register(function(widget)
                 if widget and widget.on_simpleui_inject then widget:on_simpleui_inject() end
             end)
-            require("tascabile/ui/simpleui_modules").register(context, function(series_key, tab)
-                self:open(series_key, tab)
+            require("tascabile/ui/simpleui_modules").register(context, function(series_key, tab, opts)
+                self:open(series_key, tab, opts)
+            end)
+            -- saved series in SimpleUI's Library, next to the books (needs the
+            -- external-content extension of SimpleUI; without it nothing changes)
+            require("tascabile/ui/simpleui_library").register(context, function(series_key, tab, opts)
+                self:open(series_key, tab, opts)
             end)
         end)
         local Bridge = bridge()
@@ -94,8 +99,12 @@ function Tascabile:init()
         if state.reopen then
             state.reopen = false
             local key = state.reopen_series
-            UIManager:nextTick(function() self:open(key) end)
+            -- back where the chapter was opened from: the series page, inside
+            -- the Library when it was opened from there
+            local origin = state.origin
+            UIManager:nextTick(function() self:open(key, nil, origin) end)
         end
+        state.origin = nil
     end
 end
 
@@ -108,7 +117,11 @@ end
 --- Apre l'interfaccia di Tascabile (facoltativamente sulla scheda di una serie
 -- o su una sezione: "library", "updates", "explore", "more"; oppure "search" e
 -- "downloads", che si aprono sopra la prima sezione).
-function Tascabile:open(series_key, tab)
+-- `opts` (facoltativo): `origin` = "library" quando si arriva dalla Library di
+-- SimpleUI (la sua scheda resta accesa e alla chiusura la Library torna com'era,
+-- `library_state`), `chapter_filter` per la scheda, `query` per "search".
+function Tascabile:open(series_key, tab, opts)
+    opts = opts or {}
     local ok, err = pcall(function()
         local ctx = context()
         -- gateway.txt copied from the PC: imported once (then deleted) before any
@@ -119,16 +132,47 @@ function Tascabile:open(series_key, tab)
         local App = require("tascabile/ui/app")
         -- "search" and "downloads" are actions, not sections: they open over the first section
         local section = (tab and tab ~= "search" and tab ~= "downloads") and tab or nil
+        local SUI = require("tascabile/ui/simpleui")
+        local SUILibrary = require("tascabile/ui/simpleui_library")
+        -- only one Tascabile window: a second open replaces the first
+        if shared.app and not shared.app.closed then pcall(function() shared.app:close() end) end
         local app = App:new({ ctx = ctx, tab = section })
+        app.origin = opts.origin
+        app.library_state = opts.library_state
+        app.chapter_filter = opts.chapter_filter
         shared.app = app
-        app.on_close = function() if shared.app == app then shared.app = nil end end
+        SUI.origin = opts.origin
+        if opts.origin == "library" then SUILibrary.keep_library(app) end
+        app.on_close = function()
+            if shared.app == app then shared.app = nil end
+            if SUI.origin == app.origin then SUI.origin = nil end
+            -- reading, downloads or library changes show up in SimpleUI's Library
+            SUILibrary.changed()
+            if app.origin == "library" and not app.closing_for_reader then
+                SUILibrary.restore_library(app.library_state)
+            end
+        end
         if series_key and ctx.library:get(series_key) then
             app.tab = "library"
             app:open_series(ctx.library:get(series_key))
         end
         app:show()
-        if tab == "search" then require("tascabile/ui/screens/explore").global_search(app) end
+        if tab == "search" then
+            if opts.query and opts.query ~= "" then
+                local Search = require("tascabile/ui/screens/search")
+                if app.tab ~= "explore" then app:switch("explore") end
+                app:push(Search.new(app, opts.query, "all"))
+            else
+                require("tascabile/ui/screens/explore").global_search(app)
+            end
+        end
         if tab == "downloads" then app:push(require("tascabile/ui/screens/downloads").new(app)) end
+        -- opened from SimpleUI's Library or Home: back from the first screen
+        -- returns there (App:pop), not to Tascabile's own section root
+        if opts.origin and (series_key or tab == "search" or tab == "downloads") then
+            local stack = app:stack()
+            if #stack > 1 then app.entry = { tab = app.tab, screen = stack[#stack] } end
+        end
         if imported then
             app:alert(imported)
         else
@@ -314,8 +358,14 @@ function Tascabile:onCloseDocument()
     local ok, err = pcall(function() self:save_progress() end)
     if not ok then logger.warn("Tascabile: salvataggio dei progressi non riuscito:", err) end
     local state = bridge().state
+    -- SimpleUI's Library shows the new position of the series
+    pcall(function() require("tascabile/ui/simpleui_library").changed() end)
     if state.switching then
         state.switching = false
+    elseif state.origin and state.origin.origin == "home" then
+        -- resumed from SimpleUI's Home: back to where SimpleUI takes a closed
+        -- book, like any book, not to Tascabile's series page
+        state.reopen = false
     elseif context().settings:get("return_after_reading") then
         state.reopen = true
         state.reopen_series = t.key
