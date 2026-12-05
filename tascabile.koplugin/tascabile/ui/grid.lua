@@ -10,6 +10,7 @@ tagliare nulla. Si decodificano solo le copertine della pagina visibile.
 local FrameContainer = require("ui/widget/container/framecontainer")
 local C = require("tascabile/ui/components")
 local Registry = require("tascabile/sources/registry")
+local Resume = require("tascabile/ui/resume")
 local text = require("tascabile/util/text")
 
 local Grid = {}
@@ -19,6 +20,16 @@ local function referer_for(source_id)
     return def and (def.base_url .. "/") or nil
 end
 Grid.referer_for = referer_for
+
+--- Colonne effettive: quelle scelte dall'utente, ridotte solo se lo spazio non basta
+-- per copertine leggibili (larghezza minima della cella). La scelta salvata non cambia.
+Grid.MIN_CELL = 100 -- dp: 4 columns still fit a 1264 px screen at 300 dpi
+function Grid.columns(w, wanted)
+    wanted = math.max(1, math.floor(tonumber(wanted) or 3))
+    local gap, side = C.px(14), C.px(16)
+    local fit = math.floor((w - side * 2 + gap) / (C.px(Grid.MIN_CELL) + gap))
+    return math.max(1, math.min(wanted, fit))
+end
 
 --- Calcola colonne, misure e elementi per pagina.
 function Grid.layout(w, h, cols, opts)
@@ -52,22 +63,22 @@ function Grid.cell(app, screen, item, L, opts)
     local theme = app.theme
     local cover_path = app:cover_path(screen, item.cover_url, referer_for(item.source))
     local cover = C.cover(theme, cover_path, L.cell_w, L.cover_h, item.title)
+    -- Cover marks only for news (top) and offline availability (bottom-left), so
+    -- they never overlap; the reading position is written in the caption.
     local badge
+    local marks = { cover }
+    if item.offline then
+        local ob = C.offline_badge(theme)
+        marks[#marks + 1] = C.vgroup({ C.vspace(L.cover_h - ob:getSize().h - C.px(6)),
+            C.hgroup({ C.hspace(C.px(6)), ob }) })
+    end
     if C.style.badge == "sui" then
-        -- SimpleUI: round count badge top-right (new chapters), percentage flag
-        -- top-right when reading has started and there is nothing new
-        local mark
-        local new = item.entry and (item.entry.new_chapters or 0) > 0 and tostring(item.entry.new_chapters)
-            or (item.badge and item.badge:match("^%+(%d+)$"))
+        -- SimpleUI: round count badge top-right (new chapters)
+        local new = item.badge and item.badge:match("^%+(%d+)$")
         if new then
-            mark = C.round_badge(theme, new)
-        elseif item.progress and item.progress > 0 then
-            mark = C.flag(theme, math.max(1, math.floor(item.progress * 100)) .. "%")
-        end
-        if mark then
+            local mark = C.round_badge(theme, new)
             local mw = mark:getSize().w
-            badge = C.overlap(L.cell_w, L.cover_h, { cover,
-                C.hgroup({ C.hspace(L.cell_w - mw - C.px(10)), C.vgroup({ C.vspace(C.px(6)), mark }) }) })
+            marks[#marks + 1] = C.hgroup({ C.hspace(L.cell_w - mw - C.px(10)), C.vgroup({ C.vspace(C.px(6)), mark }) })
         end
     elseif item.badge and item.badge ~= "" then
         local mark
@@ -82,8 +93,9 @@ function Grid.cell(app, screen, item, L, opts)
         else
             mark = C.right(L.cell_w, C.px(34), C.chip(theme, item.badge, { active = true, size = 13 }))
         end
-        badge = C.overlap(L.cell_w, L.cover_h, { cover, mark })
+        marks[#marks + 1] = mark
     end
+    if #marks > 1 then badge = C.overlap(L.cell_w, L.cover_h, marks) end
     -- SimpleUI centres the captions under the covers
     local function caption(widget)
         if C.style.badge == "sui" then return C.center(L.cell_w, widget:getSize().h, widget) end
@@ -148,7 +160,7 @@ function Grid.build_list(app, screen, items, page, w, h, opts)
         local item = items[i]
         local thumb_w, thumb_h = C.px(56), C.px(84)
         local path = app:cover_path(screen, item.cover_url, referer_for(item.source))
-        local right = item.badge
+        local right = item.badge or (item.offline and "Offline") or nil
         rows[#rows + 1] = C.row(theme, w, {
             title = item.title,
             subtitle = item.subtitle,
@@ -166,24 +178,29 @@ end
 
 --- Riassunto da una voce di libreria (per griglie ed elenchi).
 function Grid.from_entry(entry)
+    -- caption: the chapter being read and how far into *that chapter*
+    -- ("Cap. 181 · 10%"), never shown as a progress bar of the whole series
     local subtitle
-    if entry.last_chapter and entry.last_chapter.label then
-        subtitle = entry.last_chapter.label
+    local last = entry.last_chapter
+    if last and (last.label or last.id) then
+        local cap = Resume.short_label(last.label or last.id)
+        local pct = (tonumber(last.percent) or 0) < 1 and Resume.percent(last)
+        if pct then
+            subtitle = cap .. " · " .. pct .. "%"
+        elseif (tonumber(last.percent) or 0) >= 1 then
+            subtitle = cap .. " · letto"
+        else
+            subtitle = cap
+        end
     elseif entry.chapter_count then
         subtitle = entry.chapter_count .. (entry.kind == "comic" and " issue" or " capitoli")
-    end
-    local badge
-    if (entry.new_chapters or 0) > 0 then
-        badge = "+" .. entry.new_chapters
-    elseif (entry.unread_count or 0) > 0 and entry.last_read_at then
-        badge = tostring(entry.unread_count)
     end
     return {
         key = entry.key, source = entry.source, id = entry.id, title = entry.title,
         cover_url = entry.cover_url, kind = entry.kind,
         subtitle = subtitle and text.truncate(subtitle, 40) or nil,
-        progress = entry.last_chapter and entry.last_chapter.percent or nil,
-        badge = badge,
+        badge = (entry.new_chapters or 0) > 0 and ("+" .. entry.new_chapters) or nil,
+        offline = (entry.downloaded_count or 0) > 0,
         entry = entry,
     }
 end

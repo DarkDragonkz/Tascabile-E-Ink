@@ -24,15 +24,22 @@ local M = {}
 M.READING_ID = "tascabile_reading"
 M.ACTIONS_ID = "tascabile_actions"
 
+--- Colori come nell'app: a colori solo se lo schermo li ha e l'utente non ha scelto
+-- "Bianco e nero" in Tascabile; la modalità notte di KOReader vale anche qui.
+function M.color_enabled(tctx)
+    local color = Screen.isColorEnabled and Screen:isColorEnabled() or false
+    if tctx and tctx.settings and tctx.settings:get("color_mode") == "gray" then color = false end
+    return color
+end
+
 --- Esegue `fn` con lo stile "simpleui" e un tema adatto alla Home di SimpleUI,
 -- poi rimette lo stile che c'era (l'app di Tascabile può essere aperta).
-local function with_style(fn)
+local function with_style(fn, tctx)
     local C = require("tascabile/ui/components")
     local Theme = require("tascabile/ui/theme")
     local previous = C.style
     C.set_style("simpleui")
-    local color = Screen.isColorEnabled and Screen:isColorEnabled() or false
-    local theme = Theme.new("simpleui", color, Blitbuffer, Screen.night_mode and true or false)
+    local theme = Theme.new("simpleui", M.color_enabled(tctx), Blitbuffer, Screen.night_mode and true or false)
     local ok, result = pcall(fn, C, theme)
     C.style = previous
     if not ok then
@@ -42,18 +49,27 @@ local function with_style(fn)
     return result
 end
 
-local COLS = 5 -- like SimpleUI's own cover rows (Recent Books shows 4 to 6)
+M.MAX_COLS = 5      -- like SimpleUI's own cover rows (Recent Books shows 4 to 6)
+M.MIN_CELL = 80     -- narrowest readable cover (dp, ~15 mm at 300 dpi), title and chapter under it
+M.MAX_CELL = 170    -- in a wide column with few covers they do not grow past this
 
-local function layout(w)
+--- Misure del modulo "Fumetti e manga" dalla larghezza assegnata da SimpleUI
+-- (tutta la riga, metà o meno): quante copertine, quanto larghe, altezza totale.
+function M.layout(w)
     local C = require("tascabile/ui/components")
-    local gap = C.px(18)
-    local cell_w = math.floor((w - gap * (COLS - 1)) / COLS)
+    local gap = w < C.px(500) and C.px(10) or C.px(18)
+    local cols = math.floor((w + gap) / (C.px(M.MIN_CELL) + gap))
+    cols = math.max(1, math.min(M.MAX_COLS, cols))
+    local cell_w = math.min(C.px(M.MAX_CELL), math.floor((w - gap * (cols - 1)) / cols))
     local cover_h = math.floor(cell_w * 1.5)
-    return { gap = gap, cell_w = cell_w, cover_h = cover_h,
+    local title = cell_w < C.px(130) and 13 or 15
+    return { cols = cols, gap = gap, cell_w = cell_w, cover_h = cover_h, title_size = title,
              h = cover_h + C.px(8) + C.px(24) + C.px(20) + C.px(6) }
 end
+local layout = M.layout
 
-local function estimated_width()
+local function estimated_width(ctx)
+    if ctx and tonumber(ctx.col_w) then return ctx.col_w end
     -- SimpleUI lays modules out in a column with side margins
     return Screen:getWidth() - Screen:scaleBySize(48)
 end
@@ -70,22 +86,26 @@ function M.reading_module(get_ctx, open)
         has_covers = true,
     }
     function mod.label_right_func() return "Tascabile" end
-    function mod.getHeight() return layout(estimated_width()).h end
-    function mod.build(w)
+    function mod.getHeight(ctx) return layout(estimated_width(ctx)).h end
+    -- SimpleUI rebuilds its Home modules on show (also back from the reader): the
+    -- percentage, chapter and order are read again here, no listener needed
+    function mod.build(w, ctx)
         local tctx = get_ctx()
+        w = tonumber(w) or estimated_width(ctx)
         return with_style(function(C, theme)
             local L = layout(w)
-            local entries = tctx.library:continue_reading(COLS)
+            local entries = tctx.library:continue_reading(L.cols)
             if #entries == 0 then
                 local msg = C.text(theme, "Nessun fumetto in lettura · apri Tascabile", 16, { color = theme.text2 })
                 return C.tap(C.left(w, L.h, msg), function() open(nil, "library") end, nil, w, L.h)
             end
             local cells = {}
+            local Resume = require("tascabile/ui/resume")
             for i, e in ipairs(entries) do
-                local ch = e.last_chapter or {}
+                local info = Resume.describe(tctx.library:resume(e.key), e)
                 local path = e.cover_url and tctx.covers:path(e.cover_url) or nil
                 local cover = C.cover(theme, path, L.cell_w, L.cover_h, e.title)
-                local pct = ch.percent and ch.percent > 0 and math.max(1, math.floor(ch.percent * 100))
+                local pct = info.action == "resume" and info.percent
                 if pct then
                     local flag = C.flag(theme, pct .. "%")
                     cover = C.overlap(L.cell_w, L.cover_h, { cover,
@@ -94,13 +114,14 @@ function M.reading_module(get_ctx, open)
                 local cell = C.vgroup({
                     cover,
                     C.vspace(C.px(8)),
-                    C.center(L.cell_w, C.px(24), C.text(theme, e.title or "", 15, { bold = true, max_width = L.cell_w })),
-                    C.center(L.cell_w, C.px(20), C.text(theme, ch.label or "", 13, { color = theme.text2, max_width = L.cell_w })),
+                    C.center(L.cell_w, C.px(24), C.text(theme, e.title or "", L.title_size, { bold = true, max_width = L.cell_w })),
+                    C.center(L.cell_w, C.px(20), C.text(theme, info.short, 13, { color = theme.text2, max_width = L.cell_w })),
                 })
                 cells[#cells + 1] = C.tap(cell, function()
                     local Bridge = require("tascabile/reader/bridge")
-                    if not ch.id then return open(e.key) end
-                    local ok, err = Bridge.read(tctx, e.key, ch.id, {})
+                    -- same rule as Tascabile's series page; caught up: open the series
+                    if not info.enabled then return open(e.key) end
+                    local ok, err = Bridge.read(tctx, e.key, info.chapter.id, {})
                     if not ok and err then
                         local InfoMessage = require("ui/widget/infomessage")
                         require("ui/uimanager"):show(InfoMessage:new({ text = err }))
@@ -109,13 +130,30 @@ function M.reading_module(get_ctx, open)
                 if i < #entries then cells[#cells + 1] = C.hspace(L.gap) end
             end
             return C.left(w, L.h, C.hgroup(cells, "top"))
-        end)
+        end, tctx)
     end
     return mod
 end
 
+--- Misure delle azioni rapide: quattro in fila se c'è posto, altrimenti su due
+-- righe (2 + 2) o una per riga; l'altezza segue il numero di righe.
+function M.actions_layout(w)
+    local C = require("tascabile/ui/components")
+    local n = 4
+    local min_cell = C.px(88)
+    local per_row = math.max(1, math.min(n, math.floor(w / min_cell)))
+    if per_row == 3 then per_row = 2 end -- 2 + 2 rather than 3 + 1
+    local rows = math.ceil(n / per_row)
+    local cell_w = math.floor(w / per_row)
+    local sq = math.min(C.px(64), cell_w - C.px(16))
+    local cell_h = sq + C.px(8) + C.px(26)
+    local row_gap = C.px(12)
+    return { per_row = per_row, rows = rows, cell_w = cell_w, sq = sq, cell_h = cell_h, row_gap = row_gap,
+             h = rows * cell_h + (rows - 1) * row_gap }
+end
+
 --- Modulo "Tascabile": quattro azioni rapide nello stile di SimpleUI.
-function M.actions_module(open)
+function M.actions_module(open, get_ctx)
     local mod = {
         id = M.ACTIONS_ID,
         name = "Tascabile: azioni rapide",
@@ -130,31 +168,35 @@ function M.actions_module(open)
         { icon = "refresh", label = "Novità", target = "updates" },
         { icon = "download", label = "Download", target = "downloads" },
     }
-    local function height()
-        return Screen:scaleBySize(64) + Screen:scaleBySize(8) + Screen:scaleBySize(26)
-    end
-    function mod.getHeight() return height() end
-    function mod.build(w)
+    M.ACTIONS = ACTIONS
+    function mod.getHeight(ctx) return M.actions_layout(estimated_width(ctx)).h end
+    function mod.build(w, ctx)
+        w = tonumber(w) or estimated_width(ctx)
+        local tctx = get_ctx and get_ctx() or nil
         return with_style(function(C, theme)
             local FrameContainer = require("ui/widget/container/framecontainer")
-            local cell_w = math.floor(w / #ACTIONS)
-            local sq = C.px(64)
-            local cells = {}
-            for _, a in ipairs(ACTIONS) do
+            local L = M.actions_layout(w)
+            local rows, cells = {}, {}
+            for i, a in ipairs(ACTIONS) do
                 local frame = FrameContainer:new({
                     bordersize = 0, padding = 0, margin = 0, radius = C.px(14),
-                    background = theme.surface, width = sq, height = sq,
-                    C.center(sq, sq, C.icon(theme, a.icon, C.px(30))),
+                    background = theme.surface, width = L.sq, height = L.sq,
+                    C.center(L.sq, L.sq, C.icon(theme, a.icon, math.floor(L.sq * 0.47))),
                 })
                 local cell = C.vgroup({
-                    C.center(cell_w, sq, frame),
+                    C.center(L.cell_w, L.sq, frame),
                     C.vspace(C.px(8)),
-                    C.center(cell_w, C.px(26), C.text(theme, a.label, 15)),
+                    C.center(L.cell_w, C.px(26), C.text(theme, a.label, 15, { max_width = L.cell_w })),
                 })
-                cells[#cells + 1] = C.tap(cell, function() open(nil, a.target) end, nil, cell_w, height())
+                cells[#cells + 1] = C.tap(cell, function() open(nil, a.target) end, nil, L.cell_w, L.cell_h)
+                if #cells == L.per_row or i == #ACTIONS then
+                    if #rows > 0 then rows[#rows + 1] = C.vspace(L.row_gap) end
+                    rows[#rows + 1] = C.hgroup(cells)
+                    cells = {}
+                end
             end
-            return C.hgroup(cells)
-        end)
+            return C.vgroup(rows)
+        end, tctx)
     end
     return mod
 end
@@ -171,7 +213,7 @@ function M.register(get_ctx, open)
     if not Registry then return false end
     local ok, err = pcall(function()
         Registry.register(M.reading_module(get_ctx, open))
-        Registry.register(M.actions_module(open))
+        Registry.register(M.actions_module(open, get_ctx))
     end)
     if not ok then
         logger.warn("Tascabile: moduli per SimpleUI non registrati:", err)

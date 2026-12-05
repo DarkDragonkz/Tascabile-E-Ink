@@ -156,6 +156,7 @@ end
 
 function App:stack()
     local stack = self.stacks[self.tab]
+    if not stack and self.closed then return {} end
     if not stack then
         local Root = require(SCREENS[self.tab])
         stack = { Root.new(self) }
@@ -306,6 +307,7 @@ end
 
 function App:onSwipeTascabile(_, ges)
     local screen = self:current()
+    if not screen then return false end
     if ges.direction == "west" and screen.on_page then screen:on_page(1) return true end
     if ges.direction == "east" and screen.on_page then screen:on_page(-1) return true end
     if ges.direction == "east" then return self:pop() end
@@ -314,13 +316,13 @@ end
 
 function App:onNextPageTascabile()
     local screen = self:current()
-    if screen.on_page then screen:on_page(1) end
+    if screen and screen.on_page then screen:on_page(1) end
     return true
 end
 
 function App:onPrevPageTascabile()
     local screen = self:current()
-    if screen.on_page then screen:on_page(-1) end
+    if screen and screen.on_page then screen:on_page(-1) end
     return true
 end
 
@@ -425,11 +427,34 @@ function App:show()
     UIManager:show(self, "full")
 end
 
-function App:close(for_reader)
-    if self.closed then return end
+--- Chiude ogni schermata una volta sola (dalla cima di ogni pila): toglie i listener,
+-- annulla i lavori di rete e le copertine in attesa e libera i riferimenti. I download
+-- in coda continuano (la coda appartiene al plugin, non alla finestra).
+-- Restituisce false se era già stato fatto.
+function App:_teardown()
+    if self.closed then return false end
     self.closed = true
+    self.closing = true
+    for _, stack in pairs(self.stacks) do
+        for i = #stack, 1, -1 do self:_leave(stack[i]) end
+    end
+    self.stacks = {}
     for owner in pairs(self.tasks) do self:cancel_tasks(owner) end
     self.ctx.covers:clear_pending()
+    return true
+end
+
+--- Chiusa da altri (SimpleUI che cambia scheda, KOReader che esce…): stessa pulizia
+-- e un solo salvataggio. Se l'ha chiusa App:close, qui non fa nulla.
+function App:onCloseWidget()
+    if not self:_teardown() then return end
+    local saved, err = self.ctx:save()
+    if self.on_close then self.on_close() end
+    if err then logger.warn("Tascabile:", saved and err or ("Salvataggio non riuscito: " .. tostring(err))) end
+end
+
+function App:close(for_reader)
+    if not self:_teardown() then return end
     local saved, err = self.ctx:save()
     UIManager:close(self, "full")
     if self.on_close then self.on_close() end

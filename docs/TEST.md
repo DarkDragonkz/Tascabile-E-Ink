@@ -11,6 +11,38 @@ python scripts/package.py             # crea dist/tascabile-e-ink-v<versione>.zi
 
 Un solo file: `TASCABILE_TEST=test_sources luajit tests/run.lua`.
 
+## Esito al 05/12/2026 (v0.10.0)
+
+**161 test automatici superati, 0 falliti con LuaJIT su Linux**; luacheck di KOReader:
+0 errori (2 avvisi già presenti in `util/html.lua`). Nuovi casi della v0.10.0:
+
+- `test_resume.lua`: «Continua» dal 181 al successivo per ID e ordine senza segnare i
+  precedenti; in pari / serie completata; capitolo tolto dalla fonte (per numero e per
+  posizione); serie completate e abbandonate fuori da Continua ma in cronologia; novità
+  non azzerate da un capitolo vecchio, niente doppi conteggi; migrazione schema 1 → 2.
+- `test_ui_smoke.lua`: apertura e chiusura di Serie e Download senza listener in più né
+  salvataggi doppi (anche chiusura esterna e cambio di scheda); nessun ridisegno dopo
+  la chiusura; stessa proposta di Continua in Home, scheda e modulo; colonne scelte
+  anche dentro SimpleUI; barra delle pagine solo con più pagine; didascalie e segni
+  sulle copertine; Altro senza titoli isolati (3 altezze × con e senza SimpleUI);
+  pagine dei capitoli senza salti né doppioni dopo aggiornamento, cambio di ordine e di
+  altezza, «Vai al capitolo» e «In lettura»; moduli a 5 larghezze, colori come l'app e
+  modalità notte.
+
+**Emulatore (05/12/2026):**
+- Colorsoft con SimpleUI 3.1.1: Home con il modulo («Cap. 181 · 10%»), Libreria a 4
+  colonne senza barra delle pagine, scheda della serie, «In lettura» (pagina 129, ▶ sul
+  181).
+- Paperwhite (1072×1448) con SimpleUI: Libreria, Altro in 4 pagine senza titoli isolati,
+  «Colori» → Bianco e nero e il modulo diventa grigio; capitolo 181 aperto dal modulo,
+  letto fino al 30%, uscita: la scheda dice «Riprendi · Cap. 181 · 30%» e il modulo
+  «30%».
+- Paperwhite senza SimpleUI (grigi, stile C): Home con «Riprendi · Cap. 180», capitolo
+  aperto e chiuso, scheda con «NUOVO» migrato dalla v0.9 e menu «…».
+- Colorsoft senza SimpleUI (stile A): Home con «Cap. 181 · 10%» e segni offline.
+
+**Kindle vero:** non ancora provato.
+
 ## Esito al 05/12/2026 (v0.9.0)
 
 **148 test automatici superati, 0 falliti con LuaJIT su Linux** (v0.9.0: integrazione con un SimpleUI simulato: barre, schede, altezze, moduli) (come la CI; con lupa su Windows due test di `test_downloads.lua` che simulano una rinomina fallita non passano, anche sulla v0.8.1 senza modifiche) (v0.8.2: temi in grigi neutri, niente Sepia; v0.8.0: in `test_ui_smoke.lua` tre stili × Colorsoft e Paperwhite × colori e bianco e nero, e l'icona per SimpleUI; v0.7.0: `test_update.lua` con 7 test

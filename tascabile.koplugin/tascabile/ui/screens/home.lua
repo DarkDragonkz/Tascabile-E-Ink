@@ -16,6 +16,7 @@ local Bridge = require("tascabile/reader/bridge")
 local C = require("tascabile/ui/components")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Grid = require("tascabile/ui/grid")
+local Resume = require("tascabile/ui/resume")
 
 local Home = {}
 Home.__index = Home
@@ -37,16 +38,24 @@ end
 
 function Home:on_show() end
 
-local function continue_item(entry)
+--- Copertina di "Continua a leggere": la didascalia dice cosa si apre col tocco
+-- (stessa regola della scheda e dei moduli di SimpleUI).
+local function continue_item(entry, library)
     local item = Grid.from_entry(entry)
     item.badge = nil
+    if library then
+        local info = Resume.for_series(library, entry.key)
+        if info.short ~= "" then item.subtitle = info.short end
+    end
     return item
 end
 
+--- Continua: stessa regola della scheda e dei moduli di SimpleUI (Library:resume).
+-- In pari o senza capitoli: apre la scheda.
 function Home:resume(entry)
-    local ch = entry.last_chapter
-    if not ch then return self.app:open_series(entry) end
-    local ok, err = Bridge.read(self.app.ctx, entry.key, ch.id, { app = self.app })
+    local info = Resume.for_series(self.app.ctx.library, entry.key)
+    if not info.enabled then return self.app:open_series(entry) end
+    local ok, err = Bridge.read(self.app.ctx, entry.key, info.chapter.id, { app = self.app })
     if not ok and err then self.app:alert(err) end
 end
 
@@ -166,7 +175,7 @@ function Home:build_library(w, h)
             w - C.px(64), 16, { align = "center", color = theme.text2 }))
     else
         local list = {}
-        for _, e in ipairs(cont) do list[#list + 1] = continue_item(e) end
+        for _, e in ipairs(cont) do list[#list + 1] = continue_item(e, ctx.library) end
         middle = Grid.build(app, self, list, 1, w, grid_h, 3, {
             rows = 1,
             progress = true,
@@ -231,8 +240,7 @@ function Home:build_shelf(w, h)
         app:refresh("flip")
     end)
     local top = C.vgroup({ C.vspace(C.px(12)), seg, C.vspace(C.px(14)) })
-    local pager_h = C.px(48)
-    local body_h = h - top:getSize().h - pager_h
+    local body_h = h - top:getSize().h
     local list = self:shelf_items()
     if #list == 0 then
         local msg = self.segment == "news"
@@ -241,20 +249,24 @@ function Home:build_shelf(w, h)
         self.pages = 1
         return C.vgroup({ top, C.center(w, C.px(200), C.textbox(theme, msg, w - C.px(64), 16, { align = "center", color = theme.text2 })) })
     end
-    local grid, L = Grid.build(app, self, list, self.page, w, body_h, 4, {
+    local opts = {
         subtitle = false,
         on_tap = function(item)
             if self.segment == "reading" then self:resume(item.entry) else app:open_series(item.entry) end
         end,
         on_hold = function(item) app:open_series(item.entry) end,
-    })
-    self.pages = math.max(1, math.ceil(#list / L.per_page))
-    if self.page > self.pages then self.page = self.pages end
-    return C.vgroup({
-        top,
-        C.top(w, body_h, grid),
-        C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end),
-    })
+    }
+    local cols = Grid.columns(w, 4)
+    local body = C.paged(theme, w, body_h, function(bh)
+        local grid, L = Grid.build(app, self, list, self.page, w, bh, cols, opts)
+        self.pages = math.max(1, math.ceil(#list / L.per_page))
+        if self.page > self.pages then
+            self.page = self.pages
+            grid = Grid.build(app, self, list, self.page, w, bh, cols, opts)
+        end
+        return grid, self.pages
+    end, function() return self.page end, function(p) self:on_page(p - self.page) end)
+    return C.vgroup({ top, body })
 end
 
 -- -------------------------------------------------------------- C · Indice --
@@ -299,19 +311,17 @@ function Home:build_index(w, h)
     add(C.vspace(C.px(18)))
     local first = cont[1]
     if first then
-        local ch = first.last_chapter or {}
-        local detail = (ch.label or "")
-        if ch.percent and ch.percent > 0 then detail = detail .. " · " .. math.floor(ch.percent * 100) .. "%" end
-        detail = detail .. " · " .. source_name(ctx, first)
+        local info = Resume.for_series(ctx.library, first.key)
+        local detail = info.short .. " · " .. source_name(ctx, first)
         label("Riprendi")
         add(C.vspace(C.px(6)))
         add(C.hgroup({ C.hspace(pad), C.title_text(theme, first.title or "", 36, { max_width = inner }) }))
         add(C.vspace(C.px(6)))
         add(C.hgroup({ C.hspace(pad), C.text(theme, detail, 16, { max_width = inner }) }))
         add(C.vspace(C.px(12)))
-        add(C.hgroup({ C.hspace(pad), C.progress(theme, inner, C.px(6), ch.percent or 0) }))
+        add(C.hgroup({ C.hspace(pad), C.progress(theme, inner, C.px(6), info.action == "resume" and (info.percent or 0) / 100 or 0) }))
         add(C.vspace(C.px(14)))
-        add(C.hgroup({ C.hspace(pad), C.button(theme, "Apri il capitolo  →", inner, function() self:resume(first) end,
+        add(C.hgroup({ C.hspace(pad), C.button(theme, info.enabled and (info.text .. "  →") or (info.text .. " · apri la scheda"), inner, function() self:resume(first) end,
             { height = C.px(54) }) }))
         add(C.vspace(C.px(18)))
         rule(1)

@@ -173,18 +173,41 @@ function Library:_chapter_path(key)
     return self.dir .. "/chapters/" .. hash.key(key) .. ".lua"
 end
 
+--- Dati dei capitoli di una serie. `known`: ID già visti nella fonte (non si contano
+-- due volte come nuovi); `new`: capitoli comparsi dopo il primo elenco e non ancora
+-- aperti né segnati come visti (schema 2, v0.10.0).
 local function chapter_defaults(key)
-    return { key = key, chapters = {}, read = {}, progress = {}, downloads = {} }
+    return { key = key, chapters = {}, read = {}, progress = {}, downloads = {}, known = {}, new = {} }
 end
+
+local CHAPTER_MIGRATIONS = {
+    [1] = function() end,
+    -- schema 2: per-chapter "new" tracking. Every chapter already listed is known; the
+    -- old series-level counter is turned into a set by Library:chapter_data().
+    [2] = function(data)
+        data.known = data.known or {}
+        for _, ch in ipairs(data.chapters or {}) do data.known[ch.id] = true end
+        data.new = data.new or {}
+        data.new_from_count = true
+    end,
+}
+Library.CHAPTER_SCHEMA = 2
 
 function Library:_open_chapter_store(key, preserve_files)
     return Store.open({
         path = self:_chapter_path(key),
-        schema = 1,
+        schema = Library.CHAPTER_SCHEMA,
+        migrations = CHAPTER_MIGRATIONS,
         clock = self.clock,
         preserve_files = preserve_files,
         defaults = function() return chapter_defaults(key) end,
     })
+end
+
+local function count(set)
+    local n = 0
+    for _ in pairs(set or {}) do n = n + 1 end
+    return n
 end
 
 --- Dati dei capitoli di una serie (caricati alla prima richiesta).
@@ -193,21 +216,78 @@ function Library:chapter_data(key)
     if not store then
         store = self:_open_chapter_store(key)
         self.chapter_stores[key] = store
+        local data = store.data
+        data.known, data.new = data.known or {}, data.new or {}
+        if data.new_from_count then
+            -- migrated from v0.9.x: the series only had a number of new chapters;
+            -- the newest unread ones (by source order) are the new ones
+            data.new_from_count = nil
+            local entry = self.data.series[key]
+            local n = entry and tonumber(entry.new_chapters) or 0
+            for i = #data.chapters, 1, -1 do
+                if n <= 0 then break end
+                local ch = data.chapters[i]
+                if not data.read[ch.id] then data.new[ch.id] = true n = n - 1 end
+            end
+            if entry then entry.new_chapters = count(data.new) > 0 and count(data.new) or nil end
+            store:mark_dirty()
+        end
     end
     return store.data, store
+end
+
+--- Toglie dalle novità i capitoli indicati (aperti, letti o segnati come visti).
+function Library:_clear_new(key, data, ids)
+    local changed = false
+    for _, id in ipairs(ids) do
+        if data.new[id] then data.new[id] = nil changed = true end
+    end
+    if changed then
+        local entry = self.data.series[key]
+        if entry then
+            local n = count(data.new)
+            entry.new_chapters = n > 0 and n or nil
+            self.store:mark_dirty()
+        end
+    end
+    return changed
+end
+
+--- Capitolo nuovo? (comparso dopo il primo elenco, non ancora aperto né visto)
+function Library:is_new(key, chapter_id)
+    return self:chapter_data(key).new[chapter_id] == true
+end
+
+--- Segna come viste tutte le novità della serie (i capitoli restano non letti).
+function Library:mark_new_seen(key)
+    local data, store = self:chapter_data(key)
+    local ids = {}
+    for id in pairs(data.new) do ids[#ids + 1] = id end
+    if self:_clear_new(key, data, ids) then store:mark_dirty() end
 end
 
 --- Aggiorna l'elenco dei capitoli (già normalizzato, in ordine crescente).
 function Library:set_chapters(key, chapters)
     local data, store = self:chapter_data(key)
-    local previous, previous_count = {}, 0
-    for _, ch in ipairs(data.chapters) do
-        previous[ch.id] = true
-        previous_count = previous_count + 1
-    end
-    local new_count = 0
+    local previous_count = #data.chapters
+    -- New = never listed before (known set, so a chapter that disappears and comes
+    -- back, or a repeated update, is not counted twice), not on the very first list,
+    -- and not already read (e.g. imported progress).
+    local first_list = previous_count == 0 and next(data.known) == nil
+    local listed, new_count = {}, 0
     for _, ch in ipairs(chapters) do
-        if not previous[ch.id] then new_count = new_count + 1 end
+        listed[ch.id] = true
+        if not data.known[ch.id] then
+            data.known[ch.id] = true
+            if not first_list and not data.read[ch.id] then
+                data.new[ch.id] = true
+                new_count = new_count + 1
+            end
+        end
+    end
+    -- chapters removed from the source are no longer "new"
+    for id in pairs(data.new) do
+        if not listed[id] then data.new[id] = nil end
     end
     data.chapters = chapters
     data.fetched_at = self.clock()
@@ -220,7 +300,8 @@ function Library:set_chapters(key, chapters)
             if ch.date and ch.date > latest then latest = ch.date end
         end
         if latest > 0 then entry.updated_at = math.max(entry.updated_at or 0, latest) end
-        if new_count > 0 and previous_count > 0 then entry.new_chapters = (entry.new_chapters or 0) + new_count end
+        local n = count(data.new)
+        entry.new_chapters = n > 0 and n or nil
         self:_refresh_counts(key)
     end
     return new_count
@@ -266,6 +347,7 @@ function Library:set_read(key, chapter_id, value)
     local data, store = self:chapter_data(key)
     data.read[chapter_id] = value and true or nil
     if not value then data.progress[chapter_id] = nil end
+    if value then self:_clear_new(key, data, { chapter_id }) end
     store:mark_dirty()
     self:_refresh_counts(key)
 end
@@ -273,11 +355,14 @@ end
 --- Segna come letti (o non letti) tutti i capitoli fino a `upto_order` incluso.
 function Library:set_read_upto(key, upto_order, value)
     local data, store = self:chapter_data(key)
+    local seen = {}
     for _, ch in ipairs(data.chapters) do
         if not upto_order or ch.order <= upto_order then
             data.read[ch.id] = value and true or nil
+            if value then seen[#seen + 1] = ch.id end
         end
     end
+    self:_clear_new(key, data, seen)
     store:mark_dirty()
     self:_refresh_counts(key)
 end
@@ -299,16 +384,22 @@ function Library:set_progress(key, chapter_id, page, pages)
     store:mark_dirty()
 
     local chapter = self:find_chapter(key, chapter_id)
+    local previous = entry.last_chapter
+    local same = previous and previous.id == chapter_id
     entry.last_read_at = now
     entry.last_chapter = {
         id = chapter_id,
-        label = chapter and chapter.label or entry.last_chapter and entry.last_chapter.label,
+        label = chapter and chapter.label or (same and previous.label) or nil,
+        -- position in the source order: lets resume() place a chapter the source dropped
+        order = chapter and chapter.order or (same and previous.order) or nil,
+        number = chapter and tonumber(chapter.number) or (same and previous.number) or nil,
         page = page, pages = pages, percent = percent,
     }
     if entry.in_library and (entry.reading_status == nil or entry.reading_status == "plan") then
         entry.reading_status = "reading"
     end
-    entry.new_chapters = nil
+    -- only this chapter stops being new: reading an old chapter keeps the news
+    self:_clear_new(key, data, { chapter_id })
 
     local history = self.data.history
     if history[1] and history[1].key == key and history[1].chapter == chapter_id then
@@ -363,11 +454,71 @@ end
 
 -- --------------------------------------------------------------- elenchi --
 
---- Serie con una lettura in corso, dalla più recente.
+--- Dove riprendere una serie, con la stessa regola ovunque (Home, moduli di SimpleUI,
+-- scheda della serie). Restituisce { action, chapter, progress } oppure nil:
+-- - "resume": capitolo iniziato e non finito;
+-- - "next": l'ultimo capitolo aperto è finito, il successivo non letto nell'ordine
+--   della fonte (mai un capitolo precedente: chi parte dal 181 non torna all'1);
+-- - "start": nessuna lettura, il primo capitolo;
+-- - "caught_up": letto l'ultimo disponibile (non vuol dire serie conclusa).
+-- Non segna nulla come letto.
+function Library:resume(key)
+    local entry = self.data.series[key]
+    if not entry then return nil end
+    local data = self:chapter_data(key)
+    local chapters = data.chapters
+    local function finished(id)
+        if data.read[id] then return true end
+        local p = data.progress[id]
+        return p ~= nil and (p.percent or 0) >= 1
+    end
+    local function next_after(index)
+        for i = index + 1, #chapters do
+            if not data.read[chapters[i].id] then return { action = "next", chapter = chapters[i] } end
+        end
+        return { action = "caught_up", chapter = chapters[index] or chapters[#chapters] }
+    end
+    local last = entry.last_chapter
+    if last and last.id then
+        local ch, index = self:find_chapter(key, last.id)
+        if not finished(last.id) and (ch or self:download(key, last.id)) then
+            return { action = "resume", chapter = ch or { id = last.id, label = last.label, order = last.order },
+                     progress = data.progress[last.id] }
+        end
+        if not index and (last.number or last.order) then
+            -- the source dropped the chapter: place it by its number when there is
+            -- one, else by its old position (`order` is an index, so the chapters
+            -- after it moved up by one: the one now in its place comes next)
+            index = 0
+            for i, c in ipairs(chapters) do
+                local before
+                if last.number and tonumber(c.number) then
+                    before = tonumber(c.number) <= last.number
+                else
+                    before = (tonumber(c.order) or i) < (last.order or 0)
+                end
+                if before then index = i end
+            end
+        end
+        if index and #chapters > 0 then return next_after(index) end
+    end
+    -- no usable last chapter: after the furthest chapter marked as read
+    local furthest = 0
+    for i, c in ipairs(chapters) do
+        if data.read[c.id] then furthest = i end
+    end
+    if furthest > 0 then return next_after(furthest) end
+    if chapters[1] then return { action = "start", chapter = chapters[1] } end
+    return nil
+end
+
+--- Serie con una lettura in corso, dalla più recente. Le serie segnate come
+-- completate o abbandonate restano nella cronologia ma non qui.
 function Library:continue_reading(limit)
     local list = {}
     for _, entry in pairs(self.data.series) do
-        if entry.last_read_at and entry.last_chapter and entry.reading_status ~= "dropped" then
+        if entry.last_read_at and entry.last_chapter
+            and entry.reading_status ~= "dropped" and entry.reading_status ~= "completed" then
             list[#list + 1] = entry
         end
     end
@@ -503,7 +654,10 @@ function Library:restore_from(path)
     local ok, save_error = Backup.install(files)
     if not ok then return nil, save_error end
 
-    self.data, self.store.data, self.chapter_stores = bundle.library, bundle.library, stores
+    -- chapters are reopened from the installed files, so an older backup goes through
+    -- the chapter migrations (schema 1 -> 2) like any other file
+    local _ = stores
+    self.data, self.store.data, self.chapter_stores = bundle.library, bundle.library, {}
     self.store.dirty, self.store.backup_pending = false, false
     self.store.recovered, self.store.load_error = false, nil
     return true

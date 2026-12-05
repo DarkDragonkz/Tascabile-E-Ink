@@ -18,6 +18,7 @@ local files = {
     "test_http",
     "test_async",
     "test_storage",
+    "test_resume",
     "test_sources",
     "test_downloads",
     "test_spreads",

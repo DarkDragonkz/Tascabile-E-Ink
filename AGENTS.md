@@ -1,6 +1,6 @@
 # Tascabile E-Ink — istruzioni per gli assistenti AI
 
-> Leggere prima di modificare il progetto. Aggiornato al **05/12/2026** (v0.9.0).
+> Leggere prima di modificare il progetto. Aggiornato al **05/12/2026** (v0.10.0).
 > Il codice e lo stato Git restano la fonte di verità: se divergono da questo file,
 > mostrare l'evidenza e correggere il file.
 
@@ -55,9 +55,9 @@
 - Nessuna misura di prestazioni o autonomia senza test sul dispositivo.
 - Niente segnaposto al posto delle implementazioni; milestone piccole e verificabili.
 
-## 3. Stato al 05/12/2026 (v0.9.0)
+## 3. Stato al 05/12/2026 (v0.10.0)
 
-- 148 test automatici superati con LuaJIT su Linux (vedi `docs/TEST.md`; con lupa su
+- 161 test automatici superati con LuaJIT su Linux (vedi `docs/TEST.md`; con lupa su
   Windows 2 test di `test_downloads.lua` sulla rinomina fallita non passano), luacheck
   di KOReader senza errori. Temi solo in grigi neutri: niente Sepia (v0.8.2).
 - **SimpleUI (v0.9.0):** con SimpleUI attivo Tascabile si integra da solo tramite le sue
@@ -67,6 +67,15 @@
   il codice. Senza SimpleUI tutto resta come prima. `App:rebuild` riempie `self.root`
   (non sostituisce `self[1]`, che SimpleUI avvolge con le sue barre) e, integrato, il
   ridisegno è a schermo intero.
+- **v0.10.0:** «Continua» ha una regola sola, `Library:resume()` (testi in
+  `ui/resume.lua`), usata da Home, scheda e moduli: mai indietro al capitolo 1, mai
+  capitoli segnati come letti in automatico. Novità per capitolo (`known`/`new` nei file
+  dei capitoli, schema 2 con migrazione). Le schermate registrano i listener in
+  `on_enter` e li tolgono in `on_leave`; `App:_teardown()` chiude tutto una volta sola
+  (anche da `onCloseWidget`). Liste paginate con `C.paged` (niente barra con una
+  pagina). In WSL lanciare i test da Git Bash con `MSYS_NO_PATHCONV=1`, altrimenti
+  `/tmp/...` diventa un percorso Windows e i file finiscono in una cartella `C:` dentro
+  il repository.
 - **Network Gateway** (client in `network/gateway.lua`, `docs/GATEWAY.md`): usare
   **solo** il Tascabile Network Gateway dell'utente, mai FlareSolverr direttamente (è
   privato su 127.0.0.1); nessuna eccezione per `http://` o la porta 8191. Indirizzo e

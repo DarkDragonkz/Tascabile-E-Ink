@@ -40,21 +40,21 @@ function More:gateway_rows(row)
         app:refresh()
         if warning then app:alert(warning) end
     end
-    row({ title = "Indirizzo", subtitle = "Per le fonti protette (BatCave, Read Comics Online)",
+    row({ title = "Network Gateway (facoltativo)", subtitle = "Indirizzo, per le fonti protette (BatCave, Read Comics Online)",
         right = origin and (Gateway.parse_origin(origin) or {}).host or "Non impostato", callback = function()
         C.ask("Indirizzo del Network Gateway", "https://server[:porta]", "Salva", function(value)
             value = (value or ""):gsub("^%s+", ""):gsub("%s+$", "")
             applied(s:save_gateway(value ~= "" and value or nil, token))
         end, { value = origin or "" })
     end })
-    row({ title = "Token", subtitle = "Non viene mai mostrato né scritto nei registri",
+    row({ title = "Token del Network Gateway", subtitle = "Non viene mai mostrato né scritto nei registri",
         right = has_token and "Impostato" or "Non impostato", callback = function()
         C.ask("Token del Network Gateway", "64 caratteri esadecimali (vuoto = rimuovi)", "Salva", function(value)
             value = (value or ""):gsub("%s", "")
             applied(s:save_gateway(origin, value ~= "" and value or nil))
         end, { password = true })
     end })
-    row({ title = "Verifica connessione", subtitle = ctx.gateway and "Controlla il server e le fonti attive" or "Inserisci prima indirizzo e token",
+    row({ title = "Verifica il Network Gateway", subtitle = ctx.gateway and "Controlla il server e le fonti attive" or "Inserisci prima indirizzo e token",
         callback = function()
         local gateway = ctx.gateway
         if not gateway then return app:notice("Inserisci prima indirizzo e token") end
@@ -89,7 +89,7 @@ function More:gateway_rows(row)
         end)
     end })
     if origin or has_token then
-        row({ title = "Rimuovi indirizzo e token", callback = function()
+        row({ title = "Rimuovi indirizzo e token del Gateway", callback = function()
             app:confirm("Rimuovere indirizzo e token del Network Gateway?", "Rimuovi", function()
                 applied(s:clear_gateway())
             end)
@@ -97,63 +97,75 @@ function More:gateway_rows(row)
     end
 end
 
+--- Descrizione di "Colori" secondo la scelta e lo schermo.
+function More.color_description(screen_color, mode, night)
+    if not screen_color then return "Lo schermo mostra solo toni di grigio", "Bianco e nero" end
+    if mode == "gray" then
+        return "Copertine, icone e accenti in grigio anche sullo schermo a colori", "Bianco e nero"
+    end
+    return "Copertine e accento a colori" .. (night and "; in modalità notte i colori sono attenuati" or ""), "A colori"
+end
+
 function More:rows()
     local app, ctx = self.app, self.app.ctx
     local s = ctx.settings
+    local queue = ctx.queue
     local rows = {}
     local function section(title) rows[#rows + 1] = { section = title } end
     local function row(t) rows[#rows + 1] = t end
 
+    -- ------------------------------------------------ Libreria e download
+    section("Libreria e download")
     if app.integrated then
-        -- inside SimpleUI the Home is SimpleUI's: history and updates live here
-        section("Libreria")
+        -- inside SimpleUI the Home is SimpleUI's: history lives here
         row({ title = "Cronologia", subtitle = "I capitoli letti di recente",
             callback = function() app:push(require("tascabile/ui/screens/history").new(app)) end })
     end
-    section("Aspetto")
-    local Style = require("tascabile/ui/style")
-    local style = Style.get(s:get("style"))
-    if app.integrated then
-        row({ title = "Aspetto di SimpleUI", subtitle = "Stile e tema qui sotto valgono quando Tascabile è aperto fuori da SimpleUI",
-            chevron = false })
-    end
-    row({ title = "Stile", subtitle = style.hint, right = style.letter .. " · " .. style.name, callback = function()
-        local items = {}
-        for _, id in ipairs(Style.ORDER) do
-            local def = Style.DEFS[id]
-            items[#items + 1] = { text = (s:get("style") == id and "✓ " or "") .. def.letter .. " · " .. def.name .. " — " .. def.hint,
-                callback = function() app:set_style(id) end }
-        end
-        app:menu("Stile dell'interfaccia (cambia anche tema e vista della libreria)", items)
+    local pending = queue:pending_count()
+    row({ title = "Coda dei download", subtitle = "Anche dall'icona ↓ in Libreria",
+        right = (pending > 0 and (pending .. " da scaricare") or "Vuota") .. (queue.paused and " · in pausa" or ""),
+        callback = function() app:push(require("tascabile/ui/screens/downloads").new(app)) end })
+    row({ title = "Elimina capitoli già letti", subtitle = "In tutte le serie; i progressi restano",
+        right = tostring(queue:count_downloads(nil, function(key, id) return ctx.library:is_read(key, id) end)),
+        callback = function() require("tascabile/ui/screens/downloads").delete_read({ app = app }) end })
+    row({ title = "Cartella dei download", subtitle = ctx:download_dir(), callback = function()
+        self:choose_folder("Cartella dei download", ctx:download_dir(), function(path)
+            s:set("download_dir", path) s:save() app:refresh()
+        end)
     end })
-    local screen_color = require("device").screen
-    screen_color = screen_color.isColorEnabled and screen_color:isColorEnabled() or false
-    if screen_color then
-        row({ title = "Colori", subtitle = "Bianco e nero: anche copertine e icone in grigio",
-            right = s:get("color_mode") == "gray" and "Bianco e nero" or "A colori", callback = function()
-            app:set_color_mode(s:get("color_mode") == "gray" and "auto" or "gray")
-        end })
-    else
-        row({ title = "Colori", subtitle = "Lo schermo mostra solo toni di grigio", right = "Bianco e nero", chevron = false })
-    end
-    row({ title = "Tema", right = Theme.PALETTES[s:get("theme")].name, callback = function()
+    row({ title = "Cache per la lettura online", subtitle = "Capitoli aperti senza scaricarli",
+        right = s:get("online_cache_mb") .. " MB", callback = function()
         local items = {}
-        for _, id in ipairs(Theme.ORDER) do
-            items[#items + 1] = { text = (s:get("theme") == id and "✓ " or "") .. Theme.PALETTES[id].name, callback = function() app:set_theme(id) end }
-        end
-        app:menu("Tema dell'interfaccia", items)
-    end })
-    row({ title = "Refresh completo", subtitle = "Ogni quanti cambi di pagina pulire lo schermo",
-        right = s:get("full_refresh_every") == 0 and "Mai" or ("ogni " .. s:get("full_refresh_every")), callback = function()
-        local items = {}
-        for _, n in ipairs({ 1, 3, 6, 10, 0 }) do
-            items[#items + 1] = { text = n == 0 and "Mai" or ("Ogni " .. n), callback = function()
-                s:set("full_refresh_every", n) s:save() app:refresh()
+        for _, mb in ipairs({ 100, 300, 600, 1000 }) do
+            items[#items + 1] = { text = mb .. " MB", callback = function()
+                s:set("online_cache_mb", mb) s:save() queue:evict_online(mb) app:refresh()
             end }
         end
-        app:menu("Refresh completo", items)
+        items[#items + 1] = { text = "Svuota ora", callback = function()
+            local removed, err = queue:evict_online(0)
+            app:notice(removed .. " capitoli rimossi dalla cache" .. (err and "\n" .. err or ""))
+            app:refresh()
+        end }
+        app:menu("Cache online", items)
+    end })
+    row({ title = "Spazio libero minimo", subtitle = "I download si fermano sotto questa soglia",
+        right = s:get("min_free_mb") .. " MB", callback = function()
+        local items = {}
+        for _, mb in ipairs({ 100, 200, 500, 1000 }) do
+            items[#items + 1] = { text = mb .. " MB", callback = function() s:set("min_free_mb", mb) s:save() app:refresh() end }
+        end
+        app:menu("Spazio libero da lasciare", items)
+    end })
+    row({ title = "Importa una cartella di file", subtitle = "CBZ, CBR e PDF già presenti sul dispositivo", callback = function()
+        self:choose_folder("Cartella da importare", ctx:download_dir(), function(path)
+            local Importer = require("tascabile/storage/importer")
+            local series, files = Importer.import_folder(ctx.library, path)
+            app:notice(series .. " serie e " .. files .. " file importati", 3)
+            app:refresh()
+        end)
     end })
 
+    -- ------------------------------------------------------------- Lettura
     section("Lettura")
     row({ title = "Manga da destra a sinistra", subtitle = "Si applica ai capitoli aperti per la prima volta",
         right = on_off(s:get("manga_rtl")), callback = function() s:set("manga_rtl", not s:get("manga_rtl")) s:save() app:refresh() end })
@@ -181,7 +193,8 @@ function More:rows()
         s:save()
         app:refresh()
     end })
-    row({ title = "Torna a Tascabile dopo la lettura", right = on_off(s:get("return_after_reading")),
+    row({ title = "Torna a Tascabile dopo la lettura", subtitle = "Chiudendo il capitolo si riapre la scheda",
+        right = on_off(s:get("return_after_reading")),
         callback = function() s:set("return_after_reading", not s:get("return_after_reading")) s:save() app:refresh() end })
     row({ title = "Contenuti per adulti", subtitle = "Titoli segnalati 18+ dalle fonti",
         right = s:get("show_adult") and "Mostra" or "Nascondi", callback = function()
@@ -194,63 +207,49 @@ function More:rows()
         end
     end })
 
-    section("Download")
-    local queue = ctx.queue
-    row({ title = "Elimina capitoli già letti", subtitle = "In tutte le serie; i progressi restano",
-        right = tostring(queue:count_downloads(nil, function(key, id) return ctx.library:is_read(key, id) end)),
-        callback = function() require("tascabile/ui/screens/downloads").new(app):delete_read() end })
-    row({ title = "Coda dei download", right = #queue:jobs() .. (queue.paused and " · in pausa" or ""),
-        callback = function() app:push(require("tascabile/ui/screens/downloads").new(app)) end })
-    row({ title = "Cartella dei download", subtitle = ctx:download_dir(), callback = function()
-        self:choose_folder("Cartella dei download", ctx:download_dir(), function(path)
-            s:set("download_dir", path) s:save() app:refresh()
-        end)
-    end })
-    row({ title = "Cache per la lettura online", right = s:get("online_cache_mb") .. " MB", callback = function()
+    -- ------------------------------------------------------------- Aspetto
+    section("Aspetto")
+    local Device = require("device")
+    local screen_color = Device.screen.isColorEnabled and Device.screen:isColorEnabled() or false
+    local desc, value = More.color_description(screen_color, s:get("color_mode"), app.theme and app.theme.night)
+    if screen_color then
+        row({ title = "Colori", subtitle = desc, right = value, callback = function()
+            app:set_color_mode(s:get("color_mode") == "gray" and "auto" or "gray")
+        end })
+    else
+        row({ title = "Colori", subtitle = desc, right = value, chevron = false })
+    end
+    row({ title = "Refresh completo", subtitle = "Ogni quanti cambi di pagina pulire lo schermo",
+        right = s:get("full_refresh_every") == 0 and "Mai" or ("ogni " .. s:get("full_refresh_every")), callback = function()
         local items = {}
-        for _, mb in ipairs({ 100, 300, 600, 1000 }) do
-            items[#items + 1] = { text = mb .. " MB", callback = function()
-                s:set("online_cache_mb", mb) s:save() queue:evict_online(mb) app:refresh()
+        for _, n in ipairs({ 1, 3, 6, 10, 0 }) do
+            items[#items + 1] = { text = n == 0 and "Mai" or ("Ogni " .. n), callback = function()
+                s:set("full_refresh_every", n) s:save() app:refresh()
             end }
         end
-        items[#items + 1] = { text = "Svuota ora", callback = function()
-            local removed, err = queue:evict_online(0)
-            app:notice(removed .. " capitoli rimossi dalla cache" .. (err and "\n" .. err or ""))
-            app:refresh()
-        end }
-        app:menu("Cache online", items)
+        app:menu("Refresh completo", items)
     end })
-    row({ title = "Spazio libero minimo", right = s:get("min_free_mb") .. " MB", callback = function()
-        local items = {}
-        for _, mb in ipairs({ 100, 200, 500, 1000 }) do
-            items[#items + 1] = { text = mb .. " MB", callback = function() s:set("min_free_mb", mb) s:save() app:refresh() end }
-        end
-        app:menu("Spazio libero da lasciare", items)
-    end })
+    -- style and theme: here without SimpleUI, in "Modalità autonoma" inside it
+    if not app.integrated then self:style_rows(row) end
 
-    section("Fonti")
+    -- ---------------------------------------------------- Modalità autonoma
+    if app.integrated then
+        section("Modalità autonoma")
+        self:style_rows(row, true)
+    end
+
+    -- ------------------------------------------------- Fonti e manutenzione
+    section("Fonti e manutenzione")
     row({ title = "Gestione delle fonti", subtitle = "MangaWorld, WeebCentral, Read Comics Online, BatCave",
         callback = function() app:push(require("tascabile/ui/screens/sources").new(app)) end })
-
-    section("Network Gateway (facoltativo)")
     self:gateway_rows(row)
-
-    section("Dati")
-    row({ title = "Importa una cartella di file", subtitle = "CBZ, CBR e PDF già presenti sul dispositivo", callback = function()
-        self:choose_folder("Cartella da importare", ctx:download_dir(), function(path)
-            local Importer = require("tascabile/storage/importer")
-            local series, files = Importer.import_folder(ctx.library, path)
-            app:notice(series .. " serie e " .. files .. " file importati", 3)
-            app:refresh()
-        end)
-    end })
     row({ title = "Crea un backup", subtitle = "Libreria, progressi e raccolte", callback = function()
         local path = ctx:download_dir() .. "/Tascabile-backup-" .. os.date("%Y%m%d-%H%M%S") .. ".lua"
         require("tascabile/util/fs").mkdirp(ctx:download_dir())
         local ok, err = ctx.library:backup_to(path)
         app:alert(ok and ("Backup salvato in:\n" .. path) or ("Backup non riuscito: " .. tostring(err)))
     end })
-    row({ title = "Ripristina un backup", callback = function()
+    row({ title = "Ripristina un backup", subtitle = "Lo stato attuale viene salvato prima", callback = function()
         local PathChooser = require("ui/widget/pathchooser")
         require("tascabile/ui/present").show(PathChooser:new({
             title = "Scegli il file di backup",
@@ -274,8 +273,6 @@ function More:rows()
         local ok, err = ctx.library:export_json(path)
         app:alert(ok and ("Esportazione salvata in:\n" .. path) or ("Esportazione non riuscita: " .. tostring(err)))
     end })
-
-    section("Informazioni")
     row({ title = "Tascabile E-Ink", right = "v" .. ctx.VERSION, chevron = false })
     row({ title = "Controlla aggiornamenti", subtitle = "Da GitHub Releases, con verifica SHA-256",
         callback = function() require("tascabile/core/updater").check_now(app) end })
@@ -288,6 +285,30 @@ function More:rows()
     return rows
 end
 
+--- Stile e tema. Dentro SimpleUI valgono solo quando Tascabile è aperto senza SimpleUI.
+function More:style_rows(row, standalone_only)
+    local app, s = self.app, self.app.ctx.settings
+    local Style = require("tascabile/ui/style")
+    local style = Style.get(s:get("style"))
+    row({ title = standalone_only and "Stile senza SimpleUI" or "Stile", subtitle = style.hint,
+        right = style.letter .. " · " .. style.name, callback = function()
+        local items = {}
+        for _, id in ipairs(Style.ORDER) do
+            local def = Style.DEFS[id]
+            items[#items + 1] = { text = (s:get("style") == id and "✓ " or "") .. def.letter .. " · " .. def.name .. " — " .. def.hint,
+                callback = function() app:set_style(id) end }
+        end
+        app:menu("Stile dell'interfaccia (cambia anche tema e vista della libreria)", items)
+    end })
+    row({ title = standalone_only and "Tema senza SimpleUI" or "Tema", right = Theme.PALETTES[s:get("theme")].name, callback = function()
+        local items = {}
+        for _, id in ipairs(Theme.ORDER) do
+            items[#items + 1] = { text = (s:get("theme") == id and "✓ " or "") .. Theme.PALETTES[id].name, callback = function() app:set_theme(id) end }
+        end
+        app:menu("Tema dell'interfaccia", items)
+    end })
+end
+
 function More:on_page(delta)
     local target = self.page + delta
     if target < 1 or target > (self.pages or 1) then return end
@@ -295,34 +316,58 @@ function More:on_page(delta)
     self.app:refresh("flip")
 end
 
-function More:build(w, h)
-    local theme = self.app.theme
-    local rows = self:rows()
-    local pager_h = C.px(48)
-    -- paginate by height: sections are 40px, rows 64px
+--- Divide le righe in pagine misurando i widget veri; un titolo di sezione non
+-- resta mai da solo in fondo a una pagina (va con la riga che lo segue).
+function More.paginate(heights, sections, avail)
     local pages, current, used = { {} }, 1, 0
-    for _, r in ipairs(rows) do
-        local rh = r.section and C.px(44) or (C.px(r.subtitle and 64 or 52) + 1)
-        if used + rh > h - pager_h and #pages[current] > 0 then
+    local i = 1
+    while i <= #heights do
+        -- a section header travels with the next row
+        local block = { i }
+        local bh = heights[i]
+        if sections[i] and heights[i + 1] then
+            block[2] = i + 1
+            bh = bh + heights[i + 1]
+        end
+        if used + bh > avail and #pages[current] > 0 then
             current = current + 1
             pages[current] = {}
             used = 0
         end
-        pages[current][#pages[current] + 1] = r
-        used = used + rh
+        for _, idx in ipairs(block) do pages[current][#pages[current] + 1] = idx end
+        used = used + bh
+        i = i + #block
+    end
+    return pages
+end
+
+function More:build(w, h)
+    local theme = self.app.theme
+    local rows = self:rows()
+    local widgets, heights, sections = {}, {}, {}
+    for i, r in ipairs(rows) do
+        local wd
+        if r.section then
+            wd = C.vgroup({ C.vspace(C.px(4)),
+                C.hgroup({ C.hspace(C.px(16)), C.left(w, C.px(40), C.text(theme, r.section, 16, { bold = true, color = theme.text2 })) }) })
+            sections[i] = true
+        else
+            wd = C.vgroup({ C.row(theme, w, r), C.separator(theme, w) })
+        end
+        widgets[i], heights[i] = wd, wd:getSize().h
+    end
+    local pages = More.paginate(heights, sections, h)
+    local pager_h = 0
+    if #pages > 1 then
+        pager_h = C.px(48)
+        pages = More.paginate(heights, sections, h - pager_h)
     end
     self.pages = #pages
+    self.page_rows = pages
     if self.page > #pages then self.page = #pages end
     local items = {}
-    for _, r in ipairs(pages[self.page]) do
-        if r.section then
-            items[#items + 1] = C.vspace(C.px(4))
-            items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.left(w, C.px(40), C.text(theme, r.section, 16, { bold = true, color = theme.text2 })) })
-        else
-            items[#items + 1] = C.row(theme, w, r)
-            items[#items + 1] = C.separator(theme, w)
-        end
-    end
+    for _, idx in ipairs(pages[self.page]) do items[#items + 1] = widgets[idx] end
+    if #pages <= 1 then return C.top(w, h, C.vgroup(items)) end
     return C.vgroup({
         C.top(w, h - pager_h, C.vgroup(items)),
         C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end),

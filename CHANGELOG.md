@@ -2,6 +2,61 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.10.0] — 2026-12-05
+
+Revisione dell'interfaccia e della logica, con e senza SimpleUI.
+
+### Cambiato
+- **«Continua» con una sola regola** in Home, scheda della serie e modulo di SimpleUI:
+  «Riprendi · Cap. 181 · 10%» per un capitolo iniziato, «Leggi il successivo · Cap. 182»
+  quando l'ultimo aperto è finito (nell'ordine della fonte, per ID, non numero + 1),
+  «Inizia · Cap. 1» senza letture, «Sei in pari» o «Serie completata» quando non resta
+  nulla. Non torna mai al capitolo 1 e non segna come letti i capitoli precedenti;
+  rileggere dall'inizio è un comando a parte nel menu «…».
+- **Capitoli nuovi per capitolo** (non più un contatore per serie): leggere un capitolo
+  vecchio non toglie le novità, aggiornamenti ripetuti non le contano due volte, un
+  capitolo tolto dalla fonte non è più «nuovo». Nuovo comando «Segna le novità come
+  viste». I dati della v0.9 si convertono da soli (migrazione dei file dei capitoli).
+- **Libreria:** le colonne scelte valgono anche dentro SimpleUI (la v0.9.0 ne imponeva
+  3), ridotte solo se lo spazio non basta; la scelta salvata non cambia. Didascalie
+  esplicite «Cap. 181 · 10%» (percentuale del capitolo, non barra della serie); sulle
+  copertine solo il segno delle novità e quello «disponibile offline». Icona ↓ con il
+  numero dei capitoli da scaricare per aprire la coda.
+- **Barra delle pagine** nascosta quando c'è una pagina sola (Libreria, Novità,
+  Cronologia, Esplora, Home B, Altro, scheda): lo spazio va al contenuto.
+- **Scheda della serie:** un'azione principale evidente, accanto Scarica e Libreria; nella
+  barra in alto solo «…» (eliminazione dei file e operazioni secondarie, con conferma).
+  Riga «Vai al capitolo… · In lettura · Recenti/Dal primo» su ogni pagina. Stati dei
+  capitoli con segno e parola, non solo col colore: ✓ letto, ◐ iniziato con %, ● nuovo,
+  ○ non letto; «Scaricato», «In coda», «↓ in download», «Errore». Trama in due righe con
+  «Mostra trama» (testo completo e generi).
+- **Altro** in cinque gruppi: Libreria e download, Lettura, Aspetto, Modalità autonoma
+  (solo dentro SimpleUI: stile e tema senza SimpleUI, senza avviso lungo), Fonti e
+  manutenzione. «Colori» dice cosa fa la scelta attuale.
+- **Moduli per la Home di SimpleUI:** numero e misura delle copertine dalla larghezza
+  assegnata (tutta la riga, metà o meno), azioni rapide su più righe se serve, altezza
+  coerente; seguono la scelta «Bianco e nero» di Tascabile e la modalità notte.
+- Home: «Continua a leggere» esclude le serie segnate come completate o abbandonate
+  (restano nella cronologia).
+
+### Corretto
+- Chiusura: ogni schermata si chiude una volta sola in ogni caso (indietro, X, cambio
+  di scheda di SimpleUI, apertura del lettore, chiusura da fuori), con un solo
+  salvataggio; i listener della coda si tolgono, i lavori di rete si annullano e nessun
+  ridisegno arriva a schermate chiuse. I download in coda continuano.
+- «Elimina capitoli già letti» da Altro lasciava un listener attivo.
+- Altro: un titolo di sezione poteva restare da solo in fondo alla pagina; ora le pagine
+  si misurano sui widget veri.
+- Scheda: con l'arrivo dei dati, il cambio di ordine o un'altra altezza le pagine dei
+  capitoli potevano saltarne o ripeterne qualcuno; ora restano coerenti e «Vai al
+  capitolo» porta sempre alla pagina giusta.
+
+### Verificato
+- 161 test automatici con LuaJIT su Linux (nuovi: `tests/test_resume.lua` e i casi
+  v0.10.0 di `test_ui_smoke.lua`); luacheck senza errori.
+- Emulatore: Colorsoft con SimpleUI 3.1.1 e senza; Paperwhite senza SimpleUI (grigi) e
+  con SimpleUI. Non ancora sul Kindle vero.
+
 ## [0.9.0] — 2026-12-05
 
 ### Aggiunto

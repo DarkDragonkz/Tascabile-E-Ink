@@ -78,14 +78,18 @@ function Updates:build(w, h)
         items[#items + 1] = C.empty_state(theme, w, C.px(260), "Nessun nuovo capitolo", self.total > 0 and "La libreria è aggiornata." or nil)
         return C.vgroup(items)
     end
-    local pager_h = C.px(48)
-    local body_h = h - C.px(56) - pager_h - C.px(20) * math.min(3, #self.errors)
-    local grid, L = Grid.build(app, self, list, self.page, w, body_h, app.ctx.settings:get("library_columns"), {
-        on_tap = function(item) app:open_series(item.entry) end,
-    })
-    self.pages = math.max(1, math.ceil(#list / L.per_page))
-    items[#items + 1] = C.top(w, body_h, grid)
-    items[#items + 1] = C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end)
+    local cols = Grid.columns(w, app.ctx.settings:get("library_columns"))
+    local avail = h - C.px(56) - C.px(20) * math.min(3, #self.errors)
+    items[#items + 1] = C.paged(theme, w, avail, function(body_h)
+        local opts = { on_tap = function(item) app:open_series(item.entry) end }
+        local grid, L = Grid.build(app, self, list, self.page, w, body_h, cols, opts)
+        self.pages = math.max(1, math.ceil(#list / L.per_page))
+        if self.page > self.pages then
+            self.page = self.pages
+            grid = Grid.build(app, self, list, self.page, w, body_h, cols, opts)
+        end
+        return grid, self.pages
+    end, function() return self.page end, function(p) self:on_page(p - self.page) end)
     return C.vgroup(items)
 end
 

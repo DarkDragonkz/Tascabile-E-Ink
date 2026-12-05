@@ -146,7 +146,7 @@ end
 function Catalog:build(w, h)
     local app, theme = self.app, self.app.theme
     local pager_h = C.px(48)
-    local cols = app.ctx.settings:get("library_columns")
+    local cols = Grid.columns(w, app.ctx.settings:get("library_columns"))
     local L = Grid.layout(w, h - pager_h, cols)
     self.layout_per_page = L.per_page
     local per = L.per_page
@@ -165,14 +165,13 @@ function Catalog:build(w, h)
         return C.empty_state(theme, w, h, "Nessun risultato",
             self.query and "Prova con un altro titolo o con meno filtri." or "Questa lista è vuota.")
     end
-    local grid = Grid.build(app, self, self.items, self.page, w, h - pager_h, cols, {
-        on_tap = function(item) app:open_series(item) end,
-    })
-    local pages = self:page_count()
-    return C.vgroup({
-        C.top(w, h - pager_h, grid),
-        C.pager(theme, w, self.page, pages, function(p) self:on_page(p - self.page) end),
-    })
+    return (C.paged(theme, w, h, function(body_h)
+        self.layout_per_page = Grid.layout(w, body_h, cols).per_page
+        local grid = Grid.build(app, self, self.items, self.page, w, body_h, cols, {
+            on_tap = function(item) app:open_series(item) end,
+        })
+        return grid, self:page_count()
+    end, function() return self.page end, function(p) self:on_page(p - self.page) end))
 end
 
 return Catalog

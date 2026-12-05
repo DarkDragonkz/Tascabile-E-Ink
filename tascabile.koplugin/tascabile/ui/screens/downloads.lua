@@ -10,13 +10,22 @@ local Downloads = {}
 Downloads.__index = Downloads
 
 function Downloads.new(app)
-    local self = setmetatable({ app = app, title = "Download", page = 1 }, Downloads)
-    self.listener = app.ctx.queue:on_change(function() app:refresh_soon(self) end)
-    return self
+    return setmetatable({ app = app, title = "Download", page = 1 }, Downloads)
+end
+
+-- The queue listener lives only while the screen is in a stack (App calls on_enter /
+-- on_leave exactly once each), so creating a Downloads object for delete_read()
+-- leaves nothing behind.
+function Downloads:on_enter()
+    if self.listener then return end
+    self.listener = self.app.ctx.queue:on_change(function() self.app:refresh_soon(self) end)
 end
 
 function Downloads:on_leave()
-    self.app.ctx.queue:off_change(self.listener)
+    if self.listener then
+        self.app.ctx.queue:off_change(self.listener)
+        self.listener = nil
+    end
 end
 
 function Downloads:top_bar()

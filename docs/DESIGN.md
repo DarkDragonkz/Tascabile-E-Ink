@@ -44,6 +44,19 @@ scheda.
 - **Le tavole non vengono mai toccate:** i temi riguardano solo l'interfaccia di
   Tascabile; il lettore di KOReader mostra le immagini originali.
 
+## Regole aggiunte nella v0.10.0
+
+- **Una pagina sola, niente barra delle pagine** (`C.paged`): lo spazio va al contenuto.
+- **Stati con segno e parola**, mai solo col colore: ✓ letto, ◐ iniziato con %, ● nuovo,
+  ○ non letto; a destra «Scaricato», «In coda», «↓ in download», «Errore».
+- **Segni sulle copertine** solo per novità (in alto) e disponibilità offline (in basso a
+  sinistra): non si sovrappongono. La posizione di lettura è scritta nella didascalia
+  («Cap. 181 · 10%»), non mostrata come barra della serie.
+- **Un'azione principale per schermata**; le operazioni secondarie e distruttive stanno nel
+  menu «…», sempre con conferma.
+- **Righe per pagina misurate** sui widget veri; un titolo di sezione non resta mai da solo
+  in fondo a una pagina.
+
 ## Palette
 
 | Ruolo | Paper (predefinito) | Bianco | High Contrast | Scuro |

@@ -4,6 +4,33 @@
 > più in basso servono a creare la scheda «Fumetti e Manga» nella barra di SimpleUI e a
 > darle l'icona di Tascabile.
 
+## Novità della v0.10.0
+
+- Le colonne della Libreria sono quelle scelte in Tascabile (Libreria → icona della
+  vista, o lo stile), non più 3 fisse.
+- Il modulo «Fumetti e manga» adatta numero e misura delle copertine allo spazio che
+  SimpleUI gli dà (riga intera, metà o meno); le azioni rapide vanno su due righe in una
+  colonna stretta. Toccando una copertina si apre lo stesso capitolo proposto da
+  «Continua» nella scheda della serie. Dopo la lettura percentuale, capitolo e ordine si
+  aggiornano quando SimpleUI ridisegna la sua Home (nessun listener in più).
+- Colori: il modulo segue la scelta «Bianco e nero» di Tascabile (Altro → Aspetto →
+  Colori) e la modalità notte di KOReader.
+- In Altro, «Modalità autonoma» raccoglie stile e tema che valgono quando Tascabile è
+  aperto senza SimpleUI.
+- La coda dei download si apre dall'icona ↓ nella barra della Libreria (con il numero
+  dei capitoli da scaricare).
+
+## Nome della scheda e lingua della barra (facoltativo)
+
+Tascabile non cambia la barra di SimpleUI: nome e icona della scheda sono tuoi.
+
+- **Rinominare la scheda** (es. da «Fumetti e…» a «Fumetti»): Impostazioni di SimpleUI →
+  Azioni rapide → Azioni rapide personalizzate → tocca l'azione di Tascabile → **Nome**
+  → Salva. Un nome corto (6–8 lettere) non viene troncato con «…».
+- **Lingua uniforme della barra**: le altre schede (Library, Settings, History…) usano
+  la lingua di KOReader. Per averle in italiano: menu in alto → Impostazioni (icona
+  dell'ingranaggio) → Lingua → Italiano, poi riavvia KOReader.
+
 ## Integrazione automatica (v0.9.0)
 
 Quando SimpleUI è attivo, Tascabile usa due API pubbliche di SimpleUI per i plugin

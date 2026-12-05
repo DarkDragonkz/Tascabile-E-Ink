@@ -139,7 +139,7 @@ T.test("UI: scheda serie con 403 capitoli, stati e paginazione", function()
     local txt = screen_text()
     T.contains(txt, "Berserk")
     T.contains(txt, "403 capitoli")
-    T.contains(txt, "Inizia: Capitolo 00.01")
+    T.contains(txt, "Inizia · Cap. 00.01")
     T.contains(txt, "Capitolo 386", "ordine dal più recente")
     assert_fits("scheda serie")
     T.ok(screen.first_rows >= 3, "capitoli nella prima pagina: " .. tostring(screen.first_rows))
@@ -165,7 +165,7 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     T.eq(exact2, false)
     T.eq(Series.find_chapter(list, ""), nil)
     -- through the dialog: search icon, type the number, Go
-    S.tap(app, "search.svg")
+    S.tap(app, "Vai al capitolo…")
     local dialog = S.last("input")
     T.ok(dialog, "finestra Vai al capitolo")
     T.contains(dialog.input_hint, "Numero")
@@ -185,7 +185,7 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     pd.buttons[1][2].callback()
     T.eq(screen.page, 1)
     -- download menu after "Vai al capitolo": from the chapter found
-    S.tap(app, "download.svg")
+    S.tap(app, "↓") -- square download button beside the primary action
     local menu = S.last("buttons")
     T.contains(menu.buttons[1][1].text, "5 da Capitolo 100")
     screen.highlight = nil
@@ -194,7 +194,7 @@ end)
 
 T.test("UI: lettura online → CBZ temporaneo → lettore KOReader (manga RTL)", function()
     local screen = app:current()
-    S.tap(app, "Inizia: Capitolo 00.01")
+    S.tap(app, "Inizia · Cap. 00.01")
     S.flush()
     local entry = ctx.library:get("mangaworld:2278/berserk")
     T.ok(entry.last_read_at, "lettura registrata")
@@ -243,7 +243,7 @@ T.test("UI: Home riaperta mostra Continua a leggere con progresso", function()
     app2:show()
     local txt = S.render(app2)
     T.contains(txt, "Berserk")
-    T.contains(txt, "Capitolo 00.01")
+    T.contains(txt, "Cap. 00.01 · 41%", "capitolo e percentuale del capitolo, scritti")
     app = app2
     ctx = app2.ctx
 end)
@@ -297,8 +297,13 @@ T.test("UI: eliminazione rapida dei capitoli scaricati", function()
     ctx.library:set_read(key, chapters[2].id, true)
     ctx.library:save()
     app:open_series(ctx.library:get(key))
-    -- trash icon in the series top bar → "Già letti (1)"
-    S.tap(app, "delete.svg")
+    -- "…" in the series top bar → "Elimina capitoli scaricati…" → "Già letti (1)"
+    app:current():more_menu() -- "…" in the top bar (more.svg is also the Altro tab)
+    local found = false
+    for _, row in ipairs(S.last("buttons").buttons) do
+        if row[1].text == "Elimina capitoli scaricati…" then found = true row[1].callback() end
+    end
+    T.ok(found, "eliminazione nel menu …")
     local menu = S.last("buttons")
     T.contains(menu.buttons[1][1].text, "Già letti (1)")
     T.contains(menu.buttons[2][1].text, "Tutti gli scaricati (2)")
@@ -353,7 +358,19 @@ end)
 
 T.test("UI: impostazioni, temi e gestione fonti", function()
     app:switch("more")
-    local txt = screen_text()
+    -- every page of Altro (grouped: Libreria e download, Lettura, Aspetto, Fonti…)
+    local screen, pages = app:current(), {}
+    screen.page = 1
+    repeat
+        pages[#pages + 1] = screen_text()
+        local before = screen.page
+        screen:on_page(1)
+    until screen.page == before
+    screen.page = 1
+    local txt = table.concat(pages, " | ")
+    for _, group in ipairs({ "Libreria e download", "Lettura", "Aspetto", "Fonti e manutenzione" }) do
+        T.contains(txt, group)
+    end
     T.contains(txt, "Tema")
     T.contains(txt, "Paper")
     for _, theme in ipairs({ "bianco", "contrast", "dark", "paper" }) do
@@ -754,4 +771,356 @@ T.test("SimpleUI: dentro le sue barre (Bar Injection) e moduli per la sua Home",
     end
     SUI._reset()
     Modules._reset()
+end)
+
+-- ------------------------------------------------------------ v0.10.0 --
+
+local function listener_count(q) return #q.listeners end
+
+T.test("Pulizia: aprire e chiudere Serie e Download non lascia listener né salvataggi doppi", function()
+    local test_ctx = new_context(T.tmpdir("ui-cleanup"))
+    local key = "mangaworld:2278/berserk"
+    test_ctx.library:upsert({ source = "mangaworld", id = "2278/berserk", title = "Berserk", kind = "manga" })
+    local q = test_ctx.queue
+    local base = listener_count(q)
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    for _ = 1, 3 do
+        a:open_series(test_ctx.library:get(key))
+        T.eq(listener_count(q), base + 1, "un solo listener per la scheda aperta")
+        a:pop()
+        T.eq(listener_count(q), base, "scheda chiusa: listener tolto")
+        a:push(require("tascabile/ui/screens/downloads").new(a))
+        T.eq(listener_count(q), base + 1)
+        a:pop()
+        T.eq(listener_count(q), base)
+    end
+    -- "Elimina capitoli già letti" from Altro: no screen, no listener
+    require("tascabile/ui/screens/downloads").delete_read({ app = a })
+    T.eq(listener_count(q), base)
+    S.flush()
+
+    -- closing with screens open: each left once, one save, nothing updated afterwards
+    a:open_series(test_ctx.library:get(key))
+    a:push(require("tascabile/ui/screens/downloads").new(a))
+    local saves, original_save = 0, test_ctx.save
+    test_ctx.save = function(...) saves = saves + 1 return original_save(...) end
+    local series_screen = a.stacks[a.tab][2]
+    a:refresh_soon(series_screen)
+    a:close()
+    T.eq(listener_count(q), base, "chiusura: nessun listener rimasto")
+    T.eq(saves, 1, "un solo salvataggio alla chiusura")
+    a:close()
+    T.eq(saves, 1, "chiudere due volte non salva di nuovo")
+    local dirty = S.dirty
+    S.flush()
+    q:_notify("changed")
+    T.eq(S.dirty, dirty, "nessun ridisegno di schermate chiuse")
+    T.eq(next(a.tasks), nil, "nessun lavoro di rete rimasto")
+    test_ctx.save = original_save
+
+    -- closed by someone else (SimpleUI changing tab, KOReader exiting)
+    local b = App:new({ ctx = test_ctx })
+    b:show()
+    b:open_series(test_ctx.library:get(key))
+    T.eq(listener_count(q), base + 1)
+    local UIManager = require("ui/uimanager")
+    UIManager:close(b)
+    T.eq(b.closed, true)
+    T.eq(listener_count(q), base, "chiusura esterna: listener tolto")
+    -- SimpleUI's tab switch goes through onClose
+    local c = App:new({ ctx = test_ctx })
+    c:show()
+    c:open_series(test_ctx.library:get(key))
+    c:onClose()
+    T.eq(listener_count(q), base)
+end)
+
+T.test("Continua: stessa proposta nella Home, nella scheda e nel modulo di SimpleUI", function()
+    local Bridge = require("tascabile/reader/bridge")
+    local Resume = require("tascabile/ui/resume")
+    local test_ctx = new_context(T.tmpdir("ui-resume"))
+    local lib = test_ctx.library
+    local model = require("tascabile/core/model")
+    local key = lib:upsert({ source = "mangaworld", id = "2278/berserk", title = "Berserk", kind = "manga" }).key
+    lib:add(key)
+    local list = {}
+    for i = 1, 200 do list[i] = { id = "c" .. i, label = "Capitolo " .. i, number = i } end
+    lib:set_chapters(key, model.normalize_chapters(list, "asc", "manga"))
+    lib:set_progress(key, "c181", 20, 20) -- started at 181 and finished it
+    -- fresh data: the series page must not refetch the real chapter list
+    lib:chapter_data(key).fetched_at = os.time()
+    lib:upsert({ source = "mangaworld", id = "2278/berserk", description = "Gatsu." })
+    local info = Resume.for_series(lib, key)
+    T.eq(info.text, "Leggi il successivo · Cap. 182")
+
+    local opened = {}
+    local original = Bridge.read
+    Bridge.read = function(_, k, id) opened[#opened + 1] = k .. "/" .. id return true end
+    local ok, err = pcall(function()
+        local a = App:new({ ctx = test_ctx })
+        a:show()
+        -- standalone Home
+        local Home = require("tascabile/ui/screens/home")
+        Home.new(a):resume(lib:get(key))
+        -- series page: the primary button
+        a:open_series(lib:get(key))
+        T.contains(S.render(a), "Leggi il successivo · Cap. 182")
+        S.tap(a, "Leggi il successivo · Cap. 182")
+        -- SimpleUI Home module
+        local Modules = require("tascabile/ui/simpleui_modules")
+        local mod = Modules.reading_module(function() return test_ctx end, function() end)
+        local widget = mod.build(1000)
+        T.contains(S.render(widget), "Prossimo · Cap. 182")
+        S.tap(widget, "Berserk")
+        a:close()
+    end)
+    Bridge.read = original
+    T.ok(ok, err)
+    T.eq(table.concat(opened, " "), table.concat({ key .. "/c182", key .. "/c182", key .. "/c182" }, " "), "Home, scheda e modulo aprono lo stesso capitolo")
+    T.eq(lib:is_read(key, "c1"), false, "nessun capitolo precedente segnato come letto")
+end)
+
+local function add_series(lib, n, prefix)
+    for i = 1, n do
+        local k = lib:upsert({ source = "mangaworld", id = i .. "/" .. prefix, title = prefix .. " " .. i, kind = "manga" }).key
+        lib:add(k)
+    end
+end
+
+T.test("Libreria: colonne scelte rispettate (anche dentro SimpleUI), pager solo con più pagine", function()
+    local Grid = require("tascabile/ui/grid")
+    local test_ctx = new_context(T.tmpdir("ui-cols"))
+    add_series(test_ctx.library, 2, "Poche")
+    for _, cols in ipairs({ 2, 3, 4 }) do
+        test_ctx.settings:set("library_columns", cols)
+        local a = App:new({ ctx = test_ctx })
+        a:show()
+        a:switch("library")
+        T.eq(a:current().columns, cols, "colonne scelte: " .. cols)
+        local txt = S.render(a)
+        T.eq(txt:find("1 / 1", 1, true), nil, "una sola pagina: niente frecce né 1 / 1")
+        T.eq(txt:find("Pagina 1 di 1", 1, true), nil)
+        -- inside SimpleUI (v0.9.0 forced 3 columns)
+        a:on_simpleui_inject()
+        a:switch("library")
+        T.eq(a:current().columns, cols, "dentro SimpleUI: " .. cols)
+        T.eq(S.render(a):find("Pagina 1 di 1", 1, true), nil, "dentro SimpleUI: niente «Pagina 1 di 1»")
+        a:close()
+    end
+    T.eq(test_ctx.settings:get("library_columns"), 4, "la preferenza salvata non cambia")
+    -- narrow space: fewer columns only on screen
+    T.eq(Grid.columns(1264, 4), 4)
+    T.ok(Grid.columns(420, 4) < 4, "colonna stretta: meno copertine")
+    T.eq(Grid.columns(120, 3), 1)
+    -- many series: pager with arrows and page jump
+    add_series(test_ctx.library, 40, "Tante")
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    a:switch("library")
+    T.contains(S.render(a), " / ", "più pagine: la barra delle pagine c'è")
+    T.ok(a:current().pages > 1)
+    a:close()
+end)
+
+T.test("Libreria: didascalia «Cap. N · %» e segni solo per novità e offline", function()
+    local Grid = require("tascabile/ui/grid")
+    local item = Grid.from_entry({ key = "k", title = "Berserk", new_chapters = 2, downloaded_count = 3,
+        last_chapter = { id = "c181", label = "Capitolo 181", percent = 0.1 }, unread_count = 200, last_read_at = 1 })
+    T.eq(item.subtitle, "Cap. 181 · 10%")
+    T.eq(item.badge, "+2", "il segno sulla copertina è per le novità")
+    T.eq(item.offline, true)
+    T.eq(item.progress, nil, "niente barra: la percentuale è del capitolo, non della serie")
+    local plain = Grid.from_entry({ key = "k", title = "X", unread_count = 50, last_read_at = 1,
+        last_chapter = { id = "c2", label = "Capitolo 2", percent = 1 } })
+    T.eq(plain.badge, nil, "niente conteggio dei non letti sulla copertina")
+    T.eq(plain.subtitle, "Cap. 2 · letto")
+end)
+
+T.test("Altro: gruppi e nessun titolo di sezione isolato in fondo a una pagina", function()
+    local More = require("tascabile/ui/screens/more")
+    local pages = More.paginate({ 10, 50, 50, 10, 50 }, { true, false, false, true, false }, 115)
+    T.eq(#pages, 2)
+    T.eq(pages[2][1], 4, "il titolo va nella pagina della sua prima riga")
+    local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
+    local test_ctx = new_context(T.tmpdir("ui-more"))
+    for _, size in ipairs({ { 1264, 1680 }, { 1072, 1448 }, { 1264, 900 } }) do
+        S.SCREEN_W, S.SCREEN_H = size[1], size[2]
+        for _, integrated in ipairs({ false, true }) do
+            local a = App:new({ ctx = test_ctx })
+            a:show()
+            if integrated then a:on_simpleui_inject() end
+            a:switch("more")
+            local sc = a:current()
+            local rows = sc:rows()
+            local label = size[1] .. "x" .. size[2] .. (integrated and " SimpleUI" or "")
+            S.render(a)
+            for p, list in ipairs(sc.page_rows) do
+                T.eq(rows[list[#list]].section, nil, label .. ": titolo isolato in fondo alla pagina " .. p)
+            end
+            local titles = {}
+            for _, r in ipairs(rows) do if r.section then titles[#titles + 1] = r.section end end
+            local expected = integrated
+                and { "Libreria e download", "Lettura", "Aspetto", "Modalità autonoma", "Fonti e manutenzione" }
+                or { "Libreria e download", "Lettura", "Aspetto", "Fonti e manutenzione" }
+            T.eq(table.concat(titles, ","), table.concat(expected, ","), label)
+            for p = 1, sc.pages do
+                sc.page = p
+                local content = a[1][1][2]
+                a:rebuild()
+                T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. ": pagina " .. p .. " troppo alta")
+            end
+            a:close()
+        end
+    end
+    S.SCREEN_W, S.SCREEN_H = saved_w, saved_h
+    -- "Colori" says what it does
+    T.contains((More.color_description(true, "gray")), "grigio")
+    T.contains((More.color_description(true, "auto")), "colori")
+    T.contains((More.color_description(false, "auto")), "solo toni di grigio")
+end)
+
+T.test("Scheda: pagine dei capitoli senza salti né doppioni (ordine, aggiornamento, dimensioni, vai al capitolo)", function()
+    local model = require("tascabile/core/model")
+    local test_ctx = new_context(T.tmpdir("ui-pages"))
+    local lib = test_ctx.library
+    local key = lib:upsert({ source = "mangaworld", id = "2278/berserk", title = "Berserk", kind = "manga",
+        description = "Gatsu, il guerriero nero, combatte contro gli apostoli." }).key
+    local function chapters(n)
+        local list = {}
+        for i = 1, n do list[i] = { id = "c" .. i, label = "Capitolo " .. i, number = i } end
+        return model.normalize_chapters(list, "asc", "manga")
+    end
+    lib:set_chapters(key, chapters(403))
+    lib:chapter_data(key).fetched_at = os.time()
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    a:open_series(lib:get(key))
+    local sc = a:current()
+    local function check(label)
+        S.render(a)
+        local list = sc:chapters()
+        local seen, prev_e = {}, 0
+        for p = 1, sc:page_count() do
+            local s, e = sc:page_range(p, #list)
+            T.eq(s, prev_e + 1, label .. ": pagina " .. p .. " parte dal capitolo dopo")
+            for i = s, e do
+                T.ok(not seen[i], label .. ": doppione " .. i)
+                seen[i] = true
+            end
+            prev_e = e
+        end
+        T.eq(prev_e, #list, label .. ": nessun capitolo mancante")
+        -- the visible page shows exactly its rows and fits
+        local s, e = sc:page_range(sc.page, #list)
+        local _, shown = S.render(a):gsub("Capitolo %d+", "")
+        T.eq(shown, e - s + 1, label .. ": righe mostrate")
+        local content = a[1][1][2]
+        T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. ": troppo alta")
+    end
+    check("iniziale")
+    T.ok(sc.first_rows >= 3 and sc.rest_rows > sc.first_rows)
+    sc:on_page(4)
+    check("pagina 5")
+    local first_id = sc.anchor_id
+    -- data update: 10 new chapters; the chapter at the top stays on screen
+    lib:set_chapters(key, chapters(413))
+    sc.header_cache = nil
+    a:refresh()
+    check("dopo l'aggiornamento")
+    local s = sc:page_range(sc.page, #sc:chapters())
+    local e = select(2, sc:page_range(sc.page, #sc:chapters()))
+    local list = sc:chapters()
+    local found = false
+    for i = s, e do if list[i].id == first_id then found = true end end
+    T.ok(found, "il capitolo che si vedeva resta sullo schermo")
+    -- order change
+    sc:toggle_order()
+    check("ordine invertito")
+    sc:toggle_order()
+    check("ordine ripristinato")
+    -- resize (e.g. inside SimpleUI's bars)
+    a.dimen.h = 1200
+    a:rebuild()
+    check("altezza ridotta")
+    a.dimen.h = S.SCREEN_H
+    a:rebuild()
+    -- go to chapter: lands on the page that shows it
+    for _, n in ipairs({ 1, 2, 3, 4, 50, 250, 413 }) do
+        sc:go_to("c" .. n)
+        list = sc:chapters()
+        local ps, pe = sc:page_range(sc.page, #list)
+        local idx
+        for i, ch in ipairs(list) do if ch.id == "c" .. n then idx = i end end
+        T.ok(idx >= ps and idx <= pe, "vai al capitolo " .. n)
+        T.contains(S.render(a), "▶")
+    end
+    -- in reading: shows the proposed chapter
+    lib:set_progress(key, "c200", 3, 20)
+    sc:show_current()
+    list = sc:chapters()
+    local ps, pe = sc:page_range(sc.page, #list)
+    local idx
+    for i, ch in ipairs(list) do if ch.id == "c200" then idx = i end end
+    T.ok(idx >= ps and idx <= pe, "In lettura porta al capitolo 200")
+    -- chapter states in words and marks
+    local txt = S.render(a)
+    T.contains(txt, "15%")
+    T.contains(txt, "Vai al capitolo…")
+    T.contains(txt, "In lettura")
+    a:close()
+end)
+
+T.test("Moduli di SimpleUI: misure a più larghezze, colori come l'app, notte", function()
+    local Modules = require("tascabile/ui/simpleui_modules")
+    local C = require("tascabile/ui/components")
+    local test_ctx = new_context(T.tmpdir("ui-modules"))
+    add_series(test_ctx.library, 6, "Lettura")
+    for i = 1, 6 do
+        local key = "mangaworld:" .. i .. "/Lettura"
+        test_ctx.library:set_chapters(key, require("tascabile/core/model").normalize_chapters(
+            { { id = "a", label = "Capitolo 1", number = 1 }, { id = "b", label = "Capitolo 2", number = 2 } }, "asc", "manga"))
+        test_ctx.library:set_progress(key, "a", 2, 10)
+    end
+    local get_ctx = function() return test_ctx end
+    local reading = Modules.reading_module(get_ctx, function() end)
+    local actions = Modules.actions_module(function() end, get_ctx)
+    for _, w in ipairs({ 1216, 800, 600, 420, 260 }) do
+        local L = Modules.layout(w)
+        T.ok(L.cols >= 1 and L.cols <= Modules.MAX_COLS, w .. ": colonne")
+        T.ok(L.cols * L.cell_w + (L.cols - 1) * L.gap <= w, w .. ": entra nella larghezza")
+        T.ok(L.cols == 1 or L.cell_w >= C.px(Modules.MIN_CELL), w .. ": copertine leggibili")
+        local widget = reading.build(w, { col_w = w })
+        T.ok(widget:getSize().w <= w + 2, w .. ": larghezza del modulo")
+        T.ok(widget:getSize().h <= reading.getHeight({ col_w = w }) + 2, w .. ": altezza dichiarata")
+        local aw = actions.build(w, { col_w = w })
+        T.ok(aw:getSize().w <= w + 2, w .. ": azioni in larghezza")
+        T.ok(aw:getSize().h <= actions.getHeight({ col_w = w }) + 2, w .. ": altezza delle azioni")
+    end
+    T.eq(Modules.layout(1216).cols, 5)
+    T.ok(Modules.layout(600).cols >= 3, "metà larghezza: almeno 3 copertine")
+    T.eq(Modules.actions_layout(1216).rows, 1)
+    T.ok(Modules.actions_layout(300).rows >= 2, "colonna stretta: azioni su più righe")
+    T.ok(Modules.actions_layout(300).h > Modules.actions_layout(1216).h, "l'altezza segue le righe")
+    T.contains(S.render(reading.build(1216, {})), "Cap. 1 · 20%")
+    -- colours: the app's choice also on SimpleUI's Home
+    test_ctx.settings:set("color_mode", "gray")
+    T.eq(Modules.color_enabled(test_ctx), false, "bianco e nero scelto in Tascabile")
+    local a = App:new({ ctx = test_ctx })
+    T.eq(a.theme.color, false, "e nell'app")
+    a:close()
+    test_ctx.settings:set("color_mode", "auto")
+    T.eq(Modules.color_enabled(test_ctx), true)
+    -- night mode: pre-inverted theme in the module too
+    local Theme = require("tascabile/ui/theme")
+    local screen = require("device").screen
+    local saved_night = screen.night_mode
+    screen.night_mode = true
+    local captured
+    local original = Theme.new
+    Theme.new = function(...) captured = original(...) return captured end
+    reading.build(1216, {})
+    Theme.new = original
+    screen.night_mode = saved_night
+    T.eq(captured and captured.night, true, "modalità notte anche nel modulo")
 end)

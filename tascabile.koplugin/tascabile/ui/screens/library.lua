@@ -45,6 +45,9 @@ function Screen:top_bar()
         title = "Libreria",
         actions = {
             { icon = "search", callback = function() require("tascabile/ui/screens/explore").global_search(app) end },
+            -- download queue, with the number of chapters still to download
+            { icon = "download", count = app.ctx.queue:pending_count(),
+              callback = function() app:push(require("tascabile/ui/screens/downloads").new(app)) end },
             { icon = app.ctx.settings:get("library_view") == "grid" and "list" or "grid", callback = function()
                 local s = app.ctx.settings
                 s:set("library_view", s:get("library_view") == "grid" and "list" or "grid")
@@ -155,7 +158,6 @@ function Screen:build(w, h)
     local s = app.ctx.settings
     local entries = self:entries()
     local bar_h = C.px(56)
-    local pager_h = C.px(48)
     local filter_chip = C.chip(theme, self:filter_label(s:get("library_filter")) .. " ▾", { active = true, callback = function() self:choose_filter() end })
     local sort_chip = C.chip(theme, Library.SORT_LABELS[s:get("library_sort")] .. " ▾", { callback = function() self:choose_sort() end })
     local count = C.text(theme, #entries .. (#entries == 1 and " serie" or " serie"), 14, { color = theme.text2 })
@@ -175,30 +177,34 @@ function Screen:build(w, h)
 
     local items = {}
     for _, e in ipairs(entries) do items[#items + 1] = Grid.from_entry(e) end
-    local body_h = h - bar_h - pager_h
-    local body, L
     local opts = {
-        progress = true,
         on_tap = function(item) app:open_series(item.entry) end,
         on_hold = function(item) self:entry_menu(item.entry) end,
     }
-    if s:get("library_view") == "list" then
-        body, L = Grid.build_list(app, self, items, self.page, w, body_h, opts)
-    else
-        -- inside SimpleUI: 3 columns like its own library
-        body, L = Grid.build(app, self, items, self.page, w, body_h, app.integrated and 3 or s:get("library_columns"), opts)
-    end
-    self.pages = math.max(1, math.ceil(#items / L.per_page))
-    if self.page > self.pages then
-        self.page = self.pages
-        return self:build(w, h)
-    end
-    return C.vgroup({
-        top,
-        -- top-aligned: with a few series a vertically centred grid floated mid-screen
-        C.top(w, body_h, body),
-        C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end),
-    })
+    -- the user's column choice (with or without SimpleUI), reduced only when the
+    -- width cannot fit readable covers; the saved preference is not touched
+    local cols = Grid.columns(w, s:get("library_columns"))
+    self.columns = cols
+    local body = C.paged(theme, w, h - bar_h, function(body_h)
+        local grid, L
+        if s:get("library_view") == "list" then
+            grid, L = Grid.build_list(app, self, items, self.page, w, body_h, opts)
+        else
+            grid, L = Grid.build(app, self, items, self.page, w, body_h, cols, opts)
+        end
+        self.pages = math.max(1, math.ceil(#items / L.per_page))
+        if self.page > self.pages then
+            self.page = self.pages
+            if s:get("library_view") == "list" then
+                grid = Grid.build_list(app, self, items, self.page, w, body_h, opts)
+            else
+                grid = Grid.build(app, self, items, self.page, w, body_h, cols, opts)
+            end
+        end
+        return grid, self.pages
+    end, function() return self.page end, function(p) self:on_page(p - self.page) end)
+    -- top-aligned: with a few series a vertically centred grid floated mid-screen
+    return C.vgroup({ top, body })
 end
 
 return Screen

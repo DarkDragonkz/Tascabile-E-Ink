@@ -82,6 +82,15 @@ function Queue:jobs()
     return self.store.data.jobs
 end
 
+--- Capitoli ancora da scaricare (in coda o in corso; non quelli con errore).
+function Queue:pending_count()
+    local n = 0
+    for _, job in ipairs(self.store.data.jobs) do
+        if job.state ~= "failed" then n = n + 1 end
+    end
+    return n
+end
+
 function Queue:on_change(fn)
     self.listeners[#self.listeners + 1] = fn
     return fn

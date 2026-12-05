@@ -36,16 +36,22 @@ function History:build(w, h)
         end
     end
     if #items == 0 then return C.empty_state(theme, w, h, "Cronologia vuota", "I capitoli aperti compariranno qui.") end
-    local pager_h = C.px(48)
-    local body, L = Grid.build_list(app, self, items, self.page, w, h - pager_h, {
+    local opts = {
         on_tap = function(item)
             local ok, err = Bridge.read(app.ctx, item.key, item.chapter, { app = app })
             if not ok and err then app:alert(err) end
         end,
         on_hold = function(item) app:open_series(item.entry) end,
-    })
-    self.pages = math.max(1, math.ceil(#items / L.per_page))
-    return C.vgroup({ C.top(w, h - pager_h, body), C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end) })
+    }
+    return (C.paged(theme, w, h, function(body_h)
+        local body, L = Grid.build_list(app, self, items, self.page, w, body_h, opts)
+        self.pages = math.max(1, math.ceil(#items / L.per_page))
+        if self.page > self.pages then
+            self.page = self.pages
+            body = Grid.build_list(app, self, items, self.page, w, body_h, opts)
+        end
+        return body, self.pages
+    end, function() return self.page end, function(p) self:on_page(p - self.page) end))
 end
 
 return History

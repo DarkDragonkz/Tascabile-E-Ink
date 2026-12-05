@@ -56,7 +56,7 @@ local chapter_fields = {
     label = "string", title = "string", path = "string", url = "string",
     number = "number", date = "number", volume = "number",
 }
-local progress_fields = { page = "number", pages = "number", percent = "number", at = "number", label = "string" }
+local progress_fields = { page = "number", pages = "number", percent = "number", at = "number", label = "string", order = "number", number = "number" }
 local download_fields = { pages = "number", size = "number", at = "number", local_file = "boolean", temporary = "boolean" }
 
 local function valid_schema(data)
@@ -77,8 +77,18 @@ local function valid_series(entry, key, collections)
         and (entry.genres == nil or array(entry.genres, nonempty))
 end
 
+-- Capitoli: schema 1 (fino alla v0.9.x) o 2 (novità per capitolo, v0.10.0).
+local function valid_chapter_schema(data)
+    return type(data) == "table" and (data._schema == 1 or data._schema == 2)
+        and (data._backup_day == nil or type(data._backup_day) == "string")
+end
+
 local function valid_chapters(data, key)
-    if not valid_schema(data) or data.key ~= key or (data.fetched_at ~= nil and not finite(data.fetched_at)) then
+    if not valid_chapter_schema(data) or data.key ~= key or (data.fetched_at ~= nil and not finite(data.fetched_at)) then
+        return false
+    end
+    local function flag(value) return value == true end
+    if (data.known ~= nil and not map(data.known, flag)) or (data.new ~= nil and not map(data.new, flag)) then
         return false
     end
     local ids = {}

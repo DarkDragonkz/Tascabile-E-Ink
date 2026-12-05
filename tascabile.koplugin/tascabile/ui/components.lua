@@ -401,6 +401,17 @@ function C.section_title(theme, w, title, link_label, link_cb)
     return C.hgroup(items)
 end
 
+--- Azione della barra del titolo: icona, con un numero facoltativo (`count`).
+local function action_slot(theme, a, slot, h, icon)
+    local inner = C.center(slot, h, C.icon(theme, a.icon, icon))
+    if (tonumber(a.count) or 0) > 0 then
+        local b = C.round_badge(theme, tostring(a.count))
+        inner = C.overlap(slot, h, { inner,
+            C.hgroup({ C.hspace(math.max(0, slot - b:getSize().w)), C.vgroup({ C.vspace(C.px(4)), b }) }) })
+    end
+    return C.tap(inner, a.callback, a.hold, slot, h)
+end
+
 --- Barra del titolo con schede, come la libreria di SimpleUI (Library · Authors ·
 -- Series · Tags): la scheda attiva in grassetto e sottolineata, azioni a destra.
 -- opts: { tabs = { { id, label } … }, active, on_tab, actions }
@@ -411,7 +422,7 @@ function C.tab_bar(theme, w, opts)
     local slot = C.px(48)
     local actions = {}
     for _, a in ipairs(opts.actions or {}) do
-        actions[#actions + 1] = C.tap(C.center(slot, h, C.icon(theme, a.icon, icon)), a.callback, a.hold, slot, h)
+        actions[#actions + 1] = action_slot(theme, a, slot, h, icon)
     end
     local items = { C.hspace(pad) }
     local used = pad * 2 + slot * #actions
@@ -452,7 +463,7 @@ function C.top_bar(theme, w, opts)
     end
     local actions = {}
     for _, a in ipairs(opts.actions or {}) do
-        actions[#actions + 1] = C.tap(C.center(slot, h, C.icon(theme, a.icon, icon)), a.callback, a.hold, slot, h)
+        actions[#actions + 1] = action_slot(theme, a, slot, h, icon)
         used = used + slot
     end
     local title_w = w - used
@@ -595,6 +606,29 @@ function C.pager(theme, w, page, pages, on_change)
             end, { number = true })
         end, nil, w - side * 2, h)
     return C.hgroup({ prev, label, nxt })
+end
+
+--- Corpo paginato: la barra delle pagine c'è solo con più di una pagina; con una
+-- pagina sola il suo spazio va al contenuto. `build(body_h)` restituisce il corpo e
+-- il numero di pagine con quell'altezza (e può correggere la pagina corrente);
+-- `get_page()` la pagina da mostrare; `on_change(page)` cambia pagina.
+function C.paged(theme, w, h, build, get_page, on_change)
+    local body, pages = build(h)
+    if (pages or 1) <= 1 then return C.top(w, h, body), 1 end
+    local ph = C.px(48)
+    body, pages = build(h - ph)
+    if (pages or 1) <= 1 then return C.top(w, h, body), 1 end
+    return C.vgroup({ C.top(w, h - ph, body), C.pager(theme, w, get_page(), pages, on_change) }), pages
+end
+
+--- Segno "disponibile offline" (capitoli scaricati) per l'angolo di una copertina.
+function C.offline_badge(theme)
+    local d = C.px(30)
+    return FrameContainer:new({
+        bordersize = math.max(1, C.px(1)), color = theme.text, padding = 0, margin = 0,
+        radius = C.px(6), background = theme.bg, width = d, height = d,
+        C.center(d, d, C.icon(theme, "download", C.px(20))),
+    })
 end
 
 --- Messaggio centrato per stati vuoti o di errore, con azione facoltativa.
