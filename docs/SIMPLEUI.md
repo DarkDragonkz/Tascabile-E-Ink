@@ -89,8 +89,8 @@ Note:
 
 - SimpleUI ammette al massimo **6 schede**: con le 5 predefinite ne resta una.
 - Un nome lungo viene troncato sotto l'icona ("Fumetti e…"): "Fumetti" entra intero.
-- **Icona di Tascabile** (dalla v0.7.3; dalla v0.9.0 un volume manga con un personaggio in
-  copertina): all'avvio Tascabile copia la sua icona in `koreader/settings/simpleui/sui_icons/
+- **Icona di Tascabile** (dalla v0.7.3; dalla v0.10.1 un libro con un fumetto
+  in copertina): all'avvio Tascabile copia la sua icona in `koreader/settings/simpleui/sui_icons/
   tascabile.svg`, la cartella delle icone personali di SimpleUI, solo se SimpleUI è
   installato. Per usarla: **Impostazioni** di SimpleUI → seconda pagina → **Azioni
   rapide** → **Azioni rapide personalizzate** → matita accanto all'azione di

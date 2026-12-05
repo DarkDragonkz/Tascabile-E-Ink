@@ -2,6 +2,15 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.10.1] — 2026-12-05
+
+### Cambiato
+- **Nuova icona di Tascabile** per la barra di SimpleUI (`icons/tascabile.svg`): un libro
+  con un fumetto in copertina, ridisegnato dal riferimento scelto dall'utente, 48×48 con
+  tratto 2,8 come le altre icone della barra. Al primo avvio Tascabile aggiorna la copia
+  in `settings/simpleui/sui_icons/` (la sostituisce solo se è diversa).
+- Provata nell'emulatore Colorsoft con SimpleUI; non ancora sul Kindle vero.
+
 ## [0.10.0] — 2026-12-05
 
 Revisione dell'interfaccia e della logica, con e senza SimpleUI.

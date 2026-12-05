@@ -1,21 +1,15 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!-- Tascabile: a bound manga volume (spine, page block) with a character on the cover
-     and the title plate. 48x48 like SimpleUI's icons, black strokes heavy enough for
-     its navigation bar. Original drawing (v0.9.0). -->
+<!-- Tascabile: a bound volume (cover, spine, page block) with a speech bubble on the
+     cover. 48x48 like SimpleUI's icons, black strokes heavy enough for its navigation
+     bar. Drawn from the reference the user picked (v0.10.1). -->
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 48 48" width="48" height="48">
-  <g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
-    <!-- cover, spine and page block -->
-    <path stroke-width="3" d="M13.5 4H40.5V38.5H13.5C10.5 38.5 8.5 40.3 8.5 42.3S10.5 46 13.5 46H40.5"/>
-    <path stroke-width="3" d="M8.5 42.3V9C8.5 6.2 10.7 4 13.5 4"/>
-    <path stroke-width="2.4" d="M13.5 4V38.5"/>
-    <path stroke-width="2.4" d="M15 42.3H37"/>
-    <!-- character: head, spiky fringe, closed eyes, mouth -->
-    <circle stroke-width="2.4" cx="27" cy="19" r="7.5"/>
-    <path stroke-width="2.4" d="M19.6 17.6L22.6 12.8L24.8 15.8L27 11.4L29.2 15.8L31.4 12.8L34.4 17.6"/>
-    <path stroke-width="2.2" d="M23.3 20.4Q24.5 21.6 25.7 20.4M28.3 20.4Q29.5 21.6 30.7 20.4"/>
-    <path stroke-width="2.2" d="M26.2 23.6H27.8"/>
-    <!-- title plate and subtitle line -->
-    <rect stroke-width="2.4" x="18.5" y="29" width="17" height="4.5" rx="1"/>
-    <path stroke-width="2.2" d="M22 36H32"/>
+  <g fill="none" stroke="#000" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <!-- cover, rounded page block and back -->
+    <path d="M12.4 3.8H37.6Q39.3 3.8 39.3 5.5V38Q39.3 40 37.3 40H12.8A2.13 2.13 0 0 0 12.8 44.27H37.4Q38.7 44.27 38.7 43V41.2Q38.7 40.3 39.3 39.3"/>
+    <path d="M12.4 3.8Q7.2 3.8 7.2 8V41.2Q7.2 44.27 11 44.27H12.8"/>
+    <!-- spine -->
+    <path d="M12 4.4V39.4"/>
+    <!-- speech bubble with its tail -->
+    <path d="M22.6 29.9A10.35 8.6 0 1 0 18.65 28.2L16.3 33L22.6 29.9Z"/>
   </g>
 </svg>

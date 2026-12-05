@@ -1,6 +1,6 @@
 # Tascabile E-Ink — istruzioni per gli assistenti AI
 
-> Leggere prima di modificare il progetto. Aggiornato al **05/12/2026** (v0.10.0).
+> Leggere prima di modificare il progetto. Aggiornato al **05/12/2026** (v0.10.1: nuova icona).
 > Il codice e lo stato Git restano la fonte di verità: se divergono da questo file,
 > mostrare l'evidenza e correggere il file.
 
