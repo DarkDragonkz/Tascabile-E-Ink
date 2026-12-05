@@ -230,7 +230,8 @@ C._gray_image = gray_image
 function C.cover(theme, path, w, h, title)
     local inner
     local border = C.px(C.style.cover_border or 0)
-    local iw, ih = w - border * 2, h - border * 2
+    local shadow_px = C.style.cover_shadow and math.max(2, C.px(4)) or 0
+    local iw, ih = w - shadow_px - border * 2, h - shadow_px - border * 2
     if path then
         -- gray theme: gray cover too (a BB8 image from a gray screen is used as it is)
         local gray = (not theme.color) and gray_image(path)
@@ -246,12 +247,49 @@ function C.cover(theme, path, w, h, title)
         inner = C.center(w, h, C.textbox(theme, textutil.truncate(title or "", 40), w - C.px(16), 14,
             { align = "center", color = theme.text2, bg = theme.surface }))
     end
+    if C.style.cover_shadow then
+        -- SimpleUI: thin black frame and a grey shadow offset to the bottom right,
+        -- inside the same w x h so layouts keep their size
+        local sh = math.max(2, C.px(4))
+        local fw, fh = w - sh, h - sh
+        local framed = FrameContainer:new({
+            bordersize = border, color = theme.text, padding = 0, margin = 0,
+            background = theme.surface, width = fw, height = fh,
+            C.center(fw - border * 2, fh - border * 2, inner),
+        })
+        local shadow = C.box(fw, fh, theme.separator)
+        shadow.overlap_offset = { sh, sh }
+        return C.overlap(w, h, { shadow, framed })
+    end
     return FrameContainer:new({
         bordersize = border, color = theme.text, padding = 0, margin = 0,
         radius = C.px(C.style.cover_radius or C.RADIUS),
         background = theme.surface,
         width = w, height = h,
         C.center(iw, ih, inner),
+    })
+end
+
+--- Badge rotondo nero con un numero (capitoli nuovi), come nella libreria di SimpleUI.
+function C.round_badge(theme, label)
+    local t = C.text(theme, label, 14, { bold = true, color = theme.bg })
+    local d = math.max(C.px(26), t:getSize().w + C.px(10))
+    return FrameContainer:new({
+        bordersize = 0, padding = 0, margin = 0, radius = math.floor(d / 2),
+        background = theme.text, width = d, height = d,
+        C.center(d, d, t),
+    })
+end
+
+--- Bandierina nera con la percentuale letta, come nella cronologia di SimpleUI.
+function C.flag(theme, label)
+    local t = C.text(theme, label, 13, { bold = true, color = theme.bg })
+    local fw = t:getSize().w + C.px(12)
+    local fh = C.px(26)
+    return FrameContainer:new({
+        bordersize = 0, padding = 0, margin = 0,
+        background = theme.text, width = fw, height = fh,
+        C.center(fw, fh, t),
     })
 end
 
@@ -273,6 +311,11 @@ function C.button(theme, label, w, callback, opts)
     local bg = opts.primary and theme.text or theme.bg
     local fg = opts.primary and theme.bg or theme.text
     local border = math.max(1, C.px(C.style.button_border > 0 and C.style.button_border or 1.5))
+    if C.style.secondary == "fill" then
+        -- SimpleUI's dialogs: black primary, light grey secondary, no outline
+        if not opts.primary then bg = theme.surface end
+        border = 0
+    end
     local content = C.center(w - border * 2, h - border * 2,
         C.text(theme, label, opts.size or 17, { bold = true, color = fg, max_width = w - C.px(16) }))
     local frame = FrameContainer:new({
@@ -358,8 +401,44 @@ function C.section_title(theme, w, title, link_label, link_cb)
     return C.hgroup(items)
 end
 
+--- Barra del titolo con schede, come la libreria di SimpleUI (Library · Authors ·
+-- Series · Tags): la scheda attiva in grassetto e sottolineata, azioni a destra.
+-- opts: { tabs = { { id, label } … }, active, on_tab, actions }
+function C.tab_bar(theme, w, opts)
+    local h = opts.height or C.px(56)
+    local pad = C.px(16)
+    local icon = C.px(28)
+    local slot = C.px(48)
+    local actions = {}
+    for _, a in ipairs(opts.actions or {}) do
+        actions[#actions + 1] = C.tap(C.center(slot, h, C.icon(theme, a.icon, icon)), a.callback, a.hold, slot, h)
+    end
+    local items = { C.hspace(pad) }
+    local used = pad * 2 + slot * #actions
+    local gap = C.px(22)
+    for i, tab in ipairs(opts.tabs) do
+        local on = tab.id == opts.active
+        local t = C.text(theme, tab.label, 21, { bold = on })
+        local tw = t:getSize().w
+        local cell = C.vgroup({
+            C.vspace(math.floor((h - t:getSize().h) / 2) - C.px(2)),
+            t,
+            C.vspace(C.px(5)),
+            on and C.box(tw, C.px(3), theme.text) or C.vspace(C.px(3)),
+        })
+        local cw = tw + (i < #opts.tabs and gap or 0)
+        items[#items + 1] = C.tap(C.left(cw, h, cell), function() opts.on_tab(tab.id) end, nil, cw, h)
+        used = used + cw
+    end
+    items[#items + 1] = C.hspace(math.max(0, w - used))
+    for _, a in ipairs(actions) do items[#items + 1] = a end
+    items[#items + 1] = C.hspace(pad)
+    return C.hgroup(items)
+end
+
 --- Barra superiore: indietro (se serve), titolo, azioni.
 function C.top_bar(theme, w, opts)
+    if opts.tabs then return C.tab_bar(theme, w, opts) end
     local h = opts.height or C.px(64)
     local pad = C.px(12)
     local icon = C.px(30)
@@ -381,11 +460,12 @@ function C.top_bar(theme, w, opts)
     if C.style.label_caps then
         title = C.label_text(theme, opts.title or "", 18, { max_width = title_w })
     else
-        title = C.title_text(theme, opts.title or "", opts.title_size or 26, { max_width = title_w })
+        title = C.title_text(theme, opts.title or "", opts.title_size or (C.style.id == "simpleui" and 22 or 26), { max_width = title_w })
     end
     left_items[#left_items + 1] = C.left(title_w, h, title)
     for _, a in ipairs(actions) do left_items[#left_items + 1] = a end
     left_items[#left_items + 1] = C.hspace(pad)
+    if C.style.top_rule == false then return C.hgroup(left_items) end
     return C.vgroup({ C.hgroup(left_items), C.separator(theme, w, C.style.rule == "text" and 2 or 1) })
 end
 
@@ -481,6 +561,24 @@ end
 -- un tocco sul numero chiede la pagina a cui andare.
 function C.pager(theme, w, page, pages, on_change)
     local h = C.px(48)
+    if C.style.pager == "sui" then
+        local side = C.px(64)
+        local function arrow(label, enabled, target)
+            return C.tap(C.center(side, h, C.text(theme, label, 24, { color = enabled and theme.text or theme.separator })),
+                function() if enabled then on_change(target) end end, nil, side, h)
+        end
+        local mid = w - side * 4
+        local label = C.tap(C.center(mid, h, C.text(theme, string.format("Pagina %d di %d", page, math.max(1, pages)), 16,
+            { color = pages > 1 and theme.text or theme.text2 })), function()
+            if pages <= 1 then return end
+            C.ask("Vai alla pagina", string.format("1–%d", pages), "Vai", function(value)
+                local n = tonumber(value)
+                if n then on_change(math.max(1, math.min(pages, math.floor(n)))) end
+            end, { number = true })
+        end, nil, mid, h)
+        return C.hgroup({ arrow("«", page > 1, 1), arrow("‹", page > 1, page - 1), label,
+            arrow("›", page < pages, page + 1), arrow("»", page < pages, pages) })
+    end
     if pages <= 1 then return C.vspace(h) end
     local side = C.px(80)
     local prev = C.tap(C.center(side, h, C.text(theme, "‹", 30, { color = page > 1 and theme.text or theme.text2 })),

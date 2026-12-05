@@ -39,6 +39,15 @@ Theme.PALETTES = {
         track = "#C4C4C4", -- the progress track must differ from the black fill
         dark = false,
     },
+    -- Not in ORDER: the palette of the SimpleUI integration (white like SimpleUI's
+    -- screens; its accent colour, when set, colours the progress bars).
+    simpleui = {
+        name = "SimpleUI",
+        bg = "#FFFFFF", surface = "#E8E8E8", text = "#000000", text2 = "#555555",
+        accent = "#000000", on_accent = "#FFFFFF", separator = "#D7D7D7", card = "#FFFFFF",
+        track = "#D7D7D7",
+        dark = false,
+    },
     dark = {
         name = "Scuro",
         bg = "#1E1E1E", surface = "#2C2C2C", text = "#F2F2F2", text2 = "#B5B5B5",

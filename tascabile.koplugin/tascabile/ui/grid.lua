@@ -53,7 +53,23 @@ function Grid.cell(app, screen, item, L, opts)
     local cover_path = app:cover_path(screen, item.cover_url, referer_for(item.source))
     local cover = C.cover(theme, cover_path, L.cell_w, L.cover_h, item.title)
     local badge
-    if item.badge and item.badge ~= "" then
+    if C.style.badge == "sui" then
+        -- SimpleUI: round count badge top-right (new chapters), percentage flag
+        -- top-right when reading has started and there is nothing new
+        local mark
+        local new = item.entry and (item.entry.new_chapters or 0) > 0 and tostring(item.entry.new_chapters)
+            or (item.badge and item.badge:match("^%+(%d+)$"))
+        if new then
+            mark = C.round_badge(theme, new)
+        elseif item.progress and item.progress > 0 then
+            mark = C.flag(theme, math.max(1, math.floor(item.progress * 100)) .. "%")
+        end
+        if mark then
+            local mw = mark:getSize().w
+            badge = C.overlap(L.cell_w, L.cover_h, { cover,
+                C.hgroup({ C.hspace(L.cell_w - mw - C.px(10)), C.vgroup({ C.vspace(C.px(6)), mark }) }) })
+        end
+    elseif item.badge and item.badge ~= "" then
         local mark
         if C.style.badge == "corner" then
             -- Scaffale / Indice: square on the top-left corner, as in the mockups
@@ -68,15 +84,20 @@ function Grid.cell(app, screen, item, L, opts)
         end
         badge = C.overlap(L.cell_w, L.cover_h, { cover, mark })
     end
+    -- SimpleUI centres the captions under the covers
+    local function caption(widget)
+        if C.style.badge == "sui" then return C.center(L.cell_w, widget:getSize().h, widget) end
+        return widget
+    end
     local lines = {
         badge or cover,
         C.vspace(C.px(6)),
-        C.text(theme, item.title or "", 15, { bold = true, max_width = L.cell_w }),
+        caption(C.text(theme, item.title or "", 15, { bold = true, max_width = L.cell_w })),
     }
     if opts.subtitle ~= false and item.subtitle and item.subtitle ~= "" then
-        lines[#lines + 1] = C.text(theme, item.subtitle, 13, { color = theme.text2, max_width = L.cell_w })
+        lines[#lines + 1] = caption(C.text(theme, item.subtitle, 13, { color = theme.text2, max_width = L.cell_w }))
     end
-    if opts.progress and item.progress then
+    if opts.progress and item.progress and C.style.badge ~= "sui" then
         lines[#lines + 1] = C.vspace(C.px(6))
         lines[#lines + 1] = C.progress(theme, L.cell_w, C.px(4), item.progress)
     end

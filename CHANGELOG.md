@@ -2,6 +2,29 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.9.0] — 2026-12-05
+
+### Aggiunto
+- **Integrazione con SimpleUI** (automatica quando SimpleUI è attivo, con le sue API
+  pubbliche):
+  - Tascabile si apre **dentro le barre di SimpleUI**, con la sua scheda evidenziata,
+    le sezioni come schede nella barra del titolo (Libreria · Novità · Esplora · Altro)
+    e l'aspetto delle schermate di SimpleUI (copertine con ombra, badge, pulsanti,
+    «Pagina 1 di N»). Niente Home: la cronologia è in Altro;
+  - due **moduli per la Home di SimpleUI**: «Fumetti e manga» (serie in lettura, tocco
+    per riprendere) e «Tascabile» (Cerca, Libreria, Novità, Download).
+  Senza SimpleUI Tascabile resta quello di prima. Dettagli in `docs/SIMPLEUI.md`.
+- Nuova icona: un volume manga con un personaggio in copertina.
+
+### Corretto
+- Libreria e Novità: con pochi titoli la griglia stava a metà schermo, ora parte
+  dall'alto.
+
+### Verificato
+- 148 test offline con LuaJIT su Linux, tra cui l'integrazione con un SimpleUI simulato.
+- Emulatore con SimpleUI 3.1.1 su Colorsoft e Paperwhite, e senza SimpleUI. Non ancora
+  sul Kindle vero.
+
 ## [0.8.2] — 2026-12-04
 
 ### Cambiato

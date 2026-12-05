@@ -48,8 +48,19 @@ local App = InputContainer:extend({
 local SCREENS = {
     home = "tascabile/ui/screens/home",
     library = "tascabile/ui/screens/library",
+    updates = "tascabile/ui/screens/updates",
     explore = "tascabile/ui/screens/explore",
     more = "tascabile/ui/screens/more",
+}
+
+--- Sezioni dentro SimpleUI: niente Home (il suo posto lo prendono i moduli nella
+-- Home di SimpleUI), "Novità" diventa una sezione. Fuori da SimpleUI restano le
+-- quattro sezioni di sempre nella barra in basso di Tascabile.
+App.INTEGRATED_TABS = {
+    { id = "library", label = "Libreria" },
+    { id = "updates", label = "Novità" },
+    { id = "explore", label = "Esplora" },
+    { id = "more", label = "Altro" },
 }
 
 function App:init()
@@ -68,6 +79,27 @@ function App:init()
     self.stacks = {}
     self.tasks = {}
     self.refresh_count = 0
+    -- Stable root: SimpleUI (ui/simpleui.lua) wraps `self[1]` with its bars and keeps
+    -- a reference to it, so rebuilds refill the root instead of replacing self[1].
+    self.root = FrameContainer:new({ bordersize = 0, padding = 0, margin = 0 })
+    self[1] = self.root
+    self:_load_theme()
+    self:rebuild()
+end
+
+--- Chiamata da SimpleUI quando ha messo le sue barre attorno a Tascabile: da qui
+-- in poi Tascabile vive nello spazio tra le barre, con l'aspetto di SimpleUI.
+function App:on_simpleui_inject()
+    self.integrated = true
+    local core = require("tascabile/ui/simpleui").core()
+    local h = core and type(core.getContentHeight) == "function" and core.getContentHeight()
+    self.content_w = Screen:getWidth()
+    self.content_h = h or (self.root.dimen and self.root.dimen.h) or Screen:getHeight()
+    if self.tab == "home" then
+        for i = #(self.stacks.home or {}), 1, -1 do self:_leave(self.stacks.home[i]) end
+        self.stacks.home = nil
+        self.tab = "library"
+    end
     self:_load_theme()
     self:rebuild()
 end
@@ -78,8 +110,16 @@ function App:_load_theme()
     local s = self.ctx.settings
     local color = Screen.isColorEnabled and Screen:isColorEnabled() or false
     if s:get("color_mode") == "gray" then color = false end
-    self.theme = Theme.new(s:get("theme"), color, Blitbuffer, Screen.night_mode and true or false)
-    C.set_style(s:get("style"))
+    if self.integrated then
+        -- inside SimpleUI: its look, its accent colour when it has one
+        self.theme = Theme.new("simpleui", color, Blitbuffer, Screen.night_mode and true or false)
+        local accent = not self.theme.night and require("tascabile/ui/simpleui").accent()
+        if accent then self.theme.progress_fill = accent end
+        C.set_style("simpleui")
+    else
+        self.theme = Theme.new(s:get("theme"), color, Blitbuffer, Screen.night_mode and true or false)
+        C.set_style(s:get("style"))
+    end
     self.style = C.style
 end
 
@@ -177,6 +217,7 @@ end
 
 function App:rebuild()
     local w, h = self.dimen.w, self.dimen.h
+    if self.integrated then w, h = self.content_w, self.content_h end
     local theme = self.theme
     local stack = self:stack()
     local screen = stack[#stack]
@@ -184,27 +225,30 @@ function App:rebuild()
     bar.title = bar.title or screen.title or ""
     if #stack > 1 then
         bar.back = function() self:pop() end
+    elseif self.integrated then
+        -- SimpleUI's tab bar is the way out: the sections become title-bar tabs
+        bar.tabs = App.INTEGRATED_TABS
+        bar.active = self.tab
+        bar.on_tab = function(id) self:switch(id) end
     else
         -- the Kindle has no Back key: the root screens need a visible way out
         bar.close = function() self:close() end
     end
     local top = C.top_bar(theme, w, bar)
-    local nav = C.bottom_nav(theme, w, self.tab, function(id) self:switch(id) end)
-    local content_h = h - top:getSize().h - nav:getSize().h
+    local nav = not self.integrated and C.bottom_nav(theme, w, self.tab, function(id) self:switch(id) end) or nil
+    local content_h = h - top:getSize().h - (nav and nav:getSize().h or 0)
     local ok, content = pcall(screen.build, screen, w, content_h)
     if not ok then
         content = C.empty_state(theme, w, content_h, "Si è verificato un errore", tostring(content))
     end
-    self[1] = FrameContainer:new({
-        bordersize = 0, padding = 0, margin = 0,
-        background = theme.bg,
-        width = w, height = h,
-        VerticalGroup:new({
-            align = "left",
-            top,
-            C.top(w, content_h, content),
-            nav,
-        }),
+    local root = self.root
+    root.background = theme.bg
+    root.width, root.height = w, h
+    root[1] = VerticalGroup:new({
+        align = "left",
+        top,
+        C.top(w, content_h, content),
+        nav,
     })
 end
 
@@ -228,7 +272,11 @@ function App:refresh(mode)
         refresh = "full"
     end
     if not self.shown then return end
-    UIManager:setDirty(self, function() return refresh, self.dimen end)
+    -- inside SimpleUI the widget's dimen is resized to the content area but painted
+    -- from the top of the screen: refresh the whole screen, or the bottom strip
+    -- (Tascabile's pager) is never redrawn (seen in the emulator on 05/12/2026)
+    local region = self.integrated and Geom:new({ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }) or self.dimen
+    UIManager:setDirty(self, function() return refresh, region end)
 end
 
 --- Ridisegna solo se `screen` è ancora quella visibile (per callback asincroni).

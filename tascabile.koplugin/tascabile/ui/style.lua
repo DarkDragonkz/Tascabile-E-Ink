@@ -56,6 +56,21 @@ Style.DEFS = {
         badge = "corner", grid_cols = 3, row_dense = false,
         preset = { theme = "contrast", library_view = "list", library_columns = 3 },
     },
+    -- Not selectable: used automatically when Tascabile runs inside SimpleUI's bars
+    -- (ui/simpleui.lua), so it looks like SimpleUI's own screens: Inter (SimpleUI
+    -- remaps KOReader's fonts), sections as title-bar tabs, covers with a black
+    -- border and an offset shadow, round badges, black/grey rounded buttons.
+    simpleui = {
+        id = "simpleui", name = "SimpleUI", letter = "S", internal = true,
+        hint = "Dentro SimpleUI: stesso aspetto delle sue schermate",
+        title_font = SANS_BOLD, label_font = SANS_BOLD, label_caps = false,
+        button_radius = 10, button_border = 0, primary_fill = "text", secondary = "fill",
+        nav = "none", titlebar = "tabs", top_rule = false,
+        cover_radius = 0, cover_border = 2, cover_shadow = true,
+        rule = "separator", rule_px = 1,
+        badge = "sui", grid_cols = 3, row_dense = true, pager = "sui",
+        preset = {},
+    },
 }
 Style.ORDER = { "libreria", "scaffale", "indice" }
 Style.DEFAULT = "libreria"

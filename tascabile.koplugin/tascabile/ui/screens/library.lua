@@ -185,7 +185,8 @@ function Screen:build(w, h)
     if s:get("library_view") == "list" then
         body, L = Grid.build_list(app, self, items, self.page, w, body_h, opts)
     else
-        body, L = Grid.build(app, self, items, self.page, w, body_h, s:get("library_columns"), opts)
+        -- inside SimpleUI: 3 columns like its own library
+        body, L = Grid.build(app, self, items, self.page, w, body_h, app.integrated and 3 or s:get("library_columns"), opts)
     end
     self.pages = math.max(1, math.ceil(#items / L.per_page))
     if self.page > self.pages then
@@ -194,7 +195,8 @@ function Screen:build(w, h)
     end
     return C.vgroup({
         top,
-        C.left(w, body_h, body),
+        -- top-aligned: with a few series a vertically centred grid floated mid-screen
+        C.top(w, body_h, body),
         C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end),
     })
 end

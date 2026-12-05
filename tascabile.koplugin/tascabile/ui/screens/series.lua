@@ -481,7 +481,44 @@ function Series:header(w)
     local id = C.style.id
     if id == "scaffale" then return self:header_shelf(w) end
     if id == "indice" then return self:header_index(w) end
+    if id == "simpleui" then return self:header_simpleui(w) end
     return self:header_library(w)
+end
+
+--- Dentro SimpleUI: copertina con ombra a sinistra, dati a destra, pulsante nero
+-- e due grigi come nelle finestre di SimpleUI.
+function Series:header_simpleui(w)
+    local theme = self.app.theme
+    local d = self:header_data()
+    local entry = d.entry
+    local pad = C.px(20)
+    local cover_w = math.floor(w * 0.25)
+    local cover_h = math.floor(cover_w * 1.5)
+    local info_w = w - cover_w - pad * 3
+    local facts = {}
+    if entry.status then facts[#facts + 1] = entry.status end
+    facts[#facts + 1] = d.source_name
+    if d.lang then facts[#facts + 1] = d.lang end
+    local count = (entry.chapter_count or 0) .. d.unit
+    if (entry.downloaded_count or 0) > 0 then count = count .. " · " .. entry.downloaded_count .. (entry.downloaded_count == 1 and " scaricato" or " scaricati") end
+    local info = {
+        C.textbox(theme, entry.title or "", info_w, 24, { bold = true, height = C.px(64) }),
+    }
+    if #d.meta > 0 then info[#info + 1] = C.text(theme, table.concat(d.meta, " · "), 17, { max_width = info_w }) end
+    info[#info + 1] = C.vspace(C.px(4))
+    info[#info + 1] = C.text(theme, table.concat(facts, " · "), 15, { color = theme.text2, max_width = info_w })
+    info[#info + 1] = C.text(theme, count, 15, { color = theme.text2, max_width = info_w })
+    info[#info + 1] = C.vspace(C.px(12))
+    info[#info + 1] = C.button(theme, d.read_label, info_w, d.read, { primary = true, disabled = not d.next_ch, height = C.px(44), size = 17 })
+    info[#info + 1] = C.vspace(C.px(8))
+    local half = math.floor((info_w - C.px(8)) / 2)
+    info[#info + 1] = C.hgroup({
+        C.button(theme, "Scarica…", half, function() self:download_menu() end, { height = C.px(40), size = 15 }),
+        C.hspace(C.px(8)),
+        C.button(theme, entry.in_library and "✓ In libreria" or "+ Libreria", half, d.status, { height = C.px(40), size = 15, hold = d.toggle }),
+    })
+    local group = C.hgroup({ C.hspace(pad), C.cover(theme, d.cover_path, cover_w, cover_h, entry.title), C.hspace(pad), C.vgroup(info) }, "top")
+    return group, group:getSize().h
 end
 
 --- A · Libreria: copertina centrata, titolo con grazie, un pulsante grande.
@@ -683,7 +720,7 @@ function Series:build(w, h)
         top[#top + 1] = (self:header(w))
         local desc = C.style.id ~= "indice" and self.entry.description
         -- the centred header of Libreria and the table of Indice are taller: two lines
-        local desc_h = C.style.id == "scaffale" and C.px(66) or C.px(44)
+        local desc_h = (C.style.id == "scaffale" or C.style.id == "simpleui") and C.px(66) or C.px(44)
         if desc and desc ~= "" then
             top[#top + 1] = C.vspace(C.px(10))
             local box = C.textbox(theme, desc, w - C.px(32), 15, { color = theme.text2, height = desc_h })

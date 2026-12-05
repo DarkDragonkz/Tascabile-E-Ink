@@ -15,7 +15,8 @@ function Updates.new(app)
 end
 
 function Updates:top_bar()
-    return { title = "Aggiornamenti", actions = { { icon = "refresh", callback = function() self:start() end } } }
+    return { title = self.app.integrated and "Novità" or "Aggiornamenti",
+        actions = { { icon = "refresh", callback = function() self:start() end } } }
 end
 
 function Updates:start()
@@ -83,7 +84,7 @@ function Updates:build(w, h)
         on_tap = function(item) app:open_series(item.entry) end,
     })
     self.pages = math.max(1, math.ceil(#list / L.per_page))
-    items[#items + 1] = C.left(w, body_h, grid)
+    items[#items + 1] = C.top(w, body_h, grid)
     items[#items + 1] = C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end)
     return C.vgroup(items)
 end

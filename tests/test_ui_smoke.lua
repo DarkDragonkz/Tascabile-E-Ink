@@ -681,3 +681,77 @@ T.test("tema: niente seppia (v0.8.2): grigi neutri e chi aveva Sepia torna a Pap
     local st = Settings.open(dir .. "/settings.lua")
     T.eq(st:get("theme"), "paper")
 end)
+
+T.test("SimpleUI: senza SimpleUI non si registra nulla e Tascabile resta com'era", function()
+    local SUI = require("tascabile/ui/simpleui")
+    SUI._reset()
+    package.loaded["infra/sui_core"] = nil
+    T.eq(SUI.available(), false)
+    T.eq(SUI.register(function() end), false)
+    T.eq(require("tascabile/ui/simpleui_modules").register(function() return ctx end, function() end), false)
+    local a = App:new({ ctx = ctx })
+    T.eq(a.integrated, nil)
+    T.contains(S.render(a), "Home", "barra di Tascabile con la Home")
+    a:close()
+end)
+
+T.test("SimpleUI: dentro le sue barre (Bar Injection) e moduli per la sua Home", function()
+    local SUI = require("tascabile/ui/simpleui")
+    local Modules = require("tascabile/ui/simpleui_modules")
+    SUI._reset()
+    Modules._reset()
+    local desc, active, registered = nil, nil, {}
+    local CONTENT_TOP, BAR_H = 82, 194
+    package.loaded["infra/sui_core"] = {
+        BarInjection = { register = function(d) desc = d end, unregister = function() end },
+        getContentHeight = function() return S.SCREEN_H - CONTENT_TOP - BAR_H end,
+        getTopInset = function() return CONTENT_TOP end,
+    }
+    package.loaded["infra/sui_store"] = { readSetting = function(_, key)
+        if key == "simpleui_qa_list" then return { "custom_qa_1", "custom_qa_2" } end
+        if key == "simpleui_qa_custom_qa_2" then return { plugin_key = "tascabile", plugin_method = "open" } end
+        return nil
+    end }
+    package.loaded["screens/sui_bottombar"] = { setActiveTab = function(_, action) active = action end }
+    package.loaded["modules/moduleregistry"] = { register = function(m) registered[#registered + 1] = m end }
+    T.ok(SUI.register(function(widget) widget:on_simpleui_inject() end))
+    T.eq(desc.widget_name, "tascabile")
+    T.eq(desc.is_pageable, false)
+    T.eq(SUI.tab_action(), "custom_qa_2")
+    -- what SimpleUI does on show: keep self[1] as the inner widget and call on_inject
+    local a = App:new({ ctx = ctx })
+    local inner = a[1]
+    desc.on_inject(a, { tabs = {} })
+    T.eq(active, "custom_qa_2", "scheda di Tascabile accesa nella barra di SimpleUI")
+    T.eq(a.integrated, true)
+    T.eq(a.tab, "library", "senza Home dentro SimpleUI")
+    T.eq(a[1], inner, "la radice resta quella avvolta da SimpleUI")
+    T.eq(inner:getSize().h, S.SCREEN_H - CONTENT_TOP - BAR_H, "altezza dello spazio tra le barre")
+    local txt = S.render(a)
+    for _, tab in ipairs({ "Libreria", "Novità", "Esplora", "Altro" }) do T.contains(txt, tab) end
+    for _, tab in ipairs({ "updates", "explore", "more", "library" }) do
+        a:switch(tab)
+        local content = a[1][1][2]
+        T.ok(content[1]:getSize().h <= content:getSize().h + 2, tab .. ": troppo alta")
+    end
+    a:switch("more")
+    T.contains(S.render(a), "Cronologia", "Altro: la cronologia prende il posto della Home")
+    a:close()
+    -- modules for SimpleUI's Home
+    T.ok(Modules.register(function() return ctx end, function() end))
+    T.eq(#registered, 2)
+    local C = require("tascabile/ui/components")
+    for _, m in ipairs(registered) do
+        T.ok(m.id and m.name and m.enabled_key and m.default_on == false, "contratto del modulo " .. tostring(m.id))
+        local before = C.style
+        local widget = m.build(S.SCREEN_W - 100, {})
+        T.eq(C.style, before, m.id .. ": lo stile di Tascabile resta quello di prima")
+        T.ok(widget, "il modulo si disegna: " .. m.id)
+        T.ok(widget:getSize().h <= m.getHeight({}) + 2, m.id .. ": altezza dichiarata")
+    end
+    for _, name in ipairs({ "infra/sui_core", "infra/sui_store", "screens/sui_bottombar", "modules/moduleregistry" }) do
+        package.loaded[name] = nil
+    end
+    SUI._reset()
+    Modules._reset()
+end)

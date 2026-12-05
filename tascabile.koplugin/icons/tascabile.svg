@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!-- Tascabile: comic page with panels and a speech bubble. 48x48 like SimpleUI's icons,
-     strokes as heavy as its navigation bar glyphs so it reads at small size on e-ink. -->
+<!-- Tascabile: a bound manga volume (spine, page block) with a character on the cover
+     and the title plate. 48x48 like SimpleUI's icons, black strokes heavy enough for
+     its navigation bar. Original drawing (v0.9.0). -->
 <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 48 48" width="48" height="48">
-  <g fill="none" stroke="#000" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
-    <rect x="4" y="12" width="27" height="32" rx="3"/>
-    <line x1="4" y1="27" x2="31" y2="27"/>
-    <line x1="17.5" y1="27" x2="17.5" y2="44"/>
-  </g>
-  <path fill="#fff" stroke="#000" stroke-width="3.5" stroke-linejoin="round"
-        d="M33.5 3C40.4 3 46 7.3 46 12.7s-5.6 9.7-12.5 9.7c-1.2 0-2.4-.1-3.5-.4L23.5 26l1.9-6C23 18.3 21 15.6 21 12.7 21 7.3 26.6 3 33.5 3z"/>
-  <g fill="#000">
-    <circle cx="28.5" cy="12.7" r="2"/>
-    <circle cx="33.5" cy="12.7" r="2"/>
-    <circle cx="38.5" cy="12.7" r="2"/>
+  <g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+    <!-- cover, spine and page block -->
+    <path stroke-width="3" d="M13.5 4H40.5V38.5H13.5C10.5 38.5 8.5 40.3 8.5 42.3S10.5 46 13.5 46H40.5"/>
+    <path stroke-width="3" d="M8.5 42.3V9C8.5 6.2 10.7 4 13.5 4"/>
+    <path stroke-width="2.4" d="M13.5 4V38.5"/>
+    <path stroke-width="2.4" d="M15 42.3H37"/>
+    <!-- character: head, spiky fringe, closed eyes, mouth -->
+    <circle stroke-width="2.4" cx="27" cy="19" r="7.5"/>
+    <path stroke-width="2.4" d="M19.6 17.6L22.6 12.8L24.8 15.8L27 11.4L29.2 15.8L31.4 12.8L34.4 17.6"/>
+    <path stroke-width="2.2" d="M23.3 20.4Q24.5 21.6 25.7 20.4M28.3 20.4Q29.5 21.6 30.7 20.4"/>
+    <path stroke-width="2.2" d="M26.2 23.6H27.8"/>
+    <!-- title plate and subtitle line -->
+    <rect stroke-width="2.4" x="18.5" y="29" width="17" height="4.5" rx="1"/>
+    <path stroke-width="2.2" d="M22 36H32"/>
   </g>
 </svg>

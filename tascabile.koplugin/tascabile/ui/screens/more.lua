@@ -104,9 +104,19 @@ function More:rows()
     local function section(title) rows[#rows + 1] = { section = title } end
     local function row(t) rows[#rows + 1] = t end
 
+    if app.integrated then
+        -- inside SimpleUI the Home is SimpleUI's: history and updates live here
+        section("Libreria")
+        row({ title = "Cronologia", subtitle = "I capitoli letti di recente",
+            callback = function() app:push(require("tascabile/ui/screens/history").new(app)) end })
+    end
     section("Aspetto")
     local Style = require("tascabile/ui/style")
     local style = Style.get(s:get("style"))
+    if app.integrated then
+        row({ title = "Aspetto di SimpleUI", subtitle = "Stile e tema qui sotto valgono quando Tascabile è aperto fuori da SimpleUI",
+            chevron = false })
+    end
     row({ title = "Stile", subtitle = style.hint, right = style.letter .. " · " .. style.name, callback = function()
         local items = {}
         for _, id in ipairs(Style.ORDER) do

@@ -76,6 +76,18 @@ function Tascabile:init()
     self.ui.menu:registerToMainMenu(self)
     if not self.ui.document then
         pcall(offer_simpleui_icon)
+        -- inside SimpleUI: its bars around Tascabile and Tascabile's modules on
+        -- its Home (ui/simpleui.lua); nothing happens without SimpleUI
+        pcall(function()
+            require("tascabile/ui/components").ICON_DIR = (plugin_dir or "plugins/tascabile.koplugin") .. "/icons"
+            local SUI = require("tascabile/ui/simpleui")
+            SUI.register(function(widget)
+                if widget and widget.on_simpleui_inject then widget:on_simpleui_inject() end
+            end)
+            require("tascabile/ui/simpleui_modules").register(context, function(series_key, tab)
+                self:open(series_key, tab)
+            end)
+        end)
         local Bridge = bridge()
         Bridge.file_manager_ready()
         local state = Bridge.state
@@ -93,8 +105,10 @@ function Tascabile:onDispatcherRegisterActions()
     Dispatcher:registerAction("tascabile_prev_chapter", { category = "none", event = "TascabilePrevChapter", title = "Tascabile: capitolo precedente", reader = true })
 end
 
---- Apre l'interfaccia di Tascabile (facoltativamente sulla scheda di una serie).
-function Tascabile:open(series_key)
+--- Apre l'interfaccia di Tascabile (facoltativamente sulla scheda di una serie
+-- o su una sezione: "library", "updates", "explore", "more"; oppure "search" e
+-- "downloads", che si aprono sopra la prima sezione).
+function Tascabile:open(series_key, tab)
     local ok, err = pcall(function()
         local ctx = context()
         -- gateway.txt copied from the PC: imported once (then deleted) before any
@@ -103,7 +117,9 @@ function Tascabile:open(series_key)
         local C = require("tascabile/ui/components")
         C.ICON_DIR = (plugin_dir or "plugins/tascabile.koplugin") .. "/icons"
         local App = require("tascabile/ui/app")
-        local app = App:new({ ctx = ctx })
+        -- "search" and "downloads" are actions, not sections: they open over the first section
+        local section = (tab and tab ~= "search" and tab ~= "downloads") and tab or nil
+        local app = App:new({ ctx = ctx, tab = section })
         shared.app = app
         app.on_close = function() if shared.app == app then shared.app = nil end end
         if series_key and ctx.library:get(series_key) then
@@ -111,6 +127,8 @@ function Tascabile:open(series_key)
             app:open_series(ctx.library:get(series_key))
         end
         app:show()
+        if tab == "search" then require("tascabile/ui/screens/explore").global_search(app) end
+        if tab == "downloads" then app:push(require("tascabile/ui/screens/downloads").new(app)) end
         if imported then
             app:alert(imported)
         else

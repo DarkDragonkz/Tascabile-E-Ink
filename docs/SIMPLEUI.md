@@ -1,5 +1,42 @@
 # Tascabile nella barra di SimpleUI
 
+> **Dalla v0.9.0 Tascabile si integra in SimpleUI da solo** (sezione qui sotto). I passi
+> più in basso servono a creare la scheda «Fumetti e Manga» nella barra di SimpleUI e a
+> darle l'icona di Tascabile.
+
+## Integrazione automatica (v0.9.0)
+
+Quando SimpleUI è attivo, Tascabile usa due API pubbliche di SimpleUI per i plugin
+esterni (non modifica SimpleUI e non scrive le sue impostazioni):
+
+1. **Barre di SimpleUI attorno a Tascabile** (`BarInjection` di `infra/sui_core`):
+   toccando la scheda di Tascabile, Tascabile si apre tra la barra di stato e la barra
+   delle schede di SimpleUI, con la sua scheda evidenziata. Le sezioni diventano schede
+   nella barra del titolo, come «Library · Authors · Series · Tags» di SimpleUI:
+   **Libreria · Novità · Esplora · Altro**. La Home di Tascabile non c'è: il suo posto lo
+   prendono i moduli qui sotto; *Cronologia* è in **Altro**. Aspetto di SimpleUI: fondo
+   bianco, carattere di SimpleUI, copertine con bordo nero e ombra, pallino nero con i
+   capitoli nuovi, bandierina con la percentuale, pulsante nero e pulsanti grigi,
+   «Pagina 1 di N». Toccando un'altra scheda di SimpleUI, Tascabile salva e si chiude.
+2. **Moduli per la Home di SimpleUI** (`modules/moduleregistry`): in *Impostazioni di
+   SimpleUI → Home Screen → Edit Home Screen Layout → pagina → Add Module*:
+   - **Books → «Tascabile: fumetti e manga in lettura»**: fino a 5 copertine delle
+     serie in lettura con percentuale e capitolo; tocco = riprende il capitolo,
+     pressione lunga = apre la scheda della serie in Tascabile;
+   - **Shortcuts → «Tascabile: azioni rapide»**: Cerca, Libreria, Novità, Download.
+   La Home di SimpleUI non va a pagina da sola: se i moduli non entrano, spostane uno su
+   un'altra pagina dal Layout Editor.
+
+**Senza SimpleUI** (o con una versione senza queste API) Tascabile funziona come prima:
+finestra propria con la sua Home, la barra in basso e gli stili A, B, C.
+
+Provato nell'emulatore il 05/12/2026 con SimpleUI 3.1.1, su Colorsoft e Paperwhite:
+apertura dalla scheda, schede in alto, Libreria, Novità, Altro con Cronologia, scheda
+della serie, aggiunta dei due moduli dal menu di SimpleUI, tocco su una copertina del
+modulo (il capitolo si riapre) e sulle azioni rapide, ritorno alla Home di SimpleUI.
+Non ancora sul Kindle vero.
+
+
 Con [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) si può aggiungere
 alla barra in basso (Libreria, Impostazioni, Home…) una scheda che apre Tascabile.
 Non serve modificare né SimpleUI né Tascabile: si usa un'**azione rapida
@@ -25,8 +62,8 @@ Note:
 
 - SimpleUI ammette al massimo **6 schede**: con le 5 predefinite ne resta una.
 - Un nome lungo viene troncato sotto l'icona ("Fumetti e…"): "Fumetti" entra intero.
-- **Icona di Tascabile** (dalla v0.7.3): all'avvio Tascabile copia la sua icona
-  (una tavola a vignette con un fumetto) in `koreader/settings/simpleui/sui_icons/
+- **Icona di Tascabile** (dalla v0.7.3; dalla v0.9.0 un volume manga con un personaggio in
+  copertina): all'avvio Tascabile copia la sua icona in `koreader/settings/simpleui/sui_icons/
   tascabile.svg`, la cartella delle icone personali di SimpleUI, solo se SimpleUI è
   installato. Per usarla: **Impostazioni** di SimpleUI → seconda pagina → **Azioni
   rapide** → **Azioni rapide personalizzate** → matita accanto all'azione di
