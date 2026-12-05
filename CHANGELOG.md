@@ -2,6 +2,18 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.11.1] — 2026-12-05
+
+Correzioni di testo trovate controllando il Kindle.
+
+### Corretto
+- Dopo l'importazione di `gateway.txt` il messaggio indicava «Altro → Network Gateway →
+  Verifica connessione», un percorso che non esiste: ora dice «Altro → Verifica il
+  Network Gateway», come la voce reale.
+- La ricerca senza fonti attive rimandava a «Altro → Fonti»: ora indica «Altro →
+  Gestione delle fonti».
+- `docs/GATEWAY.md`: nomi delle voci di *Altro* allineati a quelli mostrati sul Kindle.
+
 ## [0.11.0] — 2026-12-05
 
 Home e Library di SimpleUI come unico ambiente per libri, manga e comics. Per la

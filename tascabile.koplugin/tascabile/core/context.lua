@@ -17,7 +17,7 @@ local fs = require("tascabile/util/fs")
 local Context = {}
 Context.__index = Context
 
-Context.VERSION = "0.11.0"
+Context.VERSION = "0.11.1"
 
 local function default_download_dir()
     local ok_dev, Device = pcall(require, "device")
@@ -128,7 +128,7 @@ function Context:import_gateway_file()
     self:reload_gateway()
     local message = "Network Gateway importato da gateway.txt (il file è stato eliminato)."
     if warning then message = message .. "\n" .. warning end
-    return message .. "\n\nProva in Altro → Network Gateway → Verifica connessione."
+    return message .. "\n\nProvalo in Altro → Verifica il Network Gateway."
 end
 
 --- (Ri)crea il client del Network Gateway dalle impostazioni e lo collega alle fonti.

@@ -95,6 +95,8 @@
   non esiste più). WeebCentral: raggiungibile, ID ULID. Read Comics Online:
   `403 cf-mitigated: challenge` su ogni pagina HTML per client non browser.
 - Repository pubblico `DarkDragonkz/Tascabile-E-Ink`; la CI pubblica le release dai tag `vX.Y.Z`.
+- **v0.11.1 (05/12/2026):** solo correzioni di testo (percorsi di menu sbagliati nei
+  messaggi e in `docs/GATEWAY.md`), trovate controllando il Kindle.
 - **v0.11.0 (05/12/2026, pubblicata su richiesta esplicita):** Home e Library di
   SimpleUI unificate. L'utente ha **autorizzato modifiche a SimpleUI solo in un ramo o
   checkout separato**, consegnate come patch (ramo `feat/external-content` su `f237b22`,

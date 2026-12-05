@@ -13,16 +13,16 @@ progetto Tascabile (commit `ebecb77`, 30/11/2026).
 
 ## Configurazione sul Kindle
 
-*Altro → Network Gateway (facoltativo)*:
+In *Altro*, sezione del Network Gateway:
 
-1. **Indirizzo**: `https://server[:porta]`, senza percorso. Solo HTTPS con certificato
+1. **Network Gateway (facoltativo)** (indirizzo): `https://server[:porta]`, senza percorso. Solo HTTPS con certificato
    valido (verificato da KOReader); la porta indicata è ammessa solo per quell'host.
-2. **Token**: 64 caratteri esadecimali. Non viene mai mostrato (appare solo
+2. **Token del Network Gateway**: 64 caratteri esadecimali. Non viene mai mostrato (appare solo
    "Impostato"), né scritto in registri o messaggi d'errore.
-3. **Verifica connessione**: chiama `/healthz` e `/v1/status` e mostra le fonti del
+3. **Verifica il Network Gateway**: chiama `/healthz` e `/v1/status` e mostra le fonti del
    registro, quali scaricano anche le immagini e se Read Comics Online è attiva. Se
    BatCave è attiva ma il server non ha la rotta delle immagini, lo dice.
-4. **Rimuovi indirizzo e token**: li cancella anche dalla copia di sicurezza
+4. **Rimuovi indirizzo e token del Gateway**: li cancella anche dalla copia di sicurezza
    giornaliera delle impostazioni.
 
 ### Dal PC, con un file (consigliato per il token)
@@ -39,7 +39,7 @@ progetto Tascabile (commit `ebecb77`, 30/11/2026).
    impostazioni, perché contiene il token in chiaro. Se la rimozione, la convalida
    o il salvataggio falliscono, un messaggio indica l'errore e la configurazione
    precedente resta attiva.
-4. *Altro → Network Gateway → Verifica connessione*.
+4. *Altro → Verifica il Network Gateway*.
 
 Non mettere `gateway.txt` nella cartella del plugin (viene sostituita a ogni
 aggiornamento) né in un repository.
@@ -89,8 +89,8 @@ Codice: `tascabile/network/gateway.lua`, instradamento in `sources/base.lua`
 La rotta delle immagini è nel progetto Tascabile, branch `feat/gateway-images`. Sul
 server: aggiornare i sorgenti e
 `docker compose build --pull` + `docker compose up -d`. Caddy non va toccato:
-`/v1/sources/*` copre già `/image`. Poi *Altro → Network Gateway → Verifica
-connessione* deve mostrare "batcave — attiva, immagini comprese".
+`/v1/sources/*` copre già `/image`. Poi *Altro → Verifica il Network
+Gateway* deve mostrare "batcave — attiva, immagini comprese".
 
 ## Lato server: aggiungere Read Comics Online
 
