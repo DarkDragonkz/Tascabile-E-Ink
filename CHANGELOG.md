@@ -2,7 +2,10 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
-## [Non rilasciato] — ramo `feature/librimela-content`
+## [0.12.0-alpha.1] — 2026-12-06 (prova, non stabile)
+
+Versione di prova da usare con **LibriMela 4.0.0-alpha.9**. Pubblicata come prerelease:
+l'aggiornamento automatico delle versioni stabili non la propone.
 
 ### Aggiunto
 - Le serie salvate compaiono anche nella Home e nella Libreria di **LibriMela 4**, che
@@ -10,6 +13,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   `librimela/content/registry`): una voce per serie, capitoli scaricati nascosti come
   file singoli (`owns` per percorso registrato), ricerca online su richiesta. Con
   SimpleUI e LibriMela insieme il fornitore è lo stesso in entrambi.
+- I capitoli letti online (cache temporanea) non compaiono più in LibriMela come file con
+  nomi a codice.
+
+### Corretto
+- Aggiornamenti: le versioni di prova (`0.12.0-alpha.1`) sono riconosciute; chi usa una
+  versione di prova riceverà la finale (`0.12.0`) quando sarà pubblicata.
 
 ## [0.11.1] — 2026-12-05
 

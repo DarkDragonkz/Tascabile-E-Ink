@@ -48,6 +48,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.sha256 \
+          # vX.Y.Z-alpha.N: prerelease, never "latest" (the in-app updater skips it)
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+          # notes: the CHANGELOG section of this version
+          awk -v v="[${GITHUB_REF_NAME#v}]" 'index($0, "## " v) == 1 {on=1; next} /^## \[/ {if (on) exit} on' \
+            CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md" || cp CHANGELOG.md "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.sha256 $pre \
             --title "Tascabile E-Ink $GITHUB_REF_NAME" \
-            --notes-file CHANGELOG.md
+            --notes-file "$RUNNER_TEMP/notes.md"

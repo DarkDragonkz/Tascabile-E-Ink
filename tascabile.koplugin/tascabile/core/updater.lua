@@ -31,11 +31,35 @@ local REQUIRED = { "main.lua", "_meta.lua", "tascabile/core/context.lua" }
 
 local function fail(message) return { kind = "update", message = message } end
 
---- "v1.2.3" o "1.2.3" → { 1, 2, 3 }, oppure nil.
+--- "v1.2.3", "1.2.3" o "1.2.3-alpha.1" → { 1, 2, 3, pre = "alpha.1" | nil }, oppure nil.
 function Updater.parse_version(text)
-    local a, b, c = tostring(text or ""):match("^v?(%d+)%.(%d+)%.(%d+)$")
+    local a, b, c, pre = tostring(text or ""):match("^v?(%d+)%.(%d+)%.(%d+)(.*)$")
     if not a then return nil end
-    return { tonumber(a), tonumber(b), tonumber(c) }
+    if pre ~= "" then
+        pre = pre:match("^%-([%w%.]+)$")
+        if not pre then return nil end
+    else
+        pre = nil
+    end
+    return { tonumber(a), tonumber(b), tonumber(c), pre = pre }
+end
+
+--- Confronto delle etichette di prova: "alpha.2" < "alpha.10" < "beta.1".
+local function pre_less(x, y)
+    local xs, ys = {}, {}
+    for part in x:gmatch("[^%.]+") do xs[#xs + 1] = part end
+    for part in y:gmatch("[^%.]+") do ys[#ys + 1] = part end
+    for i = 1, math.max(#xs, #ys) do
+        local p, q = xs[i], ys[i]
+        if p == nil then return true end
+        if q == nil then return false end
+        if p ~= q then
+            local np, nq = tonumber(p), tonumber(q)
+            if np and nq then return np < nq end
+            return p < q
+        end
+    end
+    return false
 end
 
 --- `a` è più recente di `b`?
@@ -45,7 +69,11 @@ function Updater.newer(a, b)
     for i = 1, 3 do
         if va[i] ~= vb[i] then return va[i] > vb[i] end
     end
-    return false
+    -- stessi numeri: la versione finale viene dopo quelle di prova (0.12.0 > 0.12.0-alpha.1)
+    if va.pre == vb.pre then return false end
+    if not va.pre then return true end
+    if not vb.pre then return false end
+    return pre_less(vb.pre, va.pre)
 end
 
 --- Dati utili della risposta di `releases/latest`, oppure nil, errore.
