@@ -370,6 +370,8 @@ T.test("LibriMela: senza SimpleUI il fornitore si registra in LibriMela", functi
         T.ok(p and p.items and p.owns and p.open, "contratto completo")
         T.eq(#p.items(), 1, "una voce per serie")
         T.eq(p.owns(path), true, "capitolo scaricato: di Tascabile")
+        T.eq(p.owns(ctx:online_dir() .. "/addf0fed629797a7.cbz"), true, "lettura online: file temporaneo di Tascabile")
+        T.eq(p.owns(ctx:online_dir() .. "x.cbz"), false, "solo dentro la cartella")
         SUILibrary.changed()
         T.eq(lm.changes, 1, "LibriMela avvisata dei cambiamenti")
         T.eq(SUILibrary.register(function() return ctx end, function() end), true, "seconda init: nessun doppione")

@@ -125,7 +125,12 @@ function M.items(ctx)
 end
 
 --- Il file appartiene a una serie *in libreria*? Solo per percorso registrato.
+-- In più i file temporanei della lettura online (`cache/online`): sono sempre di
+-- Tascabile e mai documenti dell'utente, anche se finiscono nella cronologia.
 function M.owns(ctx, path)
+    if type(path) ~= "string" then return false end
+    local online = type(ctx.online_dir) == "function" and ctx:online_dir() or nil
+    if online and path:sub(1, #online + 1) == online .. "/" then return true end
     local ref = ctx.library.data.paths and ctx.library.data.paths[path]
     if not ref then return false end
     local entry = ctx.library:get(ref.key)
