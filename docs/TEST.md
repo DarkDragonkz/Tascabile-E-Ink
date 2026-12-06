@@ -23,9 +23,17 @@ Nuovo caso in `test_ui_smoke.lua`, con un'API di LibriMela finta:
 - «Esplora» gestita da Tascabile; la scheda accesa chiude Tascabile;
 - `host_origin`; «Stile senza LibriMela».
 
+Revisione visiva D4.6 (stesso giorno): 172 superati più i 2 noti. Nuovi casi:
+- icone con il tema chiaro invertito dallo schermo;
+- `on_refresh` passato a LibriMela, con il tema che segue la modalità notte.
+
+Nell'emulatore (D4.6.7, D4.6.9 nel repository LibriMela):
+- capitolo chiuso: torna la scheda della serie con «Libreria» accesa;
+- di notte, icone senza quadrato chiaro, anche cambiando la modalità a finestra aperta.
+
 **Emulatore (profilo LibriMela 4, Kindle 1272×1696):** prove D4.5.1–D4.5.11 in
 `docs/development/TEST_RESULTS.md` del repository LibriMela, con gli screenshot prima/dopo.
-Non provati: modalità notte integrata, Paperwhite, Kindle reale, ricerca e download.
+Non provati: Paperwhite, Kindle reale, ricerca e download.
 
 ## Esito al 05/12/2026 (v0.11.0: Home e Library di SimpleUI)
 

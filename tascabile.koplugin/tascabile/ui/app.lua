@@ -119,6 +119,12 @@ function App:_attach_librimela()
         close = function() self:close() end,
         -- tap on LibriMela's lit tab (Home, Libreria): back there
         on_reselect = function() self:close() end,
+        -- LibriMela switched night mode from its quick panel (API MINOR 1): new theme
+        on_refresh = function()
+            if self.closed then return end
+            self:_load_theme()
+            self:refresh("full")
+        end,
         -- "Esplora" is Tascabile's own section: stay here
         on_tab = function(id)
             if id ~= "explore" then return false end
@@ -165,6 +171,8 @@ function App:_load_theme()
         end
         Theme.PALETTES.librimela = LM.palette(tokens, Theme.PALETTES.librimela)
         self.theme = Theme.new("librimela", color, Blitbuffer, false)
+        -- light palette, but the screen inverts it: icons follow the screen (no light squares)
+        self.theme.screen_inverted = Screen.night_mode and true or false
         local Style = require("tascabile/ui/style")
         Style.DEFS.librimela.title_font = LM.title_font(tokens) or Style.FONTS.serif_bold
         C.set_style("librimela")

@@ -22,6 +22,13 @@ Per LibriMela 4 (ramo `feature/librimela-4-standalone`, dopo la 4.0.0-alpha.10).
 - Stili interni con `integrated = true` (SimpleUI e LibriMela): stessa scheda della serie
   compatta; in Altro «Stile senza LibriMela» / «Tema senza LibriMela».
 
+### Corretto (revisione visiva D4.6 di LibriMela)
+- Dopo un capitolo letto dentro LibriMela, la scheda della serie torna con accesa la
+  scheda giusta di LibriMela (`host_origin` passa dal lettore in `Bridge.state.origin`).
+- Di notte dentro LibriMela le icone non hanno più un quadrato chiaro attorno
+  (`theme.screen_inverted`). Con «Notte» dal pannello rapido di LibriMela, Tascabile aperto
+  si ridisegna subito (`on_refresh`, UI Integration API MINOR 1).
+
 Senza LibriMela, con LibriMela spento o con SimpleUI non cambia nulla.
 
 ## [0.12.0-alpha.2] — 2026-12-06 (prova, non stabile)

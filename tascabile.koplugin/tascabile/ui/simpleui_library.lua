@@ -228,7 +228,8 @@ function M.register(get_ctx, open)
             local rows = {}
             if info.enabled then
                 rows[#rows + 1] = { text = info.text, callback = function()
-                    M.read(tctx, key, info.chapter.id, { origin = "library", library_state = state })
+                    M.read(tctx, key, info.chapter.id, { origin = "library", library_state = state,
+                        host_origin = sctx and sctx.origin })
                 end }
             end
             rows[#rows + 1] = { text = "Apri la scheda della serie", callback = function()

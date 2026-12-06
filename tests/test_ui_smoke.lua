@@ -1146,6 +1146,17 @@ T.test("Moduli di SimpleUI: misure a più larghezze, colori come l'app, notte", 
     T.eq(captured and captured.night, true, "modalità notte anche nel modulo")
 end)
 
+T.test("Icone: tema chiaro invertito dallo schermo (LibriMela di notte) senza quadrati chiari", function()
+    local C = require("tascabile/ui/components")
+    local i1 = C.icon({ night = false, screen_inverted = true, dark = false }, "search", 20)
+    T.eq(i1.original_in_nightmode, false, "l'icona la inverte lo schermo, come lo sfondo")
+    local i2 = C.icon({ night = false, dark = false }, "search", 20)
+    T.eq(i2.original_in_nightmode, true, "di giorno com'era")
+    local i3 = C.icon({ night = true, dark = true }, "search", 20)
+    T.eq(i3.original_in_nightmode, false)
+    T.eq(i3.invert, nil, "notte di Tascabile com'era")
+end)
+
 T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza LibriMela niente cambia", function()
     local LM = require("tascabile/ui/librimela")
     local Theme = require("tascabile/ui/theme")
@@ -1229,6 +1240,17 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
         if r.title == "Stile senza LibriMela" then found = true end
     end
     T.ok(found, "Altro: «Stile senza LibriMela»")
+    -- night mode switched by LibriMela (API MINOR 1): the theme follows the screen
+    local screen = require("device").screen
+    local saved_night = screen.night_mode
+    screen.night_mode = true
+    T.eq(type(log.opts.on_refresh), "function", "on_refresh passato a LibriMela")
+    log.opts.on_refresh()
+    T.eq(a.theme.screen_inverted, true, "notte di LibriMela: icone invertite con lo schermo")
+    T.eq(a.theme.night, false, "palette chiara, la inverte lo schermo")
+    screen.night_mode = saved_night
+    log.opts.on_refresh()
+    T.eq(a.theme.screen_inverted, false)
     log.opts.on_reselect()
     T.eq(a.closed, true, "scheda accesa: si torna a LibriMela")
     -- opened from LibriMela's Libreria: that tab lit
