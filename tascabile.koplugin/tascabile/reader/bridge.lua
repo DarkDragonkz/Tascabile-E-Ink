@@ -23,6 +23,7 @@ Bridge.state = {
     switching = false,  -- passaggio diretto a un altro capitolo
     reopen_series = nil,
     origin = nil,       -- { origin = "library" | "home", library_state } della lettura in corso
+    reading = nil,      -- { path, key, chapter } del capitolo aperto nel lettore (describe dei fornitori)
 }
 
 local opening

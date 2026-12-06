@@ -137,6 +137,38 @@ function M.owns(ctx, path)
     return entry ~= nil and entry.in_library == true
 end
 
+--- Cosa è un file di Tascabile, per la tendina del lettore di LibriMela (D4.1):
+-- { series, chapter, source, cover_file } (stringhe, ognuna facoltativa) o nil.
+-- Solo dati locali: libreria, capitolo in lettura (file online), copertina in cache.
+-- Mai una percentuale: l'avanzamento che LibriMela mostra è quello del capitolo.
+function M.describe(ctx, path)
+    if not M.owns(ctx, path) then return nil end
+    local library = ctx.library
+    local key, chapter_id
+    local ref = library.data.paths and library.data.paths[path]
+    if ref then key, chapter_id = ref.key, ref.chapter end
+    if not key then -- capitolo letto online: lo sa il lettore (Bridge.state.reading)
+        local Bridge = package.loaded["tascabile/reader/bridge"]
+        local r = Bridge and Bridge.state and Bridge.state.reading
+        if r and r.path == path then key, chapter_id = r.key, r.chapter end
+    end
+    local entry = key and library:get(key)
+    if not entry then return nil end
+    local out = { series = entry.title or tostring(key) }
+    local ch = chapter_id and library:find_chapter(key, chapter_id)
+    if ch and (ch.label or ch.number) then
+        out.chapter = ch.label and tostring(ch.label) or ("Capitolo " .. tostring(ch.number))
+    end
+    local okR, Sources = pcall(require, "tascabile/sources/registry")
+    local def = okR and entry.source and Sources.definition(entry.source)
+    if def and def.name then out.source = def.name end
+    if entry.cover_url and ctx.covers then
+        local okC, cover = pcall(ctx.covers.path, ctx.covers, entry.cover_url)
+        if okC and type(cover) == "string" then out.cover_file = cover end
+    end
+    return out
+end
+
 --- Stato della Library al momento di entrare in una serie, per ritrovarlo al ritorno.
 function M.library_state(fc)
     if not fc then return nil end
@@ -182,6 +214,7 @@ function M.register(get_ctx, open)
         search_label = "Cerca «%1» nelle fonti di Tascabile",
         items = function() return M.items(get_ctx()) end,
         owns = function(path) return M.owns(get_ctx(), path) end,
+        describe = function(path) return M.describe(get_ctx(), path) end,
         open = function(key, sctx)
             open(key, nil, { origin = "library", library_state = M.library_state(sctx and sctx.fc) })
         end,

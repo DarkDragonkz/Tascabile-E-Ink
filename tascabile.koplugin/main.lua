@@ -219,6 +219,9 @@ function Tascabile:onReaderReady()
     if t and self.ui.getCurrentPage then
         t.page = self.ui:getCurrentPage()
     end
+    -- the chapter being read, for providers' describe() (files read online have
+    -- no entry in library.paths)
+    bridge().state.reading = t and { path = path, key = t.key, chapter = t.chapter } or nil
     if t then
         if not self._pinned_path then
             if not self._opening then context().queue:pin_file(path) end

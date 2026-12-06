@@ -367,7 +367,7 @@ T.test("LibriMela: senza SimpleUI il fornitore si registra in LibriMela", functi
         T.eq(SUILibrary.available(), false, "SimpleUI spento")
         T.eq(SUILibrary.register(function() return ctx end, function() end), true)
         local p = lm.providers.tascabile
-        T.ok(p and p.items and p.owns and p.open, "contratto completo")
+        T.ok(p and p.items and p.owns and p.open and p.describe, "contratto completo")
         T.eq(#p.items(), 1, "una voce per serie")
         T.eq(p.owns(path), true, "capitolo scaricato: di Tascabile")
         T.eq(p.owns(ctx:online_dir() .. "/addf0fed629797a7.cbz"), true, "lettura online: file temporaneo di Tascabile")
@@ -384,6 +384,29 @@ T.test("LibriMela: senza SimpleUI il fornitore si registra in LibriMela", functi
     package.loaded["infra/sui_core"] = saved_core
     SUILibrary._reset()
     if not ok then error(err, 0) end
+end)
+
+T.test("LibriMela: describe() per la tendina del lettore (serie, capitolo, fonte)", function()
+    local ctx, root = new_context("lm-describe")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
+    local path = download(ctx, root, op, "c3")
+    local SUILibrary = require("tascabile/ui/simpleui_library")
+    local d = SUILibrary.describe(ctx, path)
+    T.ok(d, "file scaricato descritto")
+    T.eq(d.series, "One Piece")
+    T.eq(d.chapter, "Capitolo 3")
+    T.eq(d.source, "MangaWorld", "nome della fonte, non l'id")
+    T.eq(d.percent, nil, "mai una percentuale della serie")
+    T.eq(SUILibrary.describe(ctx, root .. "/altro.cbz"), nil, "file non di Tascabile: nil")
+    -- capitolo letto online: il lettore registra cosa sta leggendo
+    local Bridge = require("tascabile/reader/bridge")
+    local online = ctx:online_dir() .. "/addf0fed629797a7.cbz"
+    T.eq(SUILibrary.describe(ctx, online), nil, "online senza lettura in corso: niente da dire")
+    Bridge.state.reading = { path = online, key = op, chapter = "c7" }
+    local o = SUILibrary.describe(ctx, online)
+    Bridge.state.reading = nil
+    T.ok(o and o.series == "One Piece" and o.chapter == "Capitolo 7", "online: serie e capitolo dal lettore")
+    T.eq(SUILibrary.describe(ctx, nil), nil)
 end)
 
 T.test("LibriMela e SimpleUI insieme: stesso fornitore in tutti e due", function()

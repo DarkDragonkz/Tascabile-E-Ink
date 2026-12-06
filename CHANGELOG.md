@@ -2,6 +2,14 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [Non rilasciato] — ramo `feature/librimela-content`
+
+### Aggiunto
+- `describe(path)` nel fornitore per LibriMela 4.0.0-alpha.10: la tendina del lettore
+  mostra serie, capitolo, fonte e copertina della serie invece del nome del file (anche per
+  i capitoli letti online: il lettore annota il capitolo aperto in `Bridge.state.reading`).
+  Nessuna percentuale della serie.
+
 ## [0.12.0-alpha.1] — 2026-12-06 (prova, non stabile)
 
 Versione di prova da usare con **LibriMela 4.0.0-alpha.9**. Pubblicata come prerelease:
