@@ -4,8 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [0.12.0-alpha.4] — 2026-12-06 (prova, non stabile)
 
-Versione di prova da usare con **LibriMela 4.0.0-alpha.12**. Pubblicata come prerelease:
-l'aggiornamento automatico delle versioni stabili non la propone.
+Versione di prova da usare con **LibriMela 4.0.0-alpha.12**. Pubblicata come prerelease,
+poi resa release normale e «latest» su GitHub (06/12) e unita a `main` (07/12).
+L'aggiornamento automatico la propone a chi ha una 0.12 alpha; la v0.11.1 e le precedenti
+accettano solo versioni `vX.Y.Z` e **non** la propongono: va installata a mano.
 
 ### Aggiunto
 - Fornitore di LibriMela: ogni serie dice da quale fonte viene (`source`, il nome della

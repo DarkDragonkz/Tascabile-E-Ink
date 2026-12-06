@@ -1,7 +1,7 @@
 # Tascabile E-Ink — istruzioni per gli assistenti AI
 
-> Leggere prima di modificare il progetto. Aggiornato al **05/12/2026** (v0.11.0: Home e
-> Library di SimpleUI unificate).
+> Leggere prima di modificare il progetto. Aggiornato al **07/12/2026** (v0.12.0-alpha.4,
+> integrazione con LibriMela 4, unita a `main`).
 > Il codice e lo stato Git restano la fonte di verità: se divergono da questo file,
 > mostrare l'evidenza e correggere il file.
 
@@ -55,12 +55,16 @@
   provare ogni modifica dell'interfaccia su entrambi gli schermi.
 - Nessuna misura di prestazioni o autonomia senza test sul dispositivo.
 - Niente segnaposto al posto delle implementazioni; milestone piccole e verificabili.
+- **Git (07/12/2026):** commit piccoli sul ramo di lavoro (`feature/librimela-content` o
+  un ramo nuovo per il compito) e push automatico a fine sessione, senza chiedere.
+  Merge su `main`, tag, release e installazione sul Kindle **solo su richiesta esplicita**.
 
-## 3. Stato al 05/12/2026 (v0.10.0)
+## 3. Stato al 07/12/2026 (v0.12.0-alpha.4)
 
-- 161 test automatici superati con LuaJIT su Linux (vedi `docs/TEST.md`; con lupa su
+- 174 test automatici superati con LuaJIT in WSL (vedi `docs/TEST.md`; con lupa su
   Windows 2 test di `test_downloads.lua` sulla rinomina fallita non passano), luacheck
   di KOReader senza errori. Temi solo in grigi neutri: niente Sepia (v0.8.2).
+- Stato delle funzioni per area (testato, simulato, da provare): `docs/STATO.md`.
 - **SimpleUI (v0.9.0):** con SimpleUI attivo Tascabile si integra da solo tramite le sue
   API pubbliche (`ui/simpleui.lua`: BarInjection; `ui/simpleui_modules.lua`: moduli
   della Home). Stile interno `simpleui` (non sceglibile), sezioni Libreria · Novità ·
@@ -91,6 +95,10 @@
   lettore, fine capitolo, ritorno). Dettagli in `docs/TEST.md`.
 - **Kindle reale:** solo la v0.1.0 è stata provata (un capitolo MangaWorld scaricato e
   aperto nel lettore); la v0.2.0 si apriva ma non permetteva di uscire (corretto nella v0.2.1). Le altre novità della v0.2.x non sono ancora state provate.
+  Installate in seguito: v0.11.1 il 05/12 (con SimpleUI patchata; le correzioni di testo
+  della v0.11.1 vengono da un controllo dei menu sul Kindle, non da una prova completa) e
+  0.12.0-alpha.3 con LibriMela 4.0.0-alpha.11 il 06/12 (file verificati, **non provata in
+  uso**). La alpha.4 non è sul Kindle. SimpleUI non è più installato sul Kindle.
 - MangaWorld: dominio `www.mangaworld.me`; HTML server-side (il JSON `$MC` di Paperback
   non esiste più). WeebCentral: raggiungibile, ID ULID. Read Comics Online:
   `403 cf-mitigated: challenge` su ogni pagina HTML per client non browser.
