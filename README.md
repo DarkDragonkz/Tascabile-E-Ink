@@ -13,10 +13,13 @@ smartphone o server sempre acceso.
   luce, refresh), manga da destra a sinistra, ripresa dall'ultima pagina.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache.
 
-> **Stato: v0.10.1.** Logica, parser e flussi sono coperti da 161 test automatici.
-> Il percorso MangaWorld è stato provato nell'emulatore di KOReader (Colorsoft e Paperwhite) nelle versioni precedenti.
+> **Stato: v0.12.0-alpha.4** (versione di prova, 06/12/2026), da usare con
+> **LibriMela 4.0.0-alpha.12**; l'ultima versione stabile numerata è la v0.11.1.
+> Logica, parser e flussi sono coperti da 174 test automatici.
+> Il percorso MangaWorld è stato provato nell'emulatore di KOReader (Colorsoft e
+> Paperwhite); l'integrazione con LibriMela solo nell'emulatore Colorsoft.
 > Le prove sul Kindle vero risalgono alle versioni 0.1–0.2 e coprono solo una parte
-> del flusso. I dettagli delle prove successive nell'emulatore sono nel changelog.
+> del flusso: la 0.12.0-alpha.3 è installata sul Kindle dell'autore ma non ancora provata.
 > Dettagli in [`docs/STATO.md`](docs/STATO.md) e [`docs/TEST.md`](docs/TEST.md).
 
 ## Installazione
@@ -39,6 +42,12 @@ e nero) e il **tema**.
 
 Con **SimpleUI** Tascabile si apre dentro le sue barre, con il suo aspetto, e offre moduli per la sua Home; puoi aggiungere una scheda "Fumetti" alla sua barra in basso. Dalla v0.11.0, con una piccola estensione di SimpleUI consegnata a parte, le serie compaiono nella **Library di SimpleUI** accanto ai libri e il modulo «Continua a leggere» unisce libri, manga e comics nella Home: vedi
 [`docs/SIMPLEUI.md`](docs/SIMPLEUI.md).
+
+Con **LibriMela 4** (dalla v0.12.0-alpha.1) le serie compaiono nella Home e nella
+Libreria di LibriMela accanto ai libri, senza patch: una voce per serie, con fonte e
+capitoli nuovi. Dentro LibriMela, Tascabile usa le sue barre, il suo aspetto e i suoi
+menu. Senza LibriMela, o con LibriMela spento, non cambia nulla. I contratti sono nel
+repository di LibriMela (`docs/development/CONTENT_API.md` e `UI_API.md`).
 
 Il plugin non modifica firmware, jailbreak o file di sistema: scrive solo nelle sue
 cartelle (vedi sotto).
@@ -79,11 +88,18 @@ Dalla v0.7.0 gli aggiornamenti arrivano dal Kindle:
 A mano, come prima: sostituisci la cartella `koreader/plugins/tascabile.koplugin` con
 quella nuova e riavvia KOReader.
 
+**Dalla v0.11.1 alla 0.12:** l'aggiornamento della v0.11.1 (e precedenti) accetta solo
+versioni stabili come `v0.12.0`, quindi **non propone la v0.12.0-alpha.4** anche se oggi
+è l'ultima release. Per passare alla alpha.4 installala a mano; dalle 0.12 alpha in poi
+l'aggiornamento riconosce anche le versioni di prova e proporrà la 0.12.0 finale.
+
 ### Pubblicare una versione (sviluppo)
 
 Aggiorna `Context.VERSION` e `CHANGELOG.md`, poi crea il tag `vX.Y.Z` su `main` e
 pubblicalo: la CI esegue i test, ricostruisce lo ZIP (non compresso, così il plugin lo
 legge senza librerie esterne) e pubblica la release con il file `.sha256`.
+Un tag con «-» (es. `v0.12.0-alpha.4`) diventa una prerelease, che l'aggiornamento
+automatico non vede finché non viene resa «latest» a mano su GitHub.
 
 ## Disinstallazione
 
@@ -107,7 +123,8 @@ legge senza librerie esterne) e pubblica la release con il file `.sha256`.
 | --- | --- | --- |
 | MangaWorld | Italiano | Raggiungibile da client HTTP semplice; il sito ora è su `mangaworld.me` ed è HTML puro (i parser sono nuovi). |
 | WeebCentral | Inglese | Raggiungibile; Tascabile distanzia le richieste (≥ 2 s) e scarica un capitolo alla volta. |
-| Read Comics Online | Inglese | **Verifica Cloudflare** su ogni pagina per i client non browser: KOReader non può completarla e Tascabile **non la aggira**. La fonte è visibile con l'avviso; il parser è pronto se il sito toglie la verifica. |
+| Read Comics Online | Inglese | **Verifica Cloudflare** su ogni pagina per i client non browser: KOReader non può completarla e Tascabile **non la aggira**. La fonte è visibile con l'avviso; il parser è pronto se il sito toglie la verifica o se il tuo Network Gateway aggiunge la fonte al suo registro. |
+| BatCave | Inglese | Solo tramite il **tuo Network Gateway** (dal 30/11/2026): pagine, copertine e immagini passano dal tuo server. Senza gateway la fonte mostra un errore esplicito. Vedi [`docs/GATEWAY.md`](docs/GATEWAY.md). |
 
 Tascabile legge solo pagine pubbliche, non aggira DRM, paywall, CAPTCHA o verifiche
 anti-bot, non esegue codice dei siti e non invia dati a terzi. I titoli segnalati 18+

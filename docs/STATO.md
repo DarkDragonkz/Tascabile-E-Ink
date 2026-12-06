@@ -1,14 +1,25 @@
-# Stato delle funzionalità — v0.8.1
+# Stato delle funzionalità — v0.12.0-alpha.4
+
+Aggiornato al 07/12/2026. Versione di prova (06/12/2026) per **LibriMela 4.0.0-alpha.12**,
+pubblicata su GitHub come release «latest» e unita a `main` il 07/12. L'ultima versione
+stabile numerata è la v0.11.1.
+
+> **Test automatici (07/12/2026):** 174 superati, 0 falliti con LuaJIT in WSL; con lupa su
+> Windows 172 superati più i 2 di `test_downloads.lua` già noti (rinomina). Vedi `docs/TEST.md`.
 
 > **Prove storiche nell'emulatore KOReader (30/11/2026):** dalla v0.3.0 ricerca, catalogo, scheda serie, vai al
 > capitolo, download, doppie pagine divise, lettore, fine capitolo e ritorno provati con
 > KOReader vero e dati MangaWorld su schermo Colorsoft e Paperwhite. Nella v0.8.0 sono
 > stati provati i tre stili su entrambi i profili e le copertine in bianco e nero sul
-> profilo Colorsoft. Vedi `docs/TEST.md` e `CHANGELOG.md`.
+> profilo Colorsoft. Dal 05/12 SimpleUI (v0.11.0) e dal 06/12 LibriMela 4 (0.12 alpha)
+> sono stati provati nell'emulatore Colorsoft; il Paperwhite non è stato riprovato con le
+> integrazioni. Vedi `docs/TEST.md` e `CHANGELOG.md`.
 
 > **Prova storica sul Kindle (29/11/2026, v0.1.0):** un capitolo di MangaWorld (One Piece 180)
-> è stato scaricato, salvato in CBZ e aperto nel lettore nativo. La resa e il comportamento
-> della v0.8.0 sul dispositivo restano da verificare.
+> è stato scaricato, salvato in CBZ e aperto nel lettore nativo. Il 05/12 la v0.11.1 è
+> stata installata sul Kindle Colorsoft e il 06/12 la 0.12.0-alpha.3 (con LibriMela
+> 4.0.0-alpha.11): file copiati e verificati, **ma non ancora provati in uso**. La resa e il
+> comportamento delle versioni successive alla v0.2 sul dispositivo restano da verificare.
 
 Legenda: **✔ testato** (test automatici reali) · **◐ simulato** (UI con stub, logica
 reale) · **○ da provare sul Kindle** · **✗ non disponibile** (con motivo).
@@ -40,6 +51,21 @@ Le prove nell'emulatore e sul Kindle riportano versione e data.
 | Temi Paper, Bianco, High Contrast, Scuro per l'interfaccia, in grigi neutri (Sepia tolto nella v0.8.2) | ✔ contrasto · ○ resa |
 | Paginazione senza scorrimento, refresh completo configurabile, copertine raggruppate | ◐ ○ |
 | Azione rapida e icona per SimpleUI | ◐ copia dell'icona · ○ Kindle · prova storica nell'emulatore il 30/11/2026 (`docs/SIMPLEUI.md`) |
+| «Continua» con una regola sola (Home, scheda, moduli): mai indietro al capitolo 1, mai capitoli segnati letti in automatico (v0.10.0) | ✔ logica · ◐ UI |
+| Novità per capitolo (capitoli nuovi rispetto all'ultimo aggiornamento, schema 2 con migrazione) e filtro dei capitoli Tutti / Non letti / Scaricati / Nuovi | ✔ logica · ◐ UI · emulatore 05/12 |
+
+## Integrazioni
+
+Con SimpleUI o LibriMela assenti o spenti Tascabile funziona da solo, come prima. Il
+rilevamento usa solo `package.loaded`: nessuna dipendenza in nessuna direzione.
+
+| Funzione | Stato |
+| --- | --- |
+| **SimpleUI** (v0.9.0): Tascabile dentro le sue barre, stile interno `simpleui`, moduli per la Home | ◐ · emulatore 05/12 (`docs/TEST.md`) · ○ Kindle (SimpleUI non è più installato sul Kindle dell'autore) |
+| **Library di SimpleUI** (v0.11.0): una voce per serie, filtri Manga/Comics/offline, ricerca, «Continua a leggere» con libri e serie. Richiede la patch `feat/external-content` di SimpleUI, **non pubblicata** | ✔ logica con l'estensione reale · emulatore 05/12 · ○ Kindle |
+| **LibriMela 4 — contenuti** (alpha.1–4): una voce per serie nella Home e nella Libreria di LibriMela, capitoli scaricati e cache online nascosti come file (`owns`), `describe(path)` per la tendina del lettore, fonte e capitoli nuovi (`source`, `new_count`) | ✔ logica con un'API finta · emulatore Colorsoft 06/12 (profilo LibriMela) · ○ Paperwhite · ○ Kindle |
+| **LibriMela 4 — aspetto** (alpha.3): barre, stile e tema `librimela`, menu come fogli d'azioni, ritorno alla scheda giusta (`host_origin`), notte con `on_refresh` | ✔ logica con un'API finta · emulatore Colorsoft 06/12 · ○ Kindle |
+| Ricerca e download dentro LibriMela, «Riprendi» da LibriMela con ritorno | ○ non provati, né nell'emulatore né sul Kindle |
 
 ## Lettura e download
 
@@ -72,13 +98,15 @@ Le prove nell'emulatore e sul Kindle riportano versione e data.
 | Migrazioni dello schema, backup giornaliero, ripristino da file corrotto | ✔ |
 | Backup completo ripristinabile, esportazione JSON | ✔ |
 | Aggiornamenti da GitHub Releases, con conferma, SHA-256 e verifica della versione nel pacchetto | ✔ offline · ○ Kindle |
+| Versioni di prova (`0.12.0-alpha.N`) riconosciute dall'aggiornamento; la finale viene dopo le prove (dalla 0.12.0-alpha.1) | ✔ offline · la v0.11.1 non le riconosce (vedi sotto) |
 | AniList, MyAnimeList, ComicVine, sincronizzazione tra dispositivi | ✗ fase successiva (non richieste per la v1) |
 
 ## Limitazioni residue
 
 1. La prova storica sul Colorsoft copre il download e l'apertura di un capitolo con
-   la v0.1.0. Layout, font, icone, simboli, refresh, tempi e memoria della v0.8.0
-   richiedono una verifica sui Kindle Colorsoft e Paperwhite.
+   la v0.1.0. Layout, font, icone, simboli, refresh, tempi e memoria delle versioni
+   successive, comprese le integrazioni con SimpleUI e LibriMela, richiedono una verifica
+   sui Kindle Colorsoft e Paperwhite.
 2. Read Comics Online mostra un errore esplicito quando il sito risponde con una
    verifica Cloudflare. Il client può usare il gateway personale se questo offre
    la fonte nel suo registro.
@@ -87,3 +115,8 @@ Le prove nell'emulatore e sul Kindle riportano versione e data.
 4. Se durante l'aggiornamento manca la cartella `tascabile.koplugin` ma rimane la
    copia `tascabile.koplugin.old`, chiudi KOReader e rinomina la copia con il nome
    originale prima di riavviare.
+5. L'aggiornamento della v0.11.1 (e precedenti) accetta solo tag `vX.Y.Z`: non propone la
+   v0.12.0-alpha.4, anche se è la release «latest». Chi ha la v0.11.1 deve installare la
+   alpha.4 a mano, oppure aspettare una versione stabile (0.12.0).
+6. La patch della Library di SimpleUI (`feat/external-content`) esiste solo in locale e
+   non è pubblicata: senza di essa la Library di SimpleUI non mostra le serie.
