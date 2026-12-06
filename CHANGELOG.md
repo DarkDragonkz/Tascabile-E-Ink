@@ -2,6 +2,20 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.12.0-alpha.4] — 2026-12-06 (prova, non stabile)
+
+Versione di prova da usare con **LibriMela 4.0.0-alpha.12**. Pubblicata come prerelease:
+l'aggiornamento automatico delle versioni stabili non la propone.
+
+### Aggiunto
+- Fornitore di LibriMela: ogni serie dice da quale fonte viene (`source`, il nome della
+  fonte) e quanti capitoli nuovi ha (`new_count`, lo stesso numero della didascalia).
+  LibriMela 4.0.0-alpha.12 li usa per il filtro per fonte, per «Con capitoli nuovi» e per
+  distinguere serie con lo stesso titolo da fonti diverse (mai unite).
+
+Senza LibriMela, con LibriMela spento o con SimpleUI non cambia nulla (SimpleUI ignora i
+campi nuovi).
+
 ## [0.12.0-alpha.3] — 2026-12-06 (prova, non stabile)
 
 Versione di prova da usare con **LibriMela 4.0.0-alpha.11**. Pubblicata come prerelease:
