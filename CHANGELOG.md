@@ -2,6 +2,79 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.12.0-alpha.4] — 2026-12-06 (prova, non stabile)
+
+Versione di prova da usare con **LibriMela 4.0.0-alpha.12**. Pubblicata come prerelease:
+l'aggiornamento automatico delle versioni stabili non la propone.
+
+### Aggiunto
+- Fornitore di LibriMela: ogni serie dice da quale fonte viene (`source`, il nome della
+  fonte) e quanti capitoli nuovi ha (`new_count`, lo stesso numero della didascalia).
+  LibriMela 4.0.0-alpha.12 li usa per il filtro per fonte, per «Con capitoli nuovi» e per
+  distinguere serie con lo stesso titolo da fonti diverse (mai unite).
+
+Senza LibriMela, con LibriMela spento o con SimpleUI non cambia nulla (SimpleUI ignora i
+campi nuovi).
+
+## [0.12.0-alpha.3] — 2026-12-06 (prova, non stabile)
+
+Versione di prova da usare con **LibriMela 4.0.0-alpha.11**. Pubblicata come prerelease:
+l'aggiornamento automatico delle versioni stabili non la propone.
+
+### Aggiunto
+- **Aspetto di LibriMela dentro LibriMela** (`ui/librimela.lua`, UI Integration API 1 di
+  LibriMela, separata dalla Content API). Con LibriMela 4 attivo, la finestra di Tascabile:
+  - ha la barra di stato di LibriMela in alto (un tocco apre il suo pannello rapido);
+  - ha la barra Home · Libreria · Esplora · Cerca · Altro in basso, con accesa la scheda
+    da cui si arriva;
+  - ha le sezioni come schede nel titolo;
+  - usa lo stile e il tema interni `librimela` (titoli serif, pulsanti a pillola, niente
+    ombre; di notte l'inversione di KOReader);
+  - mostra i menu come fogli d'azioni di LibriMela.
+- Il fornitore passa `host_origin` (Home o Libreria di LibriMela) a `Tascabile:open`.
+
+### Modificato
+- Stili interni con `integrated = true` (SimpleUI e LibriMela): stessa scheda della serie
+  compatta; in Altro «Stile senza LibriMela» / «Tema senza LibriMela».
+
+### Corretto (revisione visiva D4.6 di LibriMela)
+- Dopo un capitolo letto dentro LibriMela, la scheda della serie torna con accesa la
+  scheda giusta di LibriMela (`host_origin` passa dal lettore in `Bridge.state.origin`).
+- Di notte dentro LibriMela le icone non hanno più un quadrato chiaro attorno
+  (`theme.screen_inverted`). Con «Notte» dal pannello rapido di LibriMela, Tascabile aperto
+  si ridisegna subito (`on_refresh`, UI Integration API MINOR 1).
+
+Senza LibriMela, con LibriMela spento o con SimpleUI non cambia nulla.
+
+## [0.12.0-alpha.2] — 2026-12-06 (prova, non stabile)
+
+Versione di prova da usare con **LibriMela 4.0.0-alpha.10**. Pubblicata come prerelease:
+l'aggiornamento automatico delle versioni stabili non la propone.
+
+### Aggiunto
+- `describe(path)` nel fornitore per LibriMela 4.0.0-alpha.10: la tendina del lettore
+  mostra serie, capitolo, fonte e copertina della serie invece del nome del file (anche per
+  i capitoli letti online: il lettore annota il capitolo aperto in `Bridge.state.reading`).
+  Nessuna percentuale della serie.
+
+## [0.12.0-alpha.1] — 2026-12-06 (prova, non stabile)
+
+Versione di prova da usare con **LibriMela 4.0.0-alpha.9**. Pubblicata come prerelease:
+l'aggiornamento automatico delle versioni stabili non la propone.
+
+### Aggiunto
+- Le serie salvate compaiono anche nella Home e nella Libreria di **LibriMela 4**, che
+  offre lo stesso contratto dei contenuti esterni (API 1, modulo
+  `librimela/content/registry`): una voce per serie, capitoli scaricati nascosti come
+  file singoli (`owns` per percorso registrato), ricerca online su richiesta. Con
+  SimpleUI e LibriMela insieme il fornitore è lo stesso in entrambi.
+- I capitoli letti online (cache temporanea) non compaiono più in LibriMela come file con
+  nomi a codice.
+
+### Corretto
+- Aggiornamenti: le versioni di prova (`0.12.0-alpha.1`) sono riconosciute; chi usa una
+  versione di prova riceverà la finale (`0.12.0`) quando sarà pubblicata.
+
 ## [0.11.1] — 2026-12-05
 
 Correzioni di testo trovate controllando il Kindle.

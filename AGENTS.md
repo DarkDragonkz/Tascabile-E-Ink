@@ -95,6 +95,24 @@
   non esiste più). WeebCentral: raggiungibile, ID ULID. Read Comics Online:
   `403 cf-mitigated: challenge` su ogni pagina HTML per client non browser.
 - Repository pubblico `DarkDragonkz/Tascabile-E-Ink`; la CI pubblica le release dai tag `vX.Y.Z`.
+- **v0.12.0-alpha.4 (06/12/2026, prerelease coordinata con LibriMela 4.0.0-alpha.12,
+  richiesta esplicita):** il fornitore di LibriMela passa `source` (nome della fonte) e
+  `new_count` (capitoli nuovi) nelle voci; campi facoltativi, ignorati da SimpleUI.
+  Poi resa **release normale e «latest»** su richiesta esplicita dell'utente: la 0.11.1
+  non la propone (il suo updater accetta solo `vX.Y.Z`), le 0.12 alpha sì.
+- **v0.12.0-alpha.3 (06/12/2026, prerelease pubblicata su richiesta esplicita):** per
+  LibriMela 4.0.0-alpha.11: aspetto di LibriMela
+  dentro LibriMela 4 tramite la sua **UI Integration API 1** (`ui/librimela.lua`; contratto
+  `docs/development/UI_API.md` del repository LibriMela): barre di LibriMela, stile e tema
+  interni `librimela`, menu come fogli d'azioni, `host_origin` dal fornitore. Stessa regola
+  di SimpleUI: solo `package.loaded`, nessuna dipendenza; senza LibriMela nulla cambia.
+- **v0.12.0-alpha.2 (06/12/2026, prerelease pubblicata su richiesta esplicita):** per
+  LibriMela 4.0.0-alpha.10: `describe(path)` del fornitore (serie, capitolo, fonte,
+  copertina) per la tendina del lettore; `Bridge.state.reading` annota il capitolo aperto.
+- **v0.12.0-alpha.1 (06/12/2026, prerelease pubblicata su richiesta esplicita):** ramo
+  `feature/librimela-content`: fornitore anche per LibriMela 4 (registro
+  `librimela/content/registry`), `owns` della cache online, updater con versioni di
+  prova (la finale viene dopo l'alpha). Tag con «-» → prerelease GitHub, mai «latest».
 - **v0.11.1 (05/12/2026):** solo correzioni di testo (percorsi di menu sbagliati nei
   messaggi e in `docs/GATEWAY.md`), trovate controllando il Kindle.
 - **v0.11.0 (05/12/2026, pubblicata su richiesta esplicita):** Home e Library di

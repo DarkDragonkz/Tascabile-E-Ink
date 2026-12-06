@@ -1,6 +1,7 @@
 --[[--
 Le serie di Tascabile nella Library di SimpleUI (contenuti esterni, contratto
-`features/library/sui_external_content`, API 1: vedi `docs/SIMPLEUI.md`).
+`features/library/sui_external_content`, API 1: vedi `docs/SIMPLEUI.md`) e, con lo
+stesso contratto, nella Home e nella Libreria di LibriMela 4 (`librimela/content/registry`).
 
 Ogni serie salvata è **una voce** della Library, accanto ai libri: anche senza
 capitoli scaricati, e una volta sola anche con centinaia di capitoli sul Kindle.
@@ -28,7 +29,21 @@ M.PROVIDER_ID = "tascabile"
 M.API_VERSION = 1
 
 local registered = false
+local hosts = {}  -- host API -> true, where the provider is registered
 local api_cache
+
+--- LibriMela (4.0+) offre lo stesso contratto (API 1) per la sua Home e la sua
+-- Libreria: `librimela/content/registry`, caricato da LibriMela prima di
+-- Tascabile. Lo si cerca solo tra i moduli già caricati: nessuna dipendenza.
+M.LIBRIMELA_MODULE = "librimela/content/registry"
+function M.librimela_api()
+    local reg = package.loaded[M.LIBRIMELA_MODULE]
+    if type(reg) == "table" and reg.API_VERSION == M.API_VERSION
+            and type(reg.register) == "function" and type(reg.changed) == "function" then
+        return reg
+    end
+    return nil
+end
 
 --- Estensione dei contenuti esterni di SimpleUI, se c'è e parla la versione 1.
 -- Si cerca solo con SimpleUI attivo (il suo nucleo già caricato).
@@ -76,9 +91,20 @@ local function offline_keys(library)
     return out
 end
 
+--- Nome leggibile della fonte ("MangaWorld"), o nil se la fonte non è nota.
+local function source_name(id)
+    local okR, Sources = pcall(require, "tascabile/sources/registry")
+    local def = okR and id and Sources.definition(id)
+    return def and def.name or nil
+end
+M.source_name = source_name
+
 local listening
 
 --- Voci per SimpleUI: tutte le serie in libreria.
+-- Campi facoltativi per LibriMela 4 (D4.10, ignorati da chi non li conosce):
+-- `source` (nome della fonte: due serie omonime di fonti diverse restano distinte)
+-- e `new_count` (capitoli nuovi, lo stesso numero della didascalia).
 function M.items(ctx)
     local library = ctx.library
     -- a finished or removed download changes "offline" and the captions: one
@@ -102,6 +128,8 @@ function M.items(ctx)
             added_time = entry.added_at,
             offline = offline[entry.key] or false,
             unread = not (entry.last_chapter and (entry.last_chapter.label or entry.last_chapter.id)),
+            source = source_name(entry.source),
+            new_count = tonumber(entry.new_chapters) or 0,
             search_text = (type(entry.alt_titles) == "table" and table.concat(entry.alt_titles, " ")
                 or tostring(entry.alt_titles or "")) .. " " .. tostring(entry.source or ""),
         }
@@ -110,11 +138,48 @@ function M.items(ctx)
 end
 
 --- Il file appartiene a una serie *in libreria*? Solo per percorso registrato.
+-- In più i file temporanei della lettura online (`cache/online`): sono sempre di
+-- Tascabile e mai documenti dell'utente, anche se finiscono nella cronologia.
 function M.owns(ctx, path)
+    if type(path) ~= "string" then return false end
+    local online = type(ctx.online_dir) == "function" and ctx:online_dir() or nil
+    if online and path:sub(1, #online + 1) == online .. "/" then return true end
     local ref = ctx.library.data.paths and ctx.library.data.paths[path]
     if not ref then return false end
     local entry = ctx.library:get(ref.key)
     return entry ~= nil and entry.in_library == true
+end
+
+--- Cosa è un file di Tascabile, per la tendina del lettore di LibriMela (D4.1):
+-- { series, chapter, source, cover_file } (stringhe, ognuna facoltativa) o nil.
+-- Solo dati locali: libreria, capitolo in lettura (file online), copertina in cache.
+-- Mai una percentuale: l'avanzamento che LibriMela mostra è quello del capitolo.
+function M.describe(ctx, path)
+    if not M.owns(ctx, path) then return nil end
+    local library = ctx.library
+    local key, chapter_id
+    local ref = library.data.paths and library.data.paths[path]
+    if ref then key, chapter_id = ref.key, ref.chapter end
+    if not key then -- capitolo letto online: lo sa il lettore (Bridge.state.reading)
+        local Bridge = package.loaded["tascabile/reader/bridge"]
+        local r = Bridge and Bridge.state and Bridge.state.reading
+        if r and r.path == path then key, chapter_id = r.key, r.chapter end
+    end
+    local entry = key and library:get(key)
+    if not entry then return nil end
+    local out = { series = entry.title or tostring(key) }
+    local ch = chapter_id and library:find_chapter(key, chapter_id)
+    if ch and (ch.label or ch.number) then
+        out.chapter = ch.label and tostring(ch.label) or ("Capitolo " .. tostring(ch.number))
+    end
+    local okR, Sources = pcall(require, "tascabile/sources/registry")
+    local def = okR and entry.source and Sources.definition(entry.source)
+    if def and def.name then out.source = def.name end
+    if entry.cover_url and ctx.covers then
+        local okC, cover = pcall(ctx.covers.path, ctx.covers, entry.cover_url)
+        if okC and type(cover) == "string" then out.cover_file = cover end
+    end
+    return out
 end
 
 --- Stato della Library al momento di entrare in una serie, per ritrovarlo al ritorno.
@@ -149,17 +214,24 @@ end
 --- Registra il fornitore. `get_ctx()` dà il contesto di Tascabile; `open(key, tab, opts)`
 -- apre Tascabile (scheda di una serie o una sezione).
 function M.register(get_ctx, open)
-    if registered then return true end
-    local ext = M.api()
-    if not ext then return false end
+    -- every host that speaks API 1: SimpleUI's Library and/or LibriMela's
+    local todo = {}
+    for _, find in ipairs({ M.api, M.librimela_api }) do
+        local host = find()
+        if host and not hosts[host] then todo[#todo + 1] = host end
+    end
+    if #todo == 0 then return registered end
     local provider = {
         id = M.PROVIDER_ID,
         label = "Tascabile",
         search_label = "Cerca «%1» nelle fonti di Tascabile",
         items = function() return M.items(get_ctx()) end,
         owns = function(path) return M.owns(get_ctx(), path) end,
+        describe = function(path) return M.describe(get_ctx(), path) end,
         open = function(key, sctx)
-            open(key, nil, { origin = "library", library_state = M.library_state(sctx and sctx.fc) })
+            -- host_origin: where the host was (LibriMela: "home" | "library"), for its lit tab
+            open(key, nil, { origin = "library", library_state = M.library_state(sctx and sctx.fc),
+                host_origin = sctx and sctx.origin })
         end,
         actions = function(key, sctx)
             local tctx = get_ctx()
@@ -169,16 +241,18 @@ function M.register(get_ctx, open)
             local rows = {}
             if info.enabled then
                 rows[#rows + 1] = { text = info.text, callback = function()
-                    M.read(tctx, key, info.chapter.id, { origin = "library", library_state = state })
+                    M.read(tctx, key, info.chapter.id, { origin = "library", library_state = state,
+                        host_origin = sctx and sctx.origin })
                 end }
             end
             rows[#rows + 1] = { text = "Apri la scheda della serie", callback = function()
-                open(key, nil, { origin = "library", library_state = state })
+                open(key, nil, { origin = "library", library_state = state, host_origin = sctx and sctx.origin })
             end }
             local entry = tctx.library:get(key)
             if entry and (entry.new_chapters or 0) > 0 then
                 rows[#rows + 1] = { text = "Mostra le novità (" .. entry.new_chapters .. ")", callback = function()
-                    open(key, nil, { origin = "library", library_state = state, chapter_filter = "new" })
+                    open(key, nil, { origin = "library", library_state = state, chapter_filter = "new",
+                        host_origin = sctx and sctx.origin })
                 end }
             end
             return rows
@@ -195,20 +269,22 @@ function M.register(get_ctx, open)
             open(nil, "search", { origin = "library", query = query })
         end,
     }
-    local ok, err = ext.register(provider)
-    if not ok then
-        logger.warn("Tascabile: Library di SimpleUI non disponibile:", err)
-        return false
+    for _, host in ipairs(todo) do
+        local ok, err = host.register(provider)
+        if ok then
+            hosts[host] = true
+            registered = true
+        else
+            logger.warn("Tascabile: registrazione dei contenuti non riuscita:", err)
+        end
     end
-    registered = true
-    return true
+    return registered
 end
 
 --- Le serie sono cambiate (download, lettura, libreria): SimpleUI rilegge le voci.
 function M.changed()
     if not registered then return end
-    local ext = M.api()
-    if ext then pcall(ext.changed, M.PROVIDER_ID) end
+    for host in pairs(hosts) do pcall(host.changed, M.PROVIDER_ID) end
 end
 
 local pending
@@ -243,6 +319,7 @@ end
 -- tests
 function M._reset()
     registered = false
+    hosts = {}
     api_cache = nil
     listening = nil
     pending = nil

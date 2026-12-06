@@ -290,7 +290,8 @@ function More:style_rows(row, standalone_only)
     local app, s = self.app, self.app.ctx.settings
     local Style = require("tascabile/ui/style")
     local style = Style.get(s:get("style"))
-    row({ title = standalone_only and "Stile senza SimpleUI" or "Stile", subtitle = style.hint,
+    local host = app.host_name or "SimpleUI"
+    row({ title = standalone_only and ("Stile senza " .. host) or "Stile", subtitle = style.hint,
         right = style.letter .. " · " .. style.name, callback = function()
         local items = {}
         for _, id in ipairs(Style.ORDER) do
@@ -300,7 +301,7 @@ function More:style_rows(row, standalone_only)
         end
         app:menu("Stile dell'interfaccia (cambia anche tema e vista della libreria)", items)
     end })
-    row({ title = standalone_only and "Tema senza SimpleUI" or "Tema", right = Theme.PALETTES[s:get("theme")].name, callback = function()
+    row({ title = standalone_only and ("Tema senza " .. host) or "Tema", right = Theme.PALETTES[s:get("theme")].name, callback = function()
         local items = {}
         for _, id in ipairs(Theme.ORDER) do
             items[#items + 1] = { text = (s:get("theme") == id and "✓ " or "") .. Theme.PALETTES[id].name, callback = function() app:set_theme(id) end }

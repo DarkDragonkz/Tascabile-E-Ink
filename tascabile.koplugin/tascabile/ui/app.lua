@@ -91,6 +91,7 @@ end
 -- in poi Tascabile vive nello spazio tra le barre, con l'aspetto di SimpleUI.
 function App:on_simpleui_inject()
     self.integrated = true
+    self.host, self.host_name = "simpleui", "SimpleUI"
     local core = require("tascabile/ui/simpleui").core()
     local h = core and type(core.getContentHeight) == "function" and core.getContentHeight()
     self.content_w = Screen:getWidth()
@@ -104,13 +105,78 @@ function App:on_simpleui_inject()
     self:rebuild()
 end
 
+--- Dentro LibriMela 4 (ui/librimela.lua, UI Integration API): le sue barre attorno a
+-- Tascabile, la sua scheda accesa, i suoi colori, caratteri e menu. Senza LibriMela
+-- attivo non fa nulla. Chiamata da App:show, quando `origin` è già noto.
+function App:_attach_librimela()
+    local LM = require("tascabile/ui/librimela")
+    local api = LM.api()
+    if not api then return false end
+    self.lm_tab = LM.tab_for(self.host_origin or self.origin)
+    local ok, area = pcall(api.attach, self, {
+        root = self.root,
+        tab = self.lm_tab,
+        close = function() self:close() end,
+        -- tap on LibriMela's lit tab (Home, Libreria): back there
+        on_reselect = function() self:close() end,
+        -- LibriMela switched night mode from its quick panel (API MINOR 1): new theme
+        on_refresh = function()
+            if self.closed then return end
+            self:_load_theme()
+            self:refresh("full")
+        end,
+        -- "Esplora" is Tascabile's own section: stay here
+        on_tab = function(id)
+            if id ~= "explore" then return false end
+            self.lm_tab = "explore"
+            self.entry = nil
+            if type(api.setTab) == "function" then pcall(api.setTab, self, "explore") end
+            self:switch("explore")
+            return true
+        end,
+    })
+    if not ok or type(area) ~= "table" then
+        if not ok then logger.warn("Tascabile: integrazione con LibriMela non riuscita:", area) end
+        return false
+    end
+    self.integrated = true
+    self.host, self.host_name = "librimela", LM.HOST_NAME
+    self.lm_api = api
+    self.content_w, self.content_h = area.w, area.h
+    if self.tab == "home" then
+        -- LibriMela's Home lists Tascabile's series: no Home section here
+        for i = #(self.stacks.home or {}), 1, -1 do self:_leave(self.stacks.home[i]) end
+        self.stacks.home = nil
+        self.tab = self.lm_tab == "explore" and "explore" or "library"
+    end
+    self:_load_theme()
+    self:rebuild()
+    return true
+end
+
 --- Tema (colori) e stile (forma). "Colori: bianco e nero" usa i grigi anche su
 -- uno schermo a colori; sul Paperwhite i grigi sono l'unica possibilità.
 function App:_load_theme()
     local s = self.ctx.settings
     local color = Screen.isColorEnabled and Screen:isColorEnabled() or false
     if s:get("color_mode") == "gray" then color = false end
-    if self.integrated then
+    if self.integrated and self.host == "librimela" then
+        -- inside LibriMela: its colours and serif titles; night mode is KOReader's
+        -- inversion there (no pre-inverted dark palette)
+        local LM = require("tascabile/ui/librimela")
+        local tokens
+        if self.lm_api and type(self.lm_api.tokens) == "function" then
+            local okT, t = pcall(self.lm_api.tokens)
+            if okT and type(t) == "table" then tokens = t end
+        end
+        Theme.PALETTES.librimela = LM.palette(tokens, Theme.PALETTES.librimela)
+        self.theme = Theme.new("librimela", color, Blitbuffer, false)
+        -- light palette, but the screen inverts it: icons follow the screen (no light squares)
+        self.theme.screen_inverted = Screen.night_mode and true or false
+        local Style = require("tascabile/ui/style")
+        Style.DEFS.librimela.title_font = LM.title_font(tokens) or Style.FONTS.serif_bold
+        C.set_style("librimela")
+    elseif self.integrated then
         -- inside SimpleUI: its look, its accent colour when it has one
         self.theme = Theme.new("simpleui", color, Blitbuffer, Screen.night_mode and true or false)
         local accent = not self.theme.night and require("tascabile/ui/simpleui").accent()
@@ -232,6 +298,10 @@ end
 
 function App:rebuild()
     local w, h = self.dimen.w, self.dimen.h
+    -- LibriMela's bars: clock, battery and lit tab up to date
+    if self.host == "librimela" and self.lm_api and type(self.lm_api.update) == "function" then
+        pcall(self.lm_api.update, self)
+    end
     if self.integrated then w, h = self.content_w, self.content_h end
     local theme = self.theme
     local stack = self:stack()
@@ -397,6 +467,20 @@ end
 
 --- Menu di scelte: `items` = { { text, callback, enabled } … } uno per riga.
 function App:menu(title, items)
+    -- inside LibriMela: its action sheet (same rows: text, callback, enabled);
+    -- shown on the next tick like every dialog here (ui/present.lua)
+    local api = self.host == "librimela" and self.lm_api
+    if api and type(api.menu) == "function" then
+        UIManager:nextTick(function()
+            local ok, sheet = pcall(api.menu, { title = title, items = items })
+            if not (ok and sheet) then self:_native_menu(title, items, true) end
+        end)
+        return true
+    end
+    return self:_native_menu(title, items)
+end
+
+function App:_native_menu(title, items, now)
     local dialog
     local buttons = {}
     for _, item in ipairs(items) do
@@ -410,6 +494,10 @@ function App:menu(title, items)
         } }
     end
     dialog = ButtonDialog:new({ title = title, title_align = "center", buttons = buttons })
+    if now then
+        UIManager:show(dialog)
+        return dialog
+    end
     return Present.show(dialog)
 end
 
@@ -438,6 +526,7 @@ end
 
 function App:show()
     self.shown = true
+    if not self.integrated then self:_attach_librimela() end
     UIManager:show(self, "full")
 end
 

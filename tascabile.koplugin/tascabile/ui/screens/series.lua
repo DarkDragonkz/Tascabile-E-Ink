@@ -590,7 +590,7 @@ function Series:header(w)
     local id = C.style.id
     if id == "scaffale" then return self:header_shelf(w) end
     if id == "indice" then return self:header_index(w) end
-    if id == "simpleui" then return self:header_simpleui(w) end
+    if C.style.integrated then return self:header_simpleui(w) end -- SimpleUI or LibriMela
     return self:header_library(w)
 end
 
@@ -873,7 +873,7 @@ function Series:access_bar(w, list, first_page)
     local line_h = C.px(34)
     local more_w = 0
     local more
-    if first_page and C.style.id ~= "simpleui" and self.entry.description and self.entry.description ~= "" then
+    if first_page and not C.style.integrated and self.entry.description and self.entry.description ~= "" then
         -- page 1: explicit "Mostra trama" (full text and genres) on the same line
         local t = C.text(theme, "Mostra trama ›", 15, { bold = true })
         more_w = t:getSize().w + pad * 2
@@ -890,7 +890,7 @@ function Series:first_page_top(w)
     local theme = self.app.theme
     local top = { C.vspace(C.px(12)), (self:header(w)) }
     -- inside SimpleUI the plot is in "Dettagli": more chapters on page 1
-    local desc = C.style.id ~= "indice" and C.style.id ~= "simpleui" and self.entry.description
+    local desc = C.style.id ~= "indice" and not C.style.integrated and self.entry.description
     if desc and desc ~= "" then
         top[#top + 1] = C.vspace(C.px(10))
         local box = C.textbox(theme, desc, w - C.px(32), 15, { color = theme.text2, height = C.px(44) })

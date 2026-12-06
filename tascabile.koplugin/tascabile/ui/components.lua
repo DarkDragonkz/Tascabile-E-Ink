@@ -196,14 +196,16 @@ end
 --- Icona SVG del plugin (invertita nel tema scuro).
 -- In modalità notte l'icona resta scura e la inverte lo schermo, come lo sfondo:
 -- con `original_in_nightmode` KOReader re-invertirebbe tutto il riquadro e intorno
--- all'icona comparirebbe un quadrato chiaro.
+-- all'icona comparirebbe un quadrato chiaro. `screen_inverted`: tema chiaro che lo
+-- schermo inverte (dentro LibriMela), stessa regola.
 function C.icon(theme, name, size)
+    local inverted = theme.night or theme.screen_inverted
     return ImageWidget:new({
         file = C.ICON_DIR .. "/" .. name .. ".svg",
         width = size, height = size,
         alpha = true,
-        invert = (theme.dark and not theme.night) or nil,
-        original_in_nightmode = not theme.night,
+        invert = (theme.dark and not inverted) or nil,
+        original_in_nightmode = not inverted,
     })
 end
 

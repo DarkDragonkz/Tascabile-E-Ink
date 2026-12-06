@@ -11,6 +11,30 @@ python scripts/package.py             # crea dist/tascabile-e-ink-v<versione>.zi
 
 Un solo file: `TASCABILE_TEST=test_sources luajit tests/run.lua`.
 
+## Esito al 06/12/2026 (ramo `feature/librimela-content`: aspetto di LibriMela)
+
+**Test automatici (lupa su Windows):** 171 superati, più i 2 di `test_downloads.lua` già noti
+su Windows (rinomina fallita). Sintassi: 77 file, 0 errori.
+
+Nuovo caso in `test_ui_smoke.lua`, con un'API di LibriMela finta:
+- senza LibriMela, o con un'API di versione diversa, spenta o in errore, nulla cambia;
+- con LibriMela: barre, sezione d'ingresso, stile e tema `librimela`, titoli serif;
+- menu come foglio d'azioni; se il foglio non si apre, menu nativo;
+- «Esplora» gestita da Tascabile; la scheda accesa chiude Tascabile;
+- `host_origin`; «Stile senza LibriMela».
+
+Revisione visiva D4.6 (stesso giorno): 172 superati più i 2 noti. Nuovi casi:
+- icone con il tema chiaro invertito dallo schermo;
+- `on_refresh` passato a LibriMela, con il tema che segue la modalità notte.
+
+Nell'emulatore (D4.6.7, D4.6.9 nel repository LibriMela):
+- capitolo chiuso: torna la scheda della serie con «Libreria» accesa;
+- di notte, icone senza quadrato chiaro, anche cambiando la modalità a finestra aperta.
+
+**Emulatore (profilo LibriMela 4, Kindle 1272×1696):** prove D4.5.1–D4.5.11 in
+`docs/development/TEST_RESULTS.md` del repository LibriMela, con gli screenshot prima/dopo.
+Non provati: Paperwhite, Kindle reale, ricerca e download.
+
 ## Esito al 05/12/2026 (v0.11.0: Home e Library di SimpleUI)
 
 **Test automatici (LuaJIT su Linux/WSL):** 170 superati, 0 falliti con l'estensione reale

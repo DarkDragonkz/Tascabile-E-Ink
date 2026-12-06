@@ -138,6 +138,7 @@ function Tascabile:open(series_key, tab, opts)
         if shared.app and not shared.app.closed then pcall(function() shared.app:close() end) end
         local app = App:new({ ctx = ctx, tab = section })
         app.origin = opts.origin
+        app.host_origin = opts.host_origin -- LibriMela: the screen it was opened from
         app.library_state = opts.library_state
         app.chapter_filter = opts.chapter_filter
         shared.app = app
@@ -219,6 +220,9 @@ function Tascabile:onReaderReady()
     if t and self.ui.getCurrentPage then
         t.page = self.ui:getCurrentPage()
     end
+    -- the chapter being read, for providers' describe() (files read online have
+    -- no entry in library.paths)
+    bridge().state.reading = t and { path = path, key = t.key, chapter = t.chapter } or nil
     if t then
         if not self._pinned_path then
             if not self._opening then context().queue:pin_file(path) end

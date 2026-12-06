@@ -48,6 +48,15 @@ Theme.PALETTES = {
         track = "#D7D7D7",
         dark = false,
     },
+    -- Not in ORDER: inside LibriMela (ui/librimela.lua), refreshed from its colour
+    -- tokens; night mode stays KOReader's inversion, as in LibriMela's screens.
+    librimela = {
+        name = "LibriMela",
+        bg = "#FFFFFF", surface = "#EFEFEF", text = "#000000", text2 = "#555555",
+        accent = "#000000", on_accent = "#FFFFFF", separator = "#D6D6D6", card = "#FFFFFF",
+        track = "#D6D6D6",
+        dark = false,
+    },
     dark = {
         name = "Scuro",
         bg = "#1E1E1E", surface = "#2C2C2C", text = "#F2F2F2", text2 = "#B5B5B5",
