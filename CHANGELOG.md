@@ -2,7 +2,10 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
-## [Non rilasciato] — ramo `feature/librimela-content`
+## [0.12.0-alpha.2] — 2026-12-06 (prova, non stabile)
+
+Versione di prova da usare con **LibriMela 4.0.0-alpha.10**. Pubblicata come prerelease:
+l'aggiornamento automatico delle versioni stabili non la propone.
 
 ### Aggiunto
 - `describe(path)` nel fornitore per LibriMela 4.0.0-alpha.10: la tendina del lettore
