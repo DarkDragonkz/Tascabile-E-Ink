@@ -91,9 +91,20 @@ local function offline_keys(library)
     return out
 end
 
+--- Nome leggibile della fonte ("MangaWorld"), o nil se la fonte non è nota.
+local function source_name(id)
+    local okR, Sources = pcall(require, "tascabile/sources/registry")
+    local def = okR and id and Sources.definition(id)
+    return def and def.name or nil
+end
+M.source_name = source_name
+
 local listening
 
 --- Voci per SimpleUI: tutte le serie in libreria.
+-- Campi facoltativi per LibriMela 4 (D4.10, ignorati da chi non li conosce):
+-- `source` (nome della fonte: due serie omonime di fonti diverse restano distinte)
+-- e `new_count` (capitoli nuovi, lo stesso numero della didascalia).
 function M.items(ctx)
     local library = ctx.library
     -- a finished or removed download changes "offline" and the captions: one
@@ -117,6 +128,8 @@ function M.items(ctx)
             added_time = entry.added_at,
             offline = offline[entry.key] or false,
             unread = not (entry.last_chapter and (entry.last_chapter.label or entry.last_chapter.id)),
+            source = source_name(entry.source),
+            new_count = tonumber(entry.new_chapters) or 0,
             search_text = (type(entry.alt_titles) == "table" and table.concat(entry.alt_titles, " ")
                 or tostring(entry.alt_titles or "")) .. " " .. tostring(entry.source or ""),
         }

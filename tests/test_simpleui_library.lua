@@ -112,6 +112,9 @@ T.test("Library di SimpleUI: una voce per serie, anche senza download; offline s
         T.eq(by[bz].caption, "Da leggere")
         T.ok(not tostring(by[op].caption):find("40%", 1, true), "mai la percentuale della serie")
         T.eq(by[op].recent_time ~= nil, true, "ultima lettura per l'ordinamento")
+        T.eq(by[op].source, "MangaWorld", "nome della fonte (LibriMela: serie omonime distinte)")
+        T.eq(by[bz].source, "WeebCentral")
+        T.eq(by[op].new_count, 0, "nessun capitolo nuovo")
     end)
 end)
 
