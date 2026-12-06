@@ -95,7 +95,8 @@
   non esiste più). WeebCentral: raggiungibile, ID ULID. Read Comics Online:
   `403 cf-mitigated: challenge` su ogni pagina HTML per client non browser.
 - Repository pubblico `DarkDragonkz/Tascabile-E-Ink`; la CI pubblica le release dai tag `vX.Y.Z`.
-- **Ramo `feature/librimela-content`, non pubblicato (06/12/2026):** aspetto di LibriMela
+- **v0.12.0-alpha.3 (06/12/2026, prerelease pubblicata su richiesta esplicita):** per
+  LibriMela 4.0.0-alpha.11: aspetto di LibriMela
   dentro LibriMela 4 tramite la sua **UI Integration API 1** (`ui/librimela.lua`; contratto
   `docs/development/UI_API.md` del repository LibriMela): barre di LibriMela, stile e tema
   interni `librimela`, menu come fogli d'azioni, `host_origin` dal fornitore. Stessa regola

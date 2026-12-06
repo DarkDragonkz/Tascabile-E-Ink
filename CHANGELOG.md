@@ -2,9 +2,10 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
-## [Non pubblicato] — ramo `feature/librimela-content`
+## [0.12.0-alpha.3] — 2026-12-06 (prova, non stabile)
 
-Per LibriMela 4 (ramo `feature/librimela-4-standalone`, dopo la 4.0.0-alpha.10).
+Versione di prova da usare con **LibriMela 4.0.0-alpha.11**. Pubblicata come prerelease:
+l'aggiornamento automatico delle versioni stabili non la propone.
 
 ### Aggiunto
 - **Aspetto di LibriMela dentro LibriMela** (`ui/librimela.lua`, UI Integration API 1 di
