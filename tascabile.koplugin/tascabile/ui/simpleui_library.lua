@@ -1,6 +1,7 @@
 --[[--
 Le serie di Tascabile nella Library di SimpleUI (contenuti esterni, contratto
-`features/library/sui_external_content`, API 1: vedi `docs/SIMPLEUI.md`).
+`features/library/sui_external_content`, API 1: vedi `docs/SIMPLEUI.md`) e, con lo
+stesso contratto, nella Home e nella Libreria di LibriMela 4 (`librimela/content/registry`).
 
 Ogni serie salvata è **una voce** della Library, accanto ai libri: anche senza
 capitoli scaricati, e una volta sola anche con centinaia di capitoli sul Kindle.
@@ -28,7 +29,21 @@ M.PROVIDER_ID = "tascabile"
 M.API_VERSION = 1
 
 local registered = false
+local hosts = {}  -- host API -> true, where the provider is registered
 local api_cache
+
+--- LibriMela (4.0+) offre lo stesso contratto (API 1) per la sua Home e la sua
+-- Libreria: `librimela/content/registry`, caricato da LibriMela prima di
+-- Tascabile. Lo si cerca solo tra i moduli già caricati: nessuna dipendenza.
+M.LIBRIMELA_MODULE = "librimela/content/registry"
+function M.librimela_api()
+    local reg = package.loaded[M.LIBRIMELA_MODULE]
+    if type(reg) == "table" and reg.API_VERSION == M.API_VERSION
+            and type(reg.register) == "function" and type(reg.changed) == "function" then
+        return reg
+    end
+    return nil
+end
 
 --- Estensione dei contenuti esterni di SimpleUI, se c'è e parla la versione 1.
 -- Si cerca solo con SimpleUI attivo (il suo nucleo già caricato).
@@ -149,9 +164,13 @@ end
 --- Registra il fornitore. `get_ctx()` dà il contesto di Tascabile; `open(key, tab, opts)`
 -- apre Tascabile (scheda di una serie o una sezione).
 function M.register(get_ctx, open)
-    if registered then return true end
-    local ext = M.api()
-    if not ext then return false end
+    -- every host that speaks API 1: SimpleUI's Library and/or LibriMela's
+    local todo = {}
+    for _, find in ipairs({ M.api, M.librimela_api }) do
+        local host = find()
+        if host and not hosts[host] then todo[#todo + 1] = host end
+    end
+    if #todo == 0 then return registered end
     local provider = {
         id = M.PROVIDER_ID,
         label = "Tascabile",
@@ -195,20 +214,22 @@ function M.register(get_ctx, open)
             open(nil, "search", { origin = "library", query = query })
         end,
     }
-    local ok, err = ext.register(provider)
-    if not ok then
-        logger.warn("Tascabile: Library di SimpleUI non disponibile:", err)
-        return false
+    for _, host in ipairs(todo) do
+        local ok, err = host.register(provider)
+        if ok then
+            hosts[host] = true
+            registered = true
+        else
+            logger.warn("Tascabile: registrazione dei contenuti non riuscita:", err)
+        end
     end
-    registered = true
-    return true
+    return registered
 end
 
 --- Le serie sono cambiate (download, lettura, libreria): SimpleUI rilegge le voci.
 function M.changed()
     if not registered then return end
-    local ext = M.api()
-    if ext then pcall(ext.changed, M.PROVIDER_ID) end
+    for host in pairs(hosts) do pcall(host.changed, M.PROVIDER_ID) end
 end
 
 local pending
@@ -243,6 +264,7 @@ end
 -- tests
 function M._reset()
     registered = false
+    hosts = {}
     api_cache = nil
     listening = nil
     pending = nil

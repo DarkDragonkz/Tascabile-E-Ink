@@ -343,3 +343,60 @@ if sui_file and fs.is_file(sui_file) then
 else
     io.write("  (estensione vera di SimpleUI non provata: TASCABILE_SUI_DIR non impostata)\n")
 end
+
+-- LibriMela 4 (stesso contratto API 1, modulo `librimela/content/registry`):
+-- senza SimpleUI la serie compare in LibriMela; con entrambi, in tutti e due.
+local function fake_librimela()
+    local reg = { API_VERSION = 1, providers = {}, changes = 0 }
+    function reg.register(p) reg.providers[p.id] = p; return true end
+    function reg.changed() reg.changes = reg.changes + 1 end
+    return reg
+end
+
+T.test("LibriMela: senza SimpleUI il fornitore si registra in LibriMela", function()
+    local ctx, root = new_context("lm-lib")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
+    local path = download(ctx, root, op, "c1")
+    local SUILibrary = require("tascabile/ui/simpleui_library")
+    SUILibrary._reset()
+    local saved_core = package.loaded["infra/sui_core"]
+    package.loaded["infra/sui_core"] = nil
+    local lm = fake_librimela()
+    package.loaded["librimela/content/registry"] = lm
+    local ok, err = pcall(function()
+        T.eq(SUILibrary.available(), false, "SimpleUI spento")
+        T.eq(SUILibrary.register(function() return ctx end, function() end), true)
+        local p = lm.providers.tascabile
+        T.ok(p and p.items and p.owns and p.open, "contratto completo")
+        T.eq(#p.items(), 1, "una voce per serie")
+        T.eq(p.owns(path), true, "capitolo scaricato: di Tascabile")
+        SUILibrary.changed()
+        T.eq(lm.changes, 1, "LibriMela avvisata dei cambiamenti")
+        T.eq(SUILibrary.register(function() return ctx end, function() end), true, "seconda init: nessun doppione")
+        -- another API version: ignored
+        SUILibrary._reset()
+        package.loaded["librimela/content/registry"] = { API_VERSION = 2, register = function() error("no") end, changed = function() end }
+        T.eq(SUILibrary.register(function() return ctx end, function() end), false, "API diversa: niente")
+    end)
+    package.loaded["librimela/content/registry"] = nil
+    package.loaded["infra/sui_core"] = saved_core
+    SUILibrary._reset()
+    if not ok then error(err, 0) end
+end)
+
+T.test("LibriMela e SimpleUI insieme: stesso fornitore in tutti e due", function()
+    local ctx = new_context("lm-sui")
+    add_series(ctx, "weebcentral", "01ABC", "Berserk", "manga", 5)
+    local ext, lm = fake_ext(), fake_librimela()
+    package.loaded["librimela/content/registry"] = lm
+    local ok, err = pcall(with_fake_simpleui, ext, function(SUILibrary)
+        T.eq(SUILibrary.register(function() return ctx end, function() end), true)
+        T.ok(ext.providers.tascabile and lm.providers.tascabile, "registrato in entrambi")
+        T.ok(ext.providers.tascabile == lm.providers.tascabile, "lo stesso fornitore")
+        SUILibrary.changed()
+        T.eq(ext.changes, 1)
+        T.eq(lm.changes, 1)
+    end)
+    package.loaded["librimela/content/registry"] = nil
+    if not ok then error(err, 0) end
+end)

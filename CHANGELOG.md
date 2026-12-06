@@ -2,6 +2,15 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [Non rilasciato] — ramo `feature/librimela-content`
+
+### Aggiunto
+- Le serie salvate compaiono anche nella Home e nella Libreria di **LibriMela 4**, che
+  offre lo stesso contratto dei contenuti esterni (API 1, modulo
+  `librimela/content/registry`): una voce per serie, capitoli scaricati nascosti come
+  file singoli (`owns` per percorso registrato), ricerca online su richiesta. Con
+  SimpleUI e LibriMela insieme il fornitore è lo stesso in entrambi.
+
 ## [0.11.1] — 2026-12-05
 
 Correzioni di testo trovate controllando il Kindle.
