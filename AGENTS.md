@@ -98,6 +98,8 @@
 - **v0.12.0-alpha.4 (06/12/2026, prerelease coordinata con LibriMela 4.0.0-alpha.12,
   richiesta esplicita):** il fornitore di LibriMela passa `source` (nome della fonte) e
   `new_count` (capitoli nuovi) nelle voci; campi facoltativi, ignorati da SimpleUI.
+  Poi resa **release normale e «latest»** su richiesta esplicita dell'utente: la 0.11.1
+  non la propone (il suo updater accetta solo `vX.Y.Z`), le 0.12 alpha sì.
 - **v0.12.0-alpha.3 (06/12/2026, prerelease pubblicata su richiesta esplicita):** per
   LibriMela 4.0.0-alpha.11: aspetto di LibriMela
   dentro LibriMela 4 tramite la sua **UI Integration API 1** (`ui/librimela.lua`; contratto
