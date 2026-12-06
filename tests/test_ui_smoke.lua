@@ -1145,3 +1145,116 @@ T.test("Moduli di SimpleUI: misure a più larghezze, colori come l'app, notte", 
     screen.night_mode = saved_night
     T.eq(captured and captured.night, true, "modalità notte anche nel modulo")
 end)
+
+T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza LibriMela niente cambia", function()
+    local LM = require("tascabile/ui/librimela")
+    local Theme = require("tascabile/ui/theme")
+    local saved = package.loaded[LM.MODULE]
+    -- no LibriMela: Tascabile's own window, its own bottom bar
+    package.loaded[LM.MODULE] = nil
+    T.eq(LM.available(), false)
+    local a0 = App:new({ ctx = ctx })
+    a0:show()
+    T.eq(a0.integrated, nil, "senza LibriMela: finestra propria")
+    T.contains(S.render(a0), "Home", "barra di Tascabile")
+    a0:close()
+    -- another API version or LibriMela not active: ignored
+    package.loaded[LM.MODULE] = { API_VERSION = 2, active = function() return true end, attach = function() end }
+    T.eq(LM.available(), false, "versione diversa: ignorata")
+    package.loaded[LM.MODULE] = { API_VERSION = 1, active = function() return false end, attach = function() end }
+    T.eq(LM.available(), false, "LibriMela non attivo: ignorato")
+    package.loaded[LM.MODULE] = { API_VERSION = 1, active = function() error("x") end, attach = function() end }
+    T.eq(LM.available(), false, "errore di LibriMela: ignorato")
+    -- fake LibriMela
+    local log = { attach = 0, update = 0, menus = {}, tabs = {} }
+    local api = {
+        API_VERSION = 1,
+        active = function() return true end,
+        attach = function(window, o)
+            log.attach = log.attach + 1
+            log.opts = o
+            T.eq(o.root, window.root, "contenuto di Tascabile dentro le barre")
+            return { x = 0, y = 36, w = S.SCREEN_W, h = S.SCREEN_H - 110 }
+        end,
+        update = function() log.update = log.update + 1; return true end,
+        setTab = function(_, id) log.tabs[#log.tabs + 1] = id; return true end,
+        tokens = function() return { colors = { bg = "#FFFFFF", text = "#000000", text2 = "#555555", rule = "#D6D6D6",
+            accent = "#000000", on_accent = "#FFFFFF", fill = "#EFEFEF", track = "#D6D6D6" },
+            fonts = { serif_bold = "SourceSerif4-Bold.ttf" } } end,
+        menu = function(o) log.menus[#log.menus + 1] = o; return {} end,
+    }
+    package.loaded[LM.MODULE] = api
+    T.eq(LM.available(), true)
+    T.eq(LM.tab_for("home"), "home")
+    T.eq(LM.tab_for("library"), "library")
+    T.eq(LM.tab_for(nil), "explore")
+    local a = App:new({ ctx = ctx })
+    a:show()
+    T.eq(log.attach, 1)
+    T.eq(log.opts.tab, "explore", "aperto da Esplora: scheda Esplora accesa")
+    T.eq(a.integrated, true)
+    T.eq(a.host, "librimela")
+    T.eq(a.tab, "explore", "niente Home di Tascabile: si apre su Esplora")
+    T.eq(C.style.id, "librimela")
+    T.eq(C.style.title_font, "SourceSerif4-Bold.ttf", "titoli con il serif di LibriMela")
+    T.eq(a.theme.id, "librimela")
+    T.eq(a.content_h, S.SCREEN_H - 110, "spazio tra le barre di LibriMela")
+    local txt = S.render(a)
+    T.contains(txt, "Libreria", "sezioni come schede nella barra del titolo")
+    T.contains(txt, "Novità")
+    T.ok(log.update > 0, "barre di LibriMela aggiornate a ogni ridisegno")
+    -- context menu: LibriMela's action sheet, on the next tick
+    a:menu("Ordina", { { text = "Titolo", callback = function() end } })
+    S.flush()
+    T.eq(#log.menus, 1)
+    T.eq(log.menus[1].title, "Ordina")
+    T.eq(log.menus[1].items[1].text, "Titolo")
+    -- sheet refused: KOReader's dialog
+    api.menu = function() return nil end
+    a:menu("Ordina", { { text = "Titolo" } })
+    S.flush()
+    local nd = S.last("buttons")
+    T.ok(nd ~= nil and nd.title == "Ordina", "menu nativo se il foglio non si apre")
+    api.menu = function(o) log.menus[#log.menus + 1] = o; return {} end
+    -- tabs: Esplora stays in Tascabile, the lit tab closes it
+    a:switch("library")
+    T.eq(log.opts.on_tab("explore"), true)
+    T.eq(a.tab, "explore")
+    T.eq(log.tabs[#log.tabs], "explore")
+    T.eq(log.opts.on_tab("home"), false, "le altre schede le gestisce LibriMela")
+    -- Altro: style rows name LibriMela
+    a:switch("more")
+    local found = false
+    for _, r in ipairs(a:current():rows()) do
+        if r.title == "Stile senza LibriMela" then found = true end
+    end
+    T.ok(found, "Altro: «Stile senza LibriMela»")
+    log.opts.on_reselect()
+    T.eq(a.closed, true, "scheda accesa: si torna a LibriMela")
+    -- opened from LibriMela's Libreria: that tab lit
+    local b = App:new({ ctx = ctx })
+    b.origin = "library"
+    b:show()
+    T.eq(log.opts.tab, "library")
+    T.eq(b.tab, "library")
+    b:close()
+    -- the Content API always says "library" (SimpleUI); LibriMela's own origin wins
+    local h = App:new({ ctx = ctx })
+    h.origin, h.host_origin = "library", "home"
+    h:show()
+    T.eq(log.opts.tab, "home", "aperto dalla Home di LibriMela: Home accesa")
+    h:close()
+    -- attach refused: Tascabile's own window
+    api.attach = function() return nil end
+    local c = App:new({ ctx = ctx })
+    c:show()
+    T.eq(c.integrated, nil)
+    c:close()
+    -- palette from tokens, invalid colours replaced by the fallback
+    local pal = LM.palette({ colors = { bg = "#FFFFFF", text = "rosso" } }, Theme.PALETTES.paper)
+    T.eq(pal.bg, "#FFFFFF")
+    T.eq(pal.text, Theme.PALETTES.paper.text)
+    T.eq(LM.title_font({ fonts = {} }), nil)
+    package.loaded[LM.MODULE] = saved
+    require("tascabile/ui/components").set_style(require("tascabile/ui/style").DEFAULT)
+end)

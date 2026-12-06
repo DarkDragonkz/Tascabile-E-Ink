@@ -61,12 +61,26 @@ Style.DEFS = {
     -- remaps KOReader's fonts), sections as title-bar tabs, covers with a black
     -- border and an offset shadow, round badges, black/grey rounded buttons.
     simpleui = {
-        id = "simpleui", name = "SimpleUI", letter = "S", internal = true,
+        id = "simpleui", name = "SimpleUI", letter = "S", internal = true, integrated = true,
         hint = "Dentro SimpleUI: stesso aspetto delle sue schermate",
         title_font = SANS_BOLD, label_font = SANS_BOLD, label_caps = false,
         button_radius = 10, button_border = 0, primary_fill = "text", secondary = "fill",
         nav = "none", titlebar = "tabs", top_rule = false,
         cover_radius = 0, cover_border = 2, cover_shadow = true,
+        rule = "separator", rule_px = 1,
+        badge = "sui", grid_cols = 3, row_dense = true, pager = "sui",
+        preset = {},
+    },
+    -- Not selectable: used automatically inside LibriMela 4 (ui/librimela.lua, its UI
+    -- Integration API): LibriMela's bars around Tascabile, its serif titles (font file
+    -- from its tokens), sections as title-bar tabs, thin borders and no shadows (E-Ink).
+    librimela = {
+        id = "librimela", name = "LibriMela", letter = "L", internal = true, integrated = true,
+        hint = "Dentro LibriMela: stesso aspetto delle sue schermate",
+        title_font = SERIF_BOLD, label_font = SANS_BOLD, label_caps = false,
+        button_radius = "pill", button_border = 0, primary_fill = "text", secondary = "fill",
+        nav = "none", titlebar = "tabs", top_rule = false,
+        cover_radius = 4, cover_border = 1, cover_shadow = false,
         rule = "separator", rule_px = 1,
         badge = "sui", grid_cols = 3, row_dense = true, pager = "sui",
         preset = {},

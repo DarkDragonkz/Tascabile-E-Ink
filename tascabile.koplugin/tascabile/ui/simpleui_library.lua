@@ -216,7 +216,9 @@ function M.register(get_ctx, open)
         owns = function(path) return M.owns(get_ctx(), path) end,
         describe = function(path) return M.describe(get_ctx(), path) end,
         open = function(key, sctx)
-            open(key, nil, { origin = "library", library_state = M.library_state(sctx and sctx.fc) })
+            -- host_origin: where the host was (LibriMela: "home" | "library"), for its lit tab
+            open(key, nil, { origin = "library", library_state = M.library_state(sctx and sctx.fc),
+                host_origin = sctx and sctx.origin })
         end,
         actions = function(key, sctx)
             local tctx = get_ctx()
@@ -230,12 +232,13 @@ function M.register(get_ctx, open)
                 end }
             end
             rows[#rows + 1] = { text = "Apri la scheda della serie", callback = function()
-                open(key, nil, { origin = "library", library_state = state })
+                open(key, nil, { origin = "library", library_state = state, host_origin = sctx and sctx.origin })
             end }
             local entry = tctx.library:get(key)
             if entry and (entry.new_chapters or 0) > 0 then
                 rows[#rows + 1] = { text = "Mostra le novità (" .. entry.new_chapters .. ")", callback = function()
-                    open(key, nil, { origin = "library", library_state = state, chapter_filter = "new" })
+                    open(key, nil, { origin = "library", library_state = state, chapter_filter = "new",
+                        host_origin = sctx and sctx.origin })
                 end }
             end
             return rows

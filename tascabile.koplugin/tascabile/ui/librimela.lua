@@ -1,0 +1,72 @@
+--[[--
+Integrazione grafica con LibriMela 4 (plugin `librimela.koplugin`), solo attraverso
+la sua **UI Integration API** pubblica e versionata (`librimela/integration/ui`,
+versione 1; contratto in `docs/development/UI_API.md` del repository LibriMela).
+È separata dalla Content API (`ui/simpleui_library.lua`), che dice *cosa* compare
+nelle liste di LibriMela; questa dice *come* appare Tascabile dentro LibriMela:
+
+- barra di stato di LibriMela in alto (tocco = pannello rapido di LibriMela) e la
+  sua barra in basso, con accesa la scheda da cui si è arrivati (Home, Libreria o
+  Esplora);
+- colori, caratteri e misure di LibriMela (stile interno `librimela`);
+- menu contestuali come fogli d'azione di LibriMela.
+
+Se LibriMela non è installato, non è attivo (interfaccia nativa, SimpleUI acceso) o
+ha un'altra versione dell'API, non succede niente: Tascabile resta com'è.
+Nessun `require` di LibriMela: si legge solo `package.loaded`.
+]]
+
+local M = {}
+
+M.MODULE = "librimela/integration/ui"
+M.API_VERSION = 1
+M.HOST_NAME = "LibriMela"
+
+--- API di LibriMela utilizzabile ora, oppure nil.
+function M.api()
+    local api = package.loaded[M.MODULE]
+    if type(api) ~= "table" or api.API_VERSION ~= M.API_VERSION then return nil end
+    if type(api.active) ~= "function" or type(api.attach) ~= "function" then return nil end
+    local ok, on = pcall(api.active)
+    if not (ok and on == true) then return nil end
+    return api
+end
+
+function M.available()
+    return M.api() ~= nil
+end
+
+--- Scheda di LibriMela da tenere accesa: quella da cui si è arrivati.
+function M.tab_for(origin)
+    if origin == "home" or origin == "library" then return origin end
+    return "explore"
+end
+
+--- Palette di Tascabile (formato di `ui/theme.lua`) dai colori di LibriMela;
+-- campi mancanti o non validi: quelli di `fallback`.
+function M.palette(tokens, fallback)
+    local c = type(tokens) == "table" and type(tokens.colors) == "table" and tokens.colors or {}
+    local function pick(key, alt)
+        local v = c[key]
+        if type(v) == "string" and v:match("^#%x%x%x%x%x%x$") then return v end
+        return alt
+    end
+    local f = fallback or {}
+    return {
+        name = "LibriMela",
+        bg = pick("bg", f.bg), surface = pick("fill", f.surface), card = pick("bg", f.card),
+        text = pick("text", f.text), text2 = pick("text2", f.text2),
+        accent = pick("accent", f.accent), on_accent = pick("on_accent", f.on_accent),
+        separator = pick("rule", f.separator), track = pick("track", f.track),
+        dark = false,
+    }
+end
+
+--- Carattere dei titoli di LibriMela (serif in grassetto), oppure nil.
+function M.title_font(tokens)
+    local f = type(tokens) == "table" and type(tokens.fonts) == "table" and tokens.fonts.serif_bold
+    if type(f) == "string" and f ~= "" then return f end
+    return nil
+end
+
+return M

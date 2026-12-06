@@ -2,6 +2,28 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [Non pubblicato] — ramo `feature/librimela-content`
+
+Per LibriMela 4 (ramo `feature/librimela-4-standalone`, dopo la 4.0.0-alpha.10).
+
+### Aggiunto
+- **Aspetto di LibriMela dentro LibriMela** (`ui/librimela.lua`, UI Integration API 1 di
+  LibriMela, separata dalla Content API). Con LibriMela 4 attivo, la finestra di Tascabile:
+  - ha la barra di stato di LibriMela in alto (un tocco apre il suo pannello rapido);
+  - ha la barra Home · Libreria · Esplora · Cerca · Altro in basso, con accesa la scheda
+    da cui si arriva;
+  - ha le sezioni come schede nel titolo;
+  - usa lo stile e il tema interni `librimela` (titoli serif, pulsanti a pillola, niente
+    ombre; di notte l'inversione di KOReader);
+  - mostra i menu come fogli d'azioni di LibriMela.
+- Il fornitore passa `host_origin` (Home o Libreria di LibriMela) a `Tascabile:open`.
+
+### Modificato
+- Stili interni con `integrated = true` (SimpleUI e LibriMela): stessa scheda della serie
+  compatta; in Altro «Stile senza LibriMela» / «Tema senza LibriMela».
+
+Senza LibriMela, con LibriMela spento o con SimpleUI non cambia nulla.
+
 ## [0.12.0-alpha.2] — 2026-12-06 (prova, non stabile)
 
 Versione di prova da usare con **LibriMela 4.0.0-alpha.10**. Pubblicata come prerelease:
