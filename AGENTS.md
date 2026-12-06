@@ -100,6 +100,9 @@
   `new_count` (capitoli nuovi) nelle voci; campi facoltativi, ignorati da SimpleUI.
   Poi resa **release normale e «latest»** su richiesta esplicita dell'utente: la 0.11.1
   non la propone (il suo updater accetta solo `vX.Y.Z`), le 0.12 alpha sì.
+- **07/12/2026, merge su richiesta esplicita («Sì, fai il merge»):** la PR #1 ha unito
+  `feature/librimela-content` (alpha.1–4) a `main` (merge commit `209e464`). `main`
+  contiene la 0.12.0-alpha.4; il ramo resta come ramo di lavoro, allineato a `main`.
 - **v0.12.0-alpha.3 (06/12/2026, prerelease pubblicata su richiesta esplicita):** per
   LibriMela 4.0.0-alpha.11: aspetto di LibriMela
   dentro LibriMela 4 tramite la sua **UI Integration API 1** (`ui/librimela.lua`; contratto
