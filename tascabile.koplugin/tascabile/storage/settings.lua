@@ -145,6 +145,12 @@ function Settings:save_gateway(address, token)
         data._backup_day, store.dirty, store.backup_pending = old_day, old_dirty, old_pending
         return nil, "Impossibile salvare le impostazioni del Network Gateway"
     end
+    -- A damaged copy set aside by Store:load can still hold the retired token in clear.
+    local corrupt = store.path .. ".corrupt"
+    if old_token and old_token ~= credential and fs.is_file(corrupt) then
+        local text = fs.read(corrupt)
+        if text and text:find(old_token, 1, true) then os.remove(corrupt) end
+    end
     return true, warning
 end
 

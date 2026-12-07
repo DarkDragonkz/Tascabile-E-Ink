@@ -189,7 +189,14 @@ T.test("gateway: impostazioni e contesto (spento finché mancano indirizzo o tok
     fs.copy(ctx.settings.store.path, ctx.settings.store.path .. ".bak")
     T.ok(fs.read(ctx.settings.store.path .. ".bak"):find(TOKEN, 1, true), "backup con il token prima")
     local gw_before = ctx.gateway
+    -- a damaged copy set aside at load time holds the token in clear too (T4)
+    local corrupt = ctx.settings.store.path .. ".corrupt"
+    T.ok(fs.write_atomic(corrupt, "return { gateway_token = '" .. TOKEN .. "', rotto"))
+    local other = ctx.settings.store.path .. ".corrupt-estraneo"
+    T.ok(fs.write_atomic(other, "x"))
     T.ok(ctx.settings:clear_gateway())
+    T.eq(fs.is_file(corrupt), false, "copia danneggiata con il token rimossa")
+    T.eq(fs.is_file(other), true)
     T.eq(fs.read(ctx.settings.store.path):find(TOKEN, 1, true), nil)
     T.eq(fs.read(ctx.settings.store.path .. ".bak"):find(TOKEN, 1, true), nil, "backup ripulito")
     ctx:reload_gateway()

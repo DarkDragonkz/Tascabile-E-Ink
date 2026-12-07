@@ -106,7 +106,9 @@ local function valid_chapters(data, key)
     return array(data.chapters, chapter) and map(data.progress, progress)
         and map(data.read, function(value) return value == true end)
         and map(data.downloads, function(info)
+            -- absolute paths only, never through «..» (SEC-002)
             return fields(info, download_fields) and nonempty(info.path)
+                and info.path:sub(1, 1) == "/" and not (info.path .. "/"):find("/%.%./")
         end)
 end
 

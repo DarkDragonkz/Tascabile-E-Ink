@@ -4,6 +4,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.24.0] — 2026-12-07
+
+Release di sicurezza della finalizzazione, dopo una revisione dei punti in cui Tascabile legge dati
+esterni (fonti, CBZ, backup, impostazioni). Nessuna funzione nuova; i rischi trovati erano bassi.
+
+### Sicurezza
+- **Indirizzi locali scritti in forme insolite:** il controllo che impedisce alle fonti di far
+  scaricare indirizzi della rete locale ora rifiuta anche le forme numeriche abbreviate (`127.1`),
+  intere, esadecimali e ottali, gli indirizzi multicast e la rete CGNAT `100.64.0.0/10`.
+- **Backup importati:** i percorsi dei download devono essere assoluti e senza `..`; una promozione
+  da lettura online a download cancella la copia di partenza solo se sta nella cache online, mai un
+  file altrove indicato da un backup vecchio o estraneo.
+- **CBZ con una directory centrale enorme:** oltre 8 MB l'archivio viene rifiutato prima di
+  leggerla, invece di caricarla tutta in memoria.
+- **«Rimuovi indirizzo e token»:** toglie il token anche dalla copia `settings.lua.corrupt` che
+  resta dopo un file di impostazioni danneggiato (solo se contiene quel token).
+
+### Sviluppo
+- 4 test nuovi (indirizzi, CBZ, backup, copia danneggiata): 250 in tutto; luacheck senza avvisi.
+
 ## [0.23.0] — 2026-12-07
 
 Prima release della finalizzazione: correzioni funzionali, affidabilità della coda, interfaccia,

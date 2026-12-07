@@ -245,6 +245,12 @@ function Queue:_promote(key, chapter_id, info)
         return nil, save_err
     end
     self.promoted_cache[info.path] = true
+    -- only a copy inside the online cache is removed: a path from elsewhere (an old or
+    -- foreign backup) is never deleted by a promotion (SEC-002)
+    if not text.is_inside(self.ctx:online_dir(), info.path) then
+        self.promoted_cache[info.path] = nil
+        return promoted
+    end
     if not self.pins[info.path] and os.remove(info.path) then self.promoted_cache[info.path] = nil end
     return promoted
 end

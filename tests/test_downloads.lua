@@ -971,3 +971,28 @@ T.test("coda §9: lo stato del gateway letto con la configurazione vecchia non s
         T.eq(#remembered, 1, "il worker partito con la configurazione nuova conta")
     end)
 end)
+
+T.test("coda: la promozione non cancella un CBZ fuori dalla cache online (SEC-002)", function()
+    local ctx = queue_context()
+    local outside = T.tmpdir("promote-outside") .. "/estraneo.cbz"
+    T.ok(zip.write(outside, { { name = "001.jpg", data = T.JPEG } }))
+    T.ok(ctx.library:set_download(SERIES.key, CHAPTER.id, { path = outside, pages = 1, temporary = true }))
+    local _, err = ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+    T.eq(err, nil)
+    local promoted = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    T.eq(promoted.temporary, nil)
+    T.ok(promoted.path ~= outside, "copiato nella cartella dei download")
+    T.eq(fs.is_file(outside), true, "il file esterno resta dov'era")
+end)
+
+T.test("zip: una directory centrale oltre il limite viene rifiutata (SEC-003)", function()
+    local path = T.tmpdir("zip-cd") .. "/t.cbz"
+    T.ok(zip.write(path, { { name = "001.jpg", data = T.JPEG }, { name = "002.png", data = T.PNG } }))
+    local limit = zip.MAX_CENTRAL_DIRECTORY
+    zip.MAX_CENTRAL_DIRECTORY = 16
+    local entries, err = zip.list(path)
+    zip.MAX_CENTRAL_DIRECTORY = limit
+    T.eq(entries, nil)
+    T.contains(err, "troppo grande")
+    T.eq(#zip.list(path), 2)
+end)

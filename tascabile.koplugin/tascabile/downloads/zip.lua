@@ -16,6 +16,8 @@ local fs = require("tascabile/util/fs")
 local hash = require("tascabile/util/hash")
 
 local M = {}
+-- limit of the central directory read in memory (about 80.000 entries with long names)
+M.MAX_CENTRAL_DIRECTORY = 8 * 1024 * 1024
 
 local ok_ffi, ffi = pcall(require, "ffi")
 local CRC_T
@@ -139,6 +141,9 @@ function M.list(path)
     local cd_offset = read_u32(tail, eocd + 16)
     local eocd_offset = size - tail_len + eocd - 1
     if cd_offset + cd_size > eocd_offset then f:close() return nil, "directory centrale non valida" end
+    -- a real CBZ has a central directory of a few kB per thousand pages: a huge
+    -- one would be read whole into memory (SEC-003)
+    if cd_size > M.MAX_CENTRAL_DIRECTORY then f:close() return nil, "directory centrale troppo grande" end
     f:seek("set", cd_offset)
     local cd = f:read(cd_size)
     f:close()

@@ -80,6 +80,14 @@ T.test("url: query, join, validazione", function()
     T.ok(url.validate("https://scans.planeptune.us/a.png", nil), "immagini: qualsiasi host pubblico")
     T.ok(url.validate("https://cdn.mangaworld.me/x", { "*.mangaworld.me" }))
     T.eq(url.validate("https://mangaworld.me.evil.com/x", { "*.mangaworld.me" }), false)
+    -- SEC-001: abbreviated, decimal, hex, octal and IPv6 forms of private addresses
+    for _, host in ipairs({ "127.1", "2130706433", "0x7f000001", "0177.0.0.1", "10.0.0.1", "172.20.1.1",
+        "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "[::1]", "127.0.0.01", "256.1.1.1" }) do
+        T.eq(url.validate("https://" .. host .. "/x", nil), false, host)
+    end
+    T.ok(url.validate("https://8.8.8.8/x", nil), "IPv4 pubblico")
+    T.ok(url.validate("https://172.32.0.1/x", nil), "fuori da 172.16/12")
+    T.ok(url.validate("https://cdn1.example.com/x", nil), "nome con cifre")
 end)
 
 T.test("text: numeri di capitolo", function()

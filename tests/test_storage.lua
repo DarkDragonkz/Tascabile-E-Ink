@@ -219,6 +219,29 @@ T.test("library: backup, ripristino ed esportazione JSON", function()
     T.eq(lib:restore_from(bad), nil, "backup non valido rifiutato")
 end)
 
+T.test("library: un backup con percorsi relativi o con «..» viene rifiutato (SEC-002)", function()
+    local dir = T.tmpdir("lib-backup-paths")
+    local lib = new_library(dir)
+    local key = lib:upsert({ source = "mangaworld", id = "1/z", title = "Z" }).key
+    lib:add(key)
+    lib:set_chapters(key, sample_chapters())
+    local good = dir .. "/c1.cbz"
+    T.ok(fs.write_atomic(good, "zip"))
+    T.ok(lib:set_download(key, "c1", { path = good, pages = 3 }))
+    T.ok(lib:backup_to(dir .. "/backup.lua"))
+    local serialize = require("tascabile/util/serialize")
+    local Backup = require("tascabile/storage/backup")
+    local bundle = serialize.decode(fs.read(dir .. "/backup.lua"))
+    T.ok(Backup.validate(bundle), "il backup originale è valido")
+    for _, bad in ipairs({ "c1.cbz", dir .. "/../../etc/x.cbz", dir .. "/.." }) do
+        local copy = serialize.decode(fs.read(dir .. "/backup.lua"))
+        copy.chapters[key].downloads.c1.path = bad
+        copy.library.paths[good] = nil
+        copy.library.paths[bad] = { key = key, chapter = "c1" }
+        T.eq(Backup.validate(copy), nil, bad)
+    end
+end)
+
 T.test("library: un riferimento a file orfano (spegnimento tra due salvataggi) non blocca il backup", function()
     local dir = T.tmpdir("lib-backup-orphans")
     local lib = new_library(dir)

@@ -79,18 +79,31 @@ function M.join(base, ref)
     return origin .. dir .. ref
 end
 
+--- Host della rete locale o scritto in una forma numerica insolita. Le fonti non
+-- usano mai indirizzi numerici abbreviati (`127.1`), interi (`2130706433`),
+-- esadecimali (`0x7f000001`) o ottali (`0177.0.0.1`), che i resolver accettano
+-- e che scavalcherebbero il controllo sui quattro ottetti: rifiutati (SEC-001).
 local function is_private_host(host)
     if host == "localhost" or host:match("%.localhost$") or host:match("%.local$") then return true end
-    local a, b2 = host:match("^(%d+)%.(%d+)%.%d+%.%d+$")
-    if a then
-        a, b2 = tonumber(a), tonumber(b2)
-        if a == 10 or a == 127 or a == 0 then return true end
-        if a == 169 and b2 == 254 then return true end
-        if a == 172 and b2 >= 16 and b2 <= 31 then return true end
-        if a == 192 and b2 == 168 then return true end
-        return false
-    end
     if host:find(":", 1, true) then return true end -- IPv6 literals are never needed
+    local last = host:match("([^.]*)$")
+    local numeric = last ~= nil and (last:match("^%d+$") or last:match("^0[xX]%x*$"))
+    if not numeric then return false end
+    local octets = {}
+    for part in (host .. "."):gmatch("([^.]*)%.") do octets[#octets + 1] = part end
+    if #octets ~= 4 then return true end
+    for i, part in ipairs(octets) do
+        if not part:match("^%d+$") or (#part > 1 and part:sub(1, 1) == "0") or tonumber(part) > 255 then
+            return true
+        end
+        octets[i] = tonumber(part)
+    end
+    local a, b2 = octets[1], octets[2]
+    if a == 10 or a == 127 or a == 0 or a >= 224 then return true end
+    if a == 169 and b2 == 254 then return true end
+    if a == 172 and b2 >= 16 and b2 <= 31 then return true end
+    if a == 192 and b2 == 168 then return true end
+    if a == 100 and b2 >= 64 and b2 <= 127 then return true end -- carrier-grade NAT
     return false
 end
 
