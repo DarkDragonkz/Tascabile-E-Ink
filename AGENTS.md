@@ -57,8 +57,9 @@
 - Niente segnaposto al posto delle implementazioni; milestone piccole e verificabili.
 - **Git (dal 07/12/2026, dopo la PR #3):** si lavora solo su `main`. Il ramo
   `feature/librimela-content` è stato unito e cancellato su richiesta dell'utente. Commit piccoli su
-  `main` e push automatico, senza chiedere. Tag, release e installazione sul Kindle **solo su
-  richiesta esplicita**.
+  `main` e push automatico, senza chiedere. Tag e Release ordinarie in autonomia (richiesta
+  dell'utente del 07/12/2026), con i due ordini di aggiornamento provati. Installazione sul Kindle
+  solo dall'utente.
 
 ## 3. Stato al 07/12/2026 (v0.13.0)
 
