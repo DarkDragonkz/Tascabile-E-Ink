@@ -2,6 +2,8 @@
 
 Data: 07/12/2026 · Versione: 0.12.0-alpha.4 · Ricavato solo dal codice (`tascabile.koplugin/main.lua`, `tascabile/ui/`, `tascabile/reader/bridge.lua`, `tascabile/core/updater.lua`) al commit 9b7900b: non comprende le modifiche non ancora committate (es. intestazione «Mela» della scheda serie, in lavorazione il 07/12).
 
+Stato del passaggio al design «Mela» (aggiornato dopo la 0.12.0): `VISUAL_REVIEW.md`, `NEXT_TASKS.md`, screenshot in `ui-audit/`.
+
 Elenca ogni schermata, finestra, menu e messaggio che il codice può mostrare, per area. Serve da base per le prove nell'emulatore e per il passaggio a un design in stile Apple Books (LibriMela).
 Le colonne da "Screenshot prima" a "Stato" sono vuote (—): si compilano dopo le prove.
 

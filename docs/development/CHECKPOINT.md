@@ -1,0 +1,24 @@
+# Checkpoint · design «Mela» (07/12/2026)
+
+Ramo `feature/librimela-content`. Ogni passo è un commit già pubblicato su GitHub.
+
+| Passo | Stato | Commit |
+|---|---|---|
+| Inventario delle interfacce (`UI_AUDIT.md`), emulatore isolato (`scripts/emu-iso.sh`) | Fatto | b8a9035 |
+| Componenti Mela, tema Mela predefinito, scheda serie | Fatto | 2f7eedf |
+| Esplora, pagina della fonte, Altro a gruppi | Fatto | vedi `git log` |
+| Download e Novità a gruppi; niente «Pagina 1 di 1» | Fatto | vedi `git log` |
+| Home autonoma; trama non ripetuta nella scheda | Fatto | vedi `git log` |
+| Prove in emulatore (LibriMela alpha.12 e alpha.11, autonoma, Paperwhite, notte, SimpleUI) | Fatto | `TEST_RESULTS.md` |
+| Documenti di sviluppo e screenshot | Fatto | questo commit |
+| Release 0.12.0 e prova di aggiornamento | Vedi `RELEASE_STATUS.md` | |
+
+## Decisioni
+
+- **Il design Mela è lo stile «Libreria» (A)**, il predefinito, e quello interno dentro LibriMela.
+  Scaffale (B) e Indice (C) non cambiano. Dentro SimpleUI resta lo stile di SimpleUI.
+- **Tema Mela predefinito.** Chi aveva lo stile Libreria con il tema Paper (il vecchio predefinito)
+  passa a Mela **una volta sola** (`Settings._mela_once`, chiave `mela_v012`). Chi sceglie di nuovo
+  Paper lo tiene. Nessun aumento dello schema: si può tornare a una versione precedente.
+- **Niente widget di LibriMela**: l'API non li condivide; Tascabile li ricostruisce
+  (`LIBRIMELA_API_REQUESTS.md`).
