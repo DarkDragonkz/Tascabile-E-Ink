@@ -1,6 +1,6 @@
 # Checkpoint · revisione definitiva e finalizzazione (07/12/2026)
 
-Versione attuale: **0.25.0** (release «latest»). Ramo `main` (prima `feature/librimela-content`,
+Versione attuale: **0.26.0** (release «latest»). Ramo `main` (prima `feature/librimela-content`,
 unito con la PR #3). Ogni passo è un commit già pubblicato su GitHub. Dettaglio per requisito in
 `COMPLETION_MATRIX.md`.
 
@@ -23,7 +23,8 @@ unito con la PR #3). Ogni passo è un commit già pubblicato su GitHub. Dettagli
 | Sicurezza: indirizzi locali in forme insolite, percorsi dei backup, directory centrale dei CBZ, token nella copia `.corrupt` | Fatto | 0.24.0 |
 | Certificati HTTPS sempre verificati, diagnostica della verifica del gateway, risposte di una configurazione superata ignorate, 8 funzioni mai chiamate tolte | Fatto | 0.25.0 |
 | Documenti di contributo e sicurezza (`CONTRIBUTING.md`, `SECURITY.md`, modelli di issue e PR); documenti aggiornati alla 0.25.0 | Fatto | dopo la 0.25.0 |
-| Prova sul Kindle dopo l'aggiornamento (nessuna versione dalla 0.12.0 alla 0.25.0 è stata provata sul dispositivo) | Dell'utente, da fare | |
+| Correzioni della revisione indipendente (backup con percorsi relativi sul Kindle, `UPSTREAM_*` per fonte, errori TLS delle fonti, gateway cambiato, rete di Tailscale) e report finali (`FINAL_AUDIT.md` e altri) | Fatto | 0.26.0 |
+| Prova sul Kindle dopo l'aggiornamento (nessuna versione dalla 0.12.0 alla 0.26.0 è stata provata sul dispositivo) | Dell'utente, da fare | |
 
 ## Storico · design «Mela»
 

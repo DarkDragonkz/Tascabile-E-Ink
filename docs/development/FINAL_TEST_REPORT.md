@@ -6,26 +6,26 @@ con quale esito. Le verifiche che richiedono il Kindle sono elencate a parte in
 
 ## Test automatici
 
-**256 test, 0 falliti** (LuaJIT in WSL e in CI su Ubuntu). Alla 0.22.1 erano 240.
+**259 test, 0 falliti** (LuaJIT in WSL e in CI su Ubuntu). Alla 0.22.1 erano 240.
 
 | File | Test | Cosa copre |
 |---|---|---|
 | `test_ui_smoke.lua` | 79 | Schermate con gli stub di KOReader: testi, traduzioni, avvisi scorrevoli, diagnostica del gateway, LibriMela 1.3–1.5 |
-| `test_downloads.lua` | 37 | Worker, CBZ, coda: interruttori per ambito, attese per capitolo, promozione, ComicInfo |
+| `test_downloads.lua` | 38 | Worker, CBZ, coda: interruttori per ambito (anche `UPSTREAM_*`), attese per capitolo, gateway cambiato, promozione, ComicInfo |
 | `test_storage.lua` | 26 | Store, libreria, backup (percorsi), impostazioni |
 | `test_sources.lua` | 16 | Analisi delle pagine delle fonti (fixture) |
 | `test_simpleui_library.lua` | 15 | Libreria unificata di LibriMela e SimpleUI, «Riprendi» con id uguali (FIN-001) |
-| `test_http.lua` | 15 | Client HTTP, trasporto KOReader, verifica TLS |
+| `test_http.lua` | 16 | Client HTTP, trasporto KOReader, verifica TLS, nessun nuovo tentativo dopo un errore di certificato |
 | `test_util.lua` | 14 | URL e indirizzi locali, testo, etichette |
 | `test_update.lua` | 13 | Aggiornamenti: release, sha256, installazione |
-| `test_gateway.lua` | 12 | Client del gateway, token, protocollo, configurazione superata, errori TLS |
+| `test_gateway.lua` | 13 | Client del gateway, token (anche nel file danneggiato), protocollo, configurazione superata, errori TLS |
 | `test_batcave.lua` | 9 | BatCave tramite gateway |
 | `test_gateway_images.lua` | 7 | Rotta immagini, stato delle capacità, orologio |
 | `test_resume.lua` | 6 | Ripresa della lettura |
 | `test_spreads.lua` | 6 | Doppie pagine |
 | `test_async.lua` | 1 | Sottoprocessi |
 
-Test nuovi della finalizzazione: 16. Tra questi:
+Test nuovi della finalizzazione: 19 (3 dopo la revisione indipendente). Tra questi:
 - FIN-001;
 - 5 test della coda per ambito;
 - avvisi scorrevoli;

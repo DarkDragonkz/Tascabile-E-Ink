@@ -87,6 +87,7 @@ function Covers:_pump()
     local refresh = owner and owner.gateway and owner.gateway.images_stale and owner.gateway:images_stale(now)
         and now - (self.status_tried[owner.id] or 0) >= Covers.STATUS_RETRY
     if refresh then self.status_tried[owner.id] = now end
+    local gateway_then = owner and owner.gateway
     local base = self.dir .. "/" .. hash.key(entry.url)
     Async.run(function()
         local part = base .. ".part"
@@ -120,7 +121,7 @@ function Covers:_pump()
         if gateway_status and self.ctx.remember_gateway_status then
             -- read: the 5-minute pause applies only after a gateway that did not answer
             self.status_tried = {}
-            pcall(self.ctx.remember_gateway_status, self.ctx, gateway_status)
+            pcall(self.ctx.remember_gateway_status, self.ctx, gateway_status, nil, gateway_then)
         end
         self.running = false
         self.queued[entry.url] = nil

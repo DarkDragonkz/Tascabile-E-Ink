@@ -364,3 +364,20 @@ T.test("gateway: certificato non valido o assente, messaggio chiaro e nessun tok
         T.eq(serialize.encode(err):find(TOKEN, 1, true), nil)
     end
 end)
+
+T.test("gateway: «Rimuovi indirizzo e token» toglie anche una copia danneggiata con un token più vecchio", function()
+    local Context = require("tascabile/core/context")
+    local fs = require("tascabile/util/fs")
+    local dir = T.tmpdir("gw-corrupt-old")
+    local ctx = Context.new({ data_dir = dir .. "/data", download_dir = dir .. "/dl", transport = T.fake_transport({}) })
+    T.ok(ctx.settings:save_gateway(ORIGIN, TOKEN))
+    local corrupt = ctx.settings.store.path .. ".corrupt"
+    T.ok(fs.write_atomic(corrupt, "return { gateway_token = '" .. string.rep("cd34", 16) .. "', rotto"))
+    T.ok(ctx.settings:clear_gateway())
+    T.eq(fs.is_file(corrupt), false)
+    -- a damaged copy without any token stays, for diagnosis
+    T.ok(fs.write_atomic(corrupt, "return { theme = 'mela', rotto"))
+    T.ok(ctx.settings:save_gateway(ORIGIN, TOKEN))
+    T.ok(ctx.settings:clear_gateway())
+    T.eq(fs.is_file(corrupt), true)
+end)

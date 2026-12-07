@@ -82,7 +82,7 @@ T.test("url: query, join, validazione", function()
     T.eq(url.validate("https://mangaworld.me.evil.com/x", { "*.mangaworld.me" }), false)
     -- SEC-001: abbreviated, decimal, hex, octal and IPv6 forms of private addresses
     for _, host in ipairs({ "127.1", "2130706433", "0x7f000001", "0177.0.0.1", "10.0.0.1", "172.20.1.1",
-        "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "[::1]", "127.0.0.01", "256.1.1.1" }) do
+        "169.254.169.254", "0.0.0.0", "224.0.0.1", "[::1]", "127.0.0.01", "256.1.1.1", "localhost.", "127.0.0.1." }) do
         T.eq(url.validate("https://" .. host .. "/x", nil), false, host)
     end
     T.ok(url.validate("https://8.8.8.8/x", nil), "IPv4 pubblico")

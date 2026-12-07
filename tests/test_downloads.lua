@@ -1007,3 +1007,23 @@ T.test("worker: nel ComicInfo «Issue 6» diventa «Numero 6», un titolo vero r
     T.eq(title({ id = "7", label = "Issue 7", title = "The Long Issue" }), "The Long Issue")
     T.eq(title({ id = "8", label = "Capitolo 8" }), "Capitolo 8")
 end)
+
+T.test("coda: un errore della fonte dietro il gateway ferma solo quella fonte; nuovo gateway, nuova prova", function()
+    local ctx = queue_context()
+    local queue = ctx.queue
+    local job = { key = SERIES.key, chapter = CHAPTER.id }
+    queue.offline = function() return false end
+    for _, code in ipairs({ "UPSTREAM_TIMEOUT", "UPSTREAM_RATE_LIMITED", "UPSTREAM_UNAVAILABLE" }) do
+        T.eq(queue:_error_scope(job, { kind = "gateway", code = code, status = 504 }), "source:mangaworld", code)
+    end
+    T.eq(queue:_error_scope(job, { kind = "gateway", code = "NETWORK" }), "gateway")
+    T.eq(queue.waits_for_network({ kind = "gateway", code = "UPSTREAM_TOO_LARGE", status = 502 }), false, "permanente")
+    T.eq(queue.waits_for_network({ kind = "gateway", code = "TLS_INVALID" }), false)
+    T.eq(queue.waits_for_network({ kind = "gateway", code = "UPSTREAM_TIMEOUT", status = 504 }), true)
+    -- the gateway breaker is cleared when address or token change
+    queue.breakers.gateway = { scope = "gateway", failures = 3, retry_at = os.time() + 600, name = "Il Network Gateway" }
+    T.eq(queue:gateway_changed(), true)
+    T.eq(queue.breakers.gateway, nil)
+    T.eq(queue:gateway_changed(), false)
+    ctx:reload_gateway()
+end)

@@ -14,10 +14,10 @@ smartphone o server sempre acceso.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.25.0** (07/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> **Stato: v0.26.0** (07/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Funziona da sola, con **LibriMela 4** (usa i componenti, i colori e le icone che la versione
-> installata offre; provata fino alla 4.10.1) e con SimpleUI. Logica, parser e flussi sono coperti da 254 test automatici; luacheck in CI
-> senza avvisi. Le release 0.23.0–0.25.0 sono di finalizzazione: coda più robusta, sicurezza
+> installata offre; provata fino alla 4.10.6) e con SimpleUI. Logica, parser e flussi sono coperti da 259 test automatici; luacheck in CI
+> senza avvisi. Le release 0.23.0–0.26.0 sono di finalizzazione: coda più robusta, sicurezza
 > (certificati HTTPS sempre verificati, indirizzi, backup, CBZ), nessuna funzione nuova.
 > Il design e i download veri (con un Network Gateway di prova) sono stati provati
 > nell'emulatore di KOReader: [`docs/development/TEST_RESULTS.md`](docs/development/TEST_RESULTS.md).

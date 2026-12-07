@@ -37,6 +37,7 @@ local MESSAGES = {
     server = "La fonte ha un problema temporaneo.",
     local_io = "Impossibile aggiornare la cache delle richieste. Controlla lo spazio disponibile.",
     http = "Risposta inattesa dalla fonte.",
+    tls = "Il certificato HTTPS del sito non è valido (o mancano i certificati di sistema): connessione interrotta.",
 }
 
 local function make_error(kind, extra)
@@ -194,6 +195,9 @@ function Http:_attempt(target, opts, max_bytes)
         if self.log then self.log(target, resp and resp.status, resp and resp.error) end
         if resp.error == "too_large" then
             return nil, make_error("too_large", { url = target })
+        elseif resp.error and Http.tls_problem({ detail = resp.error }) then
+            -- a certificate does not get better by asking again
+            return nil, make_error("tls", { url = target, detail = resp.error })
         elseif resp.error then
             last_err = make_error(resp.error == "timeout" and "timeout" or "network", { url = target, detail = resp.error })
         elseif Http.is_challenge(resp) then
@@ -243,6 +247,9 @@ function Http:raw(target, opts)
     if self.log then self.log(target, resp and resp.status, resp and resp.error) end
     if resp.error and opts.sink_path then os.remove(opts.sink_path) end
     if resp.error == "too_large" then return nil, make_error("too_large", { url = target }) end
+    if resp.error and Http.tls_problem({ detail = resp.error }) then
+        return nil, make_error("tls", { url = target, detail = resp.error })
+    end
     if resp.error then
         return nil, make_error(resp.error == "timeout" and "timeout" or "network", { url = target, detail = resp.error })
     end

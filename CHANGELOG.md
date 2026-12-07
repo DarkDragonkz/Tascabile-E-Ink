@@ -4,6 +4,55 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.26.0] — 2026-12-07
+
+Ultima release della finalizzazione: correzioni trovate nelle prove di compatibilità e nella revisione
+indipendente, documentazione e report finali. Nessuna funzione nuova.
+
+### Corretto
+- **Backup sul Kindle (regressione della 0.24.0):** sul Kindle la cartella dati di KOReader è «.»,
+  quindi i percorsi delle copie online sono relativi; la 0.24.0 rifiutava il backup della Libreria
+  che li conteneva. Ora sono ammessi i percorsi relativi; resta vietato `..`.
+- **Errori di una fonte dal Network Gateway:** i codici `UPSTREAM_*` (fonte lenta, irraggiungibile,
+  pagina troppo grande) sospendono solo quella fonte, non tutto il gateway. `UPSTREAM_TOO_LARGE`,
+  `TLS_INVALID` e `TLS_CA_MISSING` non mettono più il download in attesa della rete: non si
+  risolverebbero da soli.
+- **Certificati delle fonti:** un certificato HTTPS non valido (o i certificati di sistema mancanti)
+  dà un errore chiaro subito, senza tentativi ripetuti e senza attesa della rete.
+- **Gateway cambiato:** salvare un nuovo indirizzo o token del Network Gateway azzera la pausa dovuta
+  agli errori del gateway precedente e riprende i download in attesa.
+- **Stato del gateway:** una risposta arrivata per il gateway precedente (copertine, fonti, verifica)
+  non sovrascrive più lo stato di quello nuovo.
+- **Indirizzi:** gli host scritti con il punto finale (`localhost.`, `127.0.0.1.`) sono riconosciuti
+  come locali. La rete `100.64.0.0/10`, bloccata dalla 0.24.0, è di nuovo ammessa: è quella di
+  Tailscale, usata per raggiungere il Network Gateway.
+- **Token nel file danneggiato:** quando il Network Gateway viene tolto, anche il file
+  `settings.lua.corrupt` che contiene un token viene rimosso (prima solo alla sostituzione del token).
+- **Titolo nel ComicInfo:** per un capitolo senza titolo vero il CBZ porta «Numero 3» invece di
+  «Issue 3» (lo mostravano la Home di SimpleUI e la cronologia di KOReader). Vale per i download
+  nuovi; i titoli veri non si traducono.
+- **Orologio che torna indietro:** un passo indietro di meno di 60 s (sincronizzazione dell'ora) non
+  fa più rileggere lo stato del Network Gateway.
+- **Download:** un errore nella verifica dei file all'apertura va nel registro di KOReader invece di
+  sparire.
+
+### Verificato
+- Emulatore con la 0.25.0: Paperwhite in bianco e nero, notte, orizzontale, SimpleUI 3.1.1,
+  LibriMela 4.1.2 e 4.10.6 (`Tascabile_Final/compat`).
+- Segnalata a LibriMela la Libreria in orizzontale (segnalazione 14).
+- Revisione indipendente del codice della 0.25.0: 8 problemi trovati, tutti corretti qui sopra
+  (`docs/development/FINAL_AUDIT.md`). 259 test, luacheck 0 avvisi.
+
+### Documentazione
+- Nuovi: `CONTRIBUTING.md`, `SECURITY.md`, modelli di issue e PR.
+- Report in `docs/development/`: `FINALIZATION_MATRIX.md`, `FINAL_AUDIT.md`, `ARCHITECTURE.md`,
+  `PERFORMANCE_REPORT.md`, `SECURITY_REVIEW.md`, `FINAL_TEST_REPORT.md`, `KNOWN_LIMITATIONS.md`.
+- README, AGENTS, STATO, TEST, ARCHITETTURA e i documenti di stato allineati alla 0.25.0.
+
+### Sviluppo
+- Due test della coda resi deterministici (orologio fisso): fallivano di rado quando l'orologio di WSL
+  tornava indietro.
+
 ## [0.25.0] — 2026-12-07
 
 Verifica dei certificati HTTPS, diagnostica del Network Gateway e pulizia del codice. Nessuna

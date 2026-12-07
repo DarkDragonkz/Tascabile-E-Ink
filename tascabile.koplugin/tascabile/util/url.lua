@@ -84,6 +84,7 @@ end
 -- esadecimali (`0x7f000001`) o ottali (`0177.0.0.1`), che i resolver accettano
 -- e che scavalcherebbero il controllo sui quattro ottetti: rifiutati (SEC-001).
 local function is_private_host(host)
+    host = host:gsub("%.+$", "") -- "localhost." and "127.0.0.1." are the same hosts
     if host == "localhost" or host:match("%.localhost$") or host:match("%.local$") then return true end
     if host:find(":", 1, true) then return true end -- IPv6 literals are never needed
     local last = host:match("([^.]*)$")
@@ -103,7 +104,6 @@ local function is_private_host(host)
     if a == 169 and b2 == 254 then return true end
     if a == 172 and b2 >= 16 and b2 <= 31 then return true end
     if a == 192 and b2 == 168 then return true end
-    if a == 100 and b2 >= 64 and b2 <= 127 then return true end -- carrier-grade NAT
     return false
 end
 

@@ -106,9 +106,10 @@ local function valid_chapters(data, key)
     return array(data.chapters, chapter) and map(data.progress, progress)
         and map(data.read, function(value) return value == true end)
         and map(data.downloads, function(info)
-            -- absolute paths only, never through «..» (SEC-002)
+            -- never through «..» (SEC-002). Relative paths are legitimate: on the Kindle
+            -- KOReader's data folder is ".", so online copies live in ./settings/…
             return fields(info, download_fields) and nonempty(info.path)
-                and info.path:sub(1, 1) == "/" and not (info.path .. "/"):find("/%.%./")
+                and not ("/" .. info.path .. "/"):find("/%.%./")
         end)
 end
 

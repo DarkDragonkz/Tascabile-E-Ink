@@ -113,8 +113,10 @@ un solo tentativo per richiesta.
 ### ADR-007 — Sicurezza
 - Solo `https://`; host consentiti per ogni fonte (redirect compresi); vietati IP
   privati, porte non standard, credenziali nell'URL. Dalla 0.24.0 sono rifiutate anche le
-  forme numeriche insolite (`127.1`, intere, esadecimali, ottali), il multicast e
-  `100.64.0.0/10` (`util/url.lua`).
+  forme numeriche insolite (`127.1`, intere, esadecimali, ottali) e il multicast; dalla
+  0.26.0 anche gli host con il punto finale (`localhost.`). La rete CGNAT `100.64.0.0/10`
+  resta consentita: è quella di Tailscale, usata per raggiungere il Network Gateway
+  (`util/url.lua`).
 - TLS (dalla 0.25.0): `network/transport_koreader.lua` chiede sempre `verify = "peer"` con
   `data/ca-bundle.crt` di KOReader o i certificati di sistema; mai `verify = "none"`. Le
   richieste con `verified = true` (Network Gateway, aggiornamenti) senza nessun bundle non
@@ -129,7 +131,8 @@ un solo tentativo per richiesta.
   pericolosi.
 - Un parser legge la sintassi dei file di dati prodotti dal plugin senza eseguirla.
   Il ripristino di un backup controlla anche lo schema, i riferimenti tra file e, dalla
-  0.24.0, che i percorsi dei download siano assoluti e senza `..`.
+  0.24.0, che i percorsi dei download non passino da `..` (dalla 0.26.0 sono ammessi
+  anche i percorsi relativi: sul Kindle la cartella dati di KOReader è «.»).
 - Nessuna telemetria; nessun dato personale raccolto. Limiti noti: `SECURITY.md`.
 
 ### ADR-008 — ID stabili

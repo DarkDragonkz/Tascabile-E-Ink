@@ -1,15 +1,15 @@
-# Stato delle funzionalità — v0.25.0
+# Stato delle funzionalità — v0.26.0
 
-Aggiornato al 07/12/2026. La v0.25.0 è la release «latest» su GitHub, su `main`. Le release
-0.23.0–0.25.0 sono di finalizzazione (coda, sicurezza, pulizia), senza funzioni nuove. Le
+Aggiornato al 07/12/2026. La v0.26.0 è la release «latest» su GitHub, su `main`. Le release
+0.23.0–0.26.0 sono di finalizzazione (coda, sicurezza, pulizia), senza funzioni nuove. Le
 versioni dalla 0.14.0 alla 0.22.1 hanno portato redesign, integrazione con LibriMela 4.2–4.10.1
 e collaudo nell'emulatore: `docs/development/COMPLETION_MATRIX.md`.
 
-> **Test automatici (07/12/2026, v0.25.0):** 254 superati, 0 falliti con LuaJIT nella CI;
-> luacheck 0 avvisi. Con lupa su Windows 248 superati e 6 falliti, legati a percorsi e
+> **Test automatici (07/12/2026, v0.26.0):** 259 superati, 0 falliti con LuaJIT nella CI;
+> luacheck 0 avvisi. Con lupa su Windows (prova della 0.25.0) 248 superati e 6 falliti, legati a percorsi e
 > rinomine di Windows. Vedi `docs/TEST.md`.
 
-> **Kindle vero:** nessuna versione dalla 0.12.0 alla 0.25.0 è stata provata in uso sul
+> **Kindle vero:** nessuna versione dalla 0.12.0 alla 0.26.0 è stata provata in uso sul
 > dispositivo. Le prove da fare sono in `docs/development/NEXT_TASKS.md`.
 
 > **Prove storiche nell'emulatore KOReader (30/11/2026):** dalla v0.3.0 ricerca, catalogo, scheda serie, vai al
@@ -116,7 +116,7 @@ rilevamento usa solo `package.loaded`: nessuna dipendenza in nessuna direzione.
 
 1. La prova storica sul Colorsoft copre il download e l'apertura di un capitolo con
    la v0.1.0. Layout, font, icone, simboli, refresh, tempi e memoria delle versioni
-   successive (fino alla 0.25.0), comprese le integrazioni con SimpleUI e LibriMela, la coda
+   successive (fino alla 0.26.0), comprese le integrazioni con SimpleUI e LibriMela, la coda
    con il Wi-Fi e il riposo veri e la verifica dei certificati, richiedono una verifica sui
    Kindle Colorsoft e Paperwhite.
 2. Read Comics Online mostra un errore esplicito quando il sito risponde con una
@@ -128,7 +128,7 @@ rilevamento usa solo `package.loaded`: nessuna dipendenza in nessuna direzione.
    copia `tascabile.koplugin.old`, chiudi KOReader e rinomina la copia con il nome
    originale prima di riavviare.
 5. L'aggiornamento della v0.11.1 (e precedenti) accetta solo tag `vX.Y.Z`: non proponeva la
-   v0.12.0-alpha.4. Le versioni stabili dalla 0.12.0 in poi (oggi la 0.25.0) le propone.
+   v0.12.0-alpha.4. Le versioni stabili dalla 0.12.0 in poi (oggi la 0.26.0) le propone.
 6. La patch della Library di SimpleUI (`feat/external-content`) esiste solo in locale e
    non è pubblicata: senza di essa la Library di SimpleUI non mostra le serie.
 7. Limiti di sicurezza noti (hash senza firma, controllo del nome host legato al LuaSec di

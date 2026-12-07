@@ -58,6 +58,9 @@ Queue.WAIT_LIMIT_ONLINE = 4
 function Queue.waits_for_network(err)
     if type(err) ~= "table" then return false end
     if err.kind == "network" or err.kind == "timeout" or err.kind == "offline" then return true end
+    -- permanent: waiting would not change the answer
+    if err.kind == "gateway" and (err.code == "UPSTREAM_TOO_LARGE" or err.code == "TLS_INVALID"
+        or err.code == "TLS_CA_MISSING") then return false end
     return err.kind == "gateway" and (err.code == "NETWORK" or err.code == "TIMEOUT"
         or err.status == 502 or err.status == 503 or err.status == 504)
 end
@@ -314,7 +317,8 @@ end
 function Queue:_error_scope(job, err)
     local offline = self.offline or require("tascabile/network/status").offline
     if offline() then return "network" end
-    if err.kind == "gateway" and err.code ~= "UPSTREAM_UNAVAILABLE" then return "gateway" end
+    -- UPSTREAM_*: the gateway answered, the source behind it did not (only that source waits)
+    if err.kind == "gateway" and not tostring(err.code or ""):match("^UPSTREAM_") then return "gateway" end
     local entry = self.ctx.library:get(job.key)
     return "source:" .. (entry and entry.source or "?")
 end
@@ -555,6 +559,19 @@ function Queue:network_back()
     local now = self.clock()
     self.breakers.network = nil
     for _, b in pairs(self.breakers) do b.retry_at = math.min(b.retry_at, now) end
+    self.waiting, self.wake_token = nil, nil
+    self:_notify({ type = "change" })
+    self:start()
+    return true
+end
+
+--- Indirizzo o token del gateway cambiati: l'attesa del gateway di prima non vale più.
+function Queue:gateway_changed()
+    if not self.breakers.gateway then return false end
+    self.breakers.gateway = nil
+    for _, job in ipairs(self.store.data.jobs) do
+        if job.state == "queued" then job.waits = nil end
+    end
     self.waiting, self.wake_token = nil, nil
     self:_notify({ type = "change" })
     self:start()

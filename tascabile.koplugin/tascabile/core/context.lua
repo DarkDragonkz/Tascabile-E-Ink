@@ -17,7 +17,7 @@ local fs = require("tascabile/util/fs")
 local Context = {}
 Context.__index = Context
 
-Context.VERSION = "0.25.0"
+Context.VERSION = "0.26.0"
 
 local function default_download_dir()
     local ok_dev, Device = pcall(require, "device")
@@ -153,6 +153,7 @@ function Context:reload_gateway()
     for _, source in pairs(self.sources) do
         source.gateway = source.gateway_id and self.gateway or nil
     end
+    if self.queue and self.queue.gateway_changed then self.queue:gateway_changed() end
 end
 
 --- Fonti abilitate nelle impostazioni, nell'ordine del registro.

@@ -147,9 +147,12 @@ function Settings:save_gateway(address, token)
     end
     -- A damaged copy set aside by Store:load can still hold the retired token in clear.
     local corrupt = store.path .. ".corrupt"
-    if old_token and old_token ~= credential and fs.is_file(corrupt) then
+    if fs.is_file(corrupt) and (old_token and old_token ~= credential or not credential) then
         local text = fs.read(corrupt)
-        if text and text:find(old_token, 1, true) then os.remove(corrupt) end
+        -- the token being replaced, or (removing the gateway) any token at all, even an older one
+        if text and (old_token and text:find(old_token, 1, true) or not credential and text:find("gateway_token", 1, true)) then
+            os.remove(corrupt)
+        end
     end
     return true, warning
 end

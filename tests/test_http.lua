@@ -273,3 +273,17 @@ T.test("async: un compito riuscito non restituisce un errore finto (bug trovato 
     T.eq(crashed.err.kind, "crash")
     T.eq(crashed.err.message, "boom")
 end)
+
+T.test("http: un certificato rifiutato non si ritenta ed è un errore «tls», non un'attesa della rete", function()
+    local calls = 0
+    local c = Http.new({ transport = function() calls = calls + 1 return { error = "certificate verify failed" } end,
+                         sleep = function() end, retries = 2 })
+    local body, err = c:get_text("https://www.mangaworld.me/x", { allowed_hosts = { "www.mangaworld.me" } })
+    T.eq(body, nil)
+    T.eq(err.kind, "tls")
+    T.eq(calls, 1, "nessun nuovo tentativo")
+    T.contains(err.message, "certificato")
+    T.eq(require("tascabile/downloads/queue").waits_for_network(err), false)
+    local _, raw_err = c:raw("https://www.mangaworld.me/y", { allowed_hosts = { "www.mangaworld.me" } })
+    T.eq(raw_err.kind, "tls")
+end)

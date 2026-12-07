@@ -22,6 +22,7 @@ registrata su un Kindle vero.
 | K10 | Integrazione con LibriMela 4.10.6: Riprendi, Libreria, Cerca, Altro › Aggiornamenti, ritorno dalla lettura | Colorsoft | Come in `Tascabile_Final/p0` |
 | K11 | Tastiera a schermo nei campi (ricerca, «Vai al numero», token) | Colorsoft | Il campo del token resta mascherato |
 | K12 | Tempi, memoria e batteria | Entrambi | Vedi [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
+| K13 | Backup e ripristino della Libreria con capitoli letti online (0.26.0) | Colorsoft | Il backup riesce con i percorsi relativi del Kindle; il ripristino ritrova i file |
 
 ## Limiti di funzionamento
 

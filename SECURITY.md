@@ -39,7 +39,9 @@ Stato alla versione 0.25.0. I dettagli delle correzioni sono nel [`CHANGELOG.md`
 - Ogni URL è validato: niente credenziali nell'URL, porta 443 (più quella del gateway), host
   consentiti per ogni fonte, reindirizzamenti compresi (ogni salto è rivalidato).
 - Indirizzi della rete locale rifiutati. Dalla 0.24.0 anche le forme numeriche abbreviate
-  (`127.1`), intere, esadecimali e ottali, il multicast e la rete CGNAT `100.64.0.0/10`.
+  (`127.1`), intere, esadecimali e ottali e il multicast; dalla 0.26.0 anche gli host con il
+  punto finale (`localhost.`). La rete CGNAT `100.64.0.0/10` resta consentita: serve per un
+  Network Gateway raggiunto via Tailscale.
 
 **File**
 - Limiti di dimensione per pagine HTML, immagini, capitoli, copertine e pacchetti di
@@ -51,7 +53,8 @@ Stato alla versione 0.25.0. I dettagli delle correzioni sono nel [`CHANGELOG.md`
   prima di leggerla.
 - I file di dati e i backup si leggono con un parser di soli dati: nessun codice viene
   eseguito. Un backup importato è controllato nello schema e nei riferimenti; dalla 0.24.0 i
-  percorsi dei download devono essere assoluti e senza `..`, e la promozione da lettura
+  percorsi dei download non possono passare da `..` (dalla 0.26.0 sono ammessi i percorsi
+  relativi, che sul Kindle sono la norma), e la promozione da lettura
   online cancella la copia di partenza solo se sta nella cache online.
 
 **Aggiornamenti**
@@ -78,7 +81,7 @@ Stato alla versione 0.25.0. I dettagli delle correzioni sono nel [`CHANGELOG.md`
   host pubblico HTTPS (i CDN delle scansioni cambiano).
 - **Copertine limitate in byte (2 MB), non in pixel.**
 - **Backup di altri.** Un backup può ancora segnare come «importato» un file con un percorso
-  assoluto fuori dalle cartelle di Tascabile; «Elimina file» su quel capitolo lo cancella dopo
+  fuori dalle cartelle di Tascabile; «Elimina file» su quel capitolo lo cancella dopo
   la conferma. Ripristina solo backup tuoi.
 - **Il token è in chiaro** nel file delle impostazioni sul dispositivo, come le altre
   impostazioni di KOReader.

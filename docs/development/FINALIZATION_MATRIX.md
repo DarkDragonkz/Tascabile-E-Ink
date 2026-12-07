@@ -47,11 +47,19 @@ Gli screenshot stanno in `Tascabile_Final/` (`p0`, `auto`, `compat`).
 
 | ID | Origine | Pr. | Stato | Causa | Implementazione | Test | Evidenza | Commit | Release | Limiti |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SEC-001 | Revisione di sicurezza | P2 | Chiuso | Forme numeriche abbreviate, intere, esadecimali e ottali scavalcavano il controllo degli IP locali | `is_private_host`: solo 4 ottetti decimali; rifiuta multicast e CGNAT | T 13 host | — | 9b4ece2 | 0.24.0 | Nomi DNS che puntano alla LAN |
-| SEC-002 | Revisione di sicurezza | P2 | Chiuso | Un backup estraneo poteva far cancellare un file fuori dalla cache online alla promozione | Percorsi assoluti senza `..` nel backup; la promozione cancella solo dentro la cache online | T 2 | — | 9b4ece2 | 0.24.0 | `is_inside` testuale (link simbolici) |
+| SEC-001 | Revisione di sicurezza | P2 | Chiuso | Forme numeriche abbreviate, intere, esadecimali e ottali scavalcavano il controllo degli IP locali | `is_private_host`: solo 4 ottetti decimali; rifiuta multicast; toglie il punto finale. CGNAT di nuovo ammessa (Tailscale) | T 13 host | — | 9b4ece2, 0.26.0 | 0.24.0, 0.26.0 | Nomi DNS che puntano alla LAN |
+| SEC-002 | Revisione di sicurezza | P2 | Chiuso | Un backup estraneo poteva far cancellare un file fuori dalla cache online alla promozione | Percorsi senza `..` nel backup (relativi ammessi dalla 0.26.0: sul Kindle la cartella dati è «.»); la promozione cancella solo dentro la cache online | T 3 | R: backup con percorso relativo riuscito | 9b4ece2, 0.26.0 | 0.24.0, 0.26.0 | `is_inside` testuale (link simbolici) |
 | SEC-003 | Revisione di sicurezza | P3 | Chiuso | Directory centrale di un CBZ letta tutta in memoria | Limite di 8 MB | T | — | 9b4ece2 | 0.24.0 | — |
 | SEC-T4 | Revisione di sicurezza | P3 | Chiuso | `settings.lua.corrupt` conservava il token dopo «Rimuovi indirizzo e token» | La copia danneggiata viene tolta se contiene quel token | T | — | 9b4ece2 | 0.24.0 | — |
 | SEC-T1 / INV-038 | Revisione di sicurezza | P1 | Chiuso (PC) · Kindle | KOReader fino alla v2026.07 non verifica i certificati se non lo si chiede | `verify = "peer"` con `data/ca-bundle.crt` o la CA di sistema; senza bundle gateway e aggiornamenti non partono | T | R: GitHub 200; autofirmato, scaduto e host sbagliato rifiutati; gateway di prova 200, senza la sua CA rifiutato | d3600f7 | 0.25.0 | Il nome host lo controlla solo il LuaSec delle build recenti; prova sul Kindle da fare |
+| REV-1 | Revisione indipendente | P1 | Chiuso | La regola dei percorsi assoluti (SEC-002) bloccava i backup sul Kindle | Percorsi relativi ammessi, `..` no | T | R | 0.26.0 | 0.26.0 | — |
+| REV-2 | Revisione indipendente | P2 | Chiuso | Un errore `UPSTREAM_*` sospendeva tutto il gateway invece della sola fonte | Ambito della fonte; `UPSTREAM_TOO_LARGE` e TLS non attendono la rete | T | R | 0.26.0 | 0.26.0 | — |
+| REV-3 | Revisione indipendente | P2 | Chiuso | Lo stato delle copertine poteva sovrascrivere quello di un gateway appena cambiato | `covers.lua` passa il gateway di partenza | T | — | 0.26.0 | 0.26.0 | — |
+| REV-4 | Revisione indipendente | P3 | Chiuso | `localhost.` e `127.0.0.1.` passavano il controllo | Punto finale tolto prima del controllo | T | — | 0.26.0 | 0.26.0 | — |
+| REV-5 | Revisione indipendente | P2 | Chiuso | Il blocco CGNAT scartava un gateway raggiunto via Tailscale | Blocco tolto | T | — | 0.26.0 | 0.26.0 | — |
+| REV-6 | Revisione indipendente | P2 | Chiuso | Un certificato non valido di una fonte era trattato come rete assente (tentativi e attesa) | Errore `tls`, nessun nuovo tentativo, nessuna attesa | T | — | 0.26.0 | 0.26.0 | — |
+| REV-7 | Revisione indipendente | P2 | Chiuso | Dopo aver cambiato gateway restava la pausa dovuta a quello vecchio | `Queue:gateway_changed()` da `reload_gateway()` | T | — | 0.26.0 | 0.26.0 | — |
+| REV-8 | Revisione indipendente | P3 | Chiuso | Togliendo il gateway, `settings.lua.corrupt` con un token restava | Rimosso anche in quel caso | T | — | 0.26.0 | 0.26.0 | — |
 | SEC-T2 | Revisione di sicurezza | — | Limite | Lo sha256 viene dalla stessa release | — | — | — | — | — | Nessuna firma |
 | SEC-T3 | Revisione di sicurezza | — | Limite | Copertine limitate in byte, non in pixel | — | — | — | — | — | Vedi KNOWN_LIMITATIONS |
 

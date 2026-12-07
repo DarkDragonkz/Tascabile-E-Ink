@@ -219,7 +219,7 @@ T.test("library: backup, ripristino ed esportazione JSON", function()
     T.eq(lib:restore_from(bad), nil, "backup non valido rifiutato")
 end)
 
-T.test("library: un backup con percorsi relativi o con «..» viene rifiutato (SEC-002)", function()
+T.test("library: un backup con «..» nei percorsi viene rifiutato; i percorsi relativi del Kindle no (SEC-002)", function()
     local dir = T.tmpdir("lib-backup-paths")
     local lib = new_library(dir)
     local key = lib:upsert({ source = "mangaworld", id = "1/z", title = "Z" }).key
@@ -233,13 +233,18 @@ T.test("library: un backup con percorsi relativi o con «..» viene rifiutato (S
     local Backup = require("tascabile/storage/backup")
     local bundle = serialize.decode(fs.read(dir .. "/backup.lua"))
     T.ok(Backup.validate(bundle), "il backup originale è valido")
-    for _, bad in ipairs({ "c1.cbz", dir .. "/../../etc/x.cbz", dir .. "/.." }) do
+    local function with_path(path)
         local copy = serialize.decode(fs.read(dir .. "/backup.lua"))
-        copy.chapters[key].downloads.c1.path = bad
+        copy.chapters[key].downloads.c1.path = path
         copy.library.paths[good] = nil
-        copy.library.paths[bad] = { key = key, chapter = "c1" }
-        T.eq(Backup.validate(copy), nil, bad)
+        copy.library.paths[path] = { key = key, chapter = "c1" }
+        return Backup.validate(copy)
     end
+    for _, bad in ipairs({ dir .. "/../../etc/x.cbz", dir .. "/..", "../x.cbz", "./a/../../x.cbz" }) do
+        T.eq(with_path(bad), nil, bad)
+    end
+    -- on the Kindle KOReader's data folder is ".": online copies have relative paths
+    T.ok(with_path("./settings/tascabile/cache/online/ab12.cbz"), "percorso relativo della cache sul Kindle")
 end)
 
 T.test("library: un riferimento a file orfano (spegnimento tra due salvataggi) non blocca il backup", function()
