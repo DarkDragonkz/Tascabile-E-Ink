@@ -47,8 +47,10 @@ end
 --- In alto solo «Libera spazio» (cestino): pausa e ripresa sono nella pagina, una
 -- volta sola.
 function Downloads:top_bar()
+    local n = #self.app.ctx.queue:jobs()
     return {
         title = "Download",
+        trailing = n > 0 and (text.thousands(n) .. (n == 1 and " elemento" or " elementi")) or nil,
         actions = { { icon = "delete", callback = function() self:delete_read() end } },
     }
 end
@@ -106,33 +108,44 @@ function Downloads:job_menu(job, title, entry)
     })
 end
 
+--- Righe della coda: titolo breve, stato vero (§27). Pagine solo dove un file di
+-- avanzamento le ha contate: in corso, oppure interrotto dalla pausa o da un errore.
 function Downloads:rows()
     local app = self.app
     local ctx, q = app.ctx, app.ctx.queue
+    local Resume = require("tascabile/ui/resume")
     local rows = {}
-    local progress = q:progress()
+    local focus, focus_p = q:focus()
     for _, job in ipairs(q:jobs()) do
         local entry = ctx.library:get(job.key)
         local ch = entry and ctx.library:find_chapter(job.key, job.chapter)
-        local title = (entry and entry.title or job.key) .. " · " .. (ch and ch.label or job.chapter)
-        local right, subtitle, mark
+        local series = entry and entry.title or job.key
+        local label = ch and ch.label or tostring(job.chapter)
+        local title = series .. " · " .. Resume.short_label(label)
+        local p = (job == focus) and focus_p or job.partial
+        local pages = p and p.total and (text.thousands(p.done) .. " di " .. text.thousands(p.total) .. " pagine") or nil
+        local right, subtitle, icon
         if job.state == "running" then
-            right = progress and progress.total and (progress.done .. "/" .. progress.total) or "Avvio…"
-            subtitle = job.temporary and "Lettura online" or "In download"
-            mark = "running"
+            right = job.temporary and "Lettura online" or "In download"
+            subtitle = pages or "Avvio…"
+            icon = "download"
         elseif job.state == "failed" then
             right = "Non riuscito"
             subtitle = job.error
-            mark = "error"
+            icon = "warning"
+        elseif job.partial then
+            -- interrupted with pages on the device: paused, not just waiting
+            right = q.paused and not job.interactive and "In pausa" or "In coda"
+            subtitle = pages
+            icon = right == "In pausa" and "pause" or "clock"
         else
-            -- same rule as the chapter rows (ui/chapter_status.lua): a chapter asked
-            -- for reading goes on with the queue paused
-            local waiting = q.paused and not job.interactive
-            right = waiting and "In pausa" or "In coda"
-            mark = waiting and "paused" or "unread"
+            right = "In coda"
+            subtitle = "Non avviato"
+            icon = "clock"
         end
-        rows[#rows + 1] = { title = title, subtitle = subtitle, right = right, mark = mark, failed = job.state == "failed",
-            running = job.state == "running", callback = function() self:job_menu(job, title, entry) end }
+        rows[#rows + 1] = { title = title, full_title = series .. " · " .. label, subtitle = subtitle, right = right,
+            icon = icon, failed = job.state == "failed", running = job.state == "running", job = job,
+            callback = function() self:job_menu(job, title, entry) end }
     end
     return rows
 end
@@ -157,108 +170,176 @@ function Downloads:queue_menu()
     })
 end
 
---- Mela: scheda di stato in cima (stato, conteggi, capitolo in corso con la barra,
--- «Riprendi coda»/«Metti in pausa» e «Gestisci coda»), la coda in un gruppo con un
--- segno per stato, poi le serie sul dispositivo con lo spazio occupato (N-09).
-function Downloads:build_mela(w, h, rows, downloaded)
+--- Scheda di stato (mockup 03): stato della coda; il capitolo in corso o interrotto
+-- con percentuale, barra e pagine solo se contate; «N in attesa»; «Riprendi
+-- coda»/«Metti in pausa» e «Gestisci coda». Ricostruita da sola durante il download.
+function Downloads:status_card(w, rows)
     local app, theme = self.app, self.app.theme
     local q = app.ctx.queue
-    local inner = C.group_inner_w(w)
     local pad = C.px(16)
-    local failed, running = 0, nil
+    local text_w = w - pad * 2
+    local failed, waiting = 0, 0
+    local focus, p = q:focus()
+    local focus_row
     for _, r in ipairs(rows) do
-        if r.failed then failed = failed + 1 end
-        if r.running then running = r end
+        if r.failed then failed = failed + 1
+        elseif r.job == focus then focus_row = r
+        else waiting = waiting + 1 end
     end
-    -- status card
-    local state = (#rows == 0 and "Nessun download in corso") or (q.paused and "Coda in pausa")
-        or (running and "In download") or "In attesa"
-    local counts = {}
-    if #rows - failed > 0 then counts[#counts + 1] = (#rows - failed) .. " in coda" end
-    if failed > 0 then counts[#counts + 1] = failed .. (failed == 1 and " non riuscito" or " non riusciti") end
-    local text_w = inner - pad * 2
-    local status_lines = {
-        C.vspace(C.px(12)),
-        C.hgroup({ C.hspace(pad), C.text(theme, state, 19, { bold = true, max_width = text_w }) }),
+    local state
+    if #rows == 0 then state = "Nessun download in corso"
+    elseif q.paused then state = "Coda in pausa"
+    elseif q.current then state = q.current.job.temporary and "Preparazione per la lettura" or "In download"
+    elseif failed == #rows then state = failed == 1 and "Download non riuscito" or "Download non riusciti"
+    else state = "In attesa" end
+    local function line(left, right)
+        local r = right and right ~= "" and C.text(theme, right, 14, { color = theme.text2 })
+        local rw = r and r:getSize().w or 0
+        local l = C.text(theme, left, 14, { color = theme.text2, max_width = text_w - rw - C.px(8) })
+        return C.hgroup({ C.hspace(pad), C.left(text_w - rw, l:getSize().h, l), r or C.hspace(0) })
+    end
+    local others = {}
+    if waiting > 0 then others[#others + 1] = text.thousands(waiting) .. " in attesa" end
+    if failed > 0 then others[#others + 1] = failed .. (failed == 1 and " non riuscito" or " non riusciti") end
+    local lines = {
+        C.vspace(C.px(14)),
+        C.hgroup({ C.hspace(pad), C.text(theme, state, 20, { bold = true, max_width = text_w }) }),
     }
-    if #counts > 0 then
-        status_lines[#status_lines + 1] = C.vspace(C.px(3))
-        status_lines[#status_lines + 1] = C.hgroup({ C.hspace(pad), C.text(theme, table.concat(counts, " · "), 15, { color = theme.text2, max_width = text_w }) })
-    end
-    local p = q:progress()
-    if running and p and p.total and p.total > 0 then
-        status_lines[#status_lines + 1] = C.vspace(C.px(8))
-        status_lines[#status_lines + 1] = C.hgroup({ C.hspace(pad), C.text(theme, running.title, 15, { max_width = text_w }) })
-        status_lines[#status_lines + 1] = C.vspace(C.px(6))
-        status_lines[#status_lines + 1] = C.hgroup({ C.hspace(pad), C.progress(theme, text_w, C.px(6), p.done / p.total) })
-        status_lines[#status_lines + 1] = C.vspace(C.px(4))
-        status_lines[#status_lines + 1] = C.hgroup({ C.hspace(pad), C.text(theme, p.done .. " di " .. p.total .. " pagine", 14, { color = theme.text2, max_width = text_w }) })
+    if focus_row then
+        local pct = p and p.total and p.total > 0 and math.floor(p.done * 100 / p.total) or nil
+        local pw = pct and C.highlight_text(theme, pct .. "%", 17) or nil
+        local tw = text_w - (pw and pw:getSize().w + C.px(10) or 0)
+        local t = C.text(theme, focus_row.full_title, 16, { max_width = tw })
+        lines[#lines + 1] = C.vspace(C.px(6))
+        lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.left(tw, math.max(t:getSize().h, pw and pw:getSize().h or 0), t),
+            pw and C.right(text_w - tw, pw:getSize().h, pw) or C.hspace(0) })
+        if pct then
+            lines[#lines + 1] = C.vspace(C.px(8))
+            lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.progress(theme, text_w, C.px(8), p.done / p.total) })
+            lines[#lines + 1] = C.vspace(C.px(6))
+            lines[#lines + 1] = line(text.thousands(p.done) .. " di " .. text.thousands(p.total) .. " pagine", table.concat(others, " · "))
+        else
+            lines[#lines + 1] = C.vspace(C.px(4))
+            lines[#lines + 1] = line(focus_row.subtitle or "", table.concat(others, " · "))
+        end
+    elseif #others > 0 then
+        lines[#lines + 1] = C.vspace(C.px(4))
+        lines[#lines + 1] = line(table.concat(others, " · "))
+    elseif #rows == 0 then
+        lines[#lines + 1] = C.vspace(C.px(4))
+        lines[#lines + 1] = line("Scarica capitoli dalla scheda di una serie")
     end
     if #rows > 0 then
         local bw = math.floor((text_w - C.px(12)) / 2)
-        status_lines[#status_lines + 1] = C.vspace(C.px(12))
-        status_lines[#status_lines + 1] = C.hgroup({ C.hspace(pad),
-            C.button(theme, q.paused and "Riprendi coda" or "Metti in pausa", bw, function()
+        local can_run = #rows > failed
+        lines[#lines + 1] = C.vspace(C.px(14))
+        lines[#lines + 1] = C.hgroup({ C.hspace(pad),
+            can_run and C.button(theme, q.paused and "Riprendi coda" or "Metti in pausa", bw, function()
                 if q.paused then q:resume() else q:pause() end
                 app:refresh()
-            end, { primary = true }),
+            end, { primary = true, height = C.px(42) })
+            or C.button(theme, "Riprova i non riusciti", bw, function() Bulk.retry_failed(app) end, { primary = true, height = C.px(42) }),
             C.hspace(C.px(12)),
-            C.button(theme, "Gestisci coda", bw, function() self:queue_menu() end),
+            C.tap(C.center(bw, C.px(42), C.text(theme, "Gestisci coda", 17, { bold = true })), function() self:queue_menu() end, nil, bw, C.px(42)),
         })
     end
-    status_lines[#status_lines + 1] = C.vspace(C.px(12))
-    -- as wide as the group (a bare vgroup made the card only as wide as its text)
-    local status = C.vgroup(status_lines)
-    local top = { C.vspace(C.px(6)), C.group(theme, w, { C.left(inner, status:getSize().h, status) }) }
-    -- series on the device (fixed part at the bottom): every series with files,
-    -- in the Library or not (N-09), and the space Tascabile's files take
+    lines[#lines + 1] = C.vspace(C.px(14))
+    local FrameContainer = require("ui/widget/container/framecontainer")
+    local body = C.vgroup(lines)
+    return FrameContainer:new({
+        bordersize = 0, padding = 0, margin = 0, radius = C.px(14),
+        background = theme.surface or theme.bg,
+        C.left(w, body:getSize().h, body),
+    })
+end
+
+--- Durante un download la scheda di stato si aggiorna ogni pochi secondi da sola
+-- (C.live + App:refresh_region): il resto della schermata non si ricostruisce.
+function Downloads:schedule_tick()
+    if self.ticking then return end
+    local ok, UIManager = pcall(require, "ui/uimanager")
+    if not ok or not UIManager.scheduleIn then return end
+    self.ticking = true
+    UIManager:scheduleIn(3, function()
+        self.ticking = false
+        local app = self.app
+        if not self.listener or app:current() ~= self or not app.ctx.queue.current or not self.live then return end
+        local p = app.ctx.queue:progress()
+        local key = p and (tostring(p.done) .. "/" .. tostring(p.total))
+        if key ~= self.last_tick then
+            self.last_tick = key
+            if self.live:update() then app:refresh_region(self.live) else app:refresh() end
+        end
+        self:schedule_tick()
+    end)
+end
+
+--- Mela, come il mockup 03: scheda di stato, «Coda» con un'icona per stato e le
+-- pagine dove note, poi «Sul dispositivo» con lo spazio occupato e le serie con
+-- capitoli scaricati (anche fuori dalla Libreria, N-09). La coda prende tutto lo
+-- spazio che resta (V-07): le serie sul dispositivo sono al più due con la coda piena.
+function Downloads:build_mela(w, h, rows, downloaded)
+    local app, theme = self.app, self.app.theme
+    local q = app.ctx.queue
+    local margin = C.px(16)
+    local inner = C.group_inner_w(w)
+    self.live = C.live(w - margin * 2, function() return self:status_card(w - margin * 2, self:rows()) end)
+    if q.current then self:schedule_tick() end
+    local top = { C.vspace(C.px(4)), C.hgroup({ C.hspace(margin), self.live }) }
     local Device = require("tascabile/ui/screens/device")
+    local space = self:space_used()
     local function bottom_part(shown)
         local list = {}
         for i = 1, shown do
             local e = downloaded[i]
             list[#list + 1] = C.row(theme, inner, { title = e.title, subtitle = Device.describe(e),
-                height = C.px(72), leading = C.cover(theme, app:cover_path(self, e.cover_url, Grid.referer_for(e.source)), C.px(36), C.px(54), ""),
-                leading_w = C.px(48), callback = function() app:open_series(e) end })
+                height = C.px(64), leading = C.cover(theme, app:cover_path(self, e.cover_url, Grid.referer_for(e.source)), C.px(32), C.px(48), ""),
+                leading_w = C.px(46), callback = function() app:open_series(e) end })
         end
         if #downloaded == 0 then
             list[1] = C.row(theme, inner, { title = "Nessun capitolo scaricato", chevron = false })
         end
-        if #downloaded > shown or q:cache_size() > 0 then
-            list[#list + 1] = C.row(theme, inner, { title = "Mostra tutte le serie sul dispositivo",
-                right = tostring(#downloaded), callback = function() self:open_device() end })
+        local parts = { C.group_header(theme, w, "Sul dispositivo", space.total > 0 and ("Spazio occupato: " .. text.bytes(space.total)) or nil),
+            C.group(theme, w, list) }
+        if #downloaded > shown or space.cache > 0 then
+            -- only the online cache on the device: say that, not «(0) series»
+            local label = #downloaded > 0 and ("Mostra tutte le serie sul dispositivo (" .. #downloaded .. ")")
+                or ("Letture online in cache (" .. text.bytes(space.cache) .. ")")
+            local link = C.highlight_text(theme, label, 16)
+            parts[#parts + 1] = C.tap(C.center(w, C.px(44), link), function() self:open_device() end, nil, w, C.px(44))
         end
-        local space = self:space_used()
-        local header = "Sul dispositivo" .. (space.total > 0 and (" · Spazio occupato: " .. text.bytes(space.total)) or "")
-        return { C.group_header(theme, w, header), C.group(theme, w, list) }
+        return parts
     end
     local function height(list)
         local sum = 0
         for _, wd in ipairs(list) do sum = sum + wd:getSize().h end
         return sum
     end
-    local row_h = C.px(64)
+    local row_h = C.px(60)
     local pager_h = C.px(48)
-    local fixed = height(top) + C.px(44) -- + «Coda» header
-    -- an empty queue leaves the page to the series on the device; otherwise as many
-    -- series as fit with at least three rows of queue (fewer on a small screen)
+    local fixed = height(top) + C.group_header(theme, w, "Coda"):getSize().h + C.px(4)
     local shown = math.min(#downloaded, #rows == 0 and 5 or 2)
     local bottom = bottom_part(shown)
     while shown > 0 and #rows > 0 and h - fixed - height(bottom) - pager_h < row_h * 3 do
         shown = shown - 1
         bottom = bottom_part(shown)
     end
-    local per = math.max(1, math.floor((h - fixed - height(bottom) - pager_h) / row_h))
+    -- rows per page from the space left, the same in every state of the queue (V-07);
+    -- without a pager when everything fits
+    local room = h - fixed - height(bottom)
+    local per = math.max(1, math.floor(room / row_h))
+    if #rows > per then per = math.max(1, math.floor((room - pager_h) / row_h)) end
     self.pages = math.max(1, math.ceil(#rows / per))
     if self.page > self.pages then self.page = self.pages end
     local queue = {}
     if #rows == 0 then
-        queue[1] = C.row(theme, inner, { title = "La coda è vuota", subtitle = "Scarica capitoli dalla scheda di una serie", chevron = false })
+        -- the hint is already in the status card
+        queue[1] = C.row(theme, inner, { title = "La coda è vuota", chevron = false })
     end
     for i = (self.page - 1) * per + 1, math.min(#rows, self.page * per) do
         local r = rows[i]
-        queue[#queue + 1] = C.row(theme, inner, { title = r.title, subtitle = r.subtitle, right = r.right,
-            height = row_h, leading = C.state_mark(theme, r.mark), leading_w = C.px(34), callback = r.callback })
+        queue[#queue + 1] = C.row(theme, inner, { title = r.title, subtitle = r.subtitle, right = r.right, size = 17,
+            height = row_h, leading = C.icon(theme, r.icon, C.px(22)), leading_w = C.px(38), callback = r.callback })
     end
     local items = top
     items[#items + 1] = C.group_header(theme, w, "Coda")

@@ -594,6 +594,59 @@ T.test("coda N-07: una coda in pausa resta in pausa mentre si legge un capitolo 
     T.ok(ok, err)
 end)
 
+T.test("coda §27: la pausa ricorda le pagine già scaricate, senza inventarle", function()
+    local ctx = queue_context()
+    local queue = ctx.queue
+    local chapters = {}
+    for i = 1, 3 do chapters[i] = { id = "cap-" .. i, label = "Capitolo " .. i, number = i, title = "" } end
+    ctx.library:set_chapters(SERIES.key, chapters)
+    local Async = require("tascabile/network/async")
+    local fs = require("tascabile/util/fs")
+    local serialize = require("tascabile/util/serialize")
+    local run = Async.run
+    local started = {}
+    Async.run = function(work, callback)
+        started[#started + 1] = { work = work, callback = callback }
+        return { cancel = function() end }
+    end
+    queue.schedule = function(fn) fn() end
+    local ok, err = pcall(function()
+        queue:enqueue(SERIES.key, { "cap-1", "cap-2" })
+        T.eq(#started, 1)
+        -- nothing counted yet: no pages to show
+        local job, p = queue:focus()
+        T.eq(job.chapter, "cap-1")
+        T.eq(p, nil, "senza file di avanzamento nessun numero")
+        -- the worker has counted 102 of 115 pages
+        fs.mkdirp(queue.current.progress_path:match("^(.*)/[^/]+$"))
+        fs.write_atomic(queue.current.progress_path, serialize.encode({ done = 102, total = 115 }))
+        job, p = queue:focus()
+        T.eq(p.done, 102)
+        T.eq(p.total, 115)
+        queue:pause()
+        T.eq(queue.current, nil)
+        local paused = queue:find(SERIES.key, "cap-1")
+        T.eq(paused.state, "queued")
+        T.same(paused.partial, { done = 102, total = 115 }, "pagine ricordate alla pausa")
+        T.eq(queue:find(SERIES.key, "cap-2").partial, nil, "il capitolo mai avviato non ha pagine")
+        job, p = queue:focus()
+        T.eq(job, paused, "in cima il capitolo interrotto")
+        T.eq(p.done, 102)
+        -- kept across a restart
+        queue:save()
+        local again = require("tascabile/downloads/queue").new(ctx)
+        T.same(again:find(SERIES.key, "cap-1").partial, { done = 102, total = 115 })
+        -- a failure keeps the pages counted until then
+        queue:resume()
+        T.eq(#started, 2)
+        fs.write_atomic(queue.current.progress_path, serialize.encode({ done = 110, total = 115 }))
+        started[2].callback(nil, { kind = "network", message = "Rete assente" })
+        T.same(queue:find(SERIES.key, "cap-1").partial, { done = 110, total = 115 })
+    end)
+    Async.run = run
+    T.ok(ok, err)
+end)
+
 T.test("coda N-08: svuotare la coda toglie attesa e non riusciti, i download restano", function()
     local ctx = queue_context()
     ctx.queue:enqueue(SERIES.key, { CHAPTER.id })

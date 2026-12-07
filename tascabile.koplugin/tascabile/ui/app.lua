@@ -401,6 +401,15 @@ function App:refresh(mode)
     UIManager:setDirty(self, function() return refresh, region end)
 end
 
+--- Ridisegna sullo schermo solo la zona di `widget` (già disposto: C.live), senza
+-- ricostruire la schermata. Dentro SimpleUI, dove l'origine non coincide, tutto.
+function App:refresh_region(widget)
+    if self.closed or not self.shown then return end
+    local d = widget and widget.dimen
+    if self.integrated or not d then return self:refresh() end
+    UIManager:setDirty(self, function() return "ui", Geom:new({ x = d.x, y = d.y, w = d.w, h = d.h }) end)
+end
+
 --- Ridisegna solo se `screen` è ancora quella visibile (per callback asincroni).
 function App:refresh_if_current(screen, mode)
     if not self.closed and self:current() == screen then self:refresh(mode) end

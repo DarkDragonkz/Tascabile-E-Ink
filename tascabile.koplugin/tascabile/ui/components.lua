@@ -292,13 +292,14 @@ function C.cover(theme, path, w, h, title)
 end
 
 --- Badge rotondo nero con un numero (capitoli nuovi), come nella libreria di SimpleUI.
-function C.round_badge(theme, label)
-    local t = C.text(theme, label, 14, { bold = true, color = theme.bg })
-    local d = math.max(C.px(26), t:getSize().w + C.px(10))
+function C.round_badge(theme, label, size)
+    local t = C.text(theme, label, size or 14, { bold = true, color = theme.bg })
+    local h = math.max(C.px(size and 22 or 26), t:getSize().h + C.px(4))
+    local w = math.max(h, t:getSize().w + C.px(size and 8 or 10))
     return FrameContainer:new({
-        bordersize = 0, padding = 0, margin = 0, radius = math.floor(d / 2),
-        background = theme.text, width = d, height = d,
-        C.center(d, d, t),
+        bordersize = 0, padding = 0, margin = 0, radius = math.floor(h / 2),
+        background = theme.text, width = w, height = h,
+        C.center(w, h, t),
     })
 end
 
@@ -614,12 +615,12 @@ end
 -- (interruttore acceso, come UI.round di LibriMela). `count`: numero in un badge.
 function C.round_button(theme, icon, callback, opts)
     opts = opts or {}
-    -- a badge needs LibriMela 1.3 (`count`); with 1.2 Tascabile draws its own button
+    -- with a count Tascabile draws its own button: LibriMela's badge (UI API 1.3)
+    -- wrote «294» over the download icon (V-08, seen with 4.4 and 4.7)
     local counted = (tonumber(opts.count) or 0) > 0
-    local lm = callback and not (opts.active or opts.hold or opts.size)
-        and require("tascabile/ui/librimela").ICONS[icon]
-        and (counted and C.lm13("roundButton") or (not counted and C.lm_blocks()))
-    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND, count = counted and opts.count or nil })
+    local lm = callback and not counted and not (opts.active or opts.hold or opts.size)
+        and require("tascabile/ui/librimela").ICONS[icon] and C.lm_blocks()
+    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND })
     if own then return own end
     local d = opts.size or C.px(C.ROUND)
     local face = C.icon(theme, opts.active and (icon .. ".active") or icon, opts.icon_size or math.floor(d * 0.52))
@@ -632,13 +633,17 @@ function C.round_button(theme, icon, callback, opts)
         C.center(d - rb * 2, d - rb * 2, face), -- the frame measures its content: d in all
     })
     local widget = ring
-    if (tonumber(opts.count) or 0) > 0 then
-        local b = C.round_badge(theme, tostring(opts.count))
-        local bw = b:getSize().w
-        local tw = d + math.floor(bw / 3)
-        widget = C.overlap(tw, d + math.floor(bw / 3), {
-            C.vgroup({ C.vspace(math.floor(bw / 3)), ring }),
-            C.hgroup({ C.hspace(tw - bw), b }),
+    if counted then
+        -- small badge on the top-right edge, clear of the icon (V-08): its left side
+        -- starts where the icon ends, at most «99+»
+        local n = math.floor(tonumber(opts.count))
+        local b = C.round_badge(theme, n > 99 and "99+" or tostring(n), 12)
+        local bs = b:getSize()
+        local tw = math.max(d, math.floor(d * 0.74) + bs.w)
+        local lift = math.floor(bs.h / 2)
+        widget = C.overlap(tw, d + lift, {
+            C.vgroup({ C.vspace(lift), ring }),
+            C.hgroup({ C.hspace(tw - bs.w), b }),
         })
     end
     if not callback then return widget end
@@ -698,13 +703,48 @@ function C.upper(s)
 end
 
 --- Intestazione di un gruppo di impostazioni: maiuscolo piccolo e grigio, come iOS.
-function C.group_header(theme, w, label)
+-- `right`: testo facoltativo allineato a destra (es. «Spazio occupato: 1,2 GB»).
+function C.group_header(theme, w, label, right)
     local pad = C.px(20)
-    return C.vgroup({
-        C.vspace(C.px(14)),
-        C.hgroup({ C.hspace(pad), C.text(theme, C.upper(label), 13, { bold = true, color = theme.text2, max_width = w - pad * 2 }) }),
-        C.vspace(C.px(6)),
-    })
+    local line
+    if right and right ~= "" then
+        local r = C.text(theme, right, 13, { color = theme.text2, max_width = math.floor((w - pad * 2) * 0.55) })
+        local lw = w - pad * 2 - r:getSize().w - C.px(8)
+        local l = C.text(theme, C.upper(label), 13, { bold = true, color = theme.text2, max_width = lw })
+        line = C.hgroup({ C.hspace(pad), C.left(lw + C.px(8), l:getSize().h, l), r })
+    else
+        line = C.hgroup({ C.hspace(pad), C.text(theme, C.upper(label), 13, { bold = true, color = theme.text2, max_width = w - pad * 2 }) })
+    end
+    return C.vgroup({ C.vspace(C.px(14)), line, C.vspace(C.px(6)) })
+end
+
+--- Contenitore aggiornabile da solo: `build()` restituisce il contenuto; `update()`
+-- lo ricostruisce senza ridisegnare il resto della schermata (App:refresh_region),
+-- per l'avanzamento dei download (§27). Altezza fissa: il primo contenuto la decide.
+local Live = WidgetContainer:extend({})
+
+function Live:getSize()
+    return Geom:new({ w = self.w, h = self.h })
+end
+
+function Live:paintTo(bb, x, y)
+    self.dimen = Geom:new({ x = x, y = y, w = self.w, h = self.h })
+    if self[1] then self[1]:paintTo(bb, x, y) end
+end
+
+--- Ricostruisce il contenuto; false se la nuova altezza non coincide (serve allora
+-- un ridisegno completo).
+function Live:update()
+    local child = self.build()
+    if child:getSize().h ~= self.h then return false end
+    if self[1] and self[1].free then pcall(self[1].free, self[1]) end
+    self[1] = child
+    return true
+end
+
+function C.live(w, build)
+    local child = build()
+    return Live:new({ w = w, h = child:getSize().h, build = build, child })
 end
 
 --- Gruppo di righe: scheda bianca dagli angoli arrotondati, filo grigio, righe
@@ -786,6 +826,9 @@ function C.large_header(theme, w, opts)
     -- root screens inside LibriMela 1.2: its own large title (same font and size as
     -- «Altro» and «Cerca»); pages with a back button keep the smaller title
     local lm = not opts.back and (opts.title or "") ~= "" and C.lm_blocks()
+    -- `trailing`: grey text after the title (Download: «3 elementi»)
+    local trailing = opts.trailing and C.text(theme, opts.trailing, 15, { color = theme.text2, max_width = math.floor(title_w * 0.4) })
+    if trailing then title_w = title_w - trailing:getSize().w - C.px(10) end
     local title = lm and lm.largeTitle(opts.title, title_w)
         or C.title_text(theme, opts.title or "", size, { max_width = title_w })
     h = math.max(h, title:getSize().h)
@@ -795,6 +838,10 @@ function C.large_header(theme, w, opts)
         row[#row + 1] = C.hspace(C.px(14))
     end
     row[#row + 1] = C.left(title_w, h, title)
+    if trailing then
+        row[#row + 1] = C.right(trailing:getSize().w + C.px(10), h, trailing)
+        if #actions > 0 then row[#row + 1] = C.hspace(gap) end
+    end
     for i, b in ipairs(actions) do
         row[#row + 1] = C.center(b:getSize().w, h, b)
         if i < #actions then row[#row + 1] = C.hspace(gap) end
@@ -819,7 +866,8 @@ end
 local function action_slot(theme, a, slot, h, icon)
     local inner = C.center(slot, h, C.icon(theme, a.icon, icon))
     if (tonumber(a.count) or 0) > 0 then
-        local b = C.round_badge(theme, tostring(a.count))
+        local n = math.floor(tonumber(a.count))
+        local b = C.round_badge(theme, n > 99 and "99+" or tostring(n), 12)
         inner = C.overlap(slot, h, { inner,
             C.hgroup({ C.hspace(math.max(0, slot - b:getSize().w)), C.vgroup({ C.vspace(C.px(4)), b }) }) })
     end

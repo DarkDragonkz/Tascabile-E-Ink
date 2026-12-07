@@ -249,6 +249,31 @@ function Queue:progress()
     return data and serialize.decode(data) or nil
 end
 
+--- Pagine già scaricate secondo il file di avanzamento (`{ done, total }`), o nil.
+function Queue:_partial(path)
+    local data = fs.read(path)
+    local p = data and serialize.decode(data)
+    if type(p) == "table" and tonumber(p.done) and tonumber(p.total) and p.total > 0 and p.done > 0 then
+        return { done = math.floor(p.done), total = math.floor(p.total) }
+    end
+    return nil
+end
+
+--- Capitolo da mostrare in cima alla schermata Download: quello in corso, oppure il
+-- primo interrotto con pagine già scaricate. Restituisce job, { done, total } o nil
+-- (nessun numero inventato: senza file di avanzamento solo il capitolo).
+function Queue:focus()
+    if self.current then
+        local p = self:progress()
+        local ok = type(p) == "table" and tonumber(p.total) and p.total > 0 and tonumber(p.done)
+        return self.current.job, ok and { done = p.done, total = p.total } or self.current.job.partial
+    end
+    for _, job in ipairs(self.store.data.jobs) do
+        if job.state == "queued" and job.partial then return job, job.partial end
+    end
+    return nil
+end
+
 function Queue:_fail(job, err, cb)
     job.state = "failed"
     -- the reading request ended (with an error): a later «Riprova» is a normal download
@@ -345,10 +370,14 @@ function Queue:start()
         return Worker.download(worker_job)
     end, function(info, err)
         if self.current ~= current then return end
+        local partial = not info and self:_partial(progress_path)
         os.remove(progress_path)
         self.current = nil
         local cb = self:_take_callback(job)
-        if not info then return self:_fail(job, err, cb) end
+        if not info then
+            job.partial = partial or job.partial
+            return self:_fail(job, err, cb)
+        end
         info.at, info.temporary = self.clock(), temporary or nil
         local registered, register_err = ctx.library:set_download(job.key, job.chapter, info)
         if not registered then return self:_fail(job, { kind = "fs", message = register_err }, cb) end
@@ -376,6 +405,9 @@ function Queue:pause()
     if self.current and not self.current.job.interactive then
         local job = self.current.job
         if self.current.handle then self.current.handle:cancel() end
+        -- the pages already fetched stay in the work folder and are reused on resume
+        -- (Worker.download): remember how far it got, for the Download screen (§27)
+        job.partial = self:_partial(self.current.progress_path) or job.partial
         os.remove(self.current.progress_path)
         self.current = nil
         job.state = "queued"

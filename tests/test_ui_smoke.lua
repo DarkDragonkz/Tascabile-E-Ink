@@ -488,9 +488,26 @@ T.test("UI: download in coda, pausa e ripresa", function()
     ctx.queue:enqueue(key, { chapters[2].id, chapters[3].id })
     app:push(require("tascabile/ui/screens/downloads").new(app))
     local txt = screen_text()
-    T.contains(txt, C.style.mela and "2 in coda" or "In coda (2)")
-    if C.style.mela then T.contains(txt, "In pausa", "stato della coda in cima") end
+    T.contains(txt, C.style.mela and "2 in attesa" or "In coda (2)")
+    if C.style.mela then
+        T.contains(txt, "Coda in pausa", "stato della coda in cima")
+        T.contains(txt, "2 elementi", "numero degli elementi accanto al titolo")
+        T.contains(txt, "Non avviato", "nessuna pagina inventata per un capitolo mai avviato")
+        T.ok(not txt:find("%", 1, true), "nessuna percentuale senza un avanzamento contato")
+    end
     T.contains(txt, "Riprendi")
+    if C.style.mela then
+        -- §27: a chapter interrupted by the pause, with the pages counted by then
+        ctx.queue:jobs()[1].partial = { done = 102, total = 115 }
+        app:refresh()
+        txt = screen_text()
+        T.contains(txt, "88%", "percentuale dalle pagine contate, per difetto")
+        T.contains(txt, "102 di 115 pagine")
+        T.contains(txt, "1 in attesa")
+        T.contains(txt, "In pausa", "il capitolo interrotto")
+        T.contains(txt, "In coda", "l'altro aspetta")
+        ctx.queue:jobs()[1].partial = nil
+    end
     ctx.queue:resume()
     S.flush()
     T.eq(#ctx.queue:jobs(), 0, "coda completata")
@@ -498,6 +515,52 @@ T.test("UI: download in coda, pausa e ripresa", function()
     T.ok(info and info.path:find("/Tascabile/Manga/Berserk [", 1, true), info and info.path)
     T.contains(screen_text(), C.style.mela and "SUL DISPOSITIVO" or "Scaricati")
     app:pop()
+end)
+
+T.test("UI §27: l'avanzamento aggiorna solo la scheda di stato, senza ricostruire la schermata", function()
+    if not C.style.mela then return end
+    local fs = require("tascabile/util/fs")
+    local serialize = require("tascabile/util/serialize")
+    local key = "mangaworld:2278/berserk"
+    local chapters = ctx.library:chapter_data(key).chapters
+    local q = ctx.queue
+    q:pause()
+    q:enqueue(key, { chapters[4].id })
+    local job = q:jobs()[1]
+    local path = ctx.data_dir .. "/cache/progress-test-27.lua"
+    fs.mkdirp(ctx.data_dir .. "/cache")
+    fs.write_atomic(path, serialize.encode({ done = 10, total = 40 }))
+    q.paused = false
+    job.state = "running"
+    q.current = { job = job, progress_path = path }
+    S.flush()
+    app:push(require("tascabile/ui/screens/downloads").new(app))
+    local txt = screen_text()
+    T.contains(txt, "In download")
+    T.contains(txt, "25%")
+    T.contains(txt, "10 di 40 pagine")
+    local rebuilds = 0
+    local rebuild = app.rebuild
+    app.rebuild = function(...) rebuilds = rebuilds + 1 return rebuild(...) end
+    local dirty = S.dirty
+    fs.write_atomic(path, serialize.encode({ done = 20, total = 40 }))
+    S.flush(1) -- the screen's timer
+    app.rebuild = nil
+    txt = screen_text()
+    T.contains(txt, "50%", "scheda aggiornata")
+    T.contains(txt, "20 di 40 pagine")
+    T.eq(rebuilds, 0, "nessuna ricostruzione della schermata")
+    T.ok(S.dirty > dirty, "ridisegnata la zona della scheda")
+    -- no new pages counted: nothing redrawn
+    dirty = S.dirty
+    S.flush(1)
+    T.eq(S.dirty, dirty, "senza pagine nuove nessun ridisegno")
+    q.current = nil
+    os.remove(path)
+    q:cancel(key, chapters[4].id)
+    app:pop()
+    S.flush()
+    q:resume()
 end)
 
 T.test("UI: eliminazione rapida dei capitoli scaricati", function()
@@ -1780,8 +1843,12 @@ T.test("LibriMela 1.3 (4.1.0): mattoni nuovi usati se presenti; con la 1.2 i com
     T.eq(calls.emptyState, nil, "con due azioni resta lo stato di Tascabile")
     C.large_header(theme, 600, { title = "Pagina", back = function() end })
     T.ok(calls.backButton, "backButton a chevron")
-    C.round_button(theme, "search", function() end, { count = 3 })
-    T.eq(calls.roundButton and calls.roundButton.count, 3, "contatore sul pulsante tondo")
+    calls.roundButton = nil
+    local counted = C.round_button(theme, "search", function() end, { count = 294 })
+    T.eq(calls.roundButton, nil, "con un contatore il pulsante è di Tascabile (V-08)")
+    T.ok(counted:getSize().w > C.px(C.ROUND), "badge accanto all'icona, non sopra")
+    C.round_button(theme, "search", function() end)
+    T.ok(calls.roundButton, "senza contatore il pulsante di LibriMela")
     T.eq(Sheet.confirm("Eliminare?", "Elimina", function() end, { app = app, title = "Capitoli" }).kind, "confirm")
     T.eq(calls.confirm.ok_label, "Elimina")
     T.eq(calls.confirm.title, "Capitoli")
