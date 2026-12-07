@@ -711,6 +711,7 @@ T.test("coda: senza rete o senza gateway i capitoli non diventano «non riusciti
         return { cancel = function() end }
     end
     queue.schedule = function(fn) fn() end
+    queue.offline = function() return false end
     local ok, err = pcall(function()
         queue:enqueue(SERIES.key, { "cap-1", "cap-2", "cap-3" })
         T.eq(#started, 1)
@@ -719,7 +720,8 @@ T.test("coda: senza rete o senza gateway i capitoli non diventano «non riusciti
         T.eq(queue:state(SERIES.key, "cap-1"), "queued", "il capitolo torna in coda")
         T.eq(queue:failed_count(), 0, "nessun capitolo «non riuscito»")
         T.eq(#started, 1, "la coda non consuma gli altri capitoli")
-        T.ok(queue.waiting and not queue.waiting.gateway, "in attesa della rete")
+        T.ok(queue.waiting and not queue.waiting.gateway, "in attesa")
+        T.eq(queue.waiting.scope, "source:mangaworld", "in rete: si ferma la fonte, non tutto")
         T.eq(queue.waiting.attempts, 1)
         -- a chapter asked for reading still tries right away
         T.eq(queue:_next_job(), nil)
@@ -727,10 +729,12 @@ T.test("coda: senza rete o senza gateway i capitoli non diventano «non riusciti
         T.eq(queue:network_back(), true)
         T.eq(#started, 2)
         T.eq(started[2].chapter, "cap-1")
-        -- the gateway is down (503): waiting again, longer before the next attempt
-        started[2].callback(nil, { kind = "gateway", code = "UPSTREAM_UNAVAILABLE", status = 503, message = "Gateway non disponibile." })
-        T.ok(queue.waiting and queue.waiting.gateway, "in attesa del gateway")
+        -- the gateway cannot reach the source (503): the same source waits, longer
+        started[2].callback(nil, { kind = "gateway", code = "UPSTREAM_UNAVAILABLE", status = 503, message = "Fonte non raggiungibile." })
+        T.ok(queue.waiting and not queue.waiting.gateway, "il gateway risponde: è la fonte")
+        T.eq(queue.waiting.scope, "source:mangaworld")
         T.eq(queue.waiting.attempts, 2)
+        T.eq(queue.waiting.retry_at - os.time() <= queue.WAIT_RETRY[2], true, "attesa più lunga")
         T.eq(queue:failed_count(), 0)
         -- a source error is still a failure of that chapter
         queue:network_back()
@@ -741,6 +745,7 @@ T.test("coda: senza rete o senza gateway i capitoli non diventano «non riusciti
         -- pausing clears the wait; nothing to do when not waiting
         started[4].callback(nil, { kind = "timeout", message = "Tempo scaduto." })
         T.ok(queue.waiting)
+        T.eq(queue.waiting.attempts, 1, "la fonte ha risposto nel frattempo: si riparte da uno")
         queue:pause()
         T.eq(queue.waiting, nil)
         T.eq(queue:network_back(), false)
@@ -777,10 +782,15 @@ T.test("coda: con il dispositivo in rete una fonte irraggiungibile non blocca la
             T.eq(queue:failed_count(), 0)
             queue:network_back()
         end
-        -- ...then the chapter fails and the next one starts
+        -- ...then the chapter fails; the source stays stopped until the next probe,
+        -- so the following chapter does not hit it right away
+        local before = #started
         started[#started].callback(nil, down)
         T.eq(queue:state(SERIES.key, "cap-1"), "failed")
-        T.eq(queue.waiting, nil)
+        T.eq(#started, before, "nessun tentativo immediato sulla stessa fonte")
+        T.ok(queue.waiting, "in attesa della fonte")
+        T.eq(queue.waiting.retry_at - os.time() > queue.WAIT_RETRY[#queue.WAIT_RETRY], true, "un tentativo ogni PROBE_INTERVAL")
+        queue:network_back()
         T.eq(started[#started].chapter, "cap-2", "la coda prosegue")
         -- device offline (Wi-Fi off, asleep): the queue waits as long as it takes
         offline = true
@@ -795,4 +805,169 @@ T.test("coda: con il dispositivo in rete una fonte irraggiungibile non blocca la
     Async.run = run
     queue.schedule = nil
     if not ok then error(err, 0) end
+end)
+
+-- §8: interruttori per fonte e per gateway, contatore di attese per capitolo.
+local function breaker_context()
+    local ctx = queue_context()
+    local plain, via_gateway = test_source(), test_source()
+    plain.name, via_gateway.name = "MangaWorld", "BatCave"
+    via_gateway.gateway, via_gateway.gateway_id = {}, "batcave"
+    function ctx:source(id) return id == "batcave" and via_gateway or plain end
+    local function chapters(prefix)
+        local list = {}
+        for i = 1, 3 do list[i] = { id = prefix .. i, label = "Capitolo " .. i, number = i, title = "" } end
+        return list
+    end
+    ctx.library:set_chapters(SERIES.key, chapters("m"))
+    ctx.library:upsert({ key = "batcave:x", id = "x", source = "batcave", title = "X", kind = "comic" })
+    ctx.library:set_chapters("batcave:x", chapters("b"))
+    ctx.library:upsert({ key = "batcave:y", id = "y", source = "batcave", title = "Y", kind = "comic" })
+    ctx.library:set_chapters("batcave:y", chapters("y"))
+    return ctx
+end
+
+local function with_fake_runs(queue, fn)
+    local Async = require("tascabile/network/async")
+    local run = Async.run
+    local started = {}
+    Async.run = function(_, callback)
+        started[#started + 1] = { key = queue.current and queue.current.job.key,
+            chapter = queue.current and queue.current.job.chapter, callback = callback }
+        return { cancel = function() end }
+    end
+    queue.schedule = function(f) f() end
+    queue.offline = function() return false end
+    local ok, err = pcall(fn, started)
+    Async.run = run
+    queue.schedule = nil
+    if not ok then error(err, 0) end
+end
+
+T.test("coda §8: una fonte irraggiungibile ferma solo i suoi capitoli, le altre proseguono", function()
+    local ctx = breaker_context()
+    local queue = ctx.queue
+    with_fake_runs(queue, function(started)
+        queue:enqueue(SERIES.key, { "m1", "m2" })
+        queue:enqueue("batcave:x", { "b1" })
+        T.eq(started[1].chapter, "m1")
+        started[1].callback(nil, { kind = "network", message = "Connessione non riuscita." })
+        T.eq(queue:state(SERIES.key, "m1"), "queued", "torna in coda")
+        T.eq(started[2] and started[2].chapter, "b1", "l'altra fonte prosegue subito")
+        T.eq(queue.waiting, nil, "un capitolo è in corso: nessuna attesa della coda")
+        local blocked = queue:blocked()
+        T.eq(#blocked, 1)
+        T.eq(blocked[1].name, "MangaWorld", "nome della fonte per la schermata Download")
+        -- the other source answers with an error of its own: MangaWorld stays stopped,
+        -- and the wait counter of m1 is not touched by it
+        started[2].callback(nil, { kind = "not_found", message = "Capitolo non trovato." })
+        T.eq(queue:state("batcave:x", "b1"), "failed")
+        T.eq(queue:find(SERIES.key, "m1").waits, 1, "contatore del capitolo, non della coda")
+        T.eq(#started, 2, "MangaWorld non riprova prima del tempo")
+        T.ok(queue.waiting and queue.waiting.scope == "source:mangaworld" and queue.waiting.name == "MangaWorld")
+        -- the source answers again: its scope closes and the counter restarts
+        queue:network_back()
+        T.eq(started[3].chapter, "m1")
+        started[3].callback(nil, { kind = "parse", message = "Pagina non riconosciuta." })
+        T.eq(queue:find(SERIES.key, "m1").waits, nil)
+        T.eq(#queue:blocked(), 0, "interruttore chiuso")
+        T.eq(started[4].chapter, "m2", "subito il capitolo seguente")
+    end)
+end)
+
+T.test("coda §8: un Network Gateway che non risponde ferma le fonti che lo usano, non le altre", function()
+    local ctx = breaker_context()
+    local queue = ctx.queue
+    with_fake_runs(queue, function(started)
+        queue:enqueue("batcave:x", { "b1" })
+        queue:enqueue("batcave:y", { "y1" })
+        queue:enqueue(SERIES.key, { "m1" })
+        T.eq(started[1].chapter, "b1")
+        started[1].callback(nil, { kind = "gateway", code = "NETWORK", message = "Gateway non raggiungibile." })
+        T.eq(started[2].chapter, "m1", "la fonte diretta non aspetta il gateway")
+        T.eq(queue:blocked()[1].scope, "gateway")
+        -- y1 is another series of a gateway source: stopped as well
+        started[2].callback(nil, { kind = "not_found", message = "no" })
+        T.eq(#started, 2, "y1 aspetta il gateway")
+        T.ok(queue.waiting and queue.waiting.gateway, "In attesa del Network Gateway")
+        -- a gateway answer without the source (UPSTREAM_UNAVAILABLE) stops only that source
+        queue:network_back()
+        T.eq(started[3].chapter, "b1")
+        started[3].callback(nil, { kind = "gateway", code = "UPSTREAM_UNAVAILABLE", status = 503, message = "Fonte giù." })
+        T.eq(queue.waiting.scope, "source:batcave")
+    end)
+end)
+
+T.test("coda §8: centinaia di capitoli di una fonte giù: tentativi distanziati, mai a raffica", function()
+    local ctx = breaker_context()
+    local queue = ctx.queue
+    local list = {}
+    for i = 1, 300 do list[i] = { id = "m" .. i, label = "Capitolo " .. i, number = i, title = "" } end
+    ctx.library:set_chapters(SERIES.key, list)
+    local ids = {}
+    for i = 1, 300 do ids[i] = "m" .. i end
+    local now = 1000000
+    queue.clock = function() return now end
+    with_fake_runs(queue, function(started)
+        queue:enqueue(SERIES.key, ids)
+        local down = { kind = "timeout", message = "Tempo scaduto." }
+        local gaps = {}
+        -- every time the timer fires, one probe; nothing else in between
+        for _ = 1, 12 do
+            local n = #started
+            started[n].callback(nil, down)
+            T.eq(#started, n, "nessun altro tentativo prima dell'ora")
+            T.ok(queue.waiting)
+            gaps[#gaps + 1] = queue.waiting.retry_at - now
+            now = queue.waiting.retry_at
+            queue:start() -- the timer of _idle
+            T.eq(#started, n + 1, "un tentativo alla volta")
+        end
+        T.eq(gaps[1], 60); T.eq(gaps[4], 600); T.eq(gaps[5], queue.PROBE_INTERVAL); T.eq(gaps[12], queue.PROBE_INTERVAL)
+        T.eq(queue:failed_count(), 2, "un capitolo fallisce solo dopo le sue attese")
+        T.eq(queue:pending_count(), 298, "gli altri restano in coda, non falliscono in massa")
+    end)
+end)
+
+T.test("coda §8: la lettura subito ignora le attese; pausa e ripresa ripartono da zero", function()
+    local ctx = breaker_context()
+    local queue = ctx.queue
+    with_fake_runs(queue, function(started)
+        queue:enqueue(SERIES.key, { "m1", "m2" })
+        started[1].callback(nil, { kind = "network", message = "giù" })
+        T.ok(queue.waiting)
+        -- reading m3 right away: tried even if MangaWorld is stopped
+        local got
+        queue:enqueue(SERIES.key, { "m3" }, { temporary = true, interactive = true, front = true, on_done = function(_, e) got = e end })
+        T.eq(started[2].chapter, "m3")
+        started[2].callback(nil, { kind = "network", message = "giù" })
+        T.ok(got, "la lettura riceve l'errore subito")
+        T.eq(queue:state(SERIES.key, "m3"), "failed", "nessuna attesa per la lettura")
+        T.eq(queue:find(SERIES.key, "m1").waits, 1, "la lettura non tocca il contatore di m1")
+        -- pause: no timer, no wait; resume: a controlled restart from zero
+        queue:pause()
+        T.eq(queue.waiting, nil)
+        T.eq(#queue:blocked(), 0)
+        T.eq(queue:find(SERIES.key, "m1").waits, nil)
+        local n = #started
+        queue:resume()
+        T.eq(#started, n + 1, "un solo capitolo riparte")
+        T.eq(started[#started].chapter, "m1")
+    end)
+end)
+
+T.test("coda §9: lo stato del gateway letto con la configurazione vecchia non sovrascrive quella nuova", function()
+    local ctx = breaker_context()
+    local queue = ctx.queue
+    local remembered = {}
+    ctx.remember_gateway_status = function(_, status) remembered[#remembered + 1] = status end
+    ctx.gateway = { origin = "https://vecchio.test" }
+    with_fake_runs(queue, function(started)
+        queue:enqueue("batcave:x", { "b1", "b2" })
+        ctx.gateway = { origin = "https://nuovo.test" } -- the user changed the address meanwhile
+        started[1].callback(nil, { kind = "not_found", message = "no", gateway_status = { sources = {} } })
+        T.eq(#remembered, 0, "risultato del worker vecchio scartato")
+        started[2].callback(nil, { kind = "not_found", message = "no", gateway_status = { sources = {} } })
+        T.eq(#remembered, 1, "il worker partito con la configurazione nuova conta")
+    end)
 end)

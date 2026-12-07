@@ -190,7 +190,9 @@ function Downloads:status_card(w, rows)
     if #rows == 0 then state = "Nessun download in corso"
     elseif q.paused then state = "Coda in pausa"
     elseif q.waiting and not q.current then
-        state = q.waiting.gateway and "In attesa del Network Gateway" or "In attesa della rete"
+        state = q.waiting.gateway and "In attesa del Network Gateway"
+            or (q.waiting.network or not q.waiting.name) and "In attesa della rete"
+            or "In attesa della fonte"
     elseif q.current then state = q.current.job.temporary and "Preparazione per la lettura" or "In download"
     elseif failed == #rows then state = failed == 1 and "Download non riuscito" or "Download non riusciti"
     else state = "In attesa" end
@@ -207,13 +209,27 @@ function Downloads:status_card(w, rows)
         C.vspace(C.px(14)),
         C.hgroup({ C.hspace(pad), C.text(theme, state, 20, { bold = true, max_width = text_w }) }),
     }
+    local function minutes(at)
+        local mins = math.max(1, math.ceil(((at or 0) - os.time()) / 60))
+        return mins .. (mins == 1 and " minuto" or " minuti")
+    end
     if q.waiting and not q.current and not q.paused and #rows > 0 then
-        local mins = math.max(1, math.ceil(((q.waiting.retry_at or 0) - os.time()) / 60))
-        local why = q.waiting.gateway and "Il Network Gateway non risponde." or "Connessione assente."
+        local why = q.waiting.gateway and "Il Network Gateway non risponde."
+            or (q.waiting.network or not q.waiting.name) and "Connessione assente."
+            or (q.waiting.name .. " non risponde.")
         lines[#lines + 1] = C.vspace(C.px(4))
         lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.textbox(theme, why .. " Le pagine già scaricate restano; "
-            .. "nuovo tentativo tra " .. mins .. (mins == 1 and " minuto" or " minuti") .. " o al ritorno della rete.",
+            .. "nuovo tentativo tra " .. minutes(q.waiting.retry_at) .. " o al ritorno della rete.",
             text_w, 14, { color = theme.text2, bg = theme.surface or theme.bg }) })
+    elseif q.current and not q.paused and q.blocked then
+        -- another source stopped while this one goes on: say which and when it retries
+        for _, b in ipairs(q:blocked()) do
+            if b.scope ~= "network" then
+                lines[#lines + 1] = C.vspace(C.px(4))
+                lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.textbox(theme, b.name .. " non risponde: i suoi capitoli "
+                    .. "riprovano tra " .. minutes(b.retry_at) .. ".", text_w, 14, { color = theme.text2, bg = theme.surface or theme.bg }) })
+            end
+        end
     end
     if focus_row then
         local pct = p and p.total and p.total > 0 and math.floor(p.done * 100 / p.total) or nil

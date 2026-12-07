@@ -20,13 +20,18 @@ Macchina a stati (N-07 dell'audit visivo):
   e si scarica anche con la coda in pausa, **senza riprendere la coda**; finito
   lui, la coda in pausa resta ferma. Il segno `interactive` sparisce quando la
   lettura viene annullata e a ogni riavvio (non è un download di sottofondo).
-- attesa della rete (`waiting`, non salvato): se la rete cade (sospensione, Wi-Fi
-  spento) o il Network Gateway non risponde, il capitolo di sottofondo non diventa
-  «non riuscito» ma torna in coda con le pagine già scaricate, e la coda aspetta:
-  riparte quando la rete torna (risveglio, Wi-Fi) o con un nuovo tentativo dopo
-  1, 2, 5 e poi ogni 10 minuti. Prima si consumava tutta la coda in errori. Con il
-  dispositivo in rete l'attesa vale al più `WAIT_LIMIT_ONLINE` volte di fila: poi il
-  capitolo fallisce e la coda prosegue (fonte o gateway giù a lungo).
+- attese (interruttori per ambito, non salvati): se la rete cade (sospensione,
+  Wi-Fi spento), il Network Gateway non risponde o una fonte è irraggiungibile, il
+  capitolo di sottofondo non diventa «non riuscito» ma torna in coda con le pagine
+  già scaricate e si ferma il suo *ambito*: `network` (dispositivo senza rete: tutti
+  i capitoli), `gateway` (solo le fonti che passano dal gateway) o `source:<id>`
+  (solo quella fonte). Gli altri capitoli proseguono. Nuovo tentativo dopo 1, 2, 5,
+  10 minuti e poi uno ogni `PROBE_INTERVAL`, o al ritorno della rete / «Riprova ora».
+  Una risposta della fonte (anche un errore suo) chiude gli interruttori del capitolo.
+  Con il dispositivo in rete ogni capitolo aspetta al più `WAIT_LIMIT_ONLINE` volte
+  (contatore *del capitolo*, `job.waits`): poi fallisce, ma il suo ambito resta fermo
+  fino al tentativo successivo, così il capitolo seguente non martella la fonte.
+  `waiting` descrive l'attesa solo quando nessun capitolo può partire.
 ]]
 
 local Async = require("tascabile/network/async")
@@ -42,10 +47,11 @@ Queue.__index = Queue
 
 local PAUSING_ERRORS = { space = true, cloudflare = true }
 
--- seconds before a new attempt while waiting for the network or the gateway
+-- seconds before a new attempt while a scope (network, gateway, source) is down
 Queue.WAIT_RETRY = { 60, 120, 300, 600 }
--- with the device online, a source or gateway that stays unreachable for this many
--- attempts in a row fails the chapter, so it does not hold up the rest of the queue
+-- after those, a scope still down is tried once every PROBE_INTERVAL seconds
+Queue.PROBE_INTERVAL = 1800
+-- with the device online, a chapter that waited this many times fails
 Queue.WAIT_LIMIT_ONLINE = 4
 
 --- La rete o il gateway mancano: colpa della connessione, non del capitolo.
@@ -67,6 +73,7 @@ function Queue.new(ctx, opts)
         pins = {},
         discard_after_use = {},
         promoted_cache = {},
+        breakers = {},
         clock = opts.clock or os.time,
         schedule = opts.schedule,
         image_backend = opts.image_backend, -- tests only; nil = KOReader's
@@ -81,6 +88,7 @@ function Queue.new(ctx, opts)
     for _, job in ipairs(self.store.data.jobs) do
         if job.state == "running" then job.state = "queued" end
         job.interactive = nil
+        job.waits = nil
     end
     self.paused = self.store.data.paused or false
     return self
@@ -247,11 +255,97 @@ function Queue:_next_job()
     for _, job in ipairs(self.store.data.jobs) do
         if job.state == "queued" and job.interactive then return job end
     end
-    if self.paused or self.waiting then return nil end
+    if self.paused then return nil end
+    local now, open = self.clock(), next(self.breakers) ~= nil
     for _, job in ipairs(self.store.data.jobs) do
-        if job.state == "queued" then return job end
+        if job.state == "queued" and not (open and self:_blocked(job, now)) then return job end
     end
     return nil
+end
+
+--- Ambiti di un capitolo: la rete (tutti), la sua fonte e, se la fonte passa dal
+-- Network Gateway, il gateway.
+function Queue:_scopes(job)
+    local entry = self.ctx.library:get(job.key)
+    local id = entry and entry.source or "?"
+    local scopes = { "network", "source:" .. id }
+    local ok, source = pcall(self.ctx.source, self.ctx, id)
+    if ok and type(source) == "table" and source.gateway and source.gateway_id then
+        scopes[#scopes + 1] = "gateway"
+    end
+    return scopes
+end
+
+--- Interruttore aperto che adesso ferma il capitolo, o nil.
+function Queue:_blocked(job, now)
+    for _, scope in ipairs(self:_scopes(job)) do
+        local b = self.breakers[scope]
+        if b and b.retry_at > now then return b end
+    end
+    return nil
+end
+
+--- Interruttori aperti in questo momento (per la schermata Download), il primo
+-- tentativo per primo.
+function Queue:blocked()
+    local now, list = self.clock(), {}
+    for _, b in pairs(self.breakers) do
+        if b.retry_at > now then list[#list + 1] = b end
+    end
+    table.sort(list, function(a, b) return a.retry_at < b.retry_at end)
+    return list
+end
+
+--- La fonte (o il gateway, o la rete) ha risposto per questo capitolo: i suoi
+-- interruttori si chiudono e il suo contatore di attese riparte da zero.
+function Queue:_close(job)
+    for _, scope in ipairs(self:_scopes(job)) do self.breakers[scope] = nil end
+    job.waits = nil
+end
+
+--- Ambito colpito da un errore di rete: senza rete il dispositivo intero; un gateway
+-- che non risponde tutte le fonti che lo usano; altrimenti la fonte del capitolo.
+function Queue:_error_scope(job, err)
+    local offline = self.offline or require("tascabile/network/status").offline
+    if offline() then return "network" end
+    if err.kind == "gateway" and err.code ~= "UPSTREAM_UNAVAILABLE" then return "gateway" end
+    local entry = self.ctx.library:get(job.key)
+    return "source:" .. (entry and entry.source or "?")
+end
+
+local function scope_name(self, scope)
+    if scope == "network" then return "La rete" end
+    if scope == "gateway" then return "Il Network Gateway" end
+    local id = scope:match("^source:(.*)$")
+    local ok, source = pcall(self.ctx.source, self.ctx, id)
+    return ok and type(source) == "table" and source.name or id
+end
+
+--- Nessun capitolo può partire: `waiting` descrive l'attesa più breve e un solo
+-- timer riprova a quell'ora. Senza attese `waiting` è nil.
+function Queue:_idle()
+    self.waiting = nil
+    if self.paused or self.current then return end
+    local now, first = self.clock(), nil
+    for _, job in ipairs(self.store.data.jobs) do
+        if job.state == "queued" then
+            local b = self:_blocked(job, now)
+            if b and (not first or b.retry_at < first.retry_at) then first = b end
+        end
+    end
+    if not first then return end
+    self.waiting = {
+        scope = first.scope, gateway = first.scope == "gateway", network = first.scope == "network",
+        name = first.name, message = first.message, attempts = first.failures, retry_at = first.retry_at,
+    }
+    local token = {}
+    self.wake_token = token
+    local ok, UIManager = pcall(require, "ui/uimanager")
+    if not self.schedule and ok and UIManager and UIManager.scheduleIn then
+        UIManager:scheduleIn(math.max(1, first.retry_at - now), function()
+            if self.wake_token == token then self:start() end
+        end)
+    end
 end
 
 --- Toglie il segno di lettura immediata (lettura annullata): il capitolo resta in
@@ -319,7 +413,6 @@ function Queue:_complete(job, info, cb)
     end
     local _, index = self:find(job.key, job.chapter)
     if index then table.remove(self.store.data.jobs, index) end
-    self.last_wait, self.online_waits = nil, nil
     if cb then self:pin_file(info.path) end
     self:_notify({ type = "done", job = job, info = info })
     if cb then
@@ -334,7 +427,8 @@ function Queue:start()
     -- paused: _next_job only returns a chapter asked for reading (N-07)
     if self.current or self.ctx.update_installing then return end
     local job = self:_next_job()
-    if not job then return end
+    if not job then return self:_idle() end
+    self.waiting, self.wake_token = nil, nil
     local ctx = self.ctx
     local entry = ctx.library:get(job.key)
     local chapter = entry and ctx.library:find_chapter(job.key, job.chapter)
@@ -386,6 +480,9 @@ function Queue:start()
     }
     local current = { job = job, progress_path = progress_path }
     self.current = current
+    -- the gateway this chapter talks to: a status read by the worker is remembered
+    -- only if the configuration did not change in the meantime (§9)
+    local gateway_at_start = ctx.gateway
     self:_notify({ type = "start", job = job })
     if self.current ~= current then return end
     current.handle = Async.run(function()
@@ -395,7 +492,9 @@ function Queue:start()
         local gateway_status = (type(info) == "table" and info.gateway_status) or (type(err) == "table" and err.gateway_status)
         if type(info) == "table" then info.gateway_status = nil end
         if type(err) == "table" then err.gateway_status = nil end
-        if gateway_status and ctx.remember_gateway_status then pcall(ctx.remember_gateway_status, ctx, gateway_status) end
+        if gateway_status and ctx.remember_gateway_status and ctx.gateway == gateway_at_start then
+            pcall(ctx.remember_gateway_status, ctx, gateway_status)
+        end
         if self.current ~= current then return end
         local partial = not info and self:_partial(progress_path)
         os.remove(progress_path)
@@ -403,12 +502,13 @@ function Queue:start()
         local cb = self:_take_callback(job)
         if not info then
             job.partial = partial or job.partial
-            if not cb and not job.interactive and Queue.waits_for_network(err) and self:_may_wait() then
-                return self:_wait(job, err)
-            end
-            self.online_waits = nil
+            local waitable = Queue.waits_for_network(err)
+            -- an answer of the source (even an error of its own): its scopes are up
+            if not waitable then self:_close(job) end
+            if waitable and not cb and not job.interactive and self:_wait(job, err) then return end
             return self:_fail(job, err, cb)
         end
+        self:_close(job)
         info.at, info.temporary = self.clock(), temporary or nil
         local registered, register_err = ctx.library:set_download(job.key, job.chapter, info)
         if not registered then return self:_fail(job, { kind = "fs", message = register_err }, cb) end
@@ -416,49 +516,47 @@ function Queue:start()
     end)
 end
 
---- Si può aspettare? Senza rete sempre; con il dispositivo in rete al più
--- WAIT_LIMIT_ONLINE volte di fila (fonte o gateway giù a lungo: il capitolo fallisce).
-function Queue:_may_wait()
-    local offline = self.offline or require("tascabile/network/status").offline
-    if offline() then return true end
-    self.online_waits = (self.online_waits or 0) + 1
-    return self.online_waits <= Queue.WAIT_LIMIT_ONLINE
-end
-
---- Rete o gateway assenti: il capitolo torna in coda (con le pagine già scaricate)
--- e la coda aspetta la rete o il prossimo tentativo.
+--- Rete, gateway o fonte irraggiungibili: l'ambito colpito si ferma fino al prossimo
+-- tentativo e il capitolo torna in coda con le pagine già scaricate. false se il
+-- capitolo ha già aspettato WAIT_LIMIT_ONLINE volte con il dispositivo in rete: allora
+-- fallisce, ma l'ambito resta fermo (il capitolo seguente non riprova subito).
 function Queue:_wait(job, err)
+    local scope = self:_error_scope(job, err)
+    local b = self.breakers[scope] or { scope = scope, failures = 0, name = scope_name(self, scope) }
+    b.failures = b.failures + 1
+    b.retry_at = self.clock() + (Queue.WAIT_RETRY[b.failures] or Queue.PROBE_INTERVAL)
+    b.message = err.message
+    self.breakers[scope] = b
+    if scope ~= "network" then
+        job.waits = (job.waits or 0) + 1
+        if job.waits > Queue.WAIT_LIMIT_ONLINE then
+            job.waits = nil
+            return false
+        end
+    end
     job.state = "queued"
     job.error, job.error_kind = nil, nil
-    local attempts = (self.last_wait and self.last_wait.attempts or 0) + 1
-    local delay = Queue.WAIT_RETRY[math.min(attempts, #Queue.WAIT_RETRY)]
-    self.waiting = {
-        gateway = err.kind == "gateway", message = err.message, attempts = attempts,
-        retry_at = self.clock() + delay,
-    }
-    self.last_wait = self.waiting
     self:_notify({ type = "waiting", job = job, err = err })
-    local waiting = self.waiting
-    local ok, UIManager = pcall(require, "ui/uimanager")
-    if not self.schedule and ok and UIManager and UIManager.scheduleIn then
-        UIManager:scheduleIn(delay, function()
-            if self.waiting == waiting then self:network_back() end
-        end)
-    end
+    self:_continue()
+    return true
 end
 
---- La rete è tornata (risveglio, Wi-Fi), è l'ora del nuovo tentativo o l'utente ha
--- scelto «Riprova ora»: la coda in attesa riparte. false se non era in attesa.
+--- La rete è tornata (risveglio, Wi-Fi) o l'utente ha scelto «Riprova ora»: un nuovo
+-- tentativo adesso per ogni ambito fermo (uno per volta, come sempre). false se la
+-- coda non era in attesa.
 function Queue:network_back()
     if not self.waiting then return false end
-    self.waiting = nil
+    local now = self.clock()
+    self.breakers.network = nil
+    for _, b in pairs(self.breakers) do b.retry_at = math.min(b.retry_at, now) end
+    self.waiting, self.wake_token = nil, nil
     self:_notify({ type = "change" })
     self:start()
     return true
 end
 
 function Queue:_continue()
-    if not self:_next_job() then return end
+    if not self:_next_job() then return self:_idle() end
     local ok, UIManager = pcall(require, "ui/uimanager")
     if self.schedule then
         self.schedule(function() self:start() end)
@@ -470,8 +568,15 @@ function Queue:_continue()
     end
 end
 
+--- Comandi dell'utente: le attese ripartono da zero (ripresa controllata).
+local function reset_waits(self)
+    self.waiting, self.wake_token = nil, nil
+    self.breakers = {}
+    for _, job in ipairs(self.store.data.jobs) do job.waits = nil end
+end
+
 function Queue:pause()
-    self.waiting, self.last_wait, self.online_waits = nil, nil, nil
+    reset_waits(self)
     self.paused = true
     self.store.data.paused = true
     -- a chapter being prepared for reading goes on: only background downloads stop
@@ -489,7 +594,7 @@ function Queue:pause()
 end
 
 function Queue:resume()
-    self.waiting, self.last_wait, self.online_waits = nil, nil, nil
+    reset_waits(self)
     self.paused = false
     self.store.data.paused = false
     for _, job in ipairs(self.store.data.jobs) do
@@ -500,7 +605,7 @@ function Queue:resume()
 end
 
 function Queue:retry_failed()
-    self.waiting = nil
+    reset_waits(self)
     for _, job in ipairs(self.store.data.jobs) do
         if job.state == "failed" then job.state = "queued" job.error = nil end
     end

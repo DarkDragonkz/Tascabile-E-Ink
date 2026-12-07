@@ -569,6 +569,72 @@ T.test("LibriMela 1.1: azioni della serie e loro esecuzione", function()
     T.eq(r.ok, false)
 end)
 
+-- P0 della 0.22.0 (FIN-001): «Riprendi» da LibriMela apre il contenuto della serie
+-- indicata, non una con lo stesso id di capitolo. Tre serie con gli stessi id di
+-- capitolo: due della stessa fonte e una di un'altra fonte con lo stesso id di serie.
+T.test("LibriMela: «Riprendi» apre il file della serie indicata anche con id di capitolo uguali", function()
+    local ctx, root = new_context("lm-identity")
+    local alfa = add_series(ctx, "readcomicsonline", "prova-alfa", "Alfa di prova", "comic", 6)
+    local beta = add_series(ctx, "readcomicsonline", "prova-beta", "Beta di prova", "comic", 6)
+    local omonima = add_series(ctx, "batcave", "prova-alfa", "Alfa di prova", "comic", 6)
+    T.ok(alfa ~= omonima, "stesso id di serie su fonti diverse: chiavi diverse")
+    local files = {
+        [alfa] = download(ctx, root, alfa, "c3"),
+        [beta] = download(ctx, root, beta, "c3"),
+        [omonima] = download(ctx, root, omonima, "c3"),
+    }
+    T.ok(files[alfa] ~= files[beta] and files[alfa] ~= files[omonima], "un file per serie")
+    -- real archives: «Riprendi» checks the file before opening it
+    local zip = require("tascabile/downloads/zip")
+    for key, path in pairs(files) do
+        T.ok(zip.write(path, { { name = "001.jpg", data = T.JPEG }, { name = "serie.txt", data = key } }))
+    end
+    local t = 6000
+    ctx.library.clock = function() return t end
+    ctx.library:set_progress(beta, "c3", 2, 8)
+    t = 6100; ctx.library:set_progress(omonima, "c3", 6, 8)
+    t = 6200; ctx.library:set_progress(alfa, "c3", 3, 8)
+    local SUILibrary = require("tascabile/ui/simpleui_library")
+    local Bridge = require("tascabile/reader/bridge")
+    -- the order the host shows: last read first (the grid of LibriMela moves)
+    local order = {}
+    for _, item in ipairs(SUILibrary.items(ctx, { v11 = true })) do order[#order + 1] = item.key end
+    T.eq(order[1], alfa, "l'ultima letta per prima")
+    T.eq(order[2], omonima)
+    T.eq(order[3], beta)
+    local orig_open = Bridge.open_file
+    local opened
+    Bridge.open_file = function(_, path, key, chapter_id)
+        opened = { path = path, key = key, chapter = chapter_id }
+        return true
+    end
+    local ok, err = pcall(function()
+        for key, pct in pairs({ [alfa] = "37%", [beta] = "25%", [omonima] = "75%" }) do
+            local resume
+            for _, a in ipairs(SUILibrary.item_actions(ctx, key)) do
+                if a.id == "resume" then resume = a end
+            end
+            T.ok(resume, "Riprendi per " .. key)
+            T.contains(resume.text, pct, "l'avanzamento della serie stessa")
+            opened = nil
+            local r = SUILibrary.run(ctx, function() error("non deve aprire la scheda") end, key, "resume", { origin = "library" })
+            T.eq(r.ok, true)
+            T.ok(opened, "documento aperto")
+            T.eq(opened.key, key, "la serie indicata")
+            T.eq(opened.chapter, "c3")
+            T.eq(opened.path, files[key], "il file di quella serie")
+            local inside
+            for _, e in ipairs(assert(zip.list(opened.path))) do
+                if e.name == "serie.txt" then inside = zip.read(opened.path, e) end
+            end
+            T.eq(inside, key, "il contenuto aperto è di quella serie")
+        end
+    end)
+    Bridge.open_file = orig_open
+    require("tascabile/reader/bridge").state.origin = nil
+    T.ok(ok, err)
+end)
+
 T.test("LibriMela 1.4: tendina sulle finestre a tutto schermo, scheda accesa, ripieghi", function()
     local LM = require("tascabile/ui/librimela")
     local saved = package.loaded[LM.MODULE]
