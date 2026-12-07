@@ -55,9 +55,10 @@
   provare ogni modifica dell'interfaccia su entrambi gli schermi.
 - Nessuna misura di prestazioni o autonomia senza test sul dispositivo.
 - Niente segnaposto al posto delle implementazioni; milestone piccole e verificabili.
-- **Git (07/12/2026):** commit piccoli sul ramo di lavoro (`feature/librimela-content` o
-  un ramo nuovo per il compito) e push automatico a fine sessione, senza chiedere.
-  Merge su `main`, tag, release e installazione sul Kindle **solo su richiesta esplicita**.
+- **Git (dal 07/12/2026, dopo la PR #3):** si lavora solo su `main`. Il ramo
+  `feature/librimela-content` è stato unito e cancellato su richiesta dell'utente. Commit piccoli su
+  `main` e push automatico, senza chiedere. Tag, release e installazione sul Kindle **solo su
+  richiesta esplicita**.
 
 ## 3. Stato al 07/12/2026 (v0.13.0)
 
