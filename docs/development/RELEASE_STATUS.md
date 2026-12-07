@@ -1,5 +1,40 @@
 # Stato delle release
 
+## 0.20.0 (07/12/2026) · LibriMela 4.10.0, UI API 1.5 (richieste 7, 8, 10–12)
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.20.0"`, sezione `[0.20.0]` in `CHANGELOG.md` |
+| Tag | `v0.20.0` sul commit 9dfca0e di `main` |
+| Prove prima del tag | 228 test automatici superati, sintassi senza errori; emulatore con LibriMela 4.10.0 (`TEST_RESULTS.md`, `29_lm410`) |
+| CI «CI e release» | run 47874861806: `check` e `release` riusciti |
+| Release GitHub | `v0.20.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.20.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | LibriMela 4.10.0 (UI API 1.5); con LibriMela 4.3–4.9, versioni precedenti, SimpleUI o nessun LibriMela come la 0.19.0. Dati: nessun formato nuovo |
+
+### Ordini di aggiornamento (emulatore)
+
+1. **Prima LibriMela, poi Tascabile.** Profilo `upd20a` copiato da `upd15`; LibriMela 4.10.0 e
+   Tascabile 0.19.0 dalle release (`sha256sum -c` OK). LibriMela › Altro › Aggiornamenti ›
+   Tascabile › Controlla: «È disponibile Tascabile E-Ink 0.20.0 (installata: 0.19.0)» con le note
+   della release → Installa → «Tascabile aggiornato alla versione 0.20.0 (SHA-256 verificato)».
+   Plugin installato identico al repository (in più LICENSE e THIRD_PARTY_NOTICES). Riavvio
+   (`NOSYNC=1`): istantanea dei dati (9 serie, stati, letture, 24 file dei capitoli, 419 CBZ)
+   identica; riga «Installata 0.20.0 · Aggiornato · controllo oggi 18:09»; Altro › «Tascabile
+   E-Ink» apre le Impostazioni Tascabile con «Versione installata 0.20.0»
+   (`30_aggiornamento\y00`–`y04`).
+2. **Prima Tascabile, poi LibriMela.** Profilo `upd20b` copiato da `upd15`; Tascabile 0.20.0 e
+   LibriMela 4.4.0 dalle release (`sha256sum -c` OK): coda di prima («294 da scaricare · in
+   pausa»), foglio «Mostra» con il ripiego «✓ Tutti» nel testo (`y10`, `y11`). Poi LibriMela 4.10.0
+   (`sha256sum -c` OK) sullo stesso profilo, con Tascabile tenuto: serie, stati, letture e 419 CBZ
+   identici; i 4 file di elenco dei capitoli in più sono la cache scritta all'apertura della
+   Libreria (18:11), come nelle release precedenti. Aggiornamenti con «Installata 4.10.0» e
+   «Installata 0.20.0»; foglio «Mostra» con la spunta di LibriMela (`y12`, `y13`).
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+
 ## 0.19.0 (07/12/2026) · finestre di Tascabile, icone, prestazioni (§23, §30, §31, A32)
 
 | Voce | Stato |
