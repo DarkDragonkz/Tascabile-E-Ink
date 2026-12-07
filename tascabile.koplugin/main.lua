@@ -185,7 +185,9 @@ function Tascabile:open(series_key, tab, opts)
     end)
     if not ok then
         logger.err("Tascabile: apertura non riuscita:", err)
-        UIManager:show(InfoMessage:new({ text = "Tascabile non si è aperto:\n" .. tostring(err) }))
+        -- the technical detail goes to the log: on screen, what happened and where to look
+        UIManager:show(InfoMessage:new({ text = "Tascabile non si è aperto per un errore interno.\n"
+            .. "Il dettaglio è nel registro di KOReader (crash.log)." }))
     end
 end
 
@@ -375,12 +377,12 @@ end
 function Tascabile:adjacent(step)
     local t = self:tracking()
     if not t then
-        UIManager:show(InfoMessage:new({ text = "Questo file non fa parte della libreria di Tascabile.", timeout = 3 }))
+        require("tascabile/ui/sheet").message("Questo file non fa parte della libreria di Tascabile.", 3, { settings = context().settings })
         return
     end
     self:save_progress()
     local ok, err = bridge().read_adjacent(context(), t.key, t.chapter, step, { reader_ui = self.ui })
-    if not ok and err then UIManager:show(InfoMessage:new({ text = err, timeout = 3 })) end
+    if not ok and err then require("tascabile/ui/sheet").message(err, 3, { settings = context().settings }) end
 end
 
 function Tascabile:onTascabileNextChapter()
@@ -435,7 +437,7 @@ function Tascabile:addToMainMenu(menu_items)
                             local info = ctx.library:download(t.key, t.chapter)
                             local text = info and not info.temporary and "Capitolo conservato nella cartella dei download."
                                 or "Impossibile conservare il capitolo nella cartella dei download."
-                            UIManager:show(InfoMessage:new({ text = text, timeout = 3 }))
+                            require("tascabile/ui/sheet").message(text, 3, { settings = ctx.settings })
                         end
                     end,
                 },

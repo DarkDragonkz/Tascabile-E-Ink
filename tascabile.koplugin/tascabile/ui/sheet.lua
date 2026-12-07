@@ -311,7 +311,8 @@ function Sheet.message(text, timeout, opts)
         return alert
     end
     local InfoMessage = require("ui/widget/infomessage")
-    return require("tascabile/ui/present").show(InfoMessage:new({ text = text, timeout = timeout }))
+    return require("tascabile/ui/present").show(InfoMessage:new({
+        text = opts.title and (opts.title .. "\n\n" .. text) or text, timeout = timeout }))
 end
 
 --- Campo di testo (InputDialog di KOReader, ridisegnato da LibriMela quando è attivo).

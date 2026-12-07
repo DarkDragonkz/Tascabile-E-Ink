@@ -490,8 +490,9 @@ function App:notice(text, seconds)
     Sheet.message(text, seconds or 2, { app = self })
 end
 
-function App:alert(text)
-    Sheet.message(text, nil, { app = self })
+--- Avviso con «OK»; `title` facoltativo (in grigio sopra il testo nello stile Mela).
+function App:alert(text, title)
+    Sheet.message(text, nil, { app = self, title = title })
 end
 
 --- Conferma con «Annulla» e il verbo dell'azione; opts: { title }.
