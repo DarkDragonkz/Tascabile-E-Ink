@@ -1,5 +1,40 @@
 # Stato delle release
 
+## 0.15.0 (07/12/2026) · stati dei file, errori, azioni massive, serie sul dispositivo, offline
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.15.0"`, sezione `[0.15.0]` in `CHANGELOG.md` |
+| Tag | `v0.15.0` sul commit a930706 del ramo `feature/librimela-content` |
+| Prove prima del tag | 203 test automatici superati, 83 file Lua senza errori; emulatore: N-04/05, N-06, N-08, N-09, N-14 su Colorsoft e Paperwhite (`TEST_RESULTS.md`) |
+| CI «CI e release» | run 47838831982: `check` e `release` riusciti |
+| Release GitHub | `v0.15.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.15.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | nessun cambiamento all'integrazione: LibriMela 4.1.x e 4.2.0 come la 0.14.0; ordine di aggiornamento indifferente. Dati: solo campi aggiunti ai conteggi delle serie, nessun aumento dello schema; la 0.14.0 li ignora |
+
+### Prova di aggiornamento dalla 0.14.0 (emulatore, profilo `ko_home_iso_upd15` copiato dal profilo di sviluppo)
+
+1. Release v0.14.0 installata (`sha256sum -c` OK) nel KOReader isolato, LibriMela 4.1.2.
+2. LibriMela › Altro › Aggiornamenti › Tascabile: «È disponibile Tascabile E-Ink 0.15.0 (installata: 0.14.0)»
+   con le note della release.
+3. Installa: «Tascabile aggiornato alla versione 0.15.0 (SHA-256 verificato)».
+4. Plugin installato identico al repository (in più LICENSE e THIRD_PARTY_NOTICES; la copia di
+   lavoro su Windows ha solo fine riga diversi).
+5. Riavvio (`NOSYNC=1`): istantanea dei dati (9 serie con stato, letture, 20 file dei capitoli,
+   419 CBZ) identica a prima dell'aggiornamento; Libreria con le stesse 6 serie, One Piece
+   «Cap. 300 · 5%», coda **ancora in pausa** (294 in coda, 3 non riusciti).
+
+Screenshot: `D:\Documents\Tascabile_Overhaul\15_aggiornamento\u00`–`u06`.
+
+Nota: il profilo di sviluppo aveva già i campi della 0.15.0, quindi la prova copre anche il ritorno
+temporaneo alla 0.14.0 con quei dati (avvio senza errori).
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+- L'avviso «Aggiornamento disponibile» aperto da LibriMela è ancora il ConfirmBox di KOReader con
+  le note troncate: da sostituire nel centro aggiornamenti (I-02).
+
 ## 0.14.0 (07/12/2026) · correzioni P0 dopo la revisione visiva
 
 | Voce | Stato |

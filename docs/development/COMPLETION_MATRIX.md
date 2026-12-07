@@ -38,7 +38,7 @@ pubblicata dalla sessione di LibriMela); KOReader v2026.07.2-363 emulatore.
 | I-01 (§17) | P1 | Tendina dall'alto dentro Tascabile | Aperto | LibriMela 4.2.0 (UI API 1.4) la installa con `attach`; Tascabile: verificare, `enableTopDrawer` sulle finestre a tutto schermo senza `attach` |
 | §18 | P1 | Navigazione globale (Home, Libreria, Esplora, Cerca, Altro) | Aperto | `currentTab` (1.4) per le finestre nate da Cerca; «Altro» di LibriMela dalla 4.2.0 |
 | I-03, I-04 (§19) | P1 | Libreria unificata: azioni della serie da LibriMela | Aperto | Content API `actions(key, ctx)` esiste già: preferiti, stato, raccolte, libreria, download, aggiornamento |
-| I-02 (§20) | P1 | Centro aggiornamenti | Parziale | `onTascabileCheckUpdates` nella 0.14.0; manca `librimelaUpdateStatus()` (contratto 4.2.0) |
+| I-02 (§20) | P1 | Centro aggiornamenti | Parziale | `onTascabileCheckUpdates` nella 0.14.0 (aggiornamento 0.14.0 → 0.15.0 riuscito da LibriMela › Aggiornamenti; l'avviso con le note è ancora un ConfirmBox nativo); manca `librimelaUpdateStatus()` (contratto 4.2.0) |
 | I-05 | P2 | «Altro» di Tascabile → «Impostazioni Tascabile» | Aperto | |
 | I-06 | P3 | «0 min oggi» nella Home di LibriMela dopo letture di Tascabile | Aperto | Da verificare: statistiche di KOReader per i CBZ di Tascabile |
 | §21 | — | `LIBRIMELA_API_REQUESTS.md` aggiornato | Aperto | |
