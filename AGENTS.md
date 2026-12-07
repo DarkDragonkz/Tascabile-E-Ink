@@ -1,7 +1,7 @@
 # Tascabile E-Ink — istruzioni per gli assistenti AI
 
-> Leggere prima di modificare il progetto. Aggiornato al **07/12/2026** (v0.12.0-alpha.4,
-> integrazione con LibriMela 4, unita a `main`).
+> Leggere prima di modificare il progetto. Aggiornato al **07/12/2026** (v0.12.0 stabile,
+> design «Mela»; `main` è ancora alla 0.12.0-alpha.4).
 > Il codice e lo stato Git restano la fonte di verità: se divergono da questo file,
 > mostrare l'evidenza e correggere il file.
 
@@ -59,9 +59,16 @@
   un ramo nuovo per il compito) e push automatico a fine sessione, senza chiedere.
   Merge su `main`, tag, release e installazione sul Kindle **solo su richiesta esplicita**.
 
-## 3. Stato al 07/12/2026 (v0.12.0-alpha.4)
+## 3. Stato al 07/12/2026 (v0.12.0)
 
-- 174 test automatici superati con LuaJIT in WSL (vedi `docs/TEST.md`; con lupa su
+- **Design «Mela» (v0.12.0):** stile Libreria (A) e stile interno dentro LibriMela in
+  stile LibriMela 4 / Apple Books; componenti in `ui/components.lua` (sezione «design
+  system Mela»: `round_button`, `segmented`, `group`, `group_header`, `search_field`,
+  `large_header`), tema `mela` predefinito con conversione una tantum
+  (`Settings._mela_once`, chiave `mela_v012`). Documenti in `docs/development/`
+  (inventario, test, revisione visiva, richieste a LibriMela, prossimi passi).
+  Emulatore isolato: `scripts/emu-iso.sh` (display :87, profili `ko_home_iso_*`).
+- 176 test automatici superati con LuaJIT in WSL (vedi `docs/TEST.md`; con lupa su
   Windows 2 test di `test_downloads.lua` sulla rinomina fallita non passano), luacheck
   di KOReader senza errori. Temi solo in grigi neutri: niente Sepia (v0.8.2).
 - Stato delle funzioni per area (testato, simulato, da provare): `docs/STATO.md`.
@@ -103,6 +110,10 @@
   non esiste più). WeebCentral: raggiungibile, ID ULID. Read Comics Online:
   `403 cf-mitigated: challenge` su ogni pagina HTML per client non browser.
 - Repository pubblico `DarkDragonkz/Tascabile-E-Ink`; la CI pubblica le release dai tag `vX.Y.Z`.
+- **v0.12.0 (07/12/2026, release normale e «latest», autorizzata nella richiesta del
+  redesign):** design «Mela». Tag sul ramo `feature/librimela-content` (commit 17bd732),
+  **non ancora su `main`**. Aggiornamento dalla v0.11.1 provato nell'emulatore:
+  `docs/development/RELEASE_STATUS.md`.
 - **v0.12.0-alpha.4 (06/12/2026, prerelease coordinata con LibriMela 4.0.0-alpha.12,
   richiesta esplicita):** il fornitore di LibriMela passa `source` (nome della fonte) e
   `new_count` (capitoli nuovi) nelle voci; campi facoltativi, ignorati da SimpleUI.

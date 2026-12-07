@@ -23,6 +23,7 @@
 #
 # Variabili: PLUGINS_OFF="simpleui librimela" disattiva plugin nel profilo nuovo;
 # NIGHT=1 profilo nuovo in modalità notte; LANG_UI=en per l'inglese.
+# NOSYNC=1 avvia senza copiare il plugin del repo (prova di aggiornamento da una release).
 set -u
 KODEV="${KODEV:-$HOME/koreader-dev}"
 SRC_EMU="${SRC_EMU:-$HOME/koreader/koreader-emulator-x86_64-linux-gnu-debug/koreader}"
@@ -74,7 +75,8 @@ case "${1:-}" in
     start)
         device_size "${2:-colorsoft}"
         prof="$KODEV/ko_home_iso_${3:-${2:-colorsoft}}"
-        "$0" sync
+        # NOSYNC=1: keep the installed plugin (e.g. an old release, to test updating)
+        [ "${NOSYNC:-0}" = 1 ] || "$0" sync
         mkdir -p "$prof/books"
         if [ ! -e "$prof/settings.reader.lua" ]; then
             dis='["kindlemtp"] = true'
