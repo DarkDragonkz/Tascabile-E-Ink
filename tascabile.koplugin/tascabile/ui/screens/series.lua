@@ -74,8 +74,11 @@ function Series:fetch()
     local app, source, id = self.app, self.source, self.entry.id
     self.loading = true
     self.error = nil
+    local gen = (self.net_gen or 0) + 1
+    self.net_gen = gen
     app:online(function()
-        if self.left then self.loading = false return end
+        if self.left or self.net_gen ~= gen then self.loading = false return end
+        self.loading, self.error = true, nil
         app:task(self, function() return source:series(id) end, function(result, err)
             self.loading = false
             if not result then
@@ -93,6 +96,9 @@ function Series:fetch()
             self.header_cache = nil
             app:refresh_if_current(self)
         end)
+    end, function(err)
+        -- offline: the library's data stays on screen, with a way to retry
+        self.loading, self.error = false, err
     end)
 end
 
@@ -283,33 +289,11 @@ function Series:filter_menu()
     self.app:menu("Mostra capitoli", buttons)
 end
 
---- "Dettagli": trama e metadati estesi, fuori dalla scheda per lasciare posto ai capitoli.
+--- "Dettagli": trama e metadati estesi in una pagina propria (screens/details.lua),
+-- fuori dalla scheda per lasciare posto ai capitoli.
 function Series:show_details()
-    local e = self.entry
-    local lines = {}
-    local function add(label, value)
-        if value ~= nil and value ~= "" then lines[#lines + 1] = label .. ": " .. tostring(value) end
-    end
-    add("Autore", e.author)
-    if e.artist ~= e.author then add("Disegni", e.artist) end
-    add("Stato", e.status)
-    add("Fonte", self.source and self.source.name or "File locali")
-    add("Lingua", e.lang == "it" and "Italiano" or (e.lang == "en" and "Inglese" or e.lang))
-    add(e.kind == "comic" and "Issue" or "Capitoli", e.chapter_count)
-    if (e.downloaded_count or 0) > 0 then add("Sul Kindle", e.downloaded_count) end
-    if type(e.genres) == "table" and #e.genres > 0 then add("Generi", table.concat(e.genres, ", ")) end
-    if type(e.alt_titles) == "table" and #e.alt_titles > 0 then
-        -- I primi titoli bastano: alcune fonti ne elencano decine in ogni alfabeto.
-        local MAX = 5
-        local shown = {}
-        for i = 1, math.min(MAX, #e.alt_titles) do shown[i] = e.alt_titles[i] end
-        local more = #e.alt_titles - #shown
-        add("Altri titoli", table.concat(shown, " · ") .. (more > 0 and (" · e altri " .. more) or ""))
-    end
-    local body = table.concat(lines, "\n")
-    if e.description and e.description ~= "" then body = body .. "\n\n" .. e.description end
-    local TextViewer = require("ui/widget/textviewer")
-    require("tascabile/ui/present").show(TextViewer:new({ title = e.title, text = body }))
+    local Details = require("tascabile/ui/screens/details")
+    self.app:push(Details.new(self.app, self.entry, self.source))
 end
 
 function Series:selected_count()
@@ -558,11 +542,9 @@ end
 
 -- -------------------------------------------------------------- layout --
 
---- Trama completa e generi in una finestra di testo.
+--- Trama completa: la stessa pagina dei dettagli.
 function Series:show_description()
-    local TextViewer = require("ui/widget/textviewer")
-    require("tascabile/ui/present").show(TextViewer:new({ title = self.entry.title,
-        text = (self.entry.description or "") .. "\n\n" .. table.concat(self.entry.genres or {}, " · ") }))
+    self:show_details()
 end
 
 --- Dati comuni alle intestazioni dei tre stili.
@@ -588,10 +570,73 @@ end
 
 function Series:header(w)
     local id = C.style.id
+    if C.style.mela then return self:header_mela(w) end -- style A and inside LibriMela
     if id == "scaffale" then return self:header_shelf(w) end
     if id == "indice" then return self:header_index(w) end
-    if C.style.integrated then return self:header_simpleui(w) end -- SimpleUI or LibriMela
+    if C.style.integrated then return self:header_simpleui(w) end -- SimpleUI
     return self:header_library(w)
+end
+
+--- Mela (LibriMela / Apple Books): copertina a sinistra con titolo serif, autore e
+-- dati a destra; sotto «Riprendi» nero a tutta larghezza e le azioni secondarie
+-- in capsule grigie; la trama in due righe, intera con un tocco.
+function Series:header_mela(w)
+    local theme = self.app.theme
+    local d = self:header_data()
+    local entry = d.entry
+    local pad = C.px(18)
+    local inner = w - pad * 2
+    local cover_w = math.floor(w * 0.2)
+    local cover_h = math.floor(cover_w * 1.5)
+    local info_w = inner - cover_w - C.px(16)
+    -- source, state and size once, in grey; the new chapters beside them in ink
+    local facts = { d.source_name }
+    if entry.status and entry.status ~= "" then facts[#facts + 1] = entry.status end
+    facts[#facts + 1] = (entry.chapter_count or 0) .. d.unit
+    local new = tonumber(entry.new_chapters) or 0
+    -- measured without max_width: a cut title is never wider than the column
+    local title = C.title_text(theme, entry.title or "", 24)
+    if title:getSize().w > info_w then
+        -- long titles on two lines (KOReader's TextBoxWidget cuts the rest with "…")
+        title = C.textbox(theme, entry.title or "", info_w, 22, { font = C.style.title_font, height = C.px(62) })
+    end
+    local info = { title, C.vspace(C.px(4)) }
+    if #d.meta > 0 then
+        info[#info + 1] = C.text(theme, table.concat(d.meta, " · "), 16, { max_width = info_w })
+        info[#info + 1] = C.vspace(C.px(2))
+    end
+    info[#info + 1] = C.text(theme, table.concat(facts, " · "), 14, { color = theme.text2, max_width = info_w })
+    if new > 0 then
+        info[#info + 1] = C.text(theme, new == 1 and "1 capitolo nuovo" or (new .. " capitoli nuovi"), 14, { bold = true, max_width = info_w })
+    end
+    info[#info + 1] = C.vspace(C.px(10))
+    -- one evident primary action, then library state (long press: add/remove),
+    -- download and details as grey capsules, all beside the cover
+    info[#info + 1] = C.button(theme, d.read_label, info_w, d.read,
+        { primary = true, disabled = not d.next_ch, height = C.px(46), size = 17 })
+    info[#info + 1] = C.vspace(C.px(8))
+    local gap = C.px(8)
+    local third = math.floor((info_w - gap * 2) / 3)
+    local small = { height = C.px(38), size = 14 }
+    info[#info + 1] = C.hgroup({
+        C.button(theme, entry.in_library and "✓ In libreria" or "+ Libreria", third, d.status,
+            { height = small.height, size = small.size, hold = d.toggle }),
+        C.hspace(gap),
+        C.button(theme, "Scarica…", third, function() self:download_menu() end, small),
+        C.hspace(gap),
+        C.button(theme, "Dettagli", third, function() self:show_details() end, small),
+    })
+    local top = C.hgroup({ C.hspace(pad), C.cover(theme, d.cover_path, cover_w, cover_h, entry.title),
+        C.hspace(C.px(16)), C.vgroup(info) }, "top")
+    local items = { top }
+    local desc = entry.description
+    if desc and desc ~= "" then
+        items[#items + 1] = C.vspace(C.px(12))
+        local box = C.textbox(theme, desc, inner, 15, { color = theme.text2, height = C.px(44) })
+        items[#items + 1] = C.tap(C.hgroup({ C.hspace(pad), box }), function() self:show_description() end, nil, w, box:getSize().h)
+    end
+    local group = C.vgroup(items)
+    return group, group:getSize().h
 end
 
 --- Dentro SimpleUI: copertina con ombra a sinistra, dati a destra, pulsante nero
@@ -761,9 +806,9 @@ function Series:header_index(w)
     return group, group:getSize().h
 end
 
---- Stato di un capitolo, a parole e con un segno (mai solo con il colore):
--- ✓ letto · ◐ iniziato (con %) · ● nuovo · ○ non letto; a destra scaricato, in coda,
--- in download, errore.
+--- Stato di un capitolo, a parole e con un segno grafico (mai solo con il colore,
+-- vedi C.state_mark): letto · iniziato (con %) · nuovo · non letto; a destra
+-- scaricato, in coda, in download, errore.
 function Series:chapter_state(ch, data)
     local queue = self.app.ctx.queue
     local read = data.read[ch.id]
@@ -773,13 +818,13 @@ function Series:chapter_state(ch, data)
     local is_new = data.new and data.new[ch.id]
     local mark
     if read then
-        mark = "✓"
+        mark = "read"
     elseif progress and (progress.percent or 0) > 0 then
-        mark = "◐"
+        mark = "started"
     elseif is_new then
-        mark = "●"
+        mark = "new"
     else
-        mark = "○"
+        mark = "unread"
     end
     local right = {}
     if is_new and not read then right[#right + 1] = "Nuovo" end
@@ -804,9 +849,9 @@ function Series:chapter_row(ch, data, w)
     local st = self:chapter_state(ch, data)
     local mark = st.mark
     if self.selecting then
-        mark = self.selected[ch.id] and "☑" or "☐"
+        mark = self.selected[ch.id] and "selected" or "unselected"
     elseif self.highlight == ch.id then
-        mark = "▶"
+        mark = "current"
     end
     local right = st.right
     local sub = {}
@@ -818,10 +863,11 @@ function Series:chapter_row(ch, data, w)
         title = ch.label,
         subtitle = #sub > 0 and table.concat(sub, " · ") or nil,
         bold = not st.read,
+        size = C.style.mela and 17 or nil,
         right = right,
         chevron = false,
         height = self:row_height(),
-        leading = C.text(theme, mark, 18, { color = st.read and theme.text2 or theme.text, font = C.style.id == "indice" and C.style.label_font or nil }),
+        leading = C.state_mark(theme, mark),
         leading_w = C.px(32),
         callback = function()
             if self.selecting then
@@ -838,6 +884,7 @@ end
 
 --- Altezza di una riga di capitolo: più fitta nello stile Scaffale.
 function Series:row_height()
+    if C.style.mela then return C.px(52) end
     return C.px(C.style.row_dense and 54 or 60)
 end
 
@@ -850,7 +897,23 @@ function Series:access_bar(w, list, first_page)
     local desc = self.app.ctx.settings:get("chapter_order") == "desc"
     local opts = { height = C.px(42), size = 15 }
     local bw = math.floor((w - pad * 2 - gap * 3) / 4)
-    local buttons = C.hgroup({
+    local buttons
+    if C.style.mela then
+        -- grey capsules sized to their labels, like LibriMela's filter chips
+        local cg = C.px(8)
+        buttons = C.hgroup({
+            C.hspace(C.px(18)),
+            C.chip(theme, Series.FILTER_LABELS[self.filter or "all"] .. " ▾", { callback = function() self:filter_menu() end, active = (self.filter or "all") ~= "all" }),
+            C.hspace(cg),
+            C.chip(theme, desc and "Recenti ▾" or "Dal primo ▴", { callback = function() self:toggle_order() end }),
+            C.hspace(cg),
+            C.chip(theme, "In lettura", { callback = function() self:show_current() end }),
+            C.hspace(cg),
+            C.chip(theme, "Vai a…", { callback = function() self:ask_chapter() end }),
+        })
+        pad = C.px(18)
+    end
+    buttons = buttons or C.hgroup({
         C.hspace(pad),
         C.button(theme, Series.FILTER_LABELS[self.filter or "all"] .. " ▾", bw, function() self:filter_menu() end, opts),
         C.hspace(gap),
@@ -868,19 +931,26 @@ function Series:access_bar(w, list, first_page)
     if self.loading then
         info[#info + 1] = "aggiornamento dalla fonte…"
     elseif self.error then
-        info[#info + 1] = tostring(self.error.message or self.error)
+        -- a short reason, tappable to retry: the full message is on the empty list
+        info[#info + 1] = C.error_title(self.error) .. " · Riprova"
     end
     local line_h = C.px(34)
     local more_w = 0
     local more
-    if first_page and not C.style.integrated and self.entry.description and self.entry.description ~= "" then
+    if first_page and not C.style.integrated and not C.style.mela and self.entry.description and self.entry.description ~= "" then
         -- page 1: explicit "Mostra trama" (full text and genres) on the same line
+        -- (Mela: the plot is already in the header, a tap opens it)
         local t = C.text(theme, "Mostra trama ›", 15, { bold = true })
         more_w = t:getSize().w + pad * 2
         more = C.tap(C.center(more_w, line_h, t), function() self:show_description() end, nil, more_w, line_h)
     end
-    local line = C.hgroup({ C.left(w - more_w, line_h, C.hgroup({ C.hspace(pad),
-        C.text(theme, table.concat(info, " · "), 14, { color = theme.text2, max_width = w - more_w - pad * 2 }) })), more })
+    local info_w = C.left(w - more_w, line_h, C.hgroup({ C.hspace(pad),
+        C.text(theme, table.concat(info, " · "), 14, { color = theme.text2, max_width = w - more_w - pad * 2 }) }))
+    if self.error and not self.loading then
+        info_w = C.tap(info_w, function() self:fetch() end, nil, w - more_w, line_h)
+    end
+    local line = C.hgroup({ info_w, more })
+    if C.style.mela then return C.vgroup({ C.vspace(C.px(10)), buttons, C.vspace(C.px(2)), line }) end
     return C.vgroup({ C.vspace(C.px(4)), buttons, line })
 end
 
@@ -888,9 +958,9 @@ end
 -- "Mostra trama" esplicito.
 function Series:first_page_top(w)
     local theme = self.app.theme
-    local top = { C.vspace(C.px(12)), (self:header(w)) }
-    -- inside SimpleUI the plot is in "Dettagli": more chapters on page 1
-    local desc = C.style.id ~= "indice" and not C.style.integrated and self.entry.description
+    local top = { C.vspace(C.px(C.style.mela and 4 or 12)), (self:header(w)) }
+    -- inside SimpleUI the plot is in "Dettagli": more chapters on page 1 (Mela: in its header)
+    local desc = C.style.id ~= "indice" and not C.style.integrated and not C.style.mela and self.entry.description
     if desc and desc ~= "" then
         top[#top + 1] = C.vspace(C.px(10))
         local box = C.textbox(theme, desc, w - C.px(32), 15, { color = theme.text2, height = C.px(44) })
@@ -935,6 +1005,13 @@ function Series:build(w, h)
             empty = C.vgroup({
                 C.center(w, C.px(70), C.text(theme, "Nessun capitolo: " .. Series.FILTER_LABELS[self.filter]:lower(), 17, { color = theme.text2 })),
                 C.center(w, C.px(56), C.button(theme, "Mostra tutti", math.floor(w / 2), function() self:set_filter("all") end, { height = C.px(44), size = 16 })),
+            })
+        elseif self.error and not self.loading then
+            -- no chapters and the source failed: reason, «Riprova», downloaded chapters
+            local used = first_top:getSize().h + self:access_bar(w, list, true):getSize().h
+            empty = C.error_state(theme, w, math.max(C.px(300), h - used - C.px(8)), self.error, {
+                retry = function() self:fetch() end,
+                library = function() self.app:open_section("library") end,
             })
         else
             empty = C.center(w, C.px(120), C.text(theme,

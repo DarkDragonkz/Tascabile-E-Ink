@@ -128,18 +128,26 @@ function Home:build_library(w, h)
 
     -- bottom part first: its real height decides how large the covers can be
     local bottom = { C.vspace(C.px(4)) }
+    -- Mela: the rows below the covers as one rounded group
+    local mela = C.style.mela
+    local row_w = mela and C.group_inner_w(w) or w
+    local grouped = {}
+    local function add_row(r)
+        if mela then grouped[#grouped + 1] = r return end
+        bottom[#bottom + 1] = r
+        bottom[#bottom + 1] = C.separator(theme, w)
+    end
     if #updated > 0 then
         bottom[#bottom + 1] = C.section_title(theme, w, "Novità nella tua libreria", "Tutte", function() self:open_updates() end)
         local thumb_w, thumb_h = C.px(44), C.px(66)
         for i = 1, math.min(3, #updated) do
             local e = updated[i]
             local path = app:cover_path(self, e.cover_url, Grid.referer_for(e.source))
-            bottom[#bottom + 1] = C.row(theme, w, {
+            add_row(C.row(theme, row_w, {
                 title = e.title, subtitle = source_name(ctx, e), right = new_label(e.new_chapters),
                 height = C.px(80), leading = C.cover(theme, path, thumb_w, thumb_h, ""), leading_w = thumb_w + C.px(14),
                 callback = function() app:open_series(e) end,
-            })
-            bottom[#bottom + 1] = C.separator(theme, w)
+            }))
         end
     else
         bottom[#bottom + 1] = C.section_title(theme, w, "Esplora")
@@ -157,11 +165,9 @@ function Home:build_library(w, h)
                 links = kept
             end
         end
-        for _, l in ipairs(links) do
-            bottom[#bottom + 1] = C.row(theme, w, l)
-            bottom[#bottom + 1] = C.separator(theme, w)
-        end
+        for _, l in ipairs(links) do add_row(C.row(theme, row_w, l)) end
     end
+    if #grouped > 0 then bottom[#bottom + 1] = C.group(theme, w, grouped) end
     local bottom_group = C.vgroup(bottom)
     local title = C.section_title(theme, w, "Continua a leggere",
         #ctx.library:history(1) > 0 and "Cronologia" or nil,

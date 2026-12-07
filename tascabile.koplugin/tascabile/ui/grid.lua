@@ -98,7 +98,8 @@ function Grid.cell(app, screen, item, L, opts)
     if #marks > 1 then badge = C.overlap(L.cell_w, L.cover_h, marks) end
     -- SimpleUI centres the captions under the covers
     local function caption(widget)
-        if C.style.badge == "sui" then return C.center(L.cell_w, widget:getSize().h, widget) end
+        -- (LibriMela aligns them on the left, like Apple Books)
+        if C.style.badge == "sui" and not C.style.mela then return C.center(L.cell_w, widget:getSize().h, widget) end
         return widget
     end
     local lines = {

@@ -20,6 +20,15 @@ Sepia è stato tolto e sfondi, superfici, testi e separatori sono grigi neutri
 local Theme = {}
 
 Theme.PALETTES = {
+    -- LibriMela 4's interface colours (UI.COLOR): white, black ink, #555555 secondary
+    -- text, #EFEFEF fills, #BDBDBD rings, #E2E2E2 rules. Default from v0.12.0.
+    mela = {
+        name = "Mela",
+        bg = "#FFFFFF", surface = "#EFEFEF", text = "#000000", text2 = "#555555",
+        accent = "#000000", on_accent = "#FFFFFF", separator = "#E2E2E2", card = "#FFFFFF",
+        border = "#BDBDBD", track = "#E2E2E2",
+        dark = false,
+    },
     paper = {
         name = "Paper",
         bg = "#EDEDED", surface = "#E0E0E0", text = "#262626", text2 = "#5C5C5C",
@@ -53,8 +62,8 @@ Theme.PALETTES = {
     librimela = {
         name = "LibriMela",
         bg = "#FFFFFF", surface = "#EFEFEF", text = "#000000", text2 = "#555555",
-        accent = "#000000", on_accent = "#FFFFFF", separator = "#D6D6D6", card = "#FFFFFF",
-        track = "#D6D6D6",
+        accent = "#000000", on_accent = "#FFFFFF", separator = "#E2E2E2", card = "#FFFFFF",
+        border = "#BDBDBD", track = "#E2E2E2",
         dark = false,
     },
     dark = {
@@ -64,7 +73,7 @@ Theme.PALETTES = {
         dark = true,
     },
 }
-Theme.ORDER = { "paper", "bianco", "contrast", "dark" }
+Theme.ORDER = { "mela", "paper", "bianco", "contrast", "dark" }
 
 local function hex_to_rgb(hex)
     hex = hex:gsub("#", "")
@@ -129,6 +138,7 @@ function Theme.new(name, color_enabled, Blitbuffer, night)
     t.card = rgb(palette.card)
     t.accent = rgb(palette.accent)
     t.separator = rgb(palette.separator)
+    t.border = rgb(palette.border or palette.separator) -- rings of round buttons, cover lines
     t.text = gray(palette.text)
     t.text2 = gray(palette.text2)
     t.on_accent = gray(palette.on_accent)

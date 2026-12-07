@@ -279,7 +279,9 @@ function C.cover(theme, path, w, h, title)
         return C.overlap(w, h, { shadow, framed })
     end
     return FrameContainer:new({
-        bordersize = border, color = theme.text, padding = 0, margin = 0,
+        bordersize = border, padding = 0, margin = 0,
+        -- Mela: a thin grey line like LibriMela's covers; the other styles draw it in ink
+        color = C.style.cover_line == "border" and (theme.border or theme.separator) or theme.text,
         radius = C.px(C.style.cover_radius or C.RADIUS),
         background = theme.surface,
         width = w, height = h,
@@ -313,11 +315,65 @@ end
 --- Barra di avanzamento.
 function C.progress(theme, w, h, fraction)
     fraction = math.max(0, math.min(1, fraction or 0))
+    local lm = C.lm13("progressBar")
+    local bar = lm and lm.progressBar({ width = w, value = fraction, height = h })
+    if bar then return bar end
+    if C.style.mela then
+        -- LibriMela: a rounded grey track with a black fill on top
+        local r = math.floor(h / 2)
+        local filled = math.floor(w * fraction + 0.5)
+        local track = C.box(w, h, theme.progress_track, r)
+        if filled <= 0 then return track end
+        return C.overlap(w, h, { track, C.box(math.max(h, filled), h, theme.progress_fill, r) })
+    end
     local filled = math.floor(w * fraction + 0.5)
     local items = {}
     if filled > 0 then items[#items + 1] = C.box(filled, h, theme.progress_fill) end
     if w - filled > 0 then items[#items + 1] = C.box(w - filled, h, theme.progress_track) end
     return C.hgroup(items)
+end
+
+--- Segno grafico dello stato di un capitolo, leggibile in bianco e nero (la forma
+-- cambia, non solo il colore; a destra della riga resta anche la parola):
+-- "read" spunta grigia · "started" cerchio con un punto · "new" pallino nero pieno ·
+-- "unread" cerchio vuoto · "selected"/"unselected" casella (selezione multipla) ·
+-- "current" ▶ (capitolo trovato con «Vai al capitolo») · per i download "running",
+-- "paused", "error" (cerchio con «!»).
+function C.state_mark(theme, kind, size)
+    local d = size or C.px(18)
+    local line = math.max(1, C.px(1.5))
+    local function circle(fill, border, inner)
+        return FrameContainer:new({
+            bordersize = border and line or 0, color = theme.text, padding = 0, margin = 0,
+            radius = math.floor(d / 2), background = fill or theme.bg, width = d, height = d,
+            inner and C.center(d - line * 2, d - line * 2, inner) or C.hspace(1),
+        })
+    end
+    if kind == "read" then
+        return C.icon(theme, "check", math.floor(d * 1.2))
+    elseif kind == "started" then
+        local dot = math.max(C.px(6), math.floor(d * 0.42))
+        return circle(nil, true, C.box(dot, dot, theme.text, math.floor(dot / 2)))
+    elseif kind == "new" then
+        return circle(theme.text, false)
+    elseif kind == "selected" or kind == "unselected" then
+        local box = FrameContainer:new({
+            bordersize = line, color = theme.text, padding = 0, margin = 0, radius = C.px(4),
+            background = theme.bg, width = d + C.px(2), height = d + C.px(2),
+            C.center(d - line * 2 + C.px(2), d - line * 2 + C.px(2),
+                kind == "selected" and C.icon(theme, "check", d) or C.hspace(1)),
+        })
+        return box
+    elseif kind == "current" then
+        return C.text(theme, "▶", 18, { bold = true })
+    elseif kind == "error" then
+        return circle(nil, true, C.text(theme, "!", 13, { bold = true }))
+    elseif kind == "running" then
+        return C.icon(theme, "download", math.floor(d * 1.25))
+    elseif kind == "paused" then
+        return C.icon(theme, "pause", math.floor(d * 1.25))
+    end
+    return circle(nil, true)
 end
 
 --- Pulsante: `primary` pieno (colore del testo, come nei mockup), altrimenti
@@ -348,6 +404,18 @@ end
 --- Etichetta compatta (generi, stato, fonte).
 function C.chip(theme, label, opts)
     opts = opts or {}
+    if C.style.mela then
+        -- LibriMela: grey capsule, black when chosen
+        local t = C.text(theme, label, opts.size or 15, { bold = true, color = opts.active and theme.on_accent or theme.text })
+        local frame = FrameContainer:new({
+            bordersize = 0, padding = 0, padding_left = C.px(14), padding_right = C.px(14),
+            padding_top = C.px(6), padding_bottom = C.px(6),
+            radius = C.px(16), background = opts.active and theme.text or theme.surface,
+            t,
+        })
+        if opts.callback then return C.tap(frame, opts.callback) end
+        return frame
+    end
     local outline = C.style.id ~= "libreria"
     local t = C.text(theme, label, opts.size or 14, { color = opts.active and theme.bg or (outline and theme.text or theme.text2), bold = opts.active or outline })
     local frame = FrameContainer:new({
@@ -362,25 +430,75 @@ function C.chip(theme, label, opts)
     return frame
 end
 
---- Riga di elenco con titolo, sottotitolo e testo/freccia a destra.
+--- Interruttore (UI.switch di LibriMela, come iOS): capsula nera con il pomello a
+-- destra se acceso, grigia con il pomello a sinistra se spento. Con la parola per
+-- chi legge in bianco e nero: `label` facoltativa a sinistra.
+-- Painted directly (capsule and round knob): nested FrameContainers placed the
+-- knob off-centre and clipped it (seen in the emulator on 07/12/2026).
+local Switch = WidgetContainer:extend({})
+
+function Switch:getSize()
+    return Geom:new({ w = self.w, h = self.h })
+end
+
+function Switch:paintTo(bb, x, y)
+    self.dimen = Geom:new({ x = x, y = y, w = self.w, h = self.h })
+    if not bb then return end
+    local w, h, inset, bw = self.w, self.h, self.inset, self.bw
+    local r = math.floor(h / 2)
+    local k = h - inset * 2
+    local kx = self.on and (x + w - inset - k) or (x + inset)
+    local ky = y + inset
+    if self.on then
+        bb:paintRoundedRect(x, y, w, h, self.fill, r)
+    else
+        bb:paintRoundedRect(x, y, w, h, self.track, r)
+        bb:paintBorder(x, y, w, h, bw, self.border, r)
+    end
+    bb:paintRoundedRect(kx, ky, k, k, self.knob, math.floor(k / 2))
+    if not self.on then bb:paintBorder(kx, ky, k, k, bw, self.border, math.floor(k / 2)) end
+end
+
+-- `on_change(nuovo)`: inside LibriMela 1.3 its switch, which calls it on tap
+-- (the row around it calls the same function); elsewhere the switch is drawn here
+-- and the row handles the tap.
+function C.switch(theme, on, on_change)
+    local lm = on_change and C.lm13("switch")
+    local own = lm and lm.switch({ on = on and true or false, on_change = on_change })
+    if own then return own end
+    return Switch:new({
+        on = on and true or false,
+        w = C.px(52), h = C.px(30), inset = C.px(3), bw = math.max(1, C.px(1)),
+        fill = theme.text, track = theme.surface or theme.bg, knob = theme.bg,
+        border = theme.border or theme.separator,
+    })
+end
+
+--- Riga di elenco con titolo, sottotitolo e testo/freccia a destra
+-- (`trailing`: un widget al posto del testo, es. C.switch).
 function C.row(theme, w, opts)
     local pad = C.px(16)
     local h = opts.height or C.px(opts.subtitle and 64 or 52)
     local right_w = C.px(28)
-    if opts.right then
+    if opts.trailing then
+        right_w = opts.trailing:getSize().w + C.px(4)
+    elseif opts.right then
         -- as wide as the label needs (at most 40% of the row): "MangaWorld" was cut to
         -- "MangaWor…" with a fixed width (seen in the emulator on both screens)
         local natural = C.text(theme, opts.right, 15):getSize().w + C.px(4)
         right_w = math.max(C.px(90), math.min(natural, math.floor(w * 0.4)))
     end
     local text_w = w - pad * 2 - right_w - (opts.leading and (opts.leading_w or C.px(36)) or 0)
-    local lines = { C.text(theme, opts.title, opts.size or 19, { bold = opts.bold, max_width = text_w }) }
+    local mela = C.style.mela
+    local lines = { C.text(theme, opts.title, opts.size or (mela and 18 or 19), { bold = opts.bold, max_width = text_w }) }
     if opts.subtitle then
-        lines[#lines + 1] = C.vspace(C.px(2))
-        lines[#lines + 1] = C.text(theme, opts.subtitle, 15, { color = theme.text2, max_width = text_w })
+        lines[#lines + 1] = C.vspace(C.px(mela and 3 or 2))
+        lines[#lines + 1] = C.text(theme, opts.subtitle, mela and 14 or 15, { color = theme.text2, max_width = text_w })
     end
     local right
-    if opts.right then
+    if opts.trailing then
+        right = C.right(right_w, h, opts.trailing)
+    elseif opts.right then
         right = C.right(right_w, h, C.text(theme, opts.right, 15, { color = theme.text2, max_width = right_w }))
     elseif opts.chevron ~= false then
         right = C.right(right_w, h, C.text(theme, "›", 26, { color = theme.text2 }))
@@ -418,6 +536,230 @@ function C.section_title(theme, w, title, link_label, link_cb)
     return C.hgroup(items)
 end
 
+-- ------------------------------------------------- design system «Mela» --
+-- The pieces of LibriMela 4's screens (librimela/ui.lua: UI.round, UI.segmented,
+-- UI.group, UI.row), rebuilt here with KOReader widgets: LibriMela's UI Integration
+-- API 1.0/1.1 shares tokens and the action sheet, not widgets. Same sizes and greys,
+-- so a Tascabile screen and a LibriMela screen look alike with or without LibriMela.
+-- Inside LibriMela 4.0.0-alpha.13 or later (UI API 1.2) the title, segments, search
+-- field and round buttons are LibriMela's own «building blocks» (`C.lm_blocks`); any
+-- block that returns nil falls back to the widget built here.
+
+C.ROUND = 48 -- diameter of a round button (logical px, like LibriMela's)
+
+--- LibriMela's building blocks (UI API 1.2), only inside LibriMela; nil otherwise.
+function C.lm_blocks()
+    if C.style.id ~= "librimela" then return nil end
+    return require("tascabile/ui/librimela").blocks()
+end
+
+--- A MINOR 3 block of LibriMela (4.1.0), only inside LibriMela; nil otherwise.
+function C.lm13(name)
+    if C.style.id ~= "librimela" then return nil end
+    return require("tascabile/ui/librimela").v13(name)
+end
+
+--- Pulsante tondo con icona: fondo grigio chiaro e anello grigio; `active` = nero
+-- (interruttore acceso, come UI.round di LibriMela). `count`: numero in un badge.
+function C.round_button(theme, icon, callback, opts)
+    opts = opts or {}
+    -- a badge needs LibriMela 1.3 (`count`); with 1.2 Tascabile draws its own button
+    local counted = (tonumber(opts.count) or 0) > 0
+    local lm = callback and not (opts.active or opts.hold or opts.size)
+        and require("tascabile/ui/librimela").ICONS[icon]
+        and (counted and C.lm13("roundButton") or (not counted and C.lm_blocks()))
+    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND, count = counted and opts.count or nil })
+    if own then return own end
+    local d = opts.size or C.px(C.ROUND)
+    local face = C.icon(theme, opts.active and (icon .. ".active") or icon, opts.icon_size or math.floor(d * 0.52))
+    local ring = FrameContainer:new({
+        bordersize = math.max(1, C.px(1)), color = theme.border or theme.separator,
+        padding = 0, margin = 0, radius = math.floor(d / 2),
+        -- grey fill and grey ring, as UI.round of LibriMela (fill #EFEFEF, ring #BDBDBD)
+        background = opts.active and theme.text or (theme.surface or theme.bg), width = d, height = d,
+        C.center(d - 2, d - 2, face),
+    })
+    local widget = ring
+    if (tonumber(opts.count) or 0) > 0 then
+        local b = C.round_badge(theme, tostring(opts.count))
+        local bw = b:getSize().w
+        local tw = d + math.floor(bw / 3)
+        widget = C.overlap(tw, d + math.floor(bw / 3), {
+            C.vgroup({ C.vspace(math.floor(bw / 3)), ring }),
+            C.hgroup({ C.hspace(tw - bw), b }),
+        })
+    end
+    if not callback then return widget end
+    local sz = widget:getSize()
+    return C.tap(widget, callback, opts.hold, sz.w, sz.h)
+end
+
+--- Pulsante tondo con l'etichetta grigia sotto (UI.labelledButton di LibriMela).
+function C.labelled_button(theme, icon, label, w, callback, opts)
+    opts = opts or {}
+    local d = opts.size or C.px(56)
+    local round = C.round_button(theme, icon, nil, { size = d, active = opts.active })
+    local cell = C.vgroup({
+        C.center(w, d, round),
+        C.vspace(C.px(6)),
+        C.center(w, C.px(20), C.text(theme, label, 13, { color = opts.disabled and theme.separator or theme.text2, max_width = w })),
+    }, "center")
+    if opts.disabled or not callback then return cell end
+    return C.tap(cell, callback, opts.hold, w, cell:getSize().h)
+end
+
+--- Controllo segmentato: capsula grigia, la scelta su una pillola bianca (UI.segmented).
+-- items = { { id, label } … }
+function C.segmented(theme, w, items, active, on_select, opts)
+    opts = opts or {}
+    local lm = not opts.height and C.lm_blocks()
+    local own = lm and lm.segmented({ width = w, items = items, selected = active,
+        on_select = function(id) if id ~= active then on_select(id) end end })
+    if own then return own end
+    local h = opts.height or C.px(46)
+    local inset = C.px(4)
+    local n = math.max(1, #items)
+    local cell_w = math.floor((w - inset * 2) / n)
+    local cells = { C.hspace(inset) }
+    for _, it in ipairs(items) do
+        local on = it.id == active
+        local label = C.text(theme, it.label, opts.size or 16, { bold = true, color = theme.text, max_width = cell_w - C.px(8) })
+        local inner = on and FrameContainer:new({
+            bordersize = 0, padding = 0, margin = 0, radius = math.floor((h - inset * 2) / 2),
+            background = theme.bg, width = cell_w, height = h - inset * 2,
+            C.center(cell_w, h - inset * 2, label),
+        }) or C.center(cell_w, h - inset * 2, label)
+        cells[#cells + 1] = C.tap(inner, function() if not on then on_select(it.id) end end, nil, cell_w, h - inset * 2)
+    end
+    return FrameContainer:new({
+        bordersize = 0, padding = 0, margin = 0, radius = math.floor(h / 2),
+        background = theme.surface, width = w, height = h,
+        C.center(w, h, C.hgroup(cells)),
+    })
+end
+
+local ACCENT_UPPER = { ["à"] = "À", ["è"] = "È", ["é"] = "É", ["ì"] = "Ì", ["ò"] = "Ò", ["ù"] = "Ù" }
+
+--- Maiuscolo che tiene conto delle vocali accentate italiane (string.upper no).
+function C.upper(s)
+    return ((s or ""):upper():gsub("\195[\160-\191]", function(ch) return ACCENT_UPPER[ch] end))
+end
+
+--- Intestazione di un gruppo di impostazioni: maiuscolo piccolo e grigio, come iOS.
+function C.group_header(theme, w, label)
+    local pad = C.px(20)
+    return C.vgroup({
+        C.vspace(C.px(14)),
+        C.hgroup({ C.hspace(pad), C.text(theme, C.upper(label), 13, { bold = true, color = theme.text2, max_width = w - pad * 2 }) }),
+        C.vspace(C.px(6)),
+    })
+end
+
+--- Gruppo di righe: scheda bianca dagli angoli arrotondati, filo grigio, righe
+-- separate da un filo rientrato (UI.group). `rows` sono widget larghi `w - 2*margin`.
+function C.group(theme, w, rows, opts)
+    opts = opts or {}
+    local margin = opts.margin or C.px(16)
+    local inner_w = w - margin * 2
+    local items = {}
+    for i, r in ipairs(rows) do
+        if i > 1 then
+            items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.box(inner_w - C.px(16) - 2, 1, theme.separator) })
+        end
+        items[#items + 1] = r
+    end
+    local frame = FrameContainer:new({
+        bordersize = math.max(1, C.px(1)), color = theme.separator,
+        padding = 0, margin = 0, radius = C.px(12), background = theme.card or theme.bg,
+        C.vgroup(items),
+    })
+    return C.hgroup({ C.hspace(margin), frame })
+end
+
+--- Larghezza interna di una riga dentro `C.group`.
+function C.group_inner_w(w, margin)
+    return w - (margin or C.px(16)) * 2 - 2 * math.max(1, C.px(1))
+end
+
+--- Campo di ricerca: capsula grigia con la lente (un tocco apre la tastiera).
+function C.search_field(theme, w, placeholder, callback, opts)
+    opts = opts or {}
+    local lm = not opts.height and C.lm_blocks()
+    local own = lm and lm.searchField({ width = w, placeholder = placeholder, text = opts.value, on_tap = callback })
+    if own then return own end
+    local h = opts.height or C.px(46)
+    local icon = C.icon(theme, "search", C.px(22))
+    local label = C.text(theme, opts.value or placeholder or "Cerca", 17,
+        { color = opts.value and theme.text or theme.text2, max_width = w - C.px(64) })
+    local frame = FrameContainer:new({
+        bordersize = 0, padding = 0, margin = 0, radius = math.floor(h / 2),
+        background = theme.surface, width = w, height = h,
+        C.left(w, h, C.hgroup({ C.hspace(C.px(14)), icon, C.hspace(C.px(10)), label })),
+    })
+    return C.tap(frame, callback, nil, w, h)
+end
+
+--- Intestazione grande delle schermate «Mela»: titolo serif a sinistra, pulsanti
+-- tondi a destra; sotto, facoltativi, un controllo segmentato (`segments`) e una
+-- riga di testo grigio (`subtitle`). Come «Libreria» e «Home» di LibriMela.
+function C.large_header(theme, w, opts)
+    local pad = C.px(18)
+    -- no title (a series page: its title is in the page): just the round buttons
+    local h = C.px((opts.title or "") == "" and 58 or 68)
+    local gap = C.px(10)
+    local rounds = {}
+    local rw = 0
+    if opts.back then
+        -- back: LibriMela 1.3's chevron inside LibriMela, else a round button on the
+        -- left, before the title (as in iOS)
+        local lm = C.lm13("backButton")
+        rounds.lead = lm and lm.backButton({ on_tap = opts.back }) or C.round_button(theme, "back", opts.back)
+    end
+    local list = {}
+    for _, a in ipairs(opts.actions or {}) do list[#list + 1] = a end
+    -- close (root screens without LibriMela): last round button on the right
+    if opts.close and not opts.back then list[#list + 1] = { icon = "close", callback = opts.close } end
+    local actions = {}
+    for _, a in ipairs(list) do
+        local b = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
+        actions[#actions + 1] = b
+        rw = rw + b:getSize().w + gap
+    end
+    local lead_w = rounds.lead and (rounds.lead:getSize().w + C.px(14)) or 0
+    local title_w = math.max(C.px(80), w - pad * 2 - rw - lead_w)
+    local size = opts.title_size or (opts.back and 26 or 34)
+    -- root screens inside LibriMela 1.2: its own large title (same font and size as
+    -- «Altro» and «Cerca»); pages with a back button keep the smaller title
+    local lm = not opts.back and (opts.title or "") ~= "" and C.lm_blocks()
+    local title = lm and lm.largeTitle(opts.title, title_w)
+        or C.title_text(theme, opts.title or "", size, { max_width = title_w })
+    h = math.max(h, title:getSize().h)
+    local row = { C.hspace(pad) }
+    if rounds.lead then
+        row[#row + 1] = C.center(rounds.lead:getSize().w, h, rounds.lead)
+        row[#row + 1] = C.hspace(C.px(14))
+    end
+    row[#row + 1] = C.left(title_w, h, title)
+    for i, b in ipairs(actions) do
+        row[#row + 1] = C.center(b:getSize().w, h, b)
+        if i < #actions then row[#row + 1] = C.hspace(gap) end
+    end
+    row[#row + 1] = C.hspace(pad)
+    local lines = { C.vspace(C.px(6)), C.hgroup(row) }
+    if opts.subtitle then
+        lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.text(theme, opts.subtitle, 15, { color = theme.text2, max_width = w - pad * 2 }) })
+        lines[#lines + 1] = C.vspace(C.px(6))
+    end
+    if opts.segments then
+        lines[#lines + 1] = C.vspace(C.px(4))
+        lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.segmented(theme, w - pad * 2, opts.segments, opts.active, opts.on_tab) })
+        lines[#lines + 1] = C.vspace(C.px(10))
+    else
+        lines[#lines + 1] = C.vspace(C.px(6))
+    end
+    return C.vgroup(lines)
+end
+
 --- Azione della barra del titolo: icona, con un numero facoltativo (`count`).
 local function action_slot(theme, a, slot, h, icon)
     local inner = C.center(slot, h, C.icon(theme, a.icon, icon))
@@ -433,6 +775,17 @@ end
 -- Series · Tags): la scheda attiva in grassetto e sottolineata, azioni a destra.
 -- opts: { tabs = { { id, label } … }, active, on_tab, actions }
 function C.tab_bar(theme, w, opts)
+    if C.style.titlebar == "large" then
+        -- Mela: the active section as the large title, the sections as a segmented capsule
+        local title
+        for _, tab in ipairs(opts.tabs) do
+            if tab.id == opts.active then title = tab.label end
+        end
+        return C.large_header(theme, w, {
+            title = title or opts.title, actions = opts.actions,
+            segments = opts.tabs, active = opts.active, on_tab = opts.on_tab,
+        })
+    end
     local h = opts.height or C.px(56)
     local pad = C.px(16)
     local icon = C.px(28)
@@ -467,6 +820,7 @@ end
 --- Barra superiore: indietro (se serve), titolo, azioni.
 function C.top_bar(theme, w, opts)
     if opts.tabs then return C.tab_bar(theme, w, opts) end
+    if C.style.titlebar == "large" then return C.large_header(theme, w, opts) end
     local h = opts.height or C.px(64)
     local pad = C.px(12)
     local icon = C.px(30)
@@ -552,77 +906,58 @@ function C.bottom_nav(theme, w, active, on_select, h)
             C.vspace(C.px(2)),
             C.center(item_w, C.px(20), C.text(theme, item.label, 14, { bold = is_active, color = is_active and theme.text or theme.text2 })),
             C.vspace(C.px(4)),
-            C.center(item_w, C.px(4), is_active and C.box(C.px(28), C.px(3), theme.accent, C.px(2)) or C.hspace(1)),
+            -- Mela: like LibriMela's bar, the active tab is only bold (no underline)
+            C.center(item_w, C.px(4), (is_active and not C.style.mela) and C.box(C.px(28), C.px(3), theme.accent, C.px(2)) or C.hspace(1)),
         }, "center")
         items[#items + 1] = C.tap(cell, function() on_select(item.id) end, nil, item_w, h)
     end
     return C.vgroup({ C.separator(theme, w, C.style.rule == "text" and 2 or 1), C.hgroup(items) })
 end
 
---- Controllo di pagina: "‹  2 / 7  ›".
 --- Richiesta di un testo o numero in un dialogo (aperto dopo il tocco, vedi ui/present).
 -- `opts.number`: tastiera numerica.
 function C.ask(title, hint, ok_text, on_ok, opts)
     opts = opts or {}
-    local InputDialog = require("ui/widget/inputdialog")
-    local UIManager = require("ui/uimanager")
-    local dialog
-    dialog = InputDialog:new({
-        title = title,
-        input = opts.value or "",
-        input_hint = hint,
-        input_type = opts.number and "number" or nil,
-        text_type = opts.password and "password" or nil,
-        buttons = { {
-            { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
-            { text = ok_text or "OK", is_enter_default = true, callback = function()
-                local value = dialog:getInputText()
-                UIManager:close(dialog)
-                on_ok(value)
-            end },
-        } },
-    })
-    return require("tascabile/ui/present").show(dialog, function(d) d:onShowKeyboard() end)
+    return require("tascabile/ui/sheet").input(title, ok_text, on_ok,
+        { value = opts.value, hint = hint, number = opts.number, password = opts.password })
 end
 
---- Barra delle pagine: ‹ e › cambiano pagina (pressione lunga: prima e ultima);
--- un tocco sul numero chiede la pagina a cui andare.
+--- Barra delle pagine, con icone in ogni stile: indietro e avanti (pressione lunga:
+-- prima e ultima pagina), nello stile SimpleUI anche «prima» e «ultima»; un tocco sul
+-- numero chiede la pagina. Le frecce che non portano da nessuna parte non compaiono
+-- (il loro posto resta, così il numero non si sposta). Mela: pulsanti tondi grigi.
 function C.pager(theme, w, page, pages, on_change)
     local h = C.px(48)
-    if C.style.pager == "sui" then
-        local side = C.px(64)
-        local function arrow(label, enabled, target)
-            return C.tap(C.center(side, h, C.text(theme, label, 24, { color = enabled and theme.text or theme.separator })),
-                function() if enabled then on_change(target) end end, nil, side, h)
+    local sui = C.style.pager == "sui"
+    if pages <= 1 and not sui then return C.vspace(h) end
+    local side = sui and C.px(64) or C.px(80)
+    local function arrow(icon, enabled, target, hold_target)
+        if not enabled then return C.hspace(side) end
+        local face
+        if C.style.mela then
+            face = C.round_button(theme, icon, nil, { size = C.px(40), icon_size = C.px(22) })
+        else
+            face = C.icon(theme, icon, C.px(sui and 26 or 30))
         end
-        local mid = w - side * 4
-        local label = C.tap(C.center(mid, h, C.text(theme, string.format("Pagina %d di %d", page, math.max(1, pages)), 16,
-            { color = pages > 1 and theme.text or theme.text2 })), function()
-            if pages <= 1 then return end
-            C.ask("Vai alla pagina", string.format("1–%d", pages), "Vai", function(value)
-                local n = tonumber(value)
-                if n then on_change(math.max(1, math.min(pages, math.floor(n)))) end
-            end, { number = true })
-        end, nil, mid, h)
-        return C.hgroup({ arrow("«", page > 1, 1), arrow("‹", page > 1, page - 1), label,
-            arrow("›", page < pages, page + 1), arrow("»", page < pages, pages) })
+        return C.tap(C.center(side, h, face), function() on_change(target) end,
+            hold_target and function() on_change(hold_target) end or nil, side, h)
     end
-    if pages <= 1 then return C.vspace(h) end
-    local side = C.px(80)
-    local prev = C.tap(C.center(side, h, C.text(theme, "‹", 30, { color = page > 1 and theme.text or theme.text2 })),
-        function() if page > 1 then on_change(page - 1) end end,
-        function() if page > 1 then on_change(1) end end, side, h)
-    local nxt = C.tap(C.center(side, h, C.text(theme, "›", 30, { color = page < pages and theme.text or theme.text2 })),
-        function() if page < pages then on_change(page + 1) end end,
-        function() if page < pages then on_change(pages) end end, side, h)
-    local label = C.tap(C.center(w - side * 2, h, C.text(theme, string.format("%d / %d", page, pages), 16, { color = theme.text2 })),
-        function()
-            C.ask("Vai alla pagina", string.format("1–%d", pages), "Vai", function(value)
-                local n = tonumber(value)
-                if n then on_change(math.max(1, math.min(pages, math.floor(n)))) end
-            end, { number = true })
-        end, nil, w - side * 2, h)
-    return C.hgroup({ prev, label, nxt })
+    local mid = w - side * (sui and 4 or 2)
+    local label_text = sui and string.format("Pagina %d di %d", page, math.max(1, pages))
+        or string.format("%d / %d", page, pages)
+    local label = C.tap(C.center(mid, h, C.text(theme, label_text, 16,
+        { color = (sui and pages > 1) and theme.text or theme.text2 })), function()
+        if pages <= 1 then return end
+        C.ask("Vai alla pagina", string.format("1–%d", pages), "Vai", function(value)
+            local n = tonumber(value)
+            if n then on_change(math.max(1, math.min(pages, math.floor(n)))) end
+        end, { number = true })
+    end, nil, mid, h)
+    if sui then
+        return C.hgroup({ arrow("first", page > 1, 1), arrow("back", page > 1, page - 1), label,
+            arrow("next", page < pages, page + 1), arrow("last", page < pages, pages) })
+    end
+    return C.hgroup({ arrow("back", page > 1, page - 1, 1), label, arrow("next", page < pages, page + 1, pages) })
 end
 
 --- Corpo paginato: la barra delle pagine c'è solo con più di una pagina; con una
@@ -649,12 +984,30 @@ function C.offline_badge(theme)
 end
 
 --- Messaggio centrato per stati vuoti o di errore, con azione facoltativa.
-function C.empty_state(theme, w, h, title, message, action_label, action_cb)
-    local items = {
-        C.center(w, C.px(36), C.text(theme, title, 22, { bold = true })),
-        C.vspace(C.px(8)),
-        C.center(w, C.px(10), C.hspace(1)),
-    }
+-- `opts`: icon (nome in icons/), secondary_label/secondary_cb (seconda azione,
+-- come pulsante semplice sotto la principale).
+function C.empty_state(theme, w, h, title, message, action_label, action_cb, opts)
+    opts = opts or {}
+    -- inside LibriMela 1.3: its empty / error state (one action only: with a second
+    -- action Tascabile keeps its own, same layout)
+    local fn = opts.error and "errorState" or "emptyState"
+    local lm = not opts.secondary_label and C.lm13(fn)
+    if lm then
+        local icon = opts.icon and (opts.icon == "offline" and "wifi" or opts.icon) or nil
+        local own = lm[fn]({ width = w, height = h, icon = icon, title = title, text = message,
+            action_label = action_cb and action_label or nil, on_action = action_cb })
+        if own then return own end
+    end
+    local heading = C.style.mela and C.title_text(theme, title, 24, { max_width = w - C.px(32) })
+        or C.text(theme, title, 22, { bold = true, max_width = w - C.px(32) })
+    local items = {}
+    if opts.icon and h >= C.px(360) then
+        items[#items + 1] = C.center(w, C.px(64), C.icon(theme, opts.icon, C.px(52)))
+        items[#items + 1] = C.vspace(C.px(12))
+    end
+    items[#items + 1] = C.center(w, C.px(40), heading)
+    items[#items + 1] = C.vspace(C.px(8))
+    items[#items + 1] = C.center(w, C.px(10), C.hspace(1))
     if message and message ~= "" then
         items[#items + 1] = C.center(w, C.px(110), C.textbox(theme, message, math.min(w - C.px(48), C.px(520)), 17, { align = "center", color = theme.text2 }))
     end
@@ -662,7 +1015,54 @@ function C.empty_state(theme, w, h, title, message, action_label, action_cb)
         items[#items + 1] = C.vspace(C.px(16))
         items[#items + 1] = C.center(w, C.px(48), C.button(theme, action_label, C.px(240), action_cb, { primary = true }))
     end
+    if opts.secondary_label then
+        items[#items + 1] = C.vspace(C.px(12))
+        items[#items + 1] = C.center(w, C.px(48), C.button(theme, opts.secondary_label, C.px(240), opts.secondary_cb))
+    end
     return C.center(w, h, C.vgroup(items, "center"))
+end
+
+-- Titoli brevi per tipo di errore (rete, fonte, gateway, interno): gli stessi
+-- in tutte le schermate, al posto del messaggio tecnico.
+local ERROR_TITLES = {
+    offline = "Sei offline",
+    network = "Connessione non riuscita",
+    timeout = "La fonte non risponde",
+    cloudflare = "Verifica anti-bot richiesta",
+    rate_limited = "Troppe richieste",
+    not_found = "Contenuto non trovato",
+    server = "Fonte non disponibile",
+    gateway = "Network Gateway non disponibile",
+    local_io = "Spazio non disponibile",
+    crash = "Errore interno",
+}
+
+--- Titolo breve di un errore (`{ kind, message }` o testo).
+function C.error_title(err, fallback)
+    return type(err) == "table" and ERROR_TITLES[err.kind] or fallback or "Impossibile caricare"
+end
+
+--- Vero se l'errore dipende dalla connessione del dispositivo.
+function C.is_offline_error(err)
+    return type(err) == "table" and (err.kind == "offline" or err.kind == "network")
+end
+
+--- Stato di errore a tutta pagina: titolo per tipo, messaggio, «Riprova» e,
+-- per gli errori di rete, un rimando ai capitoli già scaricati.
+-- `opts`: retry (funzione), library (funzione per «Apri la Libreria»), title.
+function C.error_state(theme, w, h, err, opts)
+    opts = opts or {}
+    local message = type(err) == "table" and err.message or (err and tostring(err)) or nil
+    local offline = C.is_offline_error(err)
+    if offline and opts.library then
+        message = (message and (message .. " ") or "") .. "I capitoli scaricati restano leggibili."
+    end
+    return C.empty_state(theme, w, h, opts.title or C.error_title(err), message,
+        opts.retry and "Riprova" or nil, opts.retry, {
+            icon = offline and "offline" or "warning", error = true,
+            secondary_label = offline and opts.library and "Apri la Libreria" or nil,
+            secondary_cb = opts.library,
+        })
 end
 
 return C

@@ -25,16 +25,21 @@ local SANS, SANS_BOLD = "cfont", "tfont"
 local SERIF_BOLD = "NotoSerif-Bold.ttf"
 local MONO = "DroidSansMono.ttf"
 
+-- `mela = true`: the shared design system of LibriMela 4 (docs/03-design-system.md of
+-- the LibriMela repository): large serif titles, round icon buttons with a thin grey
+-- ring, grey segmented capsules, grouped rows, covers with a thin grey border. The
+-- standalone style A uses it too, so Tascabile looks the same with or without LibriMela.
 Style.DEFS = {
     libreria = {
-        id = "libreria", name = "Libreria", letter = "A",
-        hint = "Copertine grandi e titoli con grazie, come Apple Books",
+        id = "libreria", name = "Mela", letter = "A", mela = true,
+        hint = "Come LibriMela e Apple Books: titoli con grazie, copertine protagoniste",
         title_font = SERIF_BOLD, label_font = SANS_BOLD, label_caps = false,
-        button_radius = "pill", button_border = 0, primary_fill = "text",
-        nav = "icons", cover_radius = 4, cover_border = 0,
+        button_radius = "pill", button_border = 0, primary_fill = "text", secondary = "fill",
+        nav = "icons", titlebar = "large", top_rule = false,
+        cover_radius = 6, cover_border = 1, cover_line = "border",
         rule = "separator", rule_px = 1,
-        badge = "chip", grid_cols = 3, row_dense = false,
-        preset = { theme = "paper", library_view = "grid", library_columns = 3 },
+        badge = "sui", grid_cols = 3, row_dense = false,
+        preset = { theme = "mela", library_view = "grid", library_columns = 3 },
     },
     scaffale = {
         id = "scaffale", name = "Scaffale", letter = "B",
@@ -75,12 +80,12 @@ Style.DEFS = {
     -- Integration API): LibriMela's bars around Tascabile, its serif titles (font file
     -- from its tokens), sections as title-bar tabs, thin borders and no shadows (E-Ink).
     librimela = {
-        id = "librimela", name = "LibriMela", letter = "L", internal = true, integrated = true,
+        id = "librimela", name = "LibriMela", letter = "L", internal = true, integrated = true, mela = true,
         hint = "Dentro LibriMela: stesso aspetto delle sue schermate",
         title_font = SERIF_BOLD, label_font = SANS_BOLD, label_caps = false,
         button_radius = "pill", button_border = 0, primary_fill = "text", secondary = "fill",
-        nav = "none", titlebar = "tabs", top_rule = false,
-        cover_radius = 4, cover_border = 1, cover_shadow = false,
+        nav = "none", titlebar = "large", top_rule = false,
+        cover_radius = 6, cover_border = 1, cover_shadow = false, cover_line = "border",
         rule = "separator", rule_px = 1,
         badge = "sui", grid_cols = 3, row_dense = true, pager = "sui",
         preset = {},

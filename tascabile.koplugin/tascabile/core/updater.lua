@@ -276,12 +276,13 @@ function Updater.install_flow(app, rel)
                 ctx.update_installing = nil
                 ctx.queue:start()
             end
-            return app:alert("Aggiornamento non riuscito:\n" .. tostring(err and err.message or err))
+            return app:alert(tostring(err and err.message or err), "Aggiornamento non riuscito")
         end
         -- La coda riparte con i moduli della nuova installazione dopo il riavvio.
         Updater.installed = version
         app:confirm("Tascabile aggiornato alla versione " .. version
-            .. " (SHA-256 verificato).\n\nRiavvia KOReader per usarla e riprendere i download.", "Riavvia", restart)
+            .. " (SHA-256 verificato).\n\nRiavvia KOReader per usarla e riprendere i download.", "Riavvia", restart,
+            { title = "Aggiornamento installato" })
     end)
 end
 
@@ -291,7 +292,7 @@ function Updater.offer(app, rel)
         .. (notes ~= "" and ("\n\n" .. notes) or "")
         .. "\n\nScaricarla da GitHub e installarla?", "Installa", function()
         Updater.install_flow(app, rel)
-    end)
+    end, { title = "Aggiornamento disponibile" })
 end
 
 --- Controllo richiesto dall'utente (Altro → Aggiornamenti).
@@ -305,7 +306,7 @@ function Updater.check_now(app)
         ctx.settings:set("update_last_check", os.time())
         ctx.settings:save()
         if app.closed then return end
-        if not result then return app:alert(tostring(err and err.message or err)) end
+        if not result then return app:alert(tostring(err and err.message or err), "Controllo non riuscito") end
         if result.available then return Updater.offer(app, result.release) end
         app:alert("Hai già l'ultima versione (" .. ctx.VERSION .. ").")
     end)

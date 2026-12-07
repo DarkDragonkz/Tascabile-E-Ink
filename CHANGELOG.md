@@ -2,10 +2,93 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [Non rilasciato]
+
+### Cambiato
+- Altro: «Controllo automatico» degli aggiornamenti ha un interruttore come le altre opzioni sì/no.
+
+## [0.13.0] — 2026-12-07
+
+### Aggiunto
+- **Fogli Mela** per menu, conferme e avvisi: la scelta attuale ha una spunta, «Annulla» è a parte,
+  le conferme hanno un titolo e il verbo dell'azione. A fine capitolo un foglio «Capitolo finito»
+  con «Capitolo successivo», «Torna a Tascabile» e «Resta qui».
+- **Trama e dettagli** in una pagina propria: trama a pagine, poi autore, stato, fonte, lingua,
+  capitoli, spazio sul dispositivo, generi e altri titoli.
+- **Ricerca raggruppata per fonte**, con il numero di risultati, «Mostra tutti» e «Riprova» sulla
+  fonte che non ha risposto.
+- **Pagina «Sei offline»** con «Riprova» e «Apri la Libreria» (i capitoli scaricati restano leggibili);
+  vale anche con il Wi-Fi acceso ma senza Internet. Gli errori hanno un titolo per tipo (fonte che non
+  risponde, verifica anti-bot, troppe richieste, contenuto non trovato…).
+- **Download**: scheda di stato in cima con avanzamento, coda con segni per stato, pausa e ripresa,
+  serie scaricate anche se non sono in libreria; la schermata si aggiorna da sola.
+- **Impostazioni**: interruttori per le opzioni sì/no; Fonti in gruppi con «Attiva», lingua, dominio
+  e «Verifica connessione».
+- **Cronologia** sempre raggiungibile da Altro (e da Esplora dentro LibriMela).
+- **Con LibriMela 4.1.0** (UI Integration API 1.3) interruttori, barre di avanzamento, stati vuoti
+  ed errori, «indietro» a chevron, contatore dei download, conferme, avvisi e campi di testo sono
+  quelli di LibriMela. Con LibriMela 4.0.x, alpha o senza LibriMela restano quelli di Tascabile.
+
+### Cambiato
+- **Dentro LibriMela** niente più schede Libreria · Novità · Esplora · Altro che doppiavano la barra
+  di LibriMela: Esplora è la radice e le altre sezioni si aprono come pagine dal gruppo «Tascabile».
+- Barra delle pagine con icone tonde (pressione lunga: prima e ultima pagina).
+- Stati dei capitoli disegnati (letto, iniziato, nuovo, corrente, errore, in download, in pausa) e
+  caselle di selezione disegnate, più leggibili sull'E-Ink.
+- Novità: le serie non controllate hanno una riga sola con «Riprova» che ricontrolla solo quelle.
+- Gli avvisi nel lettore e i dialoghi dell'aggiornamento hanno un titolo.
+
+### Corretto
+- Una schermata che va in errore mostra «Errore interno» con «Riprova» invece del messaggio Lua;
+  il dettaglio resta nel registro di KOReader.
+- Offline il catalogo poteva restare su «Caricamento…» se il Wi-Fi era acceso senza Internet.
+- La schermata Download non si aggiornava se un'altra schermata aveva chiesto un ridisegno.
+- «Annulla» nelle conferme Mela non avvisava chi aveva aperto la conferma.
+
+## [0.12.1] — 2026-12-07
+
+### Aggiunto
+- **Con LibriMela 4.0.0-alpha.13** (UI Integration API 1.2) Tascabile costruisce titolo grande,
+  sezioni, campo di ricerca, pulsanti tondi e l'Esplora (didascalia «Fonti» e gruppi) con gli
+  elementi di LibriMela stesso: stesso aspetto delle schermate Altro e Cerca di LibriMela.
+  Con LibriMela alpha.11–12, senza LibriMela o se un elemento manca, restano quelli di
+  Tascabile (stesso aspetto).
+
+### Corretto
+- Scheda della serie: i titoli lunghi vanno su due righe invece di essere tagliati.
+- Esplora: tolta la lente in alto, doppia rispetto al campo di ricerca.
+- Pulsanti tondi con il fondo grigio chiaro, come quelli di LibriMela.
+
+## [0.12.0] — 2026-12-07
+
+Prima versione stabile della serie 0.12: comprende tutto ciò che c'era nelle 0.12.0-alpha.1–4
+(integrazione con LibriMela 4 e con la sua libreria, fonte BatCave) e il nuovo **design «Mela»**.
+La v0.11.1 la propone con l'aggiornamento automatico (accetta solo versioni `vX.Y.Z`).
+Funziona con LibriMela 4.0.0-alpha.11 e alpha.12, con SimpleUI e da solo.
+
+### Cambiato
+- **Design «Mela»**, in stile LibriMela 4 / Apple Books, per lo stile Libreria (il predefinito)
+  e dentro LibriMela, uguale con e senza LibriMela:
+  - intestazione grande con titolo serif e pulsanti tondi; le sezioni Libreria · Novità ·
+    Esplora · Altro in un controllo segmentato;
+  - Esplora con ricerca a capsula e fonti in un gruppo arrotondato; così anche la pagina della
+    fonte, Altro, Download, Novità e i collegamenti della Home;
+  - scheda della serie: copertina e titolo con l'azione principale nera e Libreria · Scarica… ·
+    Dettagli a fianco, trama in due righe (un tocco la apre), filtri a capsula, più capitoli in
+    prima pagina.
+- **Tema Mela** (i colori di LibriMela 4) predefinito. Chi usava lo stile Libreria con il tema
+  Paper passa a Mela una volta sola; chi poi sceglie di nuovo Paper, o usava altri temi o stili,
+  tiene la sua scelta. Libreria, progressi, download e impostazioni non cambiano.
+- Download: niente più «Pagina 1 di 1» con una sola pagina.
+
+Scaffale (B), Indice (C) e l'aspetto dentro SimpleUI non cambiano.
+
 ## [0.12.0-alpha.4] — 2026-12-06 (prova, non stabile)
 
-Versione di prova da usare con **LibriMela 4.0.0-alpha.12**. Pubblicata come prerelease:
-l'aggiornamento automatico delle versioni stabili non la propone.
+Versione di prova da usare con **LibriMela 4.0.0-alpha.12**. Pubblicata come prerelease,
+poi resa release normale e «latest» su GitHub (06/12) e unita a `main` (07/12).
+L'aggiornamento automatico la propone a chi ha una 0.12 alpha; la v0.11.1 e le precedenti
+accettano solo versioni `vX.Y.Z` e **non** la propongono: va installata a mano.
 
 ### Aggiunto
 - Fornitore di LibriMela: ogni serie dice da quale fonte viene (`source`, il nome della

@@ -117,11 +117,68 @@ T.test("UI: ricerca globale raggruppata per fonte, errore esplicito per RCO", fu
     local screen = app:current()
     T.eq(screen.query, "berserk")
     local txt = screen_text()
-    T.contains(txt, "MangaWorld")
+    -- Mela: sources as group captions (in capitals), results in rounded groups
+    T.ok(txt:lower():find("mangaworld", 1, true), "fonte MangaWorld")
     T.contains(txt, "Berserk")
-    T.contains(txt, "WeebCentral")
+    T.ok(txt:lower():find("weebcentral", 1, true), "fonte WeebCentral")
     T.contains(txt, "verifica anti-bot")
+    T.contains(txt, "Verifica anti-bot richiesta", "errore come riga del gruppo, con titolo per tipo")
+    T.contains(txt, "Riprova", "con «Riprova»")
     assert_fits("ricerca")
+end)
+
+T.test("UI: offline — catalogo, ricerca e serie mostrano «Sei offline» con Riprova, poi caricano", function()
+    local NetworkMgr = require("ui/network/manager")
+    local orig_run, orig_conn = NetworkMgr.runWhenOnline, NetworkMgr.isConnected
+    local pending
+    NetworkMgr.isConnected = function() return false end
+    NetworkMgr.runWhenOnline = function(_, cb) pending = cb end
+    local ok, err = pcall(function()
+        -- catalog: offline state instead of an endless «Caricamento…»
+        local Catalog = require("tascabile/ui/screens/catalog")
+        local source = ctx:source("mangaworld")
+        app:push(Catalog.new(app, { source = source, listing = source.listings[1] }))
+        local txt = screen_text()
+        T.contains(txt, "Sei offline", "catalogo offline")
+        T.contains(txt, "Riprova")
+        T.contains(txt, "Apri la Libreria", "rimando ai capitoli scaricati")
+        T.ok(not txt:find("Caricamento", 1, true), "niente caricamento infinito")
+        assert_fits("catalogo offline")
+        -- the Wi-Fi comes up: the queued request runs and the grid appears
+        NetworkMgr.isConnected = orig_conn
+        pending()
+        S.flush()
+        T.ok(#app:current().items > 0, "catalogo caricato dopo la connessione")
+        app:pop()
+        -- search: one offline page, not one error row per source
+        NetworkMgr.isConnected = function() return false end
+        S.next_input = "berserk"
+        require("tascabile/ui/screens/explore").global_search(app)
+        S.last("input").buttons[1][2].callback()
+        txt = screen_text()
+        T.contains(txt, "Sei offline", "ricerca offline")
+        local _, rows = txt:gsub("Sei offline", "")
+        T.eq(rows, 1, "un solo stato offline per tutte le fonti")
+        app:pop()
+        -- series not yet in the library: reason and retry instead of «Nessun capitolo»
+        app:open_series({ source = "mangaworld", id = "9999/offline", key = "mangaworld:9999/offline", title = "Serie offline", kind = "manga" })
+        txt = screen_text()
+        T.contains(txt, "Sei offline", "scheda offline")
+        T.contains(txt, "Riprova")
+        assert_fits("scheda offline")
+        app:pop()
+    end)
+    NetworkMgr.runWhenOnline, NetworkMgr.isConnected = orig_run, orig_conn
+    if not ok then error(err, 0) end
+end)
+
+T.test("UI: una schermata che va in errore mostra un messaggio chiaro, non l'errore Lua", function()
+    app:push({ title = "Prova", build = function() error("boom interno") end })
+    local txt = screen_text()
+    T.contains(txt, "Errore interno")
+    T.contains(txt, "Riprova")
+    T.ok(not txt:find("boom interno", 1, true), "il dettaglio tecnico va nel registro")
+    app:pop()
 end)
 
 T.test("UI: il widget di Tascabile non usa campi riservati di UIManager (toast, modal)", function()
@@ -185,7 +242,7 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     pd.buttons[1][2].callback()
     T.eq(screen.page, 1)
     -- download menu after "Vai al capitolo": from the chapter found
-    S.tap(app, "↓") -- square download button beside the primary action
+    S.tap(app, "Scarica…") -- download button under the primary action (Mela)
     local menu = S.last("buttons")
     T.contains(menu.buttons[1][1].text, "5 da Capitolo 100")
     screen.highlight = nil
@@ -297,14 +354,15 @@ T.test("UI: download in coda, pausa e ripresa", function()
     ctx.queue:enqueue(key, { chapters[2].id, chapters[3].id })
     app:push(require("tascabile/ui/screens/downloads").new(app))
     local txt = screen_text()
-    T.contains(txt, "In coda (2)")
+    T.contains(txt, C.style.mela and "2 in coda" or "In coda (2)")
+    if C.style.mela then T.contains(txt, "In pausa", "stato della coda in cima") end
     T.contains(txt, "Riprendi")
     ctx.queue:resume()
     S.flush()
     T.eq(#ctx.queue:jobs(), 0, "coda completata")
     local info = ctx.library:download(key, chapters[2].id)
     T.ok(info and info.path:find("/Tascabile/Manga/Berserk [", 1, true), info and info.path)
-    T.contains(screen_text(), "Scaricati")
+    T.contains(screen_text(), C.style.mela and "SUL DISPOSITIVO" or "Scaricati")
     app:pop()
 end)
 
@@ -390,17 +448,22 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
     screen.page = 1
     local txt = table.concat(pages, " | ")
     for _, group in ipairs({ "Libreria e download", "Lettura", "Aspetto", "Fonti e manutenzione" }) do
-        T.contains(txt, group)
+        T.ok(txt:find(group, 1, true) or txt:find(C.upper(group), 1, true), group) -- Mela: heading in capitals
     end
     T.contains(txt, "Tema")
-    T.contains(txt, "Paper")
-    for _, theme in ipairs({ "bianco", "contrast", "dark", "paper" }) do
+    T.contains(txt, "Mela")
+    for _, theme in ipairs({ "bianco", "contrast", "dark", "paper", "mela" }) do
         app:set_theme(theme)
         T.eq(app.theme.id, theme)
         screen_text()
     end
     app:push(require("tascabile/ui/screens/sources").new(app))
-    T.contains(screen_text(), "Network Gateway")
+    -- Mela: one group per source, on pages; the note about the gateway on the last one
+    local all = screen_text()
+    local sources_screen = app:current()
+    for _ = 2, sources_screen.pages or 1 do sources_screen:on_page(1) all = all .. screen_text() end
+    T.contains(all, "Network Gateway")
+    assert_fits("fonti")
     app:pop()
 end)
 
@@ -685,8 +748,15 @@ T.test("UI: la chiusura distingue errore di scrittura e avviso del backup", func
         a.ctx = { covers = { clear_pending = function() end }, save = function() return saved, err end }
         S.shown = {}
         a:show()
+        -- timed notices close themselves (scheduleIn, run at once by the stub): keep
+        -- the last one that was shown
+        local UIManager = require("ui/uimanager")
+        local show, seen = UIManager.show, nil
+        UIManager.show = function(um, w, ...) if w.kind == "info" then seen = w end return show(um, w, ...) end
         a:close(for_reader)
-        return S.last("info")
+        S.flush()
+        UIManager.show = show
+        return seen
     end
     local failed = close_app(nil, "spazio esaurito")
     T.ok(failed)
@@ -697,7 +767,7 @@ T.test("UI: la chiusura distingue errore di scrittura e avviso del backup", func
     T.eq(close_app(true, "Backup giornaliero non riuscito", true), nil, "nessun dialogo durante l'apertura del lettore")
 end)
 
-T.test("tema: niente seppia (v0.8.2): grigi neutri e chi aveva Sepia torna a Paper", function()
+T.test("tema: niente seppia (v0.8.2): grigi neutri e chi aveva Sepia torna al tema predefinito (Mela dalla 0.12.0)", function()
     local Theme = require("tascabile/ui/theme")
     T.eq(Theme.PALETTES.sepia, nil)
     for _, id in ipairs(Theme.ORDER) do
@@ -717,7 +787,7 @@ T.test("tema: niente seppia (v0.8.2): grigi neutri e chi aveva Sepia torna a Pap
     local raw = io.open(dir .. "/settings.lua", "rb"):read("*a")
     T.contains(raw, "sepia", "valore vecchio sul disco")
     local st = Settings.open(dir .. "/settings.lua")
-    T.eq(st:get("theme"), "paper")
+    T.eq(st:get("theme"), "mela")
 end)
 
 T.test("SimpleUI: senza SimpleUI non si registra nulla e Tascabile resta com'era", function()
@@ -1279,4 +1349,322 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     T.eq(LM.title_font({ fonts = {} }), nil)
     package.loaded[LM.MODULE] = saved
     require("tascabile/ui/components").set_style(require("tascabile/ui/style").DEFAULT)
+end)
+
+T.test("Mela: componenti del design system (misure e tocchi)", function()
+    local theme = app.theme
+    local w = 1272
+    local picked
+    local items = { { id = "a", label = "Libreria" }, { id = "b", label = "Raccolte" } }
+    local seg = C.segmented(theme, w - 36, items, "a", function(id) picked = id end)
+    T.eq(seg:getSize().w, w - 36)
+    T.eq(picked, nil)
+    T.eq(C.round_button(theme, "back", function() end):getSize().w, C.px(C.ROUND))
+    local with_count = C.round_button(theme, "download", function() end, { count = 3 })
+    T.ok(with_count:getSize().w > C.px(C.ROUND), "badge accanto al pulsante")
+    local header = C.large_header(theme, w, { title = "Libreria", segments = items, active = "a",
+        on_tab = function() end, close = function() end,
+        actions = { { icon = "search", callback = function() end } } })
+    T.ok(header:getSize().w <= w, "intestazione entro lo schermo")
+    local plain = C.large_header(theme, w, { back = function() end })
+    T.ok(plain:getSize().h < header:getSize().h, "senza titolo né sezioni è più bassa")
+    local inner = C.group_inner_w(w)
+    local group = C.group(theme, w, { C.row(theme, inner, { title = "Tema", right = "Mela" }),
+        C.row(theme, inner, { title = "Stile", right = "Libreria" }) })
+    T.ok(group:getSize().w <= w, "gruppo entro lo schermo")
+    T.eq(C.search_field(theme, w - 36, "Cerca titoli", function() end):getSize().w, w - 36)
+    T.eq(C.upper("Modalità autonoma"), "MODALITÀ AUTONOMA")
+end)
+
+T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, quelli di Tascabile", function()
+    local LM = require("tascabile/ui/librimela")
+    local saved = package.loaded[LM.MODULE]
+    local calls, rows_seen, hub_seen = {}, nil, nil
+    local function block(name, label)
+        calls[#calls + 1] = name
+        return C.text(app.theme, "LM:" .. name .. ":" .. tostring(label), 16)
+    end
+    local api = {
+        API_VERSION = 1, MINOR = 2,
+        active = function() return true end,
+        attach = function() return { x = 0, y = 36, w = S.SCREEN_W, h = S.SCREEN_H - 110 } end,
+        update = function() return true end,
+        setTab = function() return true end,
+        tokens = function() return { colors = {}, fonts = {} } end,
+        menu = function() return {} end,
+        largeTitle = function(text) return block("largeTitle", text) end,
+        groupCaption = function(label) return block("groupCaption", label) end,
+        searchField = function(o) return block("searchField", o.placeholder) end,
+        group = function(o)
+            if o.rows[1].label == "Novità" then hub_seen = o.rows
+            elseif o.rows[1].label ~= "Cerca in" then rows_seen = o.rows end
+            return block("group", o.rows[1].label)
+        end,
+        segmented = function(o) return block("segmented", o.selected) end,
+        roundButton = function(o) return block("roundButton", o.icon) end,
+    }
+    -- LibriMela alpha.12 (MINOR 1): no blocks
+    package.loaded[LM.MODULE] = setmetatable({ MINOR = 1 }, { __index = api })
+    T.eq(LM.blocks(), nil, "MINOR 1: niente mattoni")
+    package.loaded[LM.MODULE] = api
+    T.ok(LM.blocks() == api, "MINOR 2: mattoni disponibili")
+    local a = App:new({ ctx = ctx })
+    a:show()
+    a:switch("explore")
+    local txt = S.render(a)
+    T.contains(txt, "LM:largeTitle:Esplora", "titolo grande di LibriMela")
+    -- navigation: LibriMela's bottom bar, no section tabs (they doubled it)
+    T.eq(txt:find("LM:segmented", 1, true), nil, "niente schede Libreria · Novità · Esplora · Altro")
+    T.eq(txt:find("Altro", 1, true), nil, "nessuna scheda doppia")
+    T.contains(txt, "LM:groupCaption:Tascabile", "le sezioni di Tascabile in un gruppo")
+    T.ok(hub_seen and #hub_seen == 3, "Novità, Libreria di Tascabile, Cronologia")
+    T.eq(hub_seen[2].label, "Libreria di Tascabile")
+    hub_seen[1].callback()
+    T.eq(a:current().title, "Novità", "Novità si apre come pagina")
+    T.eq(#a:stack(), 2, "sopra Esplora, con indietro")
+    a:pop()
+    hub_seen[2].callback()
+    T.eq(a.tab, "explore", "la Libreria non cambia scheda")
+    a:pop()
+    T.eq(#a:stack(), 1)
+    T.contains(txt, "LM:searchField:Cerca titoli", "campo di ricerca di LibriMela")
+    T.contains(txt, "LM:groupCaption:Fonti")
+    T.ok(rows_seen and rows_seen[1].label == "MangaWorld", "una riga per fonte")
+    T.eq(rows_seen[1].value, "Italiano")
+    T.eq(txt:find("LM:roundButton:search", 1, true), nil, "niente lente doppia sopra il campo")
+    rows_seen[1].callback()
+    T.eq(a:current().source.id, "mangaworld", "la riga apre la fonte")
+    a:pop()
+    -- a block that fails (nil): Tascabile's own widget, nothing missing
+    api.searchField = function() return nil end
+    api.group = function() return nil end
+    txt = S.render(a)
+    T.contains(txt, "Cerca titoli", "campo di Tascabile al posto del mattone mancante")
+    T.contains(txt, "MangaWorld", "fonti con i gruppi di Tascabile")
+    a:close()
+    package.loaded[LM.MODULE] = saved
+    C.set_style(require("tascabile/ui/style").DEFAULT)
+end)
+
+T.test("Fogli: Mela, nativo e LibriMela 1.2 con gli stessi campi (menu, conferme, avvisi)", function()
+    local Sheet = require("tascabile/ui/sheet")
+    local LM = require("tascabile/ui/librimela")
+    local Style = require("tascabile/ui/style")
+    local function is_shown(w) for _, x in ipairs(S.shown) do if x == w then return true end end return false end
+    C.set_style("libreria")
+    T.eq(Sheet.mode(), "mela")
+    local picked
+    local sheet = Sheet.menu("Ordina", {
+        { text = "Titolo", callback = function() picked = "titolo" end },
+        { text = "✓ Recenti", callback = function() picked = "recenti" end },
+    }, { app = app })
+    S.flush() -- opened on the next UIManager tick, like every dialog
+    T.ok(is_shown(sheet), "foglio aperto")
+    T.eq(sheet.kind, "buttons", "stessi campi di ButtonDialog")
+    local txt = S.render(sheet)
+    for _, needle in ipairs({ "Ordina", "Titolo", "Recenti", "Annulla" }) do T.contains(txt, needle) end
+    T.eq(txt:find("✓", 1, true), nil, "la spunta è un'icona, non un carattere")
+    S.tap(sheet, "Titolo")
+    S.flush()
+    T.eq(picked, "titolo")
+    T.ok(not is_shown(sheet), "il foglio si chiude dopo la scelta")
+    -- confirm: ok_callback and «Annulla» → on_cancel
+    local confirmed, cancelled = false, false
+    local box = Sheet.confirm("Eliminare i capitoli letti?", "Elimina", function() confirmed = true end,
+        { app = app, on_cancel = function() cancelled = true end })
+    T.eq(box.kind, "confirm")
+    T.contains(S.render(box), "Elimina")
+    box.ok_callback()
+    T.ok(confirmed, "ok_callback esegue l'azione")
+    box = Sheet.confirm("Di nuovo?", "Sì", function() end, { app = app, on_cancel = function() cancelled = true end })
+    S.flush()
+    S.tap(box, "Annulla")
+    S.flush()
+    T.ok(cancelled, "«Annulla» chiama on_cancel")
+    -- timed notice: closes by itself
+    local note = Sheet.message("Fatto", 2, { app = app })
+    T.eq(note.kind, "info")
+    S.flush()
+    T.ok(not is_shown(note), "l'avviso a tempo si chiude da solo")
+    -- native styles: KOReader's widgets
+    C.set_style("scaffale")
+    T.eq(Sheet.mode(), "native")
+    T.eq(Sheet.menu("Ordina", { { text = "Titolo", callback = function() end } }, { app = app }).kind, "buttons")
+    T.eq(Sheet.confirm("Ok?", "Sì", function() end, { app = app }).kind, "confirm")
+    -- inside LibriMela 1.2: its action sheet (api.menu)
+    local saved = package.loaded[LM.MODULE]
+    local got
+    local api = { API_VERSION = 1, MINOR = 2, active = function() return true end, attach = function() return {} end,
+        menu = function(spec) got = spec return {} end }
+    for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented", "roundButton" }) do
+        api[f] = function() return nil end
+    end
+    package.loaded[LM.MODULE] = api
+    T.eq(Sheet.mode(), "librimela")
+    Sheet.menu("Ordina", { { text = "Titolo", callback = function() end } }, { app = app })
+    S.flush()
+    T.ok(got and got.title == "Ordina" and got.items[1].text == "Titolo", "menu passato a api.menu")
+    -- api.menu that fails: Tascabile's own sheet, nothing lost
+    api.menu = function() error("rotto") end
+    local fallback = Sheet.menu("Ordina", { { text = "Titolo", callback = function() end } }, { app = app })
+    S.flush()
+    T.ok(fallback or S.last("buttons"), "ripiego sul foglio di Tascabile")
+    package.loaded[LM.MODULE] = saved
+    C.set_style(Style.DEFAULT)
+end)
+
+T.test("Componenti: segni di stato dei capitoli e interruttori", function()
+    local theme = app.theme
+    for _, kind in ipairs({ "read", "started", "new", "unread", "selected", "unselected", "current", "error", "running", "paused" }) do
+        local w = C.state_mark(theme, kind, C.px(24))
+        T.ok(w and w:getSize().w > 0, "segno " .. kind)
+    end
+    local on, off = C.switch(theme, true), C.switch(theme, false)
+    T.eq(on:getSize().w, off:getSize().w, "interruttori della stessa misura")
+    T.ok(on:getSize().h >= C.px(24), "interruttore abbastanza grande per il tocco")
+end)
+
+T.test("Trama e dettagli: testo lungo a pagine con il pager, dettagli in gruppo", function()
+    local Details = require("tascabile/ui/screens/details")
+    local long = string.rep("Una trama molto lunga che non entra in una sola pagina dello schermo. ", 120)
+    local screen = Details.new(app, { title = "Prova", description = long, author = "Autore", genres = { "Azione", "Drammatico" },
+        status = "In corso", kind = "manga", source = "mangaworld" }, ctx:source("mangaworld"))
+    app:push(screen)
+    local txt = screen_text()
+    T.contains(txt, "Trama")
+    T.ok(screen.pages and screen.pages > 1, "trama su più pagine")
+    T.contains(txt, "1 / " .. screen.pages)
+    screen:on_page(1)
+    T.eq(screen.page, 2, "pagina successiva")
+    local seen_details = false
+    for _ = 2, screen.pages do
+        if screen_text():find("Autore", 1, true) then seen_details = true end
+        screen:on_page(1)
+    end
+    T.ok(seen_details or screen_text():find("Autore", 1, true), "dettagli dopo la trama")
+    assert_fits("trama")
+    app:pop()
+end)
+
+T.test("LibriMela 1.1 o assente: Esplora integrata con i gruppi Mela di Tascabile, stesse sezioni", function()
+    local LM = require("tascabile/ui/librimela")
+    local saved = package.loaded[LM.MODULE]
+    -- alpha.12 (MINOR 1): integration without blocks
+    package.loaded[LM.MODULE] = { API_VERSION = 1, MINOR = 1, active = function() return true end,
+        attach = function() return { x = 0, y = 36, w = S.SCREEN_W, h = S.SCREEN_H - 110 } end,
+        update = function() return true end, setTab = function() return true end,
+        tokens = function() return { colors = {}, fonts = {} } end }
+    T.eq(LM.blocks(), nil)
+    local a = App:new({ ctx = ctx })
+    a:show()
+    a:switch("explore")
+    local txt = S.render(a)
+    T.contains(txt, "Novità", "sezioni di Tascabile anche senza mattoni")
+    T.contains(txt, "Libreria di Tascabile")
+    T.contains(txt, "Cronologia")
+    T.contains(txt, "MangaWorld")
+    S.tap(a, "Cronologia")
+    T.eq(#a:stack(), 2, "Cronologia come pagina con indietro")
+    a:close()
+    package.loaded[LM.MODULE] = saved
+    C.set_style(require("tascabile/ui/style").DEFAULT)
+end)
+
+T.test("Ridisegno raggruppato: una richiesta per un'altra schermata non blocca quella visibile", function()
+    local other = { title = "Altra", build = function() return C.hspace(1) end }
+    local current = app:current()
+    local rebuilds = 0
+    local orig = app.rebuild
+    app.rebuild = function(self) rebuilds = rebuilds + 1 return orig(self) end
+    app:refresh_soon(other)   -- e.g. a cover of a screen no longer visible
+    app:refresh_soon(current) -- e.g. the Download queue changing
+    S.flush()
+    app.rebuild = orig
+    T.ok(rebuilds >= 1, "la schermata visibile viene ridisegnata")
+end)
+
+T.test("Download: «Sul dispositivo» elenca anche le serie scaricate non in libreria", function()
+    local lib = ctx.library
+    lib:upsert({ source = "mangaworld", id = "777/solo", key = "mangaworld:777/solo", title = "Solo scaricata", kind = "manga" })
+    local entry = lib:get("mangaworld:777/solo")
+    entry.downloaded_count = 2
+    T.ok(not entry.in_library, "non in libreria")
+    local found = false
+    for _, e in ipairs(lib:with_downloads()) do if e.key == entry.key then found = true end end
+    T.ok(found, "with_downloads la include")
+    local Downloads = require("tascabile/ui/screens/downloads")
+    app:push(Downloads.new(app))
+    T.contains(screen_text(), "Solo scaricata")
+    assert_fits("download")
+    app:pop()
+    entry.downloaded_count = 0
+end)
+
+T.test("LibriMela 1.3 (4.1.0): mattoni nuovi usati se presenti; con la 1.2 i componenti di Tascabile", function()
+    local LM = require("tascabile/ui/librimela")
+    local Sheet = require("tascabile/ui/sheet")
+    local saved = package.loaded[LM.MODULE]
+    local calls = {}
+    local function block(name)
+        return function(o)
+            calls[name] = o or true
+            local w = C.text(app.theme, "LM13:" .. name, 14)
+            w.kind = (name == "confirm" and "confirm") or ((name == "alert" or name == "toast") and "info") or (name == "input" and "input") or nil
+            return w
+        end
+    end
+    local api = { API_VERSION = 1, MINOR = 3, active = function() return true end,
+        attach = function() return { x = 0, y = 36, w = S.SCREEN_W, h = S.SCREEN_H - 110 } end,
+        update = function() return true end, setTab = function() return true end,
+        tokens = function() return { colors = {}, fonts = {} } end, menu = function() return {} end }
+    for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented", "roundButton",
+        "switch", "progressBar", "emptyState", "errorState", "backButton", "confirm", "alert", "toast", "input" }) do
+        api[f] = block(f)
+    end
+    package.loaded[LM.MODULE] = api
+    C.set_style("librimela")
+    local theme = app.theme
+    local toggled = false
+    C.switch(theme, true, function() toggled = true end)
+    T.ok(calls.switch and calls.switch.on == true, "switch di LibriMela")
+    calls.switch.on_change(false)
+    T.ok(toggled, "on_change passa all'azione della riga")
+    C.progress(theme, 200, 6, 0.4)
+    T.eq(calls.progressBar and calls.progressBar.value, 0.4, "progressBar")
+    C.error_state(theme, 600, 800, { kind = "timeout", message = "lenta" }, { retry = function() end })
+    T.ok(calls.errorState and calls.errorState.title == "La fonte non risponde", "errorState con il titolo per tipo")
+    calls.emptyState = nil
+    C.error_state(theme, 600, 800, { kind = "offline", message = "x" }, { retry = function() end, library = function() end })
+    T.eq(calls.emptyState, nil, "con due azioni resta lo stato di Tascabile")
+    C.large_header(theme, 600, { title = "Pagina", back = function() end })
+    T.ok(calls.backButton, "backButton a chevron")
+    C.round_button(theme, "search", function() end, { count = 3 })
+    T.eq(calls.roundButton and calls.roundButton.count, 3, "contatore sul pulsante tondo")
+    T.eq(Sheet.confirm("Eliminare?", "Elimina", function() end, { app = app, title = "Capitoli" }).kind, "confirm")
+    T.eq(calls.confirm.ok_label, "Elimina")
+    T.eq(calls.confirm.title, "Capitoli")
+    Sheet.message("Fatto", 2, { app = app })
+    T.ok(calls.toast, "toast per gli avvisi a tempo")
+    Sheet.message("Leggi", nil, { app = app })
+    T.ok(calls.alert, "alert per gli avvisi con OK")
+    Sheet.input("Nome", "Salva", function() end, { app = app, value = "x" })
+    T.eq(calls.input and calls.input.ok_label, "Salva", "campo di testo di LibriMela")
+    -- a 1.3 function that fails: Tascabile's own widget
+    api.confirm = function() error("rotto") end
+    local box = Sheet.confirm("Di nuovo?", "Sì", function() end, { app = app })
+    T.eq(box.kind, "confirm", "ripiego su ConfirmBox")
+    -- LibriMela 1.2: no 1.3 calls
+    calls = {}
+    api.MINOR = 2
+    C.switch(theme, true, function() end)
+    C.progress(theme, 200, 6, 0.4)
+    C.round_button(theme, "search", function() end, { count = 3 })
+    Sheet.message("Fatto", 2, { app = app })
+    T.eq(calls.switch, nil, "1.2: interruttore di Tascabile")
+    T.eq(calls.progressBar, nil, "1.2: barra di Tascabile")
+    T.eq(calls.roundButton, nil, "1.2: contatore disegnato da Tascabile")
+    T.eq(calls.toast, nil, "1.2: avviso di KOReader")
+    package.loaded[LM.MODULE] = saved
+    C.set_style(require("tascabile/ui/style").DEFAULT)
+    S.flush()
 end)

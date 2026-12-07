@@ -9,7 +9,77 @@ local Sources = {}
 Sources.__index = Sources
 
 function Sources.new(app)
-    return setmetatable({ app = app, title = "Fonti", checks = {} }, Sources)
+    return setmetatable({ app = app, title = "Fonti", checks = {}, page = 1 }, Sources)
+end
+
+function Sources:on_page(delta)
+    local target = self.page + delta
+    if target >= 1 and target <= (self.pages or 1) then
+        self.page = target
+        self.app:refresh("flip")
+    end
+end
+
+--- Stato della verifica: testo breve a destra e dettaglio sotto.
+function Sources:check_status(source)
+    local check = self.checks[source.id]
+    if not check then return nil, "Una richiesta alla prima pagina del catalogo" end
+    if check.running then return "In corso…", "Una richiesta alla prima pagina del catalogo" end
+    if check.ok then return "Raggiungibile", check.count .. " titoli nella prima pagina" end
+    return "Non raggiungibile", (check.err and check.err.message) or "Errore"
+end
+
+--- Mela: un gruppo per fonte (interruttore, lingua e tipo, avviso, verifica), a pagine.
+function Sources:build_mela(w, h)
+    local app, theme = self.app, self.app.theme
+    local s = app.ctx.settings
+    local inner = C.group_inner_w(w)
+    local pad = C.px(16)
+    local blocks = {}
+    for _, source in ipairs(app.ctx:all_sources()) do
+        local enabled = s:source_enabled(source.id)
+        local function toggle() s:set_source_enabled(source.id, not enabled) s:save() app:refresh() end
+        local rows = {
+            C.row(theme, inner, { title = "Attiva", trailing = C.switch(theme, enabled, toggle), height = C.px(52),
+                callback = toggle }),
+            C.row(theme, inner, { title = (source.lang == "it" and "Italiano" or "Inglese") .. " · " .. (source.kind == "comic" and "Comics" or "Manga"),
+                subtitle = (source.base_url or ""):gsub("^https://", ""), chevron = false }),
+        }
+        local notice, limited = source:notice_text()
+        if notice then
+            rows[#rows + 1] = C.vgroup({ C.vspace(C.px(10)),
+                C.hgroup({ C.hspace(pad), C.textbox(theme, (limited and "⚠ " or "") .. notice, inner - pad * 2, 14, { color = theme.text2 }) }),
+                C.vspace(C.px(10)) })
+        end
+        local right, detail = self:check_status(source)
+        local running = self.checks[source.id] and self.checks[source.id].running
+        rows[#rows + 1] = C.row(theme, inner, { title = "Verifica connessione", subtitle = detail, right = right,
+            callback = not running and function() self:check(source) end or nil, chevron = not running })
+        blocks[#blocks + 1] = C.vgroup({ C.group_header(theme, w, source.name), C.group(theme, w, rows) })
+    end
+    local note = C.vgroup({ C.vspace(C.px(14)), C.hgroup({ C.hspace(C.px(20)), C.textbox(theme,
+        "Tascabile legge solo pagine pubbliche delle fonti, non aggira paywall o DRM e non esegue codice dei siti. Le verifiche anti-bot passano solo dal tuo Network Gateway, se lo imposti.",
+        w - C.px(40), 14, { color = theme.text2 }) }) })
+    blocks[#blocks + 1] = note
+    local function paginate(avail)
+        local pages, cur, used = {}, {}, 0
+        for _, b in ipairs(blocks) do
+            local bh = b:getSize().h
+            if #cur > 0 and used + bh > avail then pages[#pages + 1] = cur cur, used = {}, 0 end
+            cur[#cur + 1] = b
+            used = used + bh
+        end
+        if #cur > 0 then pages[#pages + 1] = cur end
+        return pages
+    end
+    local pages = paginate(h)
+    local ph = C.px(48)
+    if #pages > 1 then pages = paginate(h - ph) end
+    self.pages = #pages
+    if self.page > self.pages then self.page = self.pages end
+    local body = C.top(w, #pages > 1 and h - ph or h, C.vgroup(pages[self.page]))
+    if #pages == 1 then return body end
+    return C.vgroup({ body, C.pager(theme, w, self.page, self.pages, function(pg) self.page = pg app:refresh("flip") end) })
 end
 
 function Sources:check(source)
@@ -26,11 +96,13 @@ function Sources:check(source)
             self.checks[source.id] = result and { ok = true, count = result.count } or { ok = false, err = err }
             app:refresh_if_current(self)
         end)
+    end, function(err)
+        self.checks[source.id] = { ok = false, err = err }
     end)
 end
 
 function Sources:build(w, h)
-    local _ = h
+    if C.style.mela then return self:build_mela(w, h) end
     local app, theme = self.app, self.app.theme
     local s = app.ctx.settings
     local items = { C.vspace(C.px(8)) }

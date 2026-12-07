@@ -14,15 +14,11 @@ Finestra principale di Tascabile.
 ]]
 
 local Blitbuffer = require("ffi/blitbuffer")
-local ButtonDialog = require("ui/widget/buttondialog")
-local ConfirmBox = require("ui/widget/confirmbox")
 local Device = require("device")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
-local InfoMessage = require("ui/widget/infomessage")
 local InputContainer = require("ui/widget/container/inputcontainer")
-local InputDialog = require("ui/widget/inputdialog")
 local logger = require("logger")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
@@ -30,7 +26,7 @@ local VerticalGroup = require("ui/widget/verticalgroup")
 local Async = require("tascabile/network/async")
 local C = require("tascabile/ui/components")
 local Theme = require("tascabile/ui/theme")
-local Present = require("tascabile/ui/present")
+local Sheet = require("tascabile/ui/sheet")
 
 local Screen = Device.screen
 
@@ -288,6 +284,26 @@ function App:_leave(screen)
     self.ctx.covers:clear_pending()
 end
 
+--- Dentro LibriMela le sezioni non sono schede: Tascabile è la scheda Esplora di
+-- LibriMela, e Novità, Libreria, Cronologia, Download e Altro si aprono da lì come
+-- pagine (con «indietro»), senza doppioni della barra in basso di LibriMela.
+function App:hub()
+    return self.integrated and self.host == "librimela"
+end
+
+--- Apre una sezione: come scheda in modalità autonoma e in SimpleUI, come pagina
+-- dentro LibriMela (vedi App:hub).
+function App:open_section(id)
+    if not self:hub() then return self:switch(id) end
+    if id == self.tab then
+        local stack = self:stack()
+        while #stack > 1 do self:_leave(table.remove(stack)) end
+        return self:refresh("flip")
+    end
+    local Root = require(SCREENS[id])
+    self:push(Root.new(self))
+end
+
 --- Apre la scheda di una serie (riassunto da ricerca, libreria o Home).
 function App:open_series(item)
     local Series = require("tascabile/ui/screens/series")
@@ -310,6 +326,11 @@ function App:rebuild()
     bar.title = bar.title or screen.title or ""
     if #stack > 1 or self:is_entry_screen() then
         bar.back = function() self:pop() end
+    elseif self:hub() then
+        -- inside LibriMela its bottom bar is the navigation: no section tabs here.
+        -- Esplora is the root (LibriMela's lit tab); another section opened as a
+        -- root (from LibriMela's Libreria) goes back to where it came from
+        if self.tab ~= "explore" then bar.back = function() self:close() end end
     elseif self.integrated then
         -- SimpleUI's tab bar is the way out: the sections become title-bar tabs
         bar.tabs = App.INTEGRATED_TABS
@@ -322,9 +343,14 @@ function App:rebuild()
     local top = C.top_bar(theme, w, bar)
     local nav = not self.integrated and C.bottom_nav(theme, w, self.tab, function(id) self:switch(id) end) or nil
     local content_h = h - top:getSize().h - (nav and nav:getSize().h or 0)
-    local ok, content = pcall(screen.build, screen, w, content_h)
+    local ok, content = xpcall(screen.build, debug.traceback, screen, w, content_h)
     if not ok then
-        content = C.empty_state(theme, w, content_h, "Si è verificato un errore", tostring(content))
+        -- the technical detail goes to the log, not on screen
+        logger.err("Tascabile: schermata non disegnata:", content)
+        content = C.error_state(theme, w, content_h, { kind = "crash",
+            message = "Questa schermata non si è aperta per un errore interno. Il dettaglio è nel registro di KOReader (crash.log)." }, {
+            retry = function() self:refresh("full") end,
+        })
     end
     local root = self.root
     root.background = theme.bg
@@ -371,12 +397,19 @@ end
 
 --- Raggruppa i ridisegni ravvicinati (es. copertine che arrivano una alla volta)
 -- in un solo refresh parziale, per non far lampeggiare lo schermo E-Ink.
+-- Every screen that asked is remembered: a pending request for another screen
+-- (covers of the Home) used to swallow the Download queue's updates, and the
+-- queue stayed on «In coda» after finishing (seen in the emulator on 07/12/2026).
 function App:refresh_soon(screen)
+    self.refresh_screens = self.refresh_screens or {}
+    self.refresh_screens[screen] = true
     if self.refresh_pending then return end
     self.refresh_pending = true
     UIManager:scheduleIn(0.8, function()
-        self.refresh_pending = false
-        self:refresh_if_current(screen)
+        local asked = self.refresh_screens
+        self.refresh_pending, self.refresh_screens = false, {}
+        local current = self:current()
+        if current and asked[current] then self:refresh_if_current(current) end
     end)
 end
 
@@ -444,84 +477,51 @@ function App:cancel_tasks(owner)
 end
 
 --- Esegue `fn` quando la rete è disponibile (KOReader chiede di attivare il Wi-Fi).
-function App:online(fn)
+-- Con `on_offline` la rete si verifica prima (`isOnline`, la stessa prova di
+-- `runWhenOnline`): senza connessione `on_offline(err)` viene chiamata subito, così
+-- la schermata mostra lo stato offline con «Riprova» invece di restare in
+-- caricamento, sia con il Wi-Fi spento sia con il Wi-Fi connesso ma senza
+-- Internet (lì KOReader non richiama mai `fn`). `fn` resta comunque in attesa
+-- della connessione che KOReader propone.
+function App:online(fn, on_offline)
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok and NetworkMgr and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(fn)
-    else
-        fn()
+    if not (ok and NetworkMgr and NetworkMgr.runWhenOnline) then return fn() end
+    if on_offline then
+        local probe = NetworkMgr.isOnline or NetworkMgr.isConnected
+        if type(probe) == "function" then
+            local ok_p, online = pcall(probe, NetworkMgr)
+            if ok_p and online then return fn() end
+            if ok_p then on_offline(require("tascabile/network/http").error("offline")) end
+        end
     end
+    NetworkMgr:runWhenOnline(fn)
 end
 
 function App:notice(text, seconds)
-    Present.show(InfoMessage:new({ text = text, timeout = seconds or 2 }))
+    Sheet.message(text, seconds or 2, { app = self })
 end
 
-function App:alert(text)
-    Present.show(InfoMessage:new({ text = text }))
+--- Avviso con «OK»; `title` facoltativo (in grigio sopra il testo nello stile Mela).
+function App:alert(text, title)
+    Sheet.message(text, nil, { app = self, title = title })
 end
 
-function App:confirm(text, ok_text, on_ok)
-    Present.show(ConfirmBox:new({ text = text, ok_text = ok_text or "OK", cancel_text = "Annulla", ok_callback = on_ok }))
+--- Conferma con «Annulla» e il verbo dell'azione; opts: { title }.
+function App:confirm(text, ok_text, on_ok, opts)
+    opts = opts or {}
+    opts.app = self
+    Sheet.confirm(text, ok_text, on_ok, opts)
 end
 
---- Menu di scelte: `items` = { { text, callback, enabled } … } uno per riga.
+--- Menu di scelte: `items` = { { text, callback, enabled } … } uno per riga. Foglio
+-- d'azioni di LibriMela, foglio Mela o ButtonDialog di KOReader (ui/sheet.lua).
 function App:menu(title, items)
-    -- inside LibriMela: its action sheet (same rows: text, callback, enabled);
-    -- shown on the next tick like every dialog here (ui/present.lua)
-    local api = self.host == "librimela" and self.lm_api
-    if api and type(api.menu) == "function" then
-        UIManager:nextTick(function()
-            local ok, sheet = pcall(api.menu, { title = title, items = items })
-            if not (ok and sheet) then self:_native_menu(title, items, true) end
-        end)
-        return true
-    end
-    return self:_native_menu(title, items)
-end
-
-function App:_native_menu(title, items, now)
-    local dialog
-    local buttons = {}
-    for _, item in ipairs(items) do
-        buttons[#buttons + 1] = { {
-            text = item.text,
-            enabled = item.enabled ~= false,
-            callback = function()
-                UIManager:close(dialog)
-                if item.callback then item.callback() end
-            end,
-        } }
-    end
-    dialog = ButtonDialog:new({ title = title, title_align = "center", buttons = buttons })
-    if now then
-        UIManager:show(dialog)
-        return dialog
-    end
-    return Present.show(dialog)
+    return Sheet.menu(title, items, { app = self })
 end
 
 --- Richiesta di testo (ricerca, nome raccolta).
 function App:prompt(title, value, hint, ok_text, on_ok)
-    local dialog
-    dialog = InputDialog:new({
-        title = title,
-        input = value or "",
-        input_hint = hint,
-        buttons = { {
-            { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
-            {
-                text = ok_text or "OK",
-                is_enter_default = true,
-                callback = function()
-                    local text = dialog:getInputText()
-                    UIManager:close(dialog)
-                    on_ok(text)
-                end,
-            },
-        } },
-    })
-    Present.show(dialog, function(d) d:onShowKeyboard() end)
+    Sheet.input(title, ok_text, on_ok, { value = value, hint = hint })
 end
 
 function App:show()

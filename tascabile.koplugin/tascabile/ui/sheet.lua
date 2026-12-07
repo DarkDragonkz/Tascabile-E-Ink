@@ -1,0 +1,384 @@
+--[[--
+Fogli d'azione, conferme e avvisi con un solo aspetto per stile.
+
+- **Dentro LibriMela** (UI Integration API ≥ 1.2, LibriMela 4.0.0-alpha.13 o più
+  recente): i menu sono il foglio d'azioni di LibriMela (`api.menu`); conferme,
+  campi di testo e avvisi restano i widget di KOReader, che LibriMela ridisegna
+  con i suoi hook (`dialogs.lua`). Così un dialogo di Tascabile è uguale a uno di
+  LibriMela.
+- **Stile Mela senza LibriMela** (o con un LibriMela più vecchio): fogli costruiti
+  qui, con le misure e i grigi di LibriMela (foglio in basso con «Annulla» a parte,
+  avviso centrato con due pulsanti affiancati).
+- **Stili Scaffale, Indice e SimpleUI**: i widget di KOReader, come prima.
+
+I campi di testo usano sempre InputDialog di KOReader (tastiera di sistema), con
+gli stessi testi ovunque: titolo, suggerimento, «Annulla» e il verbo dell'azione.
+
+I widget costruiti qui hanno gli stessi campi dei dialoghi di KOReader che
+sostituiscono (`buttons`, `text`, `ok_callback`, `kind`), così il resto del
+codice e le prove non cambiano.
+]]
+
+local Device = require("device")
+local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
+local InputContainer = require("ui/widget/container/inputcontainer")
+local FrameContainer = require("ui/widget/container/framecontainer")
+local UIManager = require("ui/uimanager")
+
+local C = require("tascabile/ui/components")
+
+local Screen = Device.screen
+
+local Sheet = {}
+
+--- "librimela", "mela" o "native" (vedi l'intestazione).
+function Sheet.mode()
+    local LM = require("tascabile/ui/librimela")
+    if LM.blocks() then return "librimela" end
+    if C.style.mela then return "mela" end
+    return "native"
+end
+
+-- ----------------------------------------------------------------- overlay --
+
+--- Finestra trasparente a tutto schermo: disegna `card` in (ox, oy); un tocco fuori
+-- dalla scheda chiude (se `dismissable`). Il tasto Indietro chiude sempre.
+local Overlay = InputContainer:extend({
+    name = "tascabile_sheet",
+    modal = true,
+    dismissable = true,
+})
+
+function Overlay:init()
+    self.dimen = Geom:new({ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() })
+    self.ges_events = {
+        TapOutsideTascabile = { GestureRange:new({ ges = "tap", range = self.dimen }) },
+    }
+    if Device:hasKeys() then
+        self.key_events = { CloseTascabile = { { Device.input.group.Back } } }
+    end
+    self[1] = self.card
+end
+
+function Overlay:getSize() return self.dimen end
+
+function Overlay:paintTo(bb, x, y)
+    self.card:paintTo(bb, x + (self.ox or 0), y + (self.oy or 0))
+end
+
+function Overlay:dismiss(run)
+    if self.closed then return end
+    self.closed = true
+    UIManager:close(self, "ui")
+    if run then run() end
+    if self.on_close then self.on_close() end
+end
+
+function Overlay:onTapOutsideTascabile()
+    if self.dismissable then self:dismiss(self.cancel_callback) end
+    return true
+end
+
+function Overlay:onCloseTascabile()
+    self:dismiss(self.cancel_callback)
+    return true
+end
+
+-- the card swallows taps on its background (only its buttons act)
+local function solid(card)
+    local sz = card:getSize()
+    return C.tap(card, function() end, function() end, sz.w, sz.h)
+end
+
+--- Tema dell'app, oppure (dal lettore, senza finestra di Tascabile) dalle impostazioni.
+local function theme_for(opts)
+    local theme = opts.theme or (opts.app and opts.app.theme)
+    if theme then return theme end
+    local s = opts.settings
+    local Theme = require("tascabile/ui/theme")
+    local Blitbuffer = require("ffi/blitbuffer")
+    local color = Screen.isColorEnabled and Screen:isColorEnabled() or false
+    if s and s:get("color_mode") == "gray" then color = false end
+    return Theme.new(s and s:get("theme") or "mela", color, Blitbuffer, Screen.night_mode and true or false)
+end
+
+-- ------------------------------------------------------------ action sheet --
+
+--- Testo di una voce senza il «✓ » iniziale (la scelta attuale ha un segno a destra).
+local function split_check(text)
+    text = text or ""
+    if text:sub(1, 4) == "✓ " then return text:sub(5), true end
+    return text, false
+end
+
+--- Foglio d'azioni Mela: titolo grigio, voci centrate separate da un filo,
+-- «Annulla» in una scheda a parte. nil se le voci non entrano nello schermo.
+local function mela_sheet(theme, title, items, opts)
+    local W, H = Screen:getWidth(), Screen:getHeight()
+    local margin = C.px(12)
+    local card_w = math.min(W - margin * 2, C.px(620))
+    local rows_n = #items
+    local row_h = C.px(54)
+    local title_h = title and title ~= "" and C.px(56) or 0
+    local cancel_h = C.px(56)
+    local function total(rh) return title_h + rh * rows_n + C.px(10) + cancel_h + margin * 2 end
+    while total(row_h) > H * 0.86 and row_h > C.px(42) do row_h = row_h - C.px(2) end
+    if total(row_h) > H * 0.86 then return nil end
+
+    local overlay
+    local inner_w = card_w - 2
+    local lines = {}
+    if title_h > 0 then
+        lines[#lines + 1] = C.center(inner_w, title_h,
+            C.textbox(theme, title, inner_w - C.px(40), 15, { align = "center", color = theme.text2 }))
+    end
+    local buttons = {}
+    for _, item in ipairs(items) do
+        local label, checked = split_check(item.text)
+        local enabled = item.enabled ~= false
+        if #lines > 0 then lines[#lines + 1] = C.box(inner_w, 1, theme.separator) end
+        local text = C.text(theme, label, 18, { bold = item.bold or checked,
+            color = enabled and theme.text or theme.separator, max_width = inner_w - C.px(96) })
+        local cell
+        if checked then
+            cell = C.overlap(inner_w, row_h, {
+                C.center(inner_w, row_h, text),
+                C.hgroup({ C.hspace(inner_w - C.px(44)), C.center(C.px(28), row_h, C.icon(theme, "check", C.px(24))) }),
+            })
+        else
+            cell = C.center(inner_w, row_h, text)
+        end
+        local run = function()
+            if enabled then overlay:dismiss(item.callback) end
+        end
+        lines[#lines + 1] = C.tap(cell, run, nil, inner_w, row_h)
+        buttons[#buttons + 1] = { { text = item.text, enabled = enabled, callback = run } }
+    end
+    local function card(content, h)
+        return FrameContainer:new({
+            bordersize = math.max(1, C.px(1)), color = theme.separator, padding = 0, margin = 0,
+            radius = C.px(18), background = theme.bg, width = card_w, height = h, content,
+        })
+    end
+    local main = card(C.vgroup(lines), nil)
+    local cancel_label = C.text(theme, opts.cancel_text or "Annulla", 18, { bold = true, color = theme.text })
+    local cancel = C.tap(card(C.center(inner_w, cancel_h - 2, cancel_label), cancel_h),
+        function() overlay:dismiss(opts.on_cancel) end, nil, card_w, cancel_h)
+    local stack = C.vgroup({ solid(main), C.vspace(C.px(10)), cancel })
+    local sz = stack:getSize()
+    overlay = Overlay:new({
+        card = stack, kind = "buttons", name = opts.name or "tascabile_sheet", title = title, buttons = buttons,
+        ox = math.floor((W - sz.w) / 2), oy = H - sz.h - margin,
+        cancel_callback = opts.on_cancel, on_close = opts.on_close,
+    })
+    return overlay
+end
+
+--- Menu di scelte. items = { { text, callback, enabled, icon, bold } … }.
+-- opts: { app, theme, on_close, now } — `now`: mostra subito (non al giro dopo).
+-- Restituisce il widget mostrato (o true per il foglio di LibriMela).
+function Sheet.menu(title, items, opts)
+    opts = opts or {}
+    local mode = Sheet.mode()
+    local LM = require("tascabile/ui/librimela")
+    local api = LM.api()
+    if api and type(api.menu) == "function" and (mode == "librimela" or (opts.app and opts.app.host == "librimela")) then
+        UIManager:nextTick(function()
+            local ok, sheet = pcall(api.menu, { title = title, items = items, on_close = opts.on_close })
+            if not (ok and sheet) then Sheet.native_menu(title, items, opts, true) end
+        end)
+        return true
+    end
+    if mode == "mela" then
+        local sheet = mela_sheet(theme_for(opts), title, items, opts)
+        if sheet then
+            if opts.now then UIManager:show(sheet, "ui") return sheet end
+            return require("tascabile/ui/present").show(sheet)
+        end
+    end
+    return Sheet.native_menu(title, items, opts)
+end
+
+function Sheet.native_menu(title, items, opts, now)
+    opts = opts or {}
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local dialog
+    local buttons = {}
+    for _, item in ipairs(items) do
+        buttons[#buttons + 1] = { {
+            text = item.text,
+            enabled = item.enabled ~= false,
+            callback = function()
+                UIManager:close(dialog)
+                if item.callback then item.callback() end
+            end,
+        } }
+    end
+    dialog = ButtonDialog:new({ name = opts.name, title = title, title_align = "center", buttons = buttons })
+    if opts.on_close then
+        local on_close = dialog.onCloseWidget
+        dialog.onCloseWidget = function(this, ...)
+            opts.on_close()
+            if on_close then return on_close(this, ...) end
+        end
+    end
+    if now or opts.now then
+        UIManager:show(dialog)
+        return dialog
+    end
+    return require("tascabile/ui/present").show(dialog)
+end
+
+-- ------------------------------------------------------------------ alert --
+
+--- Avviso Mela centrato: titolo in grassetto, testo, pulsanti affiancati sotto un filo.
+-- buttons = { { text, callback, bold } … } (al massimo due affiancati, altrimenti in colonna).
+local function mela_alert(theme, title, text, buttons, opts)
+    local W, H = Screen:getWidth(), Screen:getHeight()
+    local card_w = math.min(W - C.px(64), C.px(520))
+    local inner_w = card_w - 2
+    local overlay
+    local lines = { C.vspace(C.px(22)) }
+    if title and title ~= "" then
+        lines[#lines + 1] = C.center(inner_w, C.px(30), C.text(theme, title, 19, { bold = true, max_width = inner_w - C.px(40) }))
+        lines[#lines + 1] = C.vspace(C.px(6))
+    end
+    if text and text ~= "" then
+        local box = C.textbox(theme, text, inner_w - C.px(48), 17, { align = "center", color = title and theme.text2 or theme.text })
+        lines[#lines + 1] = C.center(inner_w, box:getSize().h, box)
+    end
+    lines[#lines + 1] = C.vspace(C.px(20))
+    local bh = C.px(54)
+    if #buttons > 0 then
+        lines[#lines + 1] = C.box(inner_w, 1, theme.separator)
+        local function cell(b, w)
+            local t = C.text(theme, b.text, 18, { bold = b.bold, color = theme.text, max_width = w - C.px(16) })
+            return C.tap(C.center(w, bh, t), function() overlay:dismiss(b.callback) end, nil, w, bh)
+        end
+        if #buttons == 2 then
+            local half = math.floor((inner_w - 1) / 2)
+            lines[#lines + 1] = C.hgroup({ cell(buttons[1], half), C.box(1, bh, theme.separator), cell(buttons[2], inner_w - half - 1) })
+        else
+            for i, b in ipairs(buttons) do
+                if i > 1 then lines[#lines + 1] = C.box(inner_w, 1, theme.separator) end
+                lines[#lines + 1] = cell(b, inner_w)
+            end
+        end
+    end
+    local card = FrameContainer:new({
+        bordersize = math.max(1, C.px(1)), color = theme.separator, padding = 0, margin = 0,
+        radius = C.px(18), background = theme.bg, width = card_w, C.vgroup(lines),
+    })
+    local sz = card:getSize()
+    overlay = Overlay:new({
+        card = solid(card), ox = math.floor((W - card_w) / 2), oy = math.floor((H - sz.h) / 2),
+        cancel_callback = opts.on_cancel, dismissable = opts.dismissable ~= false,
+    })
+    return overlay
+end
+
+--- Conferma: «Annulla» e il verbo dell'azione (`ok_text`). opts: { title, theme, app }.
+function Sheet.confirm(text, ok_text, on_ok, opts)
+    opts = opts or {}
+    ok_text = ok_text or "OK"
+    if Sheet.mode() == "librimela" then
+        -- LibriMela 1.3: its confirm (KOReader's ConfirmBox drawn as an iOS alert)
+        local lm = require("tascabile/ui/librimela").v13("confirm")
+        local ok, box = pcall(function()
+            return lm and lm.confirm({ title = opts.title, text = text, ok_label = ok_text,
+                cancel_label = "Annulla", on_ok = on_ok, on_cancel = opts.on_cancel })
+        end)
+        if ok and box then
+            box.kind, box.text, box.ok_text, box.ok_callback = box.kind or "confirm", box.text or text, ok_text, box.ok_callback or on_ok
+            return box
+        end
+    end
+    if Sheet.mode() == "mela" then
+        local alert = mela_alert(theme_for(opts), opts.title, text, {
+            { text = "Annulla", callback = opts.on_cancel },
+            { text = ok_text, bold = true, callback = on_ok },
+        }, { on_cancel = opts.on_cancel })
+        alert.kind, alert.text, alert.ok_text, alert.ok_callback = "confirm", text, ok_text, on_ok
+        return require("tascabile/ui/present").show(alert)
+    end
+    local ConfirmBox = require("ui/widget/confirmbox")
+    return require("tascabile/ui/present").show(ConfirmBox:new({
+        text = opts.title and (opts.title .. "\n\n" .. text) or text,
+        ok_text = ok_text, cancel_text = "Annulla", ok_callback = on_ok, cancel_callback = opts.on_cancel,
+    }))
+end
+
+--- Avviso. `timeout` (secondi): si chiude da solo, senza pulsante; senza: pulsante «OK».
+function Sheet.message(text, timeout, opts)
+    opts = opts or {}
+    if Sheet.mode() == "librimela" then
+        -- LibriMela 1.3: toast (closes by itself) or alert (until a tap)
+        local LM = require("tascabile/ui/librimela")
+        local lm = timeout and LM.v13("toast") or LM.v13("alert")
+        local full = opts.title and (opts.title .. "\n\n" .. text) or text
+        local ok, box = pcall(function()
+            if not lm then return nil end
+            if timeout then return lm.toast({ text = full, timeout = timeout }) end
+            return lm.alert({ text = full })
+        end)
+        if ok and box then
+            box.kind, box.text = box.kind or "info", box.text or full
+            return box
+        end
+    end
+    if Sheet.mode() == "mela" then
+        local alert = mela_alert(theme_for(opts), opts.title, text,
+            timeout and {} or { { text = "OK", bold = true } }, {})
+        alert.kind, alert.text, alert.timeout = "info", text, timeout
+        require("tascabile/ui/present").show(alert)
+        if timeout then
+            UIManager:scheduleIn(timeout, function() alert:dismiss() end)
+        end
+        return alert
+    end
+    local InfoMessage = require("ui/widget/infomessage")
+    return require("tascabile/ui/present").show(InfoMessage:new({
+        text = opts.title and (opts.title .. "\n\n" .. text) or text, timeout = timeout }))
+end
+
+--- Campo di testo (InputDialog di KOReader, ridisegnato da LibriMela quando è attivo).
+-- opts: { value, hint, number, password, description }.
+function Sheet.input(title, ok_text, on_ok, opts)
+    opts = opts or {}
+    if Sheet.mode() == "librimela" and not opts.password and not opts.description then
+        -- LibriMela 1.3: its text field (InputDialog with the keyboard open)
+        local lm = require("tascabile/ui/librimela").v13("input")
+        local ok, box = pcall(function()
+            return lm and lm.input({ title = title, text = opts.value or "", hint = opts.hint,
+                ok_label = ok_text or "OK", cancel_label = "Annulla",
+                input_type = opts.number and "number" or nil, on_done = on_ok })
+        end)
+        if ok and box then
+            box.kind = box.kind or "input"
+            return box
+        end
+    end
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new({
+        title = title,
+        input = opts.value or "",
+        input_hint = opts.hint,
+        description = opts.description,
+        input_type = opts.number and "number" or nil,
+        text_type = opts.password and "password" or nil,
+        buttons = { {
+            { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = ok_text or "OK", is_enter_default = true, callback = function()
+                local value = dialog:getInputText()
+                UIManager:close(dialog)
+                on_ok(value)
+            end },
+        } },
+    })
+    return require("tascabile/ui/present").show(dialog, function(d) d:onShowKeyboard() end)
+end
+
+Sheet._Overlay = Overlay
+return Sheet

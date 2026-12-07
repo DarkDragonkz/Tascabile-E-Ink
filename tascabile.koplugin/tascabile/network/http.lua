@@ -25,6 +25,7 @@ Http.IMAGE_LIMIT = 30 * 1024 * 1024
 
 local MESSAGES = {
     network = "Connessione non riuscita. Controlla il Wi-Fi e riprova.",
+    offline = "Nessuna connessione a Internet. Controlla il Wi-Fi e riprova.",
     timeout = "La fonte non ha risposto in tempo.",
     cloudflare = "La fonte richiede una verifica anti-bot (Cloudflare) che KOReader non può completare da solo. "
         .. "Si può usare con un tuo Network Gateway che abbia questa fonte (Altro → Network Gateway).",

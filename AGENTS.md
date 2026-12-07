@@ -1,7 +1,7 @@
 # Tascabile E-Ink — istruzioni per gli assistenti AI
 
-> Leggere prima di modificare il progetto. Aggiornato al **05/12/2026** (v0.11.0: Home e
-> Library di SimpleUI unificate).
+> Leggere prima di modificare il progetto. Aggiornato al **07/12/2026** (v0.12.0 stabile,
+> design «Mela»; `main` è ancora alla 0.12.0-alpha.4).
 > Il codice e lo stato Git restano la fonte di verità: se divergono da questo file,
 > mostrare l'evidenza e correggere il file.
 
@@ -55,12 +55,30 @@
   provare ogni modifica dell'interfaccia su entrambi gli schermi.
 - Nessuna misura di prestazioni o autonomia senza test sul dispositivo.
 - Niente segnaposto al posto delle implementazioni; milestone piccole e verificabili.
+- **Git (07/12/2026):** commit piccoli sul ramo di lavoro (`feature/librimela-content` o
+  un ramo nuovo per il compito) e push automatico a fine sessione, senza chiedere.
+  Merge su `main`, tag, release e installazione sul Kindle **solo su richiesta esplicita**.
 
-## 3. Stato al 05/12/2026 (v0.10.0)
+## 3. Stato al 07/12/2026 (v0.13.0)
 
-- 161 test automatici superati con LuaJIT su Linux (vedi `docs/TEST.md`; con lupa su
+- **v0.13.0:** fogli Mela (`ui/sheet.lua`: menu, conferme, avvisi, campi), trama e dettagli in
+  pagina propria, ricerca per fonte, offline ed errori con titolo per tipo (`C.error_state`,
+  `App:online(fn, on_offline)`), download e impostazioni rifatti. Dentro LibriMela niente schede:
+  Esplora è la radice. Con la UI Integration API 1.3 di LibriMela (`LM.v13`, `C.lm13`) usa i suoi
+  `switch`, `progressBar`, `emptyState`/`errorState`, `backButton`, `roundButton{count}`, `confirm`,
+  `alert`, `toast`, `input`; altrimenti i componenti di Tascabile. Emulatore senza Internet:
+  `OFFLINE=1 scripts/emu-iso.sh …` (`scripts/nonet.c`, LD_PRELOAD). 186 test automatici.
+- **Design «Mela» (v0.12.0):** stile Libreria (A) e stile interno dentro LibriMela in
+  stile LibriMela 4 / Apple Books; componenti in `ui/components.lua` (sezione «design
+  system Mela»: `round_button`, `segmented`, `group`, `group_header`, `search_field`,
+  `large_header`), tema `mela` predefinito con conversione una tantum
+  (`Settings._mela_once`, chiave `mela_v012`). Documenti in `docs/development/`
+  (inventario, test, revisione visiva, richieste a LibriMela, prossimi passi).
+  Emulatore isolato: `scripts/emu-iso.sh` (display :87, profili `ko_home_iso_*`).
+- 176 test automatici superati con LuaJIT in WSL (vedi `docs/TEST.md`; con lupa su
   Windows 2 test di `test_downloads.lua` sulla rinomina fallita non passano), luacheck
   di KOReader senza errori. Temi solo in grigi neutri: niente Sepia (v0.8.2).
+- Stato delle funzioni per area (testato, simulato, da provare): `docs/STATO.md`.
 - **SimpleUI (v0.9.0):** con SimpleUI attivo Tascabile si integra da solo tramite le sue
   API pubbliche (`ui/simpleui.lua`: BarInjection; `ui/simpleui_modules.lua`: moduli
   della Home). Stile interno `simpleui` (non sceglibile), sezioni Libreria · Novità ·
@@ -91,15 +109,26 @@
   lettore, fine capitolo, ritorno). Dettagli in `docs/TEST.md`.
 - **Kindle reale:** solo la v0.1.0 è stata provata (un capitolo MangaWorld scaricato e
   aperto nel lettore); la v0.2.0 si apriva ma non permetteva di uscire (corretto nella v0.2.1). Le altre novità della v0.2.x non sono ancora state provate.
+  Installate in seguito: v0.11.1 il 05/12 (con SimpleUI patchata; le correzioni di testo
+  della v0.11.1 vengono da un controllo dei menu sul Kindle, non da una prova completa) e
+  0.12.0-alpha.3 con LibriMela 4.0.0-alpha.11 il 06/12 (file verificati, **non provata in
+  uso**). La alpha.4 non è sul Kindle. SimpleUI non è più installato sul Kindle.
 - MangaWorld: dominio `www.mangaworld.me`; HTML server-side (il JSON `$MC` di Paperback
   non esiste più). WeebCentral: raggiungibile, ID ULID. Read Comics Online:
   `403 cf-mitigated: challenge` su ogni pagina HTML per client non browser.
 - Repository pubblico `DarkDragonkz/Tascabile-E-Ink`; la CI pubblica le release dai tag `vX.Y.Z`.
+- **v0.12.0 (07/12/2026, release normale e «latest», autorizzata nella richiesta del
+  redesign):** design «Mela». Tag sul ramo `feature/librimela-content` (commit 17bd732),
+  **non ancora su `main`**. Aggiornamento dalla v0.11.1 provato nell'emulatore:
+  `docs/development/RELEASE_STATUS.md`.
 - **v0.12.0-alpha.4 (06/12/2026, prerelease coordinata con LibriMela 4.0.0-alpha.12,
   richiesta esplicita):** il fornitore di LibriMela passa `source` (nome della fonte) e
   `new_count` (capitoli nuovi) nelle voci; campi facoltativi, ignorati da SimpleUI.
   Poi resa **release normale e «latest»** su richiesta esplicita dell'utente: la 0.11.1
   non la propone (il suo updater accetta solo `vX.Y.Z`), le 0.12 alpha sì.
+- **07/12/2026, merge su richiesta esplicita («Sì, fai il merge»):** la PR #1 ha unito
+  `feature/librimela-content` (alpha.1–4) a `main` (merge commit `209e464`). `main`
+  contiene la 0.12.0-alpha.4; il ramo resta come ramo di lavoro, allineato a `main`.
 - **v0.12.0-alpha.3 (06/12/2026, prerelease pubblicata su richiesta esplicita):** per
   LibriMela 4.0.0-alpha.11: aspetto di LibriMela
   dentro LibriMela 4 tramite la sua **UI Integration API 1** (`ui/librimela.lua`; contratto

@@ -36,6 +36,35 @@ function M.available()
     return M.api() ~= nil
 end
 
+--- I «mattoni» delle schermate di LibriMela (UI Integration API 1.2, LibriMela
+-- 4.0.0-alpha.13): largeTitle, groupCaption, searchField, group, segmented,
+-- roundButton. nil con LibriMela più vecchio, spento o assente: allora Tascabile
+-- usa i suoi componenti Mela (stesso aspetto, ricostruito).
+function M.blocks()
+    local api = M.api()
+    if not api or (tonumber(api.MINOR) or 0) < 2 then return nil end
+    for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented", "roundButton" }) do
+        if type(api[f]) ~= "function" then return nil end
+    end
+    return api
+end
+
+--- Funzione `name` della MINOR 3 (LibriMela 4.1.0: switch, progressBar,
+-- emptyState, errorState, backButton, confirm, alert, toast, input, `count` di
+-- roundButton, `subtitle`/`switch` nelle righe), oppure nil: con la 1.2 o più
+-- vecchio Tascabile usa i suoi componenti, come prima.
+function M.v13(name)
+    local api = M.blocks()
+    if not api or (tonumber(api.MINOR) or 0) < 3 then return nil end
+    if name and type(api[name]) ~= "function" then return nil end
+    return api
+end
+
+--- Icone di LibriMela (`lm-<nome>.svg`) che hanno lo stesso significato di quelle di
+-- Tascabile: solo queste passano a `roundButton`, le altre restano di Tascabile.
+-- (not `back`: LibriMela's is a curved «return» arrow, Tascabile's back is the chevron)
+M.ICONS = { close = true, more = true, search = true, filter = true, menu = true }
+
 --- Scheda di LibriMela da tenere accesa: quella da cui si è arrivati.
 function M.tab_for(origin)
     if origin == "home" or origin == "library" then return origin end
@@ -58,6 +87,7 @@ function M.palette(tokens, fallback)
         text = pick("text", f.text), text2 = pick("text2", f.text2),
         accent = pick("accent", f.accent), on_accent = pick("on_accent", f.on_accent),
         separator = pick("rule", f.separator), track = pick("track", f.track),
+        border = pick("border", f.border),
         dark = false,
     }
 end

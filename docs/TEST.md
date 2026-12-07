@@ -11,6 +11,19 @@ python scripts/package.py             # crea dist/tascabile-e-ink-v<versione>.zi
 
 Un solo file: `TASCABILE_TEST=test_sources luajit tests/run.lua`.
 
+## Esito al 07/12/2026 (v0.12.0-alpha.4, unita a `main`)
+
+**Test automatici:** 174 superati, 0 falliti con LuaJIT in WSL
+(`MSYS_NO_PATHCONV=1 wsl luajit tests/run.lua . /tmp/tasc-tests` da Git Bash); con lupa su
+Windows 172 superati più i 2 di `test_downloads.lua` già noti (rinomina). Sono gli stessi
+174 casi: i 2 falliscono solo su Windows. La alpha.4 aggiunge a `test_simpleui_library.lua`
+i controlli su `source` e `new_count`. Sintassi: 77 file, 0 errori.
+
+**Emulatore Colorsoft (1264×1680), profilo `ko_home_tascabile_colorsoft`:** Tascabile
+alpha.4 e LibriMela 4.0.0-alpha.12 si caricano senza errori Lua; Tascabile si apre dal menu
+☰ con «Continua a leggere» (One Piece, Capes), Esplora e Altro. Prova di avvio, non di
+ricerca o download. Non provati: Paperwhite, Kindle reale.
+
 ## Esito al 06/12/2026 (ramo `feature/librimela-content`: aspetto di LibriMela)
 
 **Test automatici (lupa su Windows):** 171 superati, più i 2 di `test_downloads.lua` già noti

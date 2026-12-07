@@ -116,11 +116,11 @@ function More:rows()
 
     -- ------------------------------------------------ Libreria e download
     section("Libreria e download")
-    if app.integrated then
-        -- inside SimpleUI the Home is SimpleUI's: history lives here
-        row({ title = "Cronologia", subtitle = "I capitoli letti di recente",
-            callback = function() app:push(require("tascabile/ui/screens/history").new(app)) end })
-    end
+    -- every mode: the Home links to it only in the Mela style (B and C had no way in)
+    local recent = #ctx.library:history(200)
+    row({ title = "Cronologia", subtitle = "I capitoli letti di recente",
+        right = recent > 0 and tostring(recent) or "Vuota",
+        callback = function() app:push(require("tascabile/ui/screens/history").new(app)) end })
     local pending = queue:pending_count()
     row({ title = "Coda dei download", subtitle = "Anche dall'icona ↓ in Libreria",
         right = (pending > 0 and (pending .. " da scaricare") or "Vuota") .. (queue.paused and " · in pausa" or ""),
@@ -168,7 +168,7 @@ function More:rows()
     -- ------------------------------------------------------------- Lettura
     section("Lettura")
     row({ title = "Manga da destra a sinistra", subtitle = "Si applica ai capitoli aperti per la prima volta",
-        right = on_off(s:get("manga_rtl")), callback = function() s:set("manga_rtl", not s:get("manga_rtl")) s:save() app:refresh() end })
+        right = on_off(s:get("manga_rtl")), switch = s:get("manga_rtl") and true or false, callback = function() s:set("manga_rtl", not s:get("manga_rtl")) s:save() app:refresh() end })
     row({ title = "Doppie pagine", subtitle = "Immagini larghe divise in due pagine al download",
         right = s:get("spreads") == "split" and "Dividi" or "Lascia intere", callback = function()
         app:menu("Doppie pagine", {
@@ -194,7 +194,7 @@ function More:rows()
         app:refresh()
     end })
     row({ title = "Torna a Tascabile dopo la lettura", subtitle = "Chiudendo il capitolo si riapre la scheda",
-        right = on_off(s:get("return_after_reading")),
+        right = on_off(s:get("return_after_reading")), switch = s:get("return_after_reading") and true or false,
         callback = function() s:set("return_after_reading", not s:get("return_after_reading")) s:save() app:refresh() end })
     row({ title = "Contenuti per adulti", subtitle = "Titoli segnalati 18+ dalle fonti",
         right = s:get("show_adult") and "Mostra" or "Nascondi", callback = function()
@@ -277,7 +277,8 @@ function More:rows()
     row({ title = "Controlla aggiornamenti", subtitle = "Da GitHub Releases, con verifica SHA-256",
         callback = function() require("tascabile/core/updater").check_now(app) end })
     row({ title = "Controllo automatico", subtitle = "All'apertura, una volta al giorno, solo con il Wi-Fi acceso",
-        right = s:get("update_check") == false and "Spento" or "Attivo", callback = function()
+        right = s:get("update_check") == false and "Spento" or "Attivo", switch = s:get("update_check") ~= false,
+        callback = function()
         s:set("update_check", s:get("update_check") == false)
         s:save()
         app:refresh()
@@ -342,7 +343,64 @@ function More.paginate(heights, sections, avail)
     return pages
 end
 
+--- Mela: each section as an iOS-style group (grey heading, rounded card whose
+-- rows are split by inset rules), paginated like the plain list.
+function More:build_mela(w, h)
+    local theme = self.app.theme
+    local rows = self:rows()
+    local inner = C.group_inner_w(w)
+    local widgets, heights, sections = {}, {}, {}
+    local border = 2 * math.max(1, C.px(1))
+    for i, r in ipairs(rows) do
+        if r.section then
+            widgets[i] = C.group_header(theme, w, r.section)
+            -- the card's border travels with its heading
+            heights[i] = widgets[i]:getSize().h + border
+            sections[i] = true
+        else
+            local opts = r
+            if r.switch ~= nil then
+                -- on/off settings: LibriMela's switch instead of the word
+                opts = {}
+                for k, v in pairs(r) do opts[k] = v end
+                opts.right, opts.trailing = nil, C.switch(theme, r.switch, r.callback)
+            end
+            widgets[i] = C.row(theme, inner, opts)
+            heights[i] = widgets[i]:getSize().h + 1 -- + the inset rule
+        end
+    end
+    local pages = More.paginate(heights, sections, h)
+    local pager_h = 0
+    if #pages > 1 then
+        pager_h = C.px(48)
+        pages = More.paginate(heights, sections, h - pager_h)
+    end
+    self.pages = #pages
+    self.page_rows = pages
+    if self.page > #pages then self.page = #pages end
+    local items, run = {}, {}
+    local function close_run()
+        if #run > 0 then items[#items + 1] = C.group(theme, w, run) end
+        run = {}
+    end
+    for _, idx in ipairs(pages[self.page]) do
+        if sections[idx] then
+            close_run()
+            items[#items + 1] = widgets[idx]
+        else
+            run[#run + 1] = widgets[idx]
+        end
+    end
+    close_run()
+    if #pages <= 1 then return C.top(w, h, C.vgroup(items)) end
+    return C.vgroup({
+        C.top(w, h - pager_h, C.vgroup(items)),
+        C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end),
+    })
+end
+
 function More:build(w, h)
+    if C.style.mela then return self:build_mela(w, h) end
     local theme = self.app.theme
     local rows = self:rows()
     local widgets, heights, sections = {}, {}, {}

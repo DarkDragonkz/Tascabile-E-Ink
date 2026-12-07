@@ -34,10 +34,87 @@ function Explore.global_search(app, scope)
 end
 
 function Explore:top_bar()
+    local app = self.app
+    if app.hub and app:hub() and #app:stack() == 1 then
+        -- inside LibriMela: Download and Tascabile's settings as round buttons (its
+        -- bottom bar has no room for them); the other sections are rows below
+        local pending = app.ctx.queue:pending_count()
+        return { title = "Esplora", actions = {
+            { icon = "download", count = pending, callback = function()
+                app:push(require("tascabile/ui/screens/downloads").new(app)) end },
+            { icon = "settings", callback = function() app:open_section("more") end },
+        } }
+    end
+    -- Mela: the search capsule is right below the title, a magnifier as well was doubled
+    if C.style.mela then return { title = "Esplora", actions = {} } end
     return {
         title = "Esplora",
         actions = { { icon = "search", callback = function() Explore.global_search(self.app, self.scope) end } },
     }
+end
+
+--- Valore breve di una fonte nelle righe di LibriMela (una sola riga per fonte).
+function Explore:source_value(source)
+    if select(2, source:notice_text()) then return "⚠ limitata" end
+    if source.gateway and source.gateway_id then return "via gateway" end
+    return source.lang == "it" and "Italiano" or "Inglese"
+end
+
+--- Dentro LibriMela (App:hub): le sezioni di Tascabile che la barra in basso di
+-- LibriMela non ha, come righe di un gruppo «Tascabile». { label, value, callback }.
+function Explore:hub_rows()
+    local app = self.app
+    local lib = app.ctx.library
+    local updated, series = 0, 0
+    for _, e in ipairs(lib:list("all", "updated")) do
+        series = series + 1
+        if (e.new_chapters or 0) > 0 then updated = updated + 1 end
+    end
+    return {
+        { label = "Novità", value = updated > 0 and (updated .. " serie") or "Nessuna",
+          callback = function() app:open_section("updates") end },
+        { label = "Libreria di Tascabile", value = tostring(series),
+          callback = function() app:open_section("library") end },
+        { label = "Cronologia",
+          callback = function() app:push(require("tascabile/ui/screens/history").new(app)) end },
+    }
+end
+
+--- Dentro LibriMela 1.2: didascalia e gruppi costruiti da LibriMela (come «Altro» e
+-- «Cerca»); nil se un mattone manca, e allora si usano quelli di Tascabile.
+function Explore:lm_groups(w, sources)
+    local lm = C.lm_blocks()
+    if not lm or #sources == 0 then return nil end
+    local app = self.app
+    local margin = C.px(16)
+    local gw = w - margin * 2
+    local scope = lm.group({ width = gw, rows = { { label = "Cerca in", value = self:scope_label(),
+        callback = function() self:choose_scope() end } } })
+    local caption = lm.groupCaption("Fonti", gw)
+    local rows = {}
+    for _, source in ipairs(sources) do
+        rows[#rows + 1] = { label = source.name, icon = "explore", value = self:source_value(source),
+            callback = function() Explore.open_source(app, source) end }
+    end
+    local list = lm.group({ width = gw, rows = rows })
+    if not (scope and caption and list) then return nil end
+    local function inset(wd) return C.hgroup({ C.hspace(margin), wd }) end
+    local out = { inset(scope), C.vspace(C.px(18)) }
+    if app:hub() then
+        local hub_caption = lm.groupCaption("Tascabile", gw)
+        local hub_rows = {}
+        for _, r in ipairs(self:hub_rows()) do
+            hub_rows[#hub_rows + 1] = { label = r.label, value = r.value, chevron = true, callback = r.callback }
+        end
+        local hub = lm.group({ width = gw, rows = hub_rows })
+        if not (hub_caption and hub) then return nil end
+        out[#out + 1] = inset(hub_caption)
+        out[#out + 1] = inset(hub)
+        out[#out + 1] = C.vspace(C.px(18))
+    end
+    out[#out + 1] = inset(caption)
+    out[#out + 1] = inset(list)
+    return out
 end
 
 function Explore:scope_label()
@@ -55,7 +132,59 @@ function Explore:choose_scope()
     app:menu("Cerca in", items)
 end
 
+function Explore:source_subtitle(source)
+    local lang = source.lang == "it" and "Italiano" or "Inglese"
+    local kind = source.kind == "comic" and "Comics" or "Manga, manhwa, manhua"
+    return lang .. " · " .. kind .. (select(2, source:notice_text()) and " · ⚠ accesso limitato"
+        or (source.gateway and source.gateway_id and " · via gateway" or ""))
+end
+
+--- Mela: search capsule, then «Cerca in» and the sources as rounded groups.
+function Explore:build_mela(w)
+    local app, theme = self.app, self.app.theme
+    local pad = C.px(18)
+    local inner = C.group_inner_w(w)
+    local items = {
+        C.vspace(C.px(4)),
+        C.hgroup({ C.hspace(pad), C.search_field(theme, w - pad * 2, "Cerca titoli",
+            function() Explore.global_search(app, self.scope) end) }),
+        C.vspace(C.px(8)),
+    }
+    local sources = app.ctx:enabled_sources()
+    local lm = self:lm_groups(w, sources)
+    if lm then
+        for _, wd in ipairs(lm) do items[#items + 1] = wd end
+        return C.vgroup(items)
+    end
+    items[#items + 1] = C.group(theme, w, { C.row(theme, inner, { title = "Cerca in", right = self:scope_label(),
+        height = C.px(52), callback = function() self:choose_scope() end }) })
+    if app.hub and app:hub() then
+        -- inside LibriMela without its building blocks (API 1.1 or older): same rows
+        items[#items + 1] = C.group_header(theme, w, "Tascabile")
+        local hub = {}
+        for _, r in ipairs(self:hub_rows()) do
+            hub[#hub + 1] = C.row(theme, inner, { title = r.label, right = r.value, height = C.px(52), callback = r.callback })
+        end
+        items[#items + 1] = C.group(theme, w, hub)
+    end
+    if #sources == 0 then
+        items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
+            "Attiva almeno una fonte in Altro → Gestione delle fonti.", "Gestisci fonti",
+            function() app:push(require("tascabile/ui/screens/sources").new(app)) end)
+        return C.vgroup(items)
+    end
+    items[#items + 1] = C.group_header(theme, w, "Fonti")
+    local rows = {}
+    for _, source in ipairs(sources) do
+        rows[#rows + 1] = C.row(theme, inner, { title = source.name, subtitle = self:source_subtitle(source),
+            callback = function() Explore.open_source(app, source) end })
+    end
+    items[#items + 1] = C.group(theme, w, rows)
+    return C.vgroup(items)
+end
+
 function Explore:build(w, h)
+    if C.style.mela then return self:build_mela(w) end
     local app, theme = self.app, self.app.theme
     local pad = C.px(16)
     local field_h = C.px(52)
@@ -78,12 +207,9 @@ function Explore:build(w, h)
 
     local sources = app.ctx:enabled_sources()
     for _, source in ipairs(sources) do
-        local lang = source.lang == "it" and "Italiano" or "Inglese"
-        local kind = source.kind == "comic" and "Comics" or "Manga, manhwa, manhua"
         items[#items + 1] = C.row(theme, w, {
             title = source.name,
-            subtitle = lang .. " · " .. kind .. (select(2, source:notice_text()) and " · ⚠ accesso limitato"
-                or (source.gateway and source.gateway_id and " · via gateway" or "")),
+            subtitle = self:source_subtitle(source),
             callback = function() Explore.open_source(app, source) end,
         })
         items[#items + 1] = C.separator(theme, w)
