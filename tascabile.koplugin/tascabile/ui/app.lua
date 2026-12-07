@@ -14,15 +14,11 @@ Finestra principale di Tascabile.
 ]]
 
 local Blitbuffer = require("ffi/blitbuffer")
-local ButtonDialog = require("ui/widget/buttondialog")
-local ConfirmBox = require("ui/widget/confirmbox")
 local Device = require("device")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
-local InfoMessage = require("ui/widget/infomessage")
 local InputContainer = require("ui/widget/container/inputcontainer")
-local InputDialog = require("ui/widget/inputdialog")
 local logger = require("logger")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
@@ -30,7 +26,7 @@ local VerticalGroup = require("ui/widget/verticalgroup")
 local Async = require("tascabile/network/async")
 local C = require("tascabile/ui/components")
 local Theme = require("tascabile/ui/theme")
-local Present = require("tascabile/ui/present")
+local Sheet = require("tascabile/ui/sheet")
 
 local Screen = Device.screen
 
@@ -479,74 +475,29 @@ function App:online(fn)
 end
 
 function App:notice(text, seconds)
-    Present.show(InfoMessage:new({ text = text, timeout = seconds or 2 }))
+    Sheet.message(text, seconds or 2, { app = self })
 end
 
 function App:alert(text)
-    Present.show(InfoMessage:new({ text = text }))
+    Sheet.message(text, nil, { app = self })
 end
 
-function App:confirm(text, ok_text, on_ok)
-    Present.show(ConfirmBox:new({ text = text, ok_text = ok_text or "OK", cancel_text = "Annulla", ok_callback = on_ok }))
+--- Conferma con «Annulla» e il verbo dell'azione; opts: { title }.
+function App:confirm(text, ok_text, on_ok, opts)
+    opts = opts or {}
+    opts.app = self
+    Sheet.confirm(text, ok_text, on_ok, opts)
 end
 
---- Menu di scelte: `items` = { { text, callback, enabled } … } uno per riga.
+--- Menu di scelte: `items` = { { text, callback, enabled } … } uno per riga. Foglio
+-- d'azioni di LibriMela, foglio Mela o ButtonDialog di KOReader (ui/sheet.lua).
 function App:menu(title, items)
-    -- inside LibriMela: its action sheet (same rows: text, callback, enabled);
-    -- shown on the next tick like every dialog here (ui/present.lua)
-    local api = self.host == "librimela" and self.lm_api
-    if api and type(api.menu) == "function" then
-        UIManager:nextTick(function()
-            local ok, sheet = pcall(api.menu, { title = title, items = items })
-            if not (ok and sheet) then self:_native_menu(title, items, true) end
-        end)
-        return true
-    end
-    return self:_native_menu(title, items)
-end
-
-function App:_native_menu(title, items, now)
-    local dialog
-    local buttons = {}
-    for _, item in ipairs(items) do
-        buttons[#buttons + 1] = { {
-            text = item.text,
-            enabled = item.enabled ~= false,
-            callback = function()
-                UIManager:close(dialog)
-                if item.callback then item.callback() end
-            end,
-        } }
-    end
-    dialog = ButtonDialog:new({ title = title, title_align = "center", buttons = buttons })
-    if now then
-        UIManager:show(dialog)
-        return dialog
-    end
-    return Present.show(dialog)
+    return Sheet.menu(title, items, { app = self })
 end
 
 --- Richiesta di testo (ricerca, nome raccolta).
 function App:prompt(title, value, hint, ok_text, on_ok)
-    local dialog
-    dialog = InputDialog:new({
-        title = title,
-        input = value or "",
-        input_hint = hint,
-        buttons = { {
-            { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
-            {
-                text = ok_text or "OK",
-                is_enter_default = true,
-                callback = function()
-                    local text = dialog:getInputText()
-                    UIManager:close(dialog)
-                    on_ok(text)
-                end,
-            },
-        } },
-    })
-    Present.show(dialog, function(d) d:onShowKeyboard() end)
+    Sheet.input(title, ok_text, on_ok, { value = value, hint = hint })
 end
 
 function App:show()

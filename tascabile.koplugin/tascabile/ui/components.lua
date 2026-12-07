@@ -330,6 +330,42 @@ function C.progress(theme, w, h, fraction)
     return C.hgroup(items)
 end
 
+--- Segno grafico dello stato di un capitolo, leggibile in bianco e nero (la forma
+-- cambia, non solo il colore; a destra della riga resta anche la parola):
+-- "read" spunta grigia · "started" cerchio con un punto · "new" pallino nero pieno ·
+-- "unread" cerchio vuoto · "selected"/"unselected" casella (selezione multipla) ·
+-- "current" ▶ (capitolo trovato con «Vai al capitolo»).
+function C.state_mark(theme, kind, size)
+    local d = size or C.px(18)
+    local line = math.max(1, C.px(1.5))
+    local function circle(fill, border, inner)
+        return FrameContainer:new({
+            bordersize = border and line or 0, color = theme.text, padding = 0, margin = 0,
+            radius = math.floor(d / 2), background = fill or theme.bg, width = d, height = d,
+            inner and C.center(d - line * 2, d - line * 2, inner) or C.hspace(1),
+        })
+    end
+    if kind == "read" then
+        return C.icon(theme, "check", math.floor(d * 1.2))
+    elseif kind == "started" then
+        local dot = math.max(C.px(6), math.floor(d * 0.42))
+        return circle(nil, true, C.box(dot, dot, theme.text, math.floor(dot / 2)))
+    elseif kind == "new" then
+        return circle(theme.text, false)
+    elseif kind == "selected" or kind == "unselected" then
+        local box = FrameContainer:new({
+            bordersize = line, color = theme.text, padding = 0, margin = 0, radius = C.px(4),
+            background = theme.bg, width = d + C.px(2), height = d + C.px(2),
+            C.center(d - line * 2 + C.px(2), d - line * 2 + C.px(2),
+                kind == "selected" and C.icon(theme, "check", d) or C.hspace(1)),
+        })
+        return box
+    elseif kind == "current" then
+        return C.text(theme, "▶", 18, { bold = true })
+    end
+    return circle(nil, true)
+end
+
 --- Pulsante: `primary` pieno (colore del testo, come nei mockup), altrimenti
 -- contornato. Forma degli angoli secondo lo stile.
 function C.button(theme, label, w, callback, opts)
@@ -808,70 +844,50 @@ function C.bottom_nav(theme, w, active, on_select, h)
     return C.vgroup({ C.separator(theme, w, C.style.rule == "text" and 2 or 1), C.hgroup(items) })
 end
 
---- Controllo di pagina: "‹  2 / 7  ›".
 --- Richiesta di un testo o numero in un dialogo (aperto dopo il tocco, vedi ui/present).
 -- `opts.number`: tastiera numerica.
 function C.ask(title, hint, ok_text, on_ok, opts)
     opts = opts or {}
-    local InputDialog = require("ui/widget/inputdialog")
-    local UIManager = require("ui/uimanager")
-    local dialog
-    dialog = InputDialog:new({
-        title = title,
-        input = opts.value or "",
-        input_hint = hint,
-        input_type = opts.number and "number" or nil,
-        text_type = opts.password and "password" or nil,
-        buttons = { {
-            { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
-            { text = ok_text or "OK", is_enter_default = true, callback = function()
-                local value = dialog:getInputText()
-                UIManager:close(dialog)
-                on_ok(value)
-            end },
-        } },
-    })
-    return require("tascabile/ui/present").show(dialog, function(d) d:onShowKeyboard() end)
+    return require("tascabile/ui/sheet").input(title, ok_text, on_ok,
+        { value = opts.value, hint = hint, number = opts.number, password = opts.password })
 end
 
---- Barra delle pagine: ‹ e › cambiano pagina (pressione lunga: prima e ultima);
--- un tocco sul numero chiede la pagina a cui andare.
+--- Barra delle pagine, con icone in ogni stile: indietro e avanti (pressione lunga:
+-- prima e ultima pagina), nello stile SimpleUI anche «prima» e «ultima»; un tocco sul
+-- numero chiede la pagina. Le frecce che non portano da nessuna parte non compaiono
+-- (il loro posto resta, così il numero non si sposta). Mela: pulsanti tondi grigi.
 function C.pager(theme, w, page, pages, on_change)
     local h = C.px(48)
-    if C.style.pager == "sui" then
-        local side = C.px(64)
-        local function arrow(label, enabled, target)
-            return C.tap(C.center(side, h, C.text(theme, label, 24, { color = enabled and theme.text or theme.separator })),
-                function() if enabled then on_change(target) end end, nil, side, h)
+    local sui = C.style.pager == "sui"
+    if pages <= 1 and not sui then return C.vspace(h) end
+    local side = sui and C.px(64) or C.px(80)
+    local function arrow(icon, enabled, target, hold_target)
+        if not enabled then return C.hspace(side) end
+        local face
+        if C.style.mela then
+            face = C.round_button(theme, icon, nil, { size = C.px(40), icon_size = C.px(22) })
+        else
+            face = C.icon(theme, icon, C.px(sui and 26 or 30))
         end
-        local mid = w - side * 4
-        local label = C.tap(C.center(mid, h, C.text(theme, string.format("Pagina %d di %d", page, math.max(1, pages)), 16,
-            { color = pages > 1 and theme.text or theme.text2 })), function()
-            if pages <= 1 then return end
-            C.ask("Vai alla pagina", string.format("1–%d", pages), "Vai", function(value)
-                local n = tonumber(value)
-                if n then on_change(math.max(1, math.min(pages, math.floor(n)))) end
-            end, { number = true })
-        end, nil, mid, h)
-        return C.hgroup({ arrow("«", page > 1, 1), arrow("‹", page > 1, page - 1), label,
-            arrow("›", page < pages, page + 1), arrow("»", page < pages, pages) })
+        return C.tap(C.center(side, h, face), function() on_change(target) end,
+            hold_target and function() on_change(hold_target) end or nil, side, h)
     end
-    if pages <= 1 then return C.vspace(h) end
-    local side = C.px(80)
-    local prev = C.tap(C.center(side, h, C.text(theme, "‹", 30, { color = page > 1 and theme.text or theme.text2 })),
-        function() if page > 1 then on_change(page - 1) end end,
-        function() if page > 1 then on_change(1) end end, side, h)
-    local nxt = C.tap(C.center(side, h, C.text(theme, "›", 30, { color = page < pages and theme.text or theme.text2 })),
-        function() if page < pages then on_change(page + 1) end end,
-        function() if page < pages then on_change(pages) end end, side, h)
-    local label = C.tap(C.center(w - side * 2, h, C.text(theme, string.format("%d / %d", page, pages), 16, { color = theme.text2 })),
-        function()
-            C.ask("Vai alla pagina", string.format("1–%d", pages), "Vai", function(value)
-                local n = tonumber(value)
-                if n then on_change(math.max(1, math.min(pages, math.floor(n)))) end
-            end, { number = true })
-        end, nil, w - side * 2, h)
-    return C.hgroup({ prev, label, nxt })
+    local mid = w - side * (sui and 4 or 2)
+    local label_text = sui and string.format("Pagina %d di %d", page, math.max(1, pages))
+        or string.format("%d / %d", page, pages)
+    local label = C.tap(C.center(mid, h, C.text(theme, label_text, 16,
+        { color = (sui and pages > 1) and theme.text or theme.text2 })), function()
+        if pages <= 1 then return end
+        C.ask("Vai alla pagina", string.format("1–%d", pages), "Vai", function(value)
+            local n = tonumber(value)
+            if n then on_change(math.max(1, math.min(pages, math.floor(n)))) end
+        end, { number = true })
+    end, nil, mid, h)
+    if sui then
+        return C.hgroup({ arrow("first", page > 1, 1), arrow("back", page > 1, page - 1), label,
+            arrow("next", page < pages, page + 1), arrow("last", page < pages, pages) })
+    end
+    return C.hgroup({ arrow("back", page > 1, page - 1, 1), label, arrow("next", page < pages, page + 1, pages) })
 end
 
 --- Corpo paginato: la barra delle pagine c'è solo con più di una pagina; con una

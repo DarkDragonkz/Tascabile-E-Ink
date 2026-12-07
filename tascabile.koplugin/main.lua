@@ -284,47 +284,39 @@ function Tascabile:handle_chapter_end()
         self:save_progress()
     end
     local nxt = ctx.library:adjacent_chapter(t.key, t.chapter, 1)
-    local ButtonDialog = require("ui/widget/buttondialog")
-    local dialog
-    local buttons = {}
+    local items = {}
     if nxt then
         local downloaded = ctx.library:download(t.key, nxt.id) ~= nil
-        buttons[#buttons + 1] = { {
+        items[#items + 1] = {
             text = "Capitolo successivo: " .. (nxt.label or "") .. (downloaded and "" or " (da scaricare)"),
-            callback = function()
-                UIManager:close(dialog)
-                self:adjacent(1)
-            end,
-        } }
+            bold = true,
+            callback = function() self:adjacent(1) end,
+        }
     end
-    buttons[#buttons + 1] = {
-        {
-            text = "Torna a Tascabile",
-            callback = function()
-                UIManager:close(dialog)
-                local state = bridge().state
-                state.reopen = true -- even with "Torna a Tascabile dopo la lettura" off
-                state.reopen_series = t.key
-                UIManager:nextTick(function()
-                    if self.ui.status and self.ui.document then self.ui.status:openFileBrowser() end
-                end)
-            end,
-        },
-        { text = "Resta qui", callback = function() UIManager:close(dialog) end },
+    items[#items + 1] = {
+        text = "Torna a Tascabile",
+        callback = function()
+            local state = bridge().state
+            state.reopen = true -- even with "Torna a Tascabile dopo la lettura" off
+            state.reopen_series = t.key
+            UIManager:nextTick(function()
+                if self.ui.status and self.ui.document then self.ui.status:openFileBrowser() end
+            end)
+        end,
     }
-    dialog = ButtonDialog:new({
-        name = "tascabile_chapter_end",
-        title = nxt and "Capitolo finito." or "Capitolo finito.\nÈ l'ultimo capitolo disponibile.",
-        title_align = "center",
-        buttons = buttons,
-    })
-    local on_close = dialog.onCloseWidget
-    dialog.onCloseWidget = function(this, ...)
-        self._chapter_end_open = nil
-        if on_close then return on_close(this, ...) end
+    -- same look as Tascabile's other sheets: LibriMela's action sheet inside LibriMela,
+    -- the Mela sheet («Resta qui» apart, like «Annulla») or KOReader's ButtonDialog
+    local Sheet = require("tascabile/ui/sheet")
+    local C = require("tascabile/ui/components")
+    if not require("tascabile/ui/librimela").api() then C.set_style(ctx.settings:get("style")) end
+    local title = nxt and "Capitolo finito" or "Capitolo finito. È l'ultimo capitolo disponibile."
+    local on_close = function() self._chapter_end_open = nil end
+    if Sheet.mode() == "native" then
+        items[#items + 1] = { text = "Resta qui" }
     end
     self._chapter_end_open = true
-    require("tascabile/ui/present").show(dialog)
+    Sheet.menu(title, items, { settings = ctx.settings, cancel_text = "Resta qui",
+        name = "tascabile_chapter_end", on_close = on_close, on_cancel = on_close })
     return true
 end
 

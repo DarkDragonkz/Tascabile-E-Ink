@@ -824,9 +824,9 @@ function Series:header_index(w)
     return group, group:getSize().h
 end
 
---- Stato di un capitolo, a parole e con un segno (mai solo con il colore):
--- ✓ letto · ◐ iniziato (con %) · ● nuovo · ○ non letto; a destra scaricato, in coda,
--- in download, errore.
+--- Stato di un capitolo, a parole e con un segno grafico (mai solo con il colore,
+-- vedi C.state_mark): letto · iniziato (con %) · nuovo · non letto; a destra
+-- scaricato, in coda, in download, errore.
 function Series:chapter_state(ch, data)
     local queue = self.app.ctx.queue
     local read = data.read[ch.id]
@@ -836,13 +836,13 @@ function Series:chapter_state(ch, data)
     local is_new = data.new and data.new[ch.id]
     local mark
     if read then
-        mark = "✓"
+        mark = "read"
     elseif progress and (progress.percent or 0) > 0 then
-        mark = "◐"
+        mark = "started"
     elseif is_new then
-        mark = "●"
+        mark = "new"
     else
-        mark = "○"
+        mark = "unread"
     end
     local right = {}
     if is_new and not read then right[#right + 1] = "Nuovo" end
@@ -867,9 +867,9 @@ function Series:chapter_row(ch, data, w)
     local st = self:chapter_state(ch, data)
     local mark = st.mark
     if self.selecting then
-        mark = self.selected[ch.id] and "☑" or "☐"
+        mark = self.selected[ch.id] and "selected" or "unselected"
     elseif self.highlight == ch.id then
-        mark = "▶"
+        mark = "current"
     end
     local right = st.right
     local sub = {}
@@ -885,7 +885,7 @@ function Series:chapter_row(ch, data, w)
         right = right,
         chevron = false,
         height = self:row_height(),
-        leading = C.text(theme, mark, 18, { color = st.read and theme.text2 or theme.text, font = C.style.id == "indice" and C.style.label_font or nil }),
+        leading = C.state_mark(theme, mark),
         leading_w = C.px(32),
         callback = function()
             if self.selecting then

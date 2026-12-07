@@ -685,8 +685,15 @@ T.test("UI: la chiusura distingue errore di scrittura e avviso del backup", func
         a.ctx = { covers = { clear_pending = function() end }, save = function() return saved, err end }
         S.shown = {}
         a:show()
+        -- timed notices close themselves (scheduleIn, run at once by the stub): keep
+        -- the last one that was shown
+        local UIManager = require("ui/uimanager")
+        local show, seen = UIManager.show, nil
+        UIManager.show = function(um, w, ...) if w.kind == "info" then seen = w end return show(um, w, ...) end
         a:close(for_reader)
-        return S.last("info")
+        S.flush()
+        UIManager.show = show
+        return seen
     end
     local failed = close_app(nil, "spazio esaurito")
     T.ok(failed)
