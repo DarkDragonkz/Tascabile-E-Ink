@@ -427,12 +427,35 @@ function C.chip(theme, label, opts)
     return frame
 end
 
---- Riga di elenco con titolo, sottotitolo e testo/freccia a destra.
+--- Interruttore (UI.switch di LibriMela, come iOS): capsula nera con il pomello a
+-- destra se acceso, grigia con il pomello a sinistra se spento. Con la parola per
+-- chi legge in bianco e nero: `label` facoltativa a sinistra.
+function C.switch(theme, on)
+    local sw, sh = C.px(52), C.px(30)
+    local knob = sh - C.px(6)
+    local k = FrameContainer:new({
+        bordersize = on and 0 or math.max(1, C.px(1)), color = theme.border or theme.separator,
+        padding = 0, margin = 0, radius = math.floor(knob / 2), background = theme.bg, width = knob, height = knob,
+        C.hspace(1),
+    })
+    local inset = C.px(3)
+    return FrameContainer:new({
+        bordersize = on and 0 or math.max(1, C.px(1)), color = theme.border or theme.separator,
+        padding = 0, margin = 0, radius = math.floor(sh / 2),
+        background = on and theme.text or theme.surface, width = sw, height = sh,
+        C.left(sw - 2, sh - 2, C.hgroup({ C.hspace(on and (sw - knob - inset - 2) or inset), k })),
+    })
+end
+
+--- Riga di elenco con titolo, sottotitolo e testo/freccia a destra
+-- (`trailing`: un widget al posto del testo, es. C.switch).
 function C.row(theme, w, opts)
     local pad = C.px(16)
     local h = opts.height or C.px(opts.subtitle and 64 or 52)
     local right_w = C.px(28)
-    if opts.right then
+    if opts.trailing then
+        right_w = opts.trailing:getSize().w + C.px(4)
+    elseif opts.right then
         -- as wide as the label needs (at most 40% of the row): "MangaWorld" was cut to
         -- "MangaWor…" with a fixed width (seen in the emulator on both screens)
         local natural = C.text(theme, opts.right, 15):getSize().w + C.px(4)
@@ -446,7 +469,9 @@ function C.row(theme, w, opts)
         lines[#lines + 1] = C.text(theme, opts.subtitle, mela and 14 or 15, { color = theme.text2, max_width = text_w })
     end
     local right
-    if opts.right then
+    if opts.trailing then
+        right = C.right(right_w, h, opts.trailing)
+    elseif opts.right then
         right = C.right(right_w, h, C.text(theme, opts.right, 15, { color = theme.text2, max_width = right_w }))
     elseif opts.chevron ~= false then
         right = C.right(right_w, h, C.text(theme, "›", 26, { color = theme.text2 }))

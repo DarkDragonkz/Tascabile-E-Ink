@@ -168,7 +168,7 @@ function More:rows()
     -- ------------------------------------------------------------- Lettura
     section("Lettura")
     row({ title = "Manga da destra a sinistra", subtitle = "Si applica ai capitoli aperti per la prima volta",
-        right = on_off(s:get("manga_rtl")), callback = function() s:set("manga_rtl", not s:get("manga_rtl")) s:save() app:refresh() end })
+        right = on_off(s:get("manga_rtl")), switch = s:get("manga_rtl") and true or false, callback = function() s:set("manga_rtl", not s:get("manga_rtl")) s:save() app:refresh() end })
     row({ title = "Doppie pagine", subtitle = "Immagini larghe divise in due pagine al download",
         right = s:get("spreads") == "split" and "Dividi" or "Lascia intere", callback = function()
         app:menu("Doppie pagine", {
@@ -194,7 +194,7 @@ function More:rows()
         app:refresh()
     end })
     row({ title = "Torna a Tascabile dopo la lettura", subtitle = "Chiudendo il capitolo si riapre la scheda",
-        right = on_off(s:get("return_after_reading")),
+        right = on_off(s:get("return_after_reading")), switch = s:get("return_after_reading") and true or false,
         callback = function() s:set("return_after_reading", not s:get("return_after_reading")) s:save() app:refresh() end })
     row({ title = "Contenuti per adulti", subtitle = "Titoli segnalati 18+ dalle fonti",
         right = s:get("show_adult") and "Mostra" or "Nascondi", callback = function()
@@ -357,7 +357,14 @@ function More:build_mela(w, h)
             heights[i] = widgets[i]:getSize().h + border
             sections[i] = true
         else
-            widgets[i] = C.row(theme, inner, r)
+            local opts = r
+            if r.switch ~= nil then
+                -- on/off settings: LibriMela's switch instead of the word
+                opts = {}
+                for k, v in pairs(r) do opts[k] = v end
+                opts.right, opts.trailing = nil, C.switch(theme, r.switch)
+            end
+            widgets[i] = C.row(theme, inner, opts)
             heights[i] = widgets[i]:getSize().h + 1 -- + the inset rule
         end
     end

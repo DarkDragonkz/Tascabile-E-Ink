@@ -404,7 +404,12 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
         screen_text()
     end
     app:push(require("tascabile/ui/screens/sources").new(app))
-    T.contains(screen_text(), "Network Gateway")
+    -- Mela: one group per source, on pages; the note about the gateway on the last one
+    local all = screen_text()
+    local sources_screen = app:current()
+    for _ = 2, sources_screen.pages or 1 do sources_screen:on_page(1) all = all .. screen_text() end
+    T.contains(all, "Network Gateway")
+    assert_fits("fonti")
     app:pop()
 end)
 
