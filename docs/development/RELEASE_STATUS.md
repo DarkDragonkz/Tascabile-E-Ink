@@ -18,7 +18,7 @@
    Installa → «Tascabile aggiornato alla versione 0.21.0 (SHA-256 verificato)» (`u01`). Plugin
    identico al repository (in più LICENSE e THIRD_PARTY_NOTICES); dopo il riavvio (`NOSYNC=1`)
    istantanea dei dati identica (9 serie, stati, letture, 24 file dei capitoli, 419 CBZ); Esplora
-   senza errori (`u02`). Screenshot in `D:\Documents\Tascabile_Overhaul_upd21`.
+   senza errori (`u02`). Screenshot in `D:\Documents\Tascabile_Overhaul\32_upd21`.
 2. **Prima Tascabile, poi LibriMela.** Profilo `upd21b` copiato da `upd15`; Tascabile 0.21.0 e
    LibriMela 4.4.0 dalle release (`sha256sum -c` OK): Esplora (`u10`). Poi LibriMela 4.10.1
    (`sha256sum -c` OK) con Tascabile tenuto: serie, stati, letture e 419 CBZ identici; 4 file di
