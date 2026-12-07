@@ -612,8 +612,9 @@ function Series:header_mela(w)
     if entry.status and entry.status ~= "" then facts[#facts + 1] = entry.status end
     facts[#facts + 1] = (entry.chapter_count or 0) .. d.unit
     local new = tonumber(entry.new_chapters) or 0
-    local title = C.title_text(theme, entry.title or "", 24, { max_width = info_w })
-    if title:getSize().w >= info_w then
+    -- measured without max_width: a cut title is never wider than the column
+    local title = C.title_text(theme, entry.title or "", 24)
+    if title:getSize().w > info_w then
         -- long titles on two lines (KOReader's TextBoxWidget cuts the rest with "…")
         title = C.textbox(theme, entry.title or "", info_w, 22, { font = C.style.title_font, height = C.px(62) })
     end

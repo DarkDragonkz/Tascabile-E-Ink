@@ -27,6 +27,19 @@ pulsante «↓» della scheda e le intestazioni in maiuscolo.
 
 Nessun errore Lua nei log dell'emulatore in nessuna prova.
 
+### Con il Network Gateway dell'utente (07/12, dopo la release)
+
+Indirizzo e token presi, su autorizzazione dell'utente, dalle impostazioni di Tascabile sul
+Kindle, copiati solo nel profilo isolato `ko_home_iso_gw` senza mostrarli, e tolti a fine prova.
+
+| Prova | Esito |
+|---|---|
+| Esplora: Read Comics Online e BatCave «via gateway» | OK |
+| BatCave: catalogo «Ultimi aggiornamenti» con copertine | OK (`ui-audit/after/gateway-batcave-catalogo.png`) |
+| BatCave: scheda serie e lettura online del #1 | OK, avanzamento registrato |
+| Read Comics Online: catalogo | «Questa fonte non è nel registro del tuo Network Gateway»: va aggiunta sul server; lo stato d'errore Mela è corretto (`errore-gateway-registro.png`) |
+| Titolo lungo nella scheda serie | **Difetto trovato e corretto**: era tagliato su una riga; ora va su due (`gateway-batcave-serie.png`) |
+
 ## Non eseguiti
 
 - **Senza rete**: non provato in emulatore questa volta (gli stati di errore sono coperti dai test automatici).
