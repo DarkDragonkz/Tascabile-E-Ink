@@ -30,20 +30,31 @@ function Search:top_bar()
 end
 
 function Search:on_enter()
+    self.app:online(function()
+        for _, group in ipairs(self.groups) do self:run(group) end
+    end)
+end
+
+--- Cerca in una fonte (anche di nuovo, con «Riprova» dopo un errore).
+function Search:run(group)
     local app = self.app
     local show_adult = app.ctx.settings:get("show_adult")
-    app:online(function()
-        for _, group in ipairs(self.groups) do
-            local source, query = group.source, self.query
-            app:task(self, function()
-                return source:search(query, 1, {}, { show_adult = show_adult })
-            end, function(result, err)
-                group.loading = false
-                group.result = result
-                group.error = err
-                app:refresh_soon(self)
-            end)
-        end
+    local source, query = group.source, self.query
+    group.loading, group.error = true, nil
+    app:task(self, function()
+        return source:search(query, 1, {}, { show_adult = show_adult })
+    end, function(result, err)
+        group.loading = false
+        group.result = result
+        group.error = err
+        app:refresh_soon(self)
+    end)
+end
+
+function Search:retry(group)
+    self.app:online(function()
+        self:run(group)
+        self.app:refresh()
     end)
 end
 
@@ -64,7 +75,64 @@ function Search:per_group(h)
     return math.max(1, math.min(PER_GROUP, per))
 end
 
+--- Mela: una didascalia per fonte (nome e numero di risultati) e un gruppo
+-- arrotondato con i risultati; in fondo al gruppo «Mostra tutti».
+function Search:build_mela(w, h)
+    local app, theme = self.app, self.app.theme
+    local inner = C.group_inner_w(w)
+    local row_h = C.px(76)
+    local thumb_w, thumb_h = C.px(40), C.px(60)
+    -- results per source that fit: headers and one status row per group are fixed
+    local fixed, with_results = 0, 0
+    for _, group in ipairs(self.groups) do
+        fixed = fixed + C.px(44)
+        if group.result and #group.result.items > 0 then
+            with_results = with_results + 1
+            if #group.result.items > 1 or group.result.has_more then fixed = fixed + C.px(52) end
+        else
+            fixed = fixed + C.px(64)
+        end
+    end
+    local per = with_results > 0 and math.max(1, math.min(PER_GROUP, math.floor((h - fixed) / (with_results * row_h)))) or PER_GROUP
+    local items = {}
+    for _, group in ipairs(self.groups) do
+        local source = group.source
+        local count = group.result and #group.result.items or 0
+        local label = source.name
+        if count > 0 then
+            label = label .. " · " .. count .. ((group.result.has_more and "+") or "") .. (count == 1 and " risultato" or " risultati")
+        end
+        items[#items + 1] = C.group_header(theme, w, label)
+        local rows = {}
+        if group.loading then
+            rows[1] = C.row(theme, inner, { title = "Ricerca in corso…", chevron = false, height = C.px(52) })
+        elseif group.error then
+            rows[1] = C.row(theme, inner, { title = "Ricerca non riuscita", subtitle = group.error.message or "Errore",
+                right = "Riprova", height = C.px(64), callback = function() self:retry(group) end })
+        elseif count == 0 then
+            rows[1] = C.row(theme, inner, { title = "Nessun risultato", chevron = false, height = C.px(52) })
+        else
+            for i = 1, math.min(per, count) do
+                local item = group.result.items[i]
+                local path = app:cover_path(self, item.cover_url, Grid.referer_for(item.source or source.id))
+                rows[#rows + 1] = C.row(theme, inner, { title = item.title, subtitle = item.subtitle,
+                    height = row_h, leading = C.cover(theme, path, thumb_w, thumb_h, ""), leading_w = thumb_w + C.px(12),
+                    callback = function() app:open_series(item) end })
+            end
+            if count > per or group.result.has_more then
+                rows[#rows + 1] = C.row(theme, inner, { title = "Mostra tutti", height = C.px(52), callback = function()
+                    local Catalog = require("tascabile/ui/screens/catalog")
+                    app:push(Catalog.new(app, { source = source, query = self.query }))
+                end })
+            end
+        end
+        items[#items + 1] = C.group(theme, w, rows)
+    end
+    return C.vgroup(items)
+end
+
 function Search:build(w, h)
+    if C.style.mela and #self.groups > 0 then return self:build_mela(w, h) end
     local app, theme = self.app, self.app.theme
     local items = {}
     local per_group = self:per_group(h)

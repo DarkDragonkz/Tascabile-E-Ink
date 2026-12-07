@@ -117,10 +117,13 @@ T.test("UI: ricerca globale raggruppata per fonte, errore esplicito per RCO", fu
     local screen = app:current()
     T.eq(screen.query, "berserk")
     local txt = screen_text()
-    T.contains(txt, "MangaWorld")
+    -- Mela: sources as group captions (in capitals), results in rounded groups
+    T.ok(txt:lower():find("mangaworld", 1, true), "fonte MangaWorld")
     T.contains(txt, "Berserk")
-    T.contains(txt, "WeebCentral")
+    T.ok(txt:lower():find("weebcentral", 1, true), "fonte WeebCentral")
     T.contains(txt, "verifica anti-bot")
+    T.contains(txt, "Ricerca non riuscita", "errore come riga del gruppo")
+    T.contains(txt, "Riprova", "con «Riprova»")
     assert_fits("ricerca")
 end)
 

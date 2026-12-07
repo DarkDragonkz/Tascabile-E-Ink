@@ -283,33 +283,11 @@ function Series:filter_menu()
     self.app:menu("Mostra capitoli", buttons)
 end
 
---- "Dettagli": trama e metadati estesi, fuori dalla scheda per lasciare posto ai capitoli.
+--- "Dettagli": trama e metadati estesi in una pagina propria (screens/details.lua),
+-- fuori dalla scheda per lasciare posto ai capitoli.
 function Series:show_details()
-    local e = self.entry
-    local lines = {}
-    local function add(label, value)
-        if value ~= nil and value ~= "" then lines[#lines + 1] = label .. ": " .. tostring(value) end
-    end
-    add("Autore", e.author)
-    if e.artist ~= e.author then add("Disegni", e.artist) end
-    add("Stato", e.status)
-    add("Fonte", self.source and self.source.name or "File locali")
-    add("Lingua", e.lang == "it" and "Italiano" or (e.lang == "en" and "Inglese" or e.lang))
-    add(e.kind == "comic" and "Issue" or "Capitoli", e.chapter_count)
-    if (e.downloaded_count or 0) > 0 then add("Sul Kindle", e.downloaded_count) end
-    if type(e.genres) == "table" and #e.genres > 0 then add("Generi", table.concat(e.genres, ", ")) end
-    if type(e.alt_titles) == "table" and #e.alt_titles > 0 then
-        -- I primi titoli bastano: alcune fonti ne elencano decine in ogni alfabeto.
-        local MAX = 5
-        local shown = {}
-        for i = 1, math.min(MAX, #e.alt_titles) do shown[i] = e.alt_titles[i] end
-        local more = #e.alt_titles - #shown
-        add("Altri titoli", table.concat(shown, " · ") .. (more > 0 and (" · e altri " .. more) or ""))
-    end
-    local body = table.concat(lines, "\n")
-    if e.description and e.description ~= "" then body = body .. "\n\n" .. e.description end
-    local TextViewer = require("ui/widget/textviewer")
-    require("tascabile/ui/present").show(TextViewer:new({ title = e.title, text = body }))
+    local Details = require("tascabile/ui/screens/details")
+    self.app:push(Details.new(self.app, self.entry, self.source))
 end
 
 function Series:selected_count()
@@ -558,11 +536,9 @@ end
 
 -- -------------------------------------------------------------- layout --
 
---- Trama completa e generi in una finestra di testo.
+--- Trama completa: la stessa pagina dei dettagli.
 function Series:show_description()
-    local TextViewer = require("ui/widget/textviewer")
-    require("tascabile/ui/present").show(TextViewer:new({ title = self.entry.title,
-        text = (self.entry.description or "") .. "\n\n" .. table.concat(self.entry.genres or {}, " · ") }))
+    self:show_details()
 end
 
 --- Dati comuni alle intestazioni dei tre stili.
