@@ -153,7 +153,7 @@ Tutte le voci sono righe di `screens/more.lua:rows`, paginate (`More.paginate`).
 | A27 | Esporta libreria (JSON) | more.lua:rows | Altro → Esporta… | Tutte | Messaggio con il percorso | InfoMessage nativo | nessuno | InfoMessage nativo | Sheet.message | Bassa | nessuno | Auto | Fatto |
 | A28 | Versione | more.lua:rows | Altro → riga | Tutte | "Tascabile E-Ink · v0.12.0-alpha.4", nessuna azione | — | nessuno | — | — | — | nessuno | Emulatore | Verificato |
 | A29 | Controlla aggiornamenti | core/updater.lua:check_now | Altro → Controlla aggiornamenti | Tutte | Avviso "Controllo…", poi "Hai già l'ultima versione", errore o A31 | InfoMessage nativo | nessuno | Errore senza titolo | Titolo «Controllo non riuscito» | Bassa | nessuno | Auto (updater) | Fatto |
-| A30 | Controllo automatico | more.lua:rows; updater.lua:auto_check | Altro → riga; all'apertura (1 volta al giorno, Wi-Fi acceso) | Tutte | Attivo / Spento; in silenzio se non c'è niente | — | nessuno | — | — | — | nessuno | Auto | Invariato |
+| A30 | Controllo automatico | more.lua:rows; updater.lua:auto_check | Altro → riga; all'apertura (1 volta al giorno, Wi-Fi acceso) | Tutte | Attivo / Spento; in silenzio se non c'è niente | Valore come testo | nessuno | Valore «Spento/Attivo» come testo | Interruttore (dopo la 0.13.0, sul ramo) | Bassa | nessuno | Emulatore (profilo upd13) | Fatto dopo la 0.13.0 |
 | A31 | Offerta di aggiornamento | updater.lua:offer | A29 o A30 | Tutte | Versione nuova e installata, estratto delle note, "Installa" | ConfirmBox nativo con testo lungo | nessuno | Testo lungo senza titolo | Titolo «Aggiornamento disponibile» | Media | nessuno | Auto (updater); prova dall'updater della 0.12.1 | Fatto |
 | A32 | Installazione | updater.lua:install_flow | A31 → Installa | Tutte | "Scarico e verifico…"; errori: cartella sconosciuta, download in corso, non riuscito | InfoMessage nativo, nessun avanzamento | nessuno | Nessun avanzamento | Titolo «Aggiornamento non riuscito» sugli errori; avanzamento ancora assente | Bassa | nessuno | Auto (updater) | Aperto |
 | A33 | Riavvio | updater.lua:install_flow/restart | Dopo A32 riuscita | Tutte | "Tascabile aggiornato… (SHA-256 verificato)", "Riavvia" → riavvio di KOReader | ConfirmBox nativo | nessuno | ConfirmBox nativo | Titolo «Aggiornamento installato» | Bassa | nessuno | Auto (updater) | Fatto |
@@ -196,7 +196,8 @@ Tutte le voci sono righe di `screens/more.lua:rows`, paginate (`More.paginate`).
 | Fatto | 78 | Modificato nella 0.12.x/0.13.0 e coperto da prove automatiche, in molti casi anche nell'emulatore |
 | Fatto in LM 1.3 | 1 | Cambia solo dentro LibriMela con UI API 1.3 |
 | Verificato | 11 | Nessun intervento necessario, controllato nell'emulatore |
-| Invariato | 29 | Widget nativo o stile alternativo, lasciato com'è di proposito |
+| Invariato | 28 | Widget nativo o stile alternativo, lasciato com'è di proposito |
+| Fatto dopo la 0.13.0 | 1 | A30 (interruttore del controllo automatico), sul ramo |
 | Aperto | 5 | L05 (chip con «▾»), E03 ed E11 (segno sulla scelta attuale), D03 (voce disattivata usata come testo), A32 (avanzamento dell'aggiornamento) |
 
 **Legenda delle colonne di revisione**

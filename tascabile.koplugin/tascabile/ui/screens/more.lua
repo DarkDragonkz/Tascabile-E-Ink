@@ -277,7 +277,8 @@ function More:rows()
     row({ title = "Controlla aggiornamenti", subtitle = "Da GitHub Releases, con verifica SHA-256",
         callback = function() require("tascabile/core/updater").check_now(app) end })
     row({ title = "Controllo automatico", subtitle = "All'apertura, una volta al giorno, solo con il Wi-Fi acceso",
-        right = s:get("update_check") == false and "Spento" or "Attivo", callback = function()
+        right = s:get("update_check") == false and "Spento" or "Attivo", switch = s:get("update_check") ~= false,
+        callback = function()
         s:set("update_check", s:get("update_check") == false)
         s:save()
         app:refresh()

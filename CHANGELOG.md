@@ -2,6 +2,11 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [Non rilasciato]
+
+### Cambiato
+- Altro: «Controllo automatico» degli aggiornamenti ha un interruttore come le altre opzioni sì/no.
+
 ## [0.13.0] — 2026-12-07
 
 ### Aggiunto

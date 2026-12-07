@@ -1,8 +1,48 @@
-# Stato della release 0.12.0 (e 0.12.1)
+# Stato delle release
+
+## 0.13.0 (07/12/2026)
+
+### Pubblicazione
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.13.0"`, sezione `[0.13.0]` in `CHANGELOG.md` |
+| Tag | `v0.13.0` sul commit 58c21e2 del ramo `feature/librimela-content` |
+| Prove prima del tag | 186 test automatici superati, 79 file Lua senza errori di sintassi; prove nell'emulatore in `TEST_RESULTS.md` |
+| CI «CI e release» | run 47788952375: `check` e `release` riusciti |
+| Release GitHub | `v0.13.0`, non bozza, **non prerelease**, **latest** (pubblicata 09:21 UTC) |
+| File | `tascabile-e-ink-v0.13.0.zip` (SHA-256 `7ccf589c…d664d1de`) e `.zip.sha256`, costruiti dalla CI |
+| `main` | **non aggiornato**: il merge del ramo su `main` va chiesto all'utente |
+
+### Prova di aggiornamento dalla 0.12.1 (emulatore, profilo isolato nuovo `ko_home_iso_upd13`)
+
+1. Installata la release **v0.12.1** (hash verificato con `sha256sum -c`) nel KOReader isolato;
+   profilo nuovo con libreria di prova, senza gateway, LibriMela tolto.
+2. Tascabile 0.12.1 → Altro → Controlla aggiornamenti: «È disponibile Tascabile E-Ink 0.13.0
+   (installata: 0.12.1)», con le note della sezione `[0.13.0]`.
+3. Installa: «Tascabile aggiornato alla versione 0.13.0 (SHA-256 verificato)».
+4. Il plugin installato coincide con il repository al tag (a parte i fine riga CRLF del checkout
+   Windows; in più solo LICENSE e THIRD_PARTY_NOTICES).
+5. Riavvio senza ricopiare il plugin (`NOSYNC=1`): interfaccia 0.13.0 (Cronologia in Altro, barra
+   delle pagine a icone), Altro mostra **v0.13.0**; «Continua a leggere» conserva One Piece
+   (cap. 181, 10%) e Capes (#1, 2%).
+6. Controlla aggiornamenti dalla 0.13.0: «Hai già l'ultima versione (0.13.0)».
+
+### Trovato dopo la release
+
+- «Controllo automatico» (A30) era rimasto un valore di testo invece di un interruttore: corretto sul
+  ramo dopo il tag, arriverà con la prossima versione (non serve una release solo per questo).
+
+### Non verificato
+
+- Aggiornamento alla 0.13.0 sul Kindle vero (dall'app, Altro → Controlla aggiornamenti).
+- Dentro LibriMela sul Kindle (4.0.1 o 4.1.0): provato solo nell'emulatore.
+
+## 0.12.0 e 0.12.1
 
 Data: 07/12/2026.
 
-## Pubblicazione
+### Pubblicazione
 
 | Voce | Stato |
 |---|---|
@@ -16,7 +56,7 @@ Data: 07/12/2026.
 Nota: lo ZIP costruito su Windows ha un hash diverso da quello della CI (Linux). L'hash che conta è
 quello pubblicato con la release; il controllo in emulatore qui sotto lo ha verificato.
 
-## Prova di aggiornamento (emulatore, profilo isolato nuovo `ko_home_iso_upd2`)
+### Prova di aggiornamento (emulatore, profilo isolato nuovo `ko_home_iso_upd2`)
 
 1. Installata la release **v0.11.1** (hash verificato con `sha256sum -c`) nel KOReader isolato;
    profilo nuovo con libreria e impostazioni di prova (tema Paper, nessun gateway).
@@ -29,7 +69,7 @@ quello pubblicato con la release; il controllo in emulatore qui sotto lo ha veri
 
 Avvio senza ricopiare il plugin del repo: `NOSYNC=1 scripts/emu-iso.sh start …`.
 
-## Installazione sul Kindle (07/12/2026, v0.12.1)
+### Installazione sul Kindle (07/12/2026, v0.12.1)
 
 Su richiesta dell'utente («sostituisci la versione sul kindle rimuovendo ciò che è obsoleto»),
 dal PC via cavo (MTP), non dall'aggiornamento interno all'app:
@@ -50,7 +90,7 @@ Note tecniche MTP: `CopyHere` con «sì a tutto» **non sovrascrive** davvero i 
 (riporta successo, ma restano i vecchi); rinominare una cartella non è supportato (0x8004A802).
 Funziona: spostare il file vecchio sul PC (`MoveHere`) e poi copiare il nuovo.
 
-## Non verificato
+### Non verificato
 
 - Tascabile 0.12.1 usato sul Kindle vero dopo il riavvio di KOReader.
 - Aggiornamento sul Kindle dall'app (Altro → Controlla aggiornamenti).
