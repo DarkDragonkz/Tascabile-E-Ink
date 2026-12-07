@@ -14,6 +14,7 @@ requisito in `COMPLETION_MATRIX.md`.
 | Cataloghi e ricerca uniformi (resto di §23), finestre secondarie (§30, V-03…V-05, V-10, V-11), revisione tecnica e prestazioni (§31), avanzamento dell'aggiornamento (A32), raggio dei gruppi, matrice finale | Fatto | 0.19.0 |
 | Release 0.19.0 pubblicata (latest), ordini di aggiornamento provati con LibriMela 4.9.2: prima LibriMela poi Tascabile (0.18.0 → 0.19.0 dall'app), prima Tascabile poi LibriMela (4.4.0 → 4.9.2); dati identici | Fatto | 0.19.0 |
 | LibriMela 4.10.0 (UI API 1.5): richieste 7, 8, 10–12 usate; release pubblicata (latest), ordini di aggiornamento provati con LibriMela 4.10.0, dati identici | Fatto | 0.20.0 |
+| Icona download di LibriMela 4.10.1; release pubblicata (latest), ordini di aggiornamento provati con LibriMela 4.10.1, dati identici | Fatto | 0.20.1 |
 | Prova sul Kindle dopo l'aggiornamento | Dell'utente | |
 
 ## Storico · design «Mela»

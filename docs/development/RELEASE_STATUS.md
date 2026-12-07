@@ -1,5 +1,37 @@
 # Stato delle release
 
+## 0.20.1 (07/12/2026) · icona download di LibriMela 4.10.1
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.20.1"`, sezione `[0.20.1]` in `CHANGELOG.md` |
+| Tag | `v0.20.1` sul commit 54be3a5 di `main` |
+| Prove prima del tag | 229 test automatici superati, 85 file Lua senza errori; emulatore con LibriMela 4.10.1 (`31_lm4101`) |
+| CI «CI e release» | run 47876699763: `check` e `release` riusciti |
+| Release GitHub | `v0.20.1`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.20.1.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | LibriMela 4.10.1 (icona `download` con `iconFile`); con LibriMela 4.10.0 o precedente, SimpleUI o nessun LibriMela come la 0.20.0. Dati: nessun formato nuovo |
+
+### Ordini di aggiornamento (emulatore)
+
+1. **Prima LibriMela, poi Tascabile.** Profilo `upd201a` copiato da `upd15`; LibriMela 4.10.1 e
+   Tascabile 0.20.0 dalle release (`sha256sum -c` OK). Altro › Aggiornamenti › Tascabile ›
+   Controlla: «È disponibile Tascabile E-Ink 0.20.1 (installata: 0.20.0)» con le note → Installa →
+   «Tascabile aggiornato alla versione 0.20.1 (SHA-256 verificato)». Plugin identico al repository
+   (in più LICENSE e THIRD_PARTY_NOTICES); dopo il riavvio (`NOSYNC=1`) istantanea dei dati
+   identica (9 serie, stati, letture, 24 file dei capitoli, 419 CBZ); Esplora con il pulsante
+   Download di LibriMela (`32_aggiornamento\q00`–`q02`).
+2. **Prima Tascabile, poi LibriMela.** Profilo `upd201b` copiato da `upd15`; Tascabile 0.20.1 e
+   LibriMela 4.4.0 dalle release (`sha256sum -c` OK): Esplora con l'icona di Tascabile (`q10`). Poi
+   LibriMela 4.10.1 (`sha256sum -c` OK) con Tascabile tenuto: serie, stati, letture e 419 CBZ
+   identici; 4 file di elenco dei capitoli in più, scritti alle 18:19 durante la sessione con la
+   4.4.0 (cache, come nelle release precedenti). Esplora con il pulsante Download di LibriMela
+   (`q11`).
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+
 ## 0.20.0 (07/12/2026) · LibriMela 4.10.0, UI API 1.5 (richieste 7, 8, 10–12)
 
 | Voce | Stato |
