@@ -2441,3 +2441,33 @@ T.test("§31: prestazioni con una serie di 3000 capitoli (apertura, pagine, filt
     measure("ritorno dalla lettura", function() app:restore(saved) s:build(W, H) end)
     print("    tempi (stub, senza disegno): " .. table.concat(times, " · "))
 end)
+
+T.test("§23: nessun simbolo di testo al posto delle icone (↓ ✓ → ↻ ▾) nelle stringhe dell'interfaccia", function()
+    local fs = require("tascabile/util/fs")
+    local found = {}
+    local function scan(dir)
+        for _, name in ipairs(fs.list(dir)) do
+            local path = dir .. "/" .. name
+            if fs.is_dir(path) then scan(path)
+            elseif name:match("%.lua$") then
+                local n = 0
+                for line in (fs.read(path) or ""):gmatch("[^\n]*") do
+                    n = n + 1
+                    local code = line:match("^%s*%-%-") and "" or line:gsub("%s%-%-%s.*$", "")
+                    for str in code:gmatch('"([^"]*)"') do
+                        for _, sym in ipairs({ "↓", "→", "↻", "▾", "⟳" }) do
+                            if str:find(sym, 1, true) and str ~= "A → Z" then found[#found + 1] = path .. ":" .. n .. " " .. str end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    scan("tascabile.koplugin/tascabile")
+    T.eq(table.concat(found, "\n"), "", "simboli di testo nelle stringhe")
+    local b = C.button(app.theme, "Scarica", 50, function() end, { icon = "download", height = 50 })
+    S.render(b)
+    local icon = false
+    for _, f in ipairs(S.images) do if f and f:find("download.svg", 1, true) then icon = true end end
+    T.ok(icon, "pulsante con l'icona del design system")
+end)

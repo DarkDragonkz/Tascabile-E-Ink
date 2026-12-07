@@ -452,7 +452,13 @@ function C.button(theme, label, w, callback, opts)
         border = 0
     end
     local label_w = w - C.px(16) - ((opts.dropdown and not opts.primary) and C.px((opts.size or 17) + 4) or 0)
-    local t = C.text(theme, label, opts.size or 17, { bold = true, color = fg, max_width = label_w })
+    local t
+    if opts.icon and not opts.primary then
+        -- §23: an icon of the design system instead of a text symbol («↓», «✓»)
+        t = C.icon(theme, opts.icon, math.floor(math.min(h, w) * 0.5))
+    else
+        t = C.text(theme, label, opts.size or 17, { bold = true, color = fg, max_width = label_w })
+    end
     local content = C.center(w - border * 2, h - border * 2, with_dropdown(theme, t, { dropdown = opts.dropdown, active = opts.primary }, opts.size or 17))
     local frame = FrameContainer:new({
         bordersize = border, color = theme.text,

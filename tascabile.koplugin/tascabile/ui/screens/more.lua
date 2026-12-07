@@ -202,7 +202,7 @@ function More:rows()
     if cat == "archivio" then
     section("Download")
     local pending = queue:pending_count()
-    row({ title = "Coda dei download", subtitle = "Anche dall'icona ↓ in Libreria",
+    row({ title = "Coda dei download", subtitle = app.hub and app:hub() and "Anche dal pulsante Download in Esplora" or "Anche dal pulsante Download in Libreria",
         right = (pending > 0 and (pending .. " da scaricare") or "Vuota") .. (queue.paused and pending > 0 and " · in pausa" or ""),
         callback = function() app:push(require("tascabile/ui/screens/downloads").new(app)) end })
     row({ title = "Elimina capitoli già letti", subtitle = "In tutte le serie; i progressi restano",
@@ -273,7 +273,7 @@ function More:rows()
     local screen_color = Device.screen.isColorEnabled and Device.screen:isColorEnabled() or false
     local desc, value = More.color_description(screen_color, s:get("color_mode"), app.theme and app.theme.night)
     if screen_color then
-        row({ title = "Colori", subtitle = desc, right = value, callback = function()
+        row({ title = "Colori", subtitle = desc, subtitle_lines = 2, right = value, callback = function()
             pick("Colori", s:get("color_mode") == "gray" and "gray" or "auto",
                 { { "auto", "A colori" }, { "gray", "Bianco e nero" } },
                 function(v) if v ~= (s:get("color_mode") == "gray" and "gray" or "auto") then app:set_color_mode(v) end end)
@@ -410,7 +410,7 @@ function More:style_rows(row, standalone_only)
     local Style = require("tascabile/ui/style")
     local style = Style.get(s:get("style"))
     local host = app.host_name or "SimpleUI"
-    row({ title = standalone_only and ("Stile senza " .. host) or "Stile", subtitle = style.hint,
+    row({ title = standalone_only and ("Stile senza " .. host) or "Stile", subtitle = style.hint, subtitle_lines = 2,
         right = style.letter .. " · " .. style.name, callback = function()
         local items = {}
         for _, id in ipairs(Style.ORDER) do

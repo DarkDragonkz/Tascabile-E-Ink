@@ -792,9 +792,9 @@ function Series:header_library(w)
     items[#items + 1] = C.hgroup({ C.hspace(pad),
         C.button(theme, d.read_label, inner - (sq + C.px(8)) * 2, d.read, { primary = true, disabled = not d.resume.enabled, height = sq }),
         C.hspace(C.px(8)),
-        C.button(theme, "↓", sq, function() self:download_menu() end, { height = sq, size = 22 }),
+        C.button(theme, "Scarica", sq, function() self:download_menu() end, { height = sq, size = 22, icon = "download" }),
         C.hspace(C.px(8)),
-        C.button(theme, entry.in_library and "✓" or "+", sq, d.status, { height = sq, size = 22, hold = d.toggle }),
+        C.button(theme, entry.in_library and "✓" or "+", sq, d.status, { height = sq, size = 22, hold = d.toggle, icon = entry.in_library and "check" or nil }),
     })
     local group = C.vgroup(items)
     return group, group:getSize().h
@@ -834,9 +834,9 @@ function Series:header_shelf(w)
         C.hspace(pad),
         C.button(theme, d.read_label, main_w, d.read, { primary = true, disabled = not d.resume.enabled, height = sq }),
         C.hspace(C.px(8)),
-        C.button(theme, entry.in_library and "✓" or "+", sq, d.status, { height = sq, size = 22, hold = d.toggle }),
+        C.button(theme, entry.in_library and "✓" or "+", sq, d.status, { height = sq, size = 22, hold = d.toggle, icon = entry.in_library and "check" or nil }),
         C.hspace(C.px(8)),
-        C.button(theme, "↓", sq, function() self:download_menu() end, { height = sq, size = 22 }),
+        C.button(theme, "Scarica", sq, function() self:download_menu() end, { height = sq, size = 22, icon = "download" }),
     })
     local group = C.vgroup({ top, C.vspace(C.px(12)), actions })
     return group, group:getSize().h
@@ -882,7 +882,7 @@ function Series:header_index(w)
         items[#items + 1] = C.hgroup({ C.hspace(pad), C.separator(theme, inner) })
     end
     items[#items + 1] = C.vspace(C.px(12))
-    items[#items + 1] = C.hgroup({ C.hspace(pad), C.button(theme, d.read_label .. "  →", inner, d.read,
+    items[#items + 1] = C.hgroup({ C.hspace(pad), C.button(theme, d.read_label, inner, d.read,
         { primary = true, disabled = not d.resume.enabled, height = C.px(52) }) })
     local link_h = C.px(44)
     local dl = C.text(theme, "Scarica…", 16, { bold = true })
@@ -934,7 +934,11 @@ function Series:chapter_state(ch, data)
     end
     if state == "missing" or state == "damaged" or state == "failed" then mark = read and mark or "error" end
     local words = {}
-    for _, p in ipairs(parts) do words[#words + 1] = (p.icon == "download" and state == "running") and ("↓ " .. p.text) or p.text end
+    for _, p in ipairs(parts) do
+        -- the words alone (no icon): say it is downloading, not «↓»
+        local running = p.icon == "download" and state == "running" and p.text ~= "In download"
+        words[#words + 1] = running and ("In download " .. p.text) or p.text
+    end
     return { read = read, mark = mark, state = state, unavailable = offline, parts = parts,
              right = #words > 0 and table.concat(words, " · ") or nil }
 end

@@ -236,7 +236,7 @@ function Search:build(w, h)
         items[#items + 1] = C.vspace(C.px(10))
     end
     if #self.groups == 0 then
-        return C.empty_state(theme, w, h, "Nessuna fonte attiva", "Attiva una fonte in Altro → Gestione delle fonti.")
+        return C.empty_state(theme, w, h, "Nessuna fonte attiva", "Attiva una fonte in Impostazioni › Fonti › Gestione delle fonti.")
     end
     return C.vgroup(items)
 end

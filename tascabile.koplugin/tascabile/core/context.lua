@@ -128,7 +128,7 @@ function Context:import_gateway_file()
     self:reload_gateway()
     local message = "Network Gateway importato da gateway.txt (il file è stato eliminato)."
     if warning then message = message .. "\n" .. warning end
-    return message .. "\n\nProvalo in Altro → Verifica il Network Gateway."
+    return message .. "\n\nProvalo in Impostazioni › Network Gateway › Verifica il Network Gateway."
 end
 
 --- (Ri)crea il client del Network Gateway dalle impostazioni e lo collega alle fonti.

@@ -106,7 +106,7 @@ function Updates:build(w, h)
     if self.offline then status = "Controllo non avviato: il dispositivo è offline."
     elseif self.running then status = string.format("Controllo in corso: %d di %d serie", self.done, self.total)
     elseif self.total > 0 then status = string.format("Controllate %d serie", self.done) .. (#self.errors > 0 and (" · " .. #self.errors .. " errori") or "")
-    else status = "Tocca ↻ per cercare nuovi capitoli nelle serie della libreria." end
+    else status = "Tocca l'icona di aggiornamento in alto per cercare nuovi capitoli nelle serie della libreria." end
     if C.style.mela then
         -- Mela: the state as grey text under the header, like LibriMela's subtitles
         items[#items + 1] = C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(C.px(20)),

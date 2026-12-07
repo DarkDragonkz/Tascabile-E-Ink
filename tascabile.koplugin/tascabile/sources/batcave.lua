@@ -48,7 +48,7 @@ local BatCave = Base.extend({
     },
     filters = {},
     notice = "Il sito è protetto da una verifica anti-bot che KOReader non può completare da solo: "
-        .. "serve il tuo Network Gateway (Altro → Network Gateway).",
+        .. "serve il tuo Network Gateway (Impostazioni › Network Gateway).",
     gateway_id = "batcave",
     -- img.batcave.biz and batcave.biz/uploads refuse KOReader's TLS client (anti-bot
     -- check, seen in the emulator on 30/11/2026): pages and covers come from the

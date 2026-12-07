@@ -250,7 +250,7 @@ function Home:build_shelf(w, h)
     local list = self:shelf_items()
     if #list == 0 then
         local msg = self.segment == "news"
-            and "Nessun nuovo capitolo.\nIn Libreria → Aggiornamenti puoi controllare le fonti."
+            and "Nessun nuovo capitolo.\nIn Libreria › Aggiornamenti puoi controllare le fonti."
             or "Qui compariranno le serie che leggi.\nCerca un titolo in Esplora."
         self.pages = 1
         return C.vgroup({ top, C.center(w, C.px(200), C.textbox(theme, msg, w - C.px(64), 16, { align = "center", color = theme.text2 })) })
@@ -331,7 +331,7 @@ function Home:build_index(w, h)
         add(C.vspace(C.px(12)))
         add(C.hgroup({ C.hspace(pad), C.progress(theme, inner, C.px(6), info.action == "resume" and (info.percent or 0) / 100 or 0) }))
         add(C.vspace(C.px(14)))
-        add(C.hgroup({ C.hspace(pad), C.button(theme, info.enabled and (info.text .. "  →") or (info.text .. " · apri la scheda"), inner, function() self:resume(first) end,
+        add(C.hgroup({ C.hspace(pad), C.button(theme, info.enabled and info.text or (info.text .. " · apri la scheda"), inner, function() self:resume(first) end,
             { height = C.px(54) }) }))
         add(C.vspace(C.px(18)))
         rule(1)
