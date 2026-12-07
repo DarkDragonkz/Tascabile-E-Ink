@@ -49,6 +49,17 @@ function M.blocks()
     return api
 end
 
+--- Funzione `name` della MINOR 3 (LibriMela 4.1.0: switch, progressBar,
+-- emptyState, errorState, backButton, confirm, alert, toast, input, `count` di
+-- roundButton, `subtitle`/`switch` nelle righe), oppure nil: con la 1.2 o più
+-- vecchio Tascabile usa i suoi componenti, come prima.
+function M.v13(name)
+    local api = M.blocks()
+    if not api or (tonumber(api.MINOR) or 0) < 3 then return nil end
+    if name and type(api[name]) ~= "function" then return nil end
+    return api
+end
+
 --- Icone di LibriMela (`lm-<nome>.svg`) che hanno lo stesso significato di quelle di
 -- Tascabile: solo queste passano a `roundButton`, le altre restano di Tascabile.
 -- (not `back`: LibriMela's is a curved «return» arrow, Tascabile's back is the chevron)

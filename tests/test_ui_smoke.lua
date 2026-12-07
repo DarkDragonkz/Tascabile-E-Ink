@@ -1599,3 +1599,72 @@ T.test("Download: «Sul dispositivo» elenca anche le serie scaricate non in lib
     app:pop()
     entry.downloaded_count = 0
 end)
+
+T.test("LibriMela 1.3 (4.1.0): mattoni nuovi usati se presenti; con la 1.2 i componenti di Tascabile", function()
+    local LM = require("tascabile/ui/librimela")
+    local Sheet = require("tascabile/ui/sheet")
+    local saved = package.loaded[LM.MODULE]
+    local calls = {}
+    local function block(name)
+        return function(o)
+            calls[name] = o or true
+            local w = C.text(app.theme, "LM13:" .. name, 14)
+            w.kind = (name == "confirm" and "confirm") or ((name == "alert" or name == "toast") and "info") or (name == "input" and "input") or nil
+            return w
+        end
+    end
+    local api = { API_VERSION = 1, MINOR = 3, active = function() return true end,
+        attach = function() return { x = 0, y = 36, w = S.SCREEN_W, h = S.SCREEN_H - 110 } end,
+        update = function() return true end, setTab = function() return true end,
+        tokens = function() return { colors = {}, fonts = {} } end, menu = function() return {} end }
+    for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented", "roundButton",
+        "switch", "progressBar", "emptyState", "errorState", "backButton", "confirm", "alert", "toast", "input" }) do
+        api[f] = block(f)
+    end
+    package.loaded[LM.MODULE] = api
+    C.set_style("librimela")
+    local theme = app.theme
+    local toggled = false
+    C.switch(theme, true, function() toggled = true end)
+    T.ok(calls.switch and calls.switch.on == true, "switch di LibriMela")
+    calls.switch.on_change(false)
+    T.ok(toggled, "on_change passa all'azione della riga")
+    C.progress(theme, 200, 6, 0.4)
+    T.eq(calls.progressBar and calls.progressBar.value, 0.4, "progressBar")
+    C.error_state(theme, 600, 800, { kind = "timeout", message = "lenta" }, { retry = function() end })
+    T.ok(calls.errorState and calls.errorState.title == "La fonte non risponde", "errorState con il titolo per tipo")
+    calls.emptyState = nil
+    C.error_state(theme, 600, 800, { kind = "offline", message = "x" }, { retry = function() end, library = function() end })
+    T.eq(calls.emptyState, nil, "con due azioni resta lo stato di Tascabile")
+    C.large_header(theme, 600, { title = "Pagina", back = function() end })
+    T.ok(calls.backButton, "backButton a chevron")
+    C.round_button(theme, "search", function() end, { count = 3 })
+    T.eq(calls.roundButton and calls.roundButton.count, 3, "contatore sul pulsante tondo")
+    T.eq(Sheet.confirm("Eliminare?", "Elimina", function() end, { app = app, title = "Capitoli" }).kind, "confirm")
+    T.eq(calls.confirm.ok_label, "Elimina")
+    T.eq(calls.confirm.title, "Capitoli")
+    Sheet.message("Fatto", 2, { app = app })
+    T.ok(calls.toast, "toast per gli avvisi a tempo")
+    Sheet.message("Leggi", nil, { app = app })
+    T.ok(calls.alert, "alert per gli avvisi con OK")
+    Sheet.input("Nome", "Salva", function() end, { app = app, value = "x" })
+    T.eq(calls.input and calls.input.ok_label, "Salva", "campo di testo di LibriMela")
+    -- a 1.3 function that fails: Tascabile's own widget
+    api.confirm = function() error("rotto") end
+    local box = Sheet.confirm("Di nuovo?", "Sì", function() end, { app = app })
+    T.eq(box.kind, "confirm", "ripiego su ConfirmBox")
+    -- LibriMela 1.2: no 1.3 calls
+    calls = {}
+    api.MINOR = 2
+    C.switch(theme, true, function() end)
+    C.progress(theme, 200, 6, 0.4)
+    C.round_button(theme, "search", function() end, { count = 3 })
+    Sheet.message("Fatto", 2, { app = app })
+    T.eq(calls.switch, nil, "1.2: interruttore di Tascabile")
+    T.eq(calls.progressBar, nil, "1.2: barra di Tascabile")
+    T.eq(calls.roundButton, nil, "1.2: contatore disegnato da Tascabile")
+    T.eq(calls.toast, nil, "1.2: avviso di KOReader")
+    package.loaded[LM.MODULE] = saved
+    C.set_style(require("tascabile/ui/style").DEFAULT)
+    S.flush()
+end)

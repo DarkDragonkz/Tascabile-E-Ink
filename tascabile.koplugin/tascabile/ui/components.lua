@@ -315,6 +315,9 @@ end
 --- Barra di avanzamento.
 function C.progress(theme, w, h, fraction)
     fraction = math.max(0, math.min(1, fraction or 0))
+    local lm = C.lm13("progressBar")
+    local bar = lm and lm.progressBar({ width = w, value = fraction, height = h })
+    if bar then return bar end
     if C.style.mela then
         -- LibriMela: a rounded grey track with a black fill on top
         local r = math.floor(h / 2)
@@ -456,7 +459,13 @@ function Switch:paintTo(bb, x, y)
     if not self.on then bb:paintBorder(kx, ky, k, k, bw, self.border, math.floor(k / 2)) end
 end
 
-function C.switch(theme, on)
+-- `on_change(nuovo)`: inside LibriMela 1.3 its switch, which calls it on tap
+-- (the row around it calls the same function); elsewhere the switch is drawn here
+-- and the row handles the tap.
+function C.switch(theme, on, on_change)
+    local lm = on_change and C.lm13("switch")
+    local own = lm and lm.switch({ on = on and true or false, on_change = on_change })
+    if own then return own end
     return Switch:new({
         on = on and true or false,
         w = C.px(52), h = C.px(30), inset = C.px(3), bw = math.max(1, C.px(1)),
@@ -544,13 +553,22 @@ function C.lm_blocks()
     return require("tascabile/ui/librimela").blocks()
 end
 
+--- A MINOR 3 block of LibriMela (4.1.0), only inside LibriMela; nil otherwise.
+function C.lm13(name)
+    if C.style.id ~= "librimela" then return nil end
+    return require("tascabile/ui/librimela").v13(name)
+end
+
 --- Pulsante tondo con icona: fondo grigio chiaro e anello grigio; `active` = nero
 -- (interruttore acceso, come UI.round di LibriMela). `count`: numero in un badge.
 function C.round_button(theme, icon, callback, opts)
     opts = opts or {}
-    local lm = callback and not (opts.active or opts.hold or opts.size or (tonumber(opts.count) or 0) > 0)
-        and require("tascabile/ui/librimela").ICONS[icon] and C.lm_blocks()
-    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND })
+    -- a badge needs LibriMela 1.3 (`count`); with 1.2 Tascabile draws its own button
+    local counted = (tonumber(opts.count) or 0) > 0
+    local lm = callback and not (opts.active or opts.hold or opts.size)
+        and require("tascabile/ui/librimela").ICONS[icon]
+        and (counted and C.lm13("roundButton") or (not counted and C.lm_blocks()))
+    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND, count = counted and opts.count or nil })
     if own then return own end
     local d = opts.size or C.px(C.ROUND)
     local face = C.icon(theme, opts.active and (icon .. ".active") or icon, opts.icon_size or math.floor(d * 0.52))
@@ -692,8 +710,10 @@ function C.large_header(theme, w, opts)
     local rounds = {}
     local rw = 0
     if opts.back then
-        -- back: a round button on the left, before the title (as in iOS)
-        rounds.lead = C.round_button(theme, "back", opts.back)
+        -- back: LibriMela 1.3's chevron inside LibriMela, else a round button on the
+        -- left, before the title (as in iOS)
+        local lm = C.lm13("backButton")
+        rounds.lead = lm and lm.backButton({ on_tap = opts.back }) or C.round_button(theme, "back", opts.back)
     end
     local list = {}
     for _, a in ipairs(opts.actions or {}) do list[#list + 1] = a end
@@ -968,6 +988,16 @@ end
 -- come pulsante semplice sotto la principale).
 function C.empty_state(theme, w, h, title, message, action_label, action_cb, opts)
     opts = opts or {}
+    -- inside LibriMela 1.3: its empty / error state (one action only: with a second
+    -- action Tascabile keeps its own, same layout)
+    local fn = opts.error and "errorState" or "emptyState"
+    local lm = not opts.secondary_label and C.lm13(fn)
+    if lm then
+        local icon = opts.icon and (opts.icon == "offline" and "wifi" or opts.icon) or nil
+        local own = lm[fn]({ width = w, height = h, icon = icon, title = title, text = message,
+            action_label = action_cb and action_label or nil, on_action = action_cb })
+        if own then return own end
+    end
     local heading = C.style.mela and C.title_text(theme, title, 24, { max_width = w - C.px(32) })
         or C.text(theme, title, 22, { bold = true, max_width = w - C.px(32) })
     local items = {}
@@ -1029,7 +1059,7 @@ function C.error_state(theme, w, h, err, opts)
     end
     return C.empty_state(theme, w, h, opts.title or C.error_title(err), message,
         opts.retry and "Riprova" or nil, opts.retry, {
-            icon = offline and "offline" or "warning",
+            icon = offline and "offline" or "warning", error = true,
             secondary_label = offline and opts.library and "Apri la Libreria" or nil,
             secondary_cb = opts.library,
         })

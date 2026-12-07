@@ -282,6 +282,18 @@ end
 function Sheet.confirm(text, ok_text, on_ok, opts)
     opts = opts or {}
     ok_text = ok_text or "OK"
+    if Sheet.mode() == "librimela" then
+        -- LibriMela 1.3: its confirm (KOReader's ConfirmBox drawn as an iOS alert)
+        local lm = require("tascabile/ui/librimela").v13("confirm")
+        local ok, box = pcall(function()
+            return lm and lm.confirm({ title = opts.title, text = text, ok_label = ok_text,
+                cancel_label = "Annulla", on_ok = on_ok, on_cancel = opts.on_cancel })
+        end)
+        if ok and box then
+            box.kind, box.text, box.ok_text, box.ok_callback = box.kind or "confirm", box.text or text, ok_text, box.ok_callback or on_ok
+            return box
+        end
+    end
     if Sheet.mode() == "mela" then
         local alert = mela_alert(theme_for(opts), opts.title, text, {
             { text = "Annulla", callback = opts.on_cancel },
@@ -300,6 +312,21 @@ end
 --- Avviso. `timeout` (secondi): si chiude da solo, senza pulsante; senza: pulsante «OK».
 function Sheet.message(text, timeout, opts)
     opts = opts or {}
+    if Sheet.mode() == "librimela" then
+        -- LibriMela 1.3: toast (closes by itself) or alert (until a tap)
+        local LM = require("tascabile/ui/librimela")
+        local lm = timeout and LM.v13("toast") or LM.v13("alert")
+        local full = opts.title and (opts.title .. "\n\n" .. text) or text
+        local ok, box = pcall(function()
+            if not lm then return nil end
+            if timeout then return lm.toast({ text = full, timeout = timeout }) end
+            return lm.alert({ text = full })
+        end)
+        if ok and box then
+            box.kind, box.text = box.kind or "info", box.text or full
+            return box
+        end
+    end
     if Sheet.mode() == "mela" then
         local alert = mela_alert(theme_for(opts), opts.title, text,
             timeout and {} or { { text = "OK", bold = true } }, {})
@@ -319,6 +346,19 @@ end
 -- opts: { value, hint, number, password, description }.
 function Sheet.input(title, ok_text, on_ok, opts)
     opts = opts or {}
+    if Sheet.mode() == "librimela" and not opts.password and not opts.description then
+        -- LibriMela 1.3: its text field (InputDialog with the keyboard open)
+        local lm = require("tascabile/ui/librimela").v13("input")
+        local ok, box = pcall(function()
+            return lm and lm.input({ title = title, text = opts.value or "", hint = opts.hint,
+                ok_label = ok_text or "OK", cancel_label = "Annulla",
+                input_type = opts.number and "number" or nil, on_done = on_ok })
+        end)
+        if ok and box then
+            box.kind = box.kind or "input"
+            return box
+        end
+    end
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
     dialog = InputDialog:new({

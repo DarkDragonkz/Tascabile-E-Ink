@@ -362,7 +362,7 @@ function More:build_mela(w, h)
                 -- on/off settings: LibriMela's switch instead of the word
                 opts = {}
                 for k, v in pairs(r) do opts[k] = v end
-                opts.right, opts.trailing = nil, C.switch(theme, r.switch)
+                opts.right, opts.trailing = nil, C.switch(theme, r.switch, r.callback)
             end
             widgets[i] = C.row(theme, inner, opts)
             heights[i] = widgets[i]:getSize().h + 1 -- + the inset rule

@@ -153,7 +153,8 @@ function Downloads:build_mela(w, h, rows, downloaded, to_library)
     -- downloaded series (fixed part at the bottom)
     local read_n = q:count_downloads(nil, function(key, id) return lib:is_read(key, id) end)
     local bottom_rows = {}
-    local shown_series = math.min(#downloaded, 2)
+    -- an empty queue leaves the page to the series on the device
+    local shown_series = math.min(#downloaded, #rows == 0 and 5 or 2)
     for i = 1, shown_series do
         local e = downloaded[i]
         bottom_rows[#bottom_rows + 1] = C.row(theme, inner, { title = e.title,

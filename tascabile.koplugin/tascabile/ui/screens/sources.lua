@@ -38,9 +38,10 @@ function Sources:build_mela(w, h)
     local blocks = {}
     for _, source in ipairs(app.ctx:all_sources()) do
         local enabled = s:source_enabled(source.id)
+        local function toggle() s:set_source_enabled(source.id, not enabled) s:save() app:refresh() end
         local rows = {
-            C.row(theme, inner, { title = "Attiva", trailing = C.switch(theme, enabled), height = C.px(52),
-                callback = function() s:set_source_enabled(source.id, not enabled) s:save() app:refresh() end }),
+            C.row(theme, inner, { title = "Attiva", trailing = C.switch(theme, enabled, toggle), height = C.px(52),
+                callback = toggle }),
             C.row(theme, inner, { title = (source.lang == "it" and "Italiano" or "Inglese") .. " · " .. (source.kind == "comic" and "Comics" or "Manga"),
                 subtitle = (source.base_url or ""):gsub("^https://", ""), chevron = false }),
         }
