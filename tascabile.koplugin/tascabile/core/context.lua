@@ -110,11 +110,15 @@ end
 
 --- Ricorda lo stato di /v1/status (rotta immagini per fonte) nel client del gateway
 -- e nelle impostazioni, per i prossimi avvii.
-function Context:remember_gateway_status(status, now)
-    if not self.gateway or type(status) ~= "table" then return end
+-- `from`: the gateway the status was read from. A check that started before the
+-- address or token changed describes another configuration and is ignored (§9).
+function Context:remember_gateway_status(status, now, from)
+    if not self.gateway or type(status) ~= "table" then return false end
+    if from ~= nil and from ~= self.gateway then return false end
     local map = self.gateway:set_images(status.sources, now or os.time())
     self.settings:set("gateway_images", { origin = self.gateway.origin, checked = self.gateway.images_checked, sources = map })
     self.settings:save()
+    return true
 end
 
 --- Importazione una tantum di indirizzo e token del Network Gateway da un file

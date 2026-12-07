@@ -204,7 +204,10 @@ function Gateway:status()
                                       images = src.images == true }
         end
     end
-    return { ok = data.ok == true, sources = sources }
+    -- optional `protocol` (integer) announced by newer servers; absent on the current ones
+    local protocol = tonumber(data.protocol)
+    if protocol and (protocol ~= math.floor(protocol) or protocol < 1 or protocol > 999) then protocol = nil end
+    return { ok = data.ok == true, sources = sources, protocol = protocol }
 end
 
 --- POST /v1/sources/{id}/fetch. Restituisce { status, url, headers, body } della fonte.

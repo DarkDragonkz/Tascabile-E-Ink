@@ -2754,3 +2754,16 @@ T.test("UI: in orizzontale Esplora, Download, Libreria, catalogo e scheda serie 
     S.flush()
     T.ok(ok, err)
 end)
+
+T.test("UI: la verifica del Network Gateway dice quale passo non è riuscito, senza token", function()
+    local More = require("tascabile/ui/screens/more")
+    local TOKEN = string.rep("ab12", 16)
+    local err = { kind = "gateway", code = "UNAUTHORIZED", status = 401, message = "Il Network Gateway ha rifiutato il token." }
+    local text = More.gateway_failure({ step = "token", err = err })
+    T.contains(text, "verifica del token")
+    T.contains(text, "codice UNAUTHORIZED")
+    T.contains(text, "HTTP 401")
+    T.eq(text:find(TOKEN, 1, true), nil)
+    T.contains(More.gateway_failure({ step = "server" }), "non risponde")
+    T.contains(More.gateway_failure(nil), "Errore sconosciuto")
+end)

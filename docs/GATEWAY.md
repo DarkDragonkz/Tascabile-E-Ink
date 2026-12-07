@@ -58,7 +58,7 @@ Indirizzo e token **non stanno mai** nel codice, negli esempi o nei test (che us
 | Pagine HTML di Read Comics Online (elenchi, ricerca, scheda, capitolo) | `POST /v1/sources/readcomicsonline/fetch` con `Authorization: Bearer …` |
 | Pagine HTML e API di BatCave (home, più votati in POST, ricerca, scheda, `reader/getChapterData` in POST JSON) | `POST /v1/sources/batcave/fetch` |
 | Immagini di BatCave (pagine `img.batcave.biz`, copertine `batcave.biz/uploads`) | `POST /v1/sources/batcave/image` con `{"url": "…"}`: la risposta è l'immagine (fino a 12 MiB) |
-| Immagini di Read Comics Online | Direttamente dal Kindle (`cdn.readcomicsonline.ru`) |
+| Immagini di Read Comics Online | Direttamente dal Kindle (`cdn.readcomicsonline.ru`), salvo che `/v1/status` dica `"images": true` per `readcomicsonline`: allora passano dalla rotta immagini come per BatCave |
 | MangaWorld, WeebCentral | Sempre diretti: non usano il gateway |
 
 - Header inoltrati: solo `Accept`, `Content-Type`, `X-Requested-With` e `Referer` della
@@ -83,6 +83,36 @@ Codice: `tascabile/network/gateway.lua`, instradamento in `sources/base.lua`
 `Base:download_image`, dal worker dei download e dalle copertine tramite
 `Context:image_source`), impostazioni in `ui/screens/more.lua`. Test:
 `tests/test_gateway.lua`, `tests/test_batcave.lua`.
+
+## Verifica e diagnostica (dalla 0.25.0)
+
+*Altro → Verifica il Network Gateway* fa due passi: `GET /healthz` (server raggiungibile)
+e `GET /v1/status` (token accettato, fonti del registro). Se un passo non riesce, il
+messaggio dice quale, cosa ha risposto il server e il codice (`UNAUTHORIZED`,
+`HTTP_502`…); non contiene mai il token né le intestazioni della richiesta.
+
+- **Risposte di una configurazione superata:** una verifica, un controllo della fonte
+  o un download partiti prima di cambiare indirizzo o token non aggiornano lo stato
+  delle immagini: la risposta riguarda il server di prima.
+- **Capacità:** lo stato delle immagini (`images` per fonte) vale 6 ore; poi viene
+  riletto prima di un capitolo. Una fonte assente dal registro ha stato "non noto" e
+  Tascabile usa il comportamento predefinito della fonte.
+- **Risposte malformate:** JSON non valido, campi del tipo sbagliato o un'immagine che
+  non è JPEG/PNG/WebP/GIF diventano "Risposta non valida dal Network Gateway", senza
+  nuovi tentativi.
+
+### Contratto proposto al server (compatibile)
+
+Il server attuale non dichiara una versione. Tascabile legge, se c'è, un campo
+facoltativo `"protocol"` (intero da 1 a 999) in `/v1/status` e lo mostra nella verifica;
+un valore assente o non valido viene ignorato, quindi i server di oggi continuano a
+funzionare. Proposta per il progetto del gateway (non applicata da qui):
+
+```json
+{ "ok": true, "protocol": 1, "sources": [ { "id": "batcave", "enabled": true, "images": true } ] }
+```
+
+Aumentare `protocol` solo per modifiche incompatibili della busta `fetch`/`image`.
 
 ## Lato server: aggiornare il gateway per le immagini
 

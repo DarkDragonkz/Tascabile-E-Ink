@@ -327,3 +327,27 @@ T.test("gateway: un indirizzo già salvato ma invalido lascia spento il client",
     T.eq(ctx.gateway, nil)
     T.ok(ctx:source("mangaworld"))
 end)
+
+T.test("gateway: protocollo facoltativo, stato di un'altra configurazione ignorato", function()
+    local body = '{"ok":true,"protocol":%s,"sources":[{"id":"batcave","enabled":true,"images":true}]}'
+    for value, expected in pairs({ ["2"] = 2, ['"x"'] = false, ["1.5"] = false, ["0"] = false }) do
+        local gw = gateway_with({
+            [ORIGIN .. "/v1/status"] = function() return { status = 200, body = body:format(value) } end,
+        })
+        T.eq(assert(gw:status()).protocol, expected or nil, value)
+    end
+    local Context = require("tascabile/core/context")
+    local dir = T.tmpdir("gw-stale")
+    local ctx = Context.new({ data_dir = dir .. "/data", download_dir = dir .. "/dl", transport = T.fake_transport({}) })
+    T.ok(ctx.settings:save_gateway(ORIGIN, TOKEN))
+    ctx:reload_gateway()
+    local old = ctx.gateway
+    ctx:reload_gateway()
+    T.ok(old ~= ctx.gateway, "nuova configurazione, nuovo oggetto")
+    local status = { sources = { { id = "batcave", enabled = true, images = true } } }
+    T.eq(ctx:remember_gateway_status(status, 100, old), false, "risposta della configurazione di prima")
+    T.eq(ctx.gateway:images_for("batcave"), nil)
+    T.eq(ctx:remember_gateway_status(status, 100, ctx.gateway), true)
+    T.eq(ctx.gateway:images_for("batcave"), true)
+
+end)

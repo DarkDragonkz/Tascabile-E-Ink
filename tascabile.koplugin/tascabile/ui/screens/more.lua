@@ -92,12 +92,18 @@ function More:gateway_rows(row)
         app:notice("Verifica del Network Gateway…", 2)
         app:task(self, function()
             local healthy, herr = gateway:health()
-            if not healthy then return nil, herr end
-            return gateway:status()
-        end, function(status, err)
-            if not status then return app:alert(err and err.message or "Network Gateway: errore") end
+            if not healthy then return nil, { step = "server", err = herr } end
+            local status, serr = gateway:status()
+            if not status then return nil, { step = "token", err = serr } end
+            return status
+        end, function(status, failure)
+            -- address or token changed while checking: the answer is about the old ones
+            if ctx.gateway ~= gateway then
+                return app:alert("Le impostazioni del Network Gateway sono cambiate durante la verifica. Verifica di nuovo.")
+            end
+            if not status then return app:alert(More.gateway_failure(failure)) end
             -- which sources get their images from the gateway, until the next check
-            ctx:remember_gateway_status(status)
+            ctx:remember_gateway_status(status, nil, gateway)
             local lines, rco, no_images = {}, false, {}
             for _, src in ipairs(type(status.sources) == "table" and status.sources or {}) do
                 if type(src) == "table" and type(src.id) == "string" then
@@ -113,7 +119,9 @@ function More:gateway_rows(row)
                     end
                 end
             end
-            app:alert("Network Gateway raggiungibile e token accettato.\n\nFonti del registro:\n"
+            app:alert("Network Gateway raggiungibile e token accettato."
+                .. (status.protocol and ("\nProtocollo del server: " .. status.protocol) or "")
+                .. "\n\nFonti del registro:\n"
                 .. (#lines > 0 and table.concat(lines, "\n") or "(nessuna)")
                 .. (#no_images > 0 and ("\n\n" .. table.concat(no_images, ", ")
                     .. ": il gateway non scarica le immagini, che arrivano direttamente dalla fonte.") or "")
@@ -128,6 +136,21 @@ function More:gateway_rows(row)
             end)
         end })
     end
+end
+
+--- Messaggio di una verifica non riuscita: quale passo, cosa ha risposto il server
+-- e il codice (mai intestazioni o token: gli errori del gateway non li contengono).
+function More.gateway_failure(failure)
+    failure = type(failure) == "table" and failure or {}
+    local err = type(failure.err) == "table" and failure.err or {}
+    local step = failure.step == "token" and "Server raggiungibile, ma la verifica del token non è riuscita."
+        or "Il server del Network Gateway non risponde correttamente."
+    local lines = { step, "", err.message or "Errore sconosciuto." }
+    local detail = {}
+    if type(err.code) == "string" then detail[#detail + 1] = "codice " .. err.code end
+    if type(err.status) == "number" then detail[#detail + 1] = "HTTP " .. err.status end
+    if #detail > 0 then lines[#lines + 1] = "\n(" .. table.concat(detail, ", ") .. ")" end
+    return table.concat(lines, "\n")
 end
 
 --- Descrizione di "Colori" secondo la scelta e lo schermo.

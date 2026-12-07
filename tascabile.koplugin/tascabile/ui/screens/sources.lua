@@ -93,6 +93,7 @@ function Sources:check(source)
     self.checks[source.id] = { running = true }
     app:refresh()
     app:online(function()
+        local gateway = source.gateway
         app:task(self, function()
             local listing = source.listings[1]
             -- with the gateway: its image route for this source, read again every time
@@ -105,7 +106,7 @@ function Sources:check(source)
             return { count = #res.items, gateway_status = gateway_status }
         end, function(result, err)
             local gateway_status = (result and result.gateway_status) or (type(err) == "table" and err.gateway_status)
-            if gateway_status then app.ctx:remember_gateway_status(gateway_status) end
+            if gateway_status then app.ctx:remember_gateway_status(gateway_status, nil, gateway) end
             self.checks[source.id] = result and { ok = true, count = result.count } or { ok = false, err = err }
             app:refresh_if_current(self)
         end)
