@@ -4,6 +4,48 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.23.0] — 2026-12-07
+
+Prima release della finalizzazione: correzioni funzionali, affidabilità della coda, interfaccia,
+prestazioni e controlli automatici. Nessuna funzione nuova.
+
+### Corretto
+- **Coda con una fonte o un gateway irraggiungibili:** le attese hanno ora un *ambito*. Senza rete si
+  ferma tutto; un Network Gateway che non risponde ferma solo le fonti che lo usano; una fonte giù
+  ferma solo i suoi capitoli, mentre le altre continuano a scaricare. Tentativi dopo 1, 2, 5,
+  10 minuti e poi uno ogni 30, mai a raffica, anche con centinaia di capitoli in coda.
+- **Tentativi contati per capitolo:** prima il contatore era della coda, e un altro download o una
+  lettura lo azzeravano o lo facevano crescere. Ora ogni capitolo conta i propri; dopo 4 attese con
+  il Kindle in rete il capitolo non riesce, come nella 0.22.1.
+- **Cambio di gateway durante un download:** lo stato letto da un download partito con il gateway
+  precedente non sovrascrive più quello del gateway appena configurato.
+- **Libreria:** una serie con soltanto copie della lettura online mostra «1 in cache», come la
+  schermata Download, invece di «1 scaricato».
+- **Errore del gateway che non raggiunge la fonte:** il titolo è «Fonte non raggiungibile».
+
+### Migliorato
+- **Avvisi lunghi** (note di versione, orizzontale): il testo scorre dentro la scheda e «Annulla» /
+  «Installa» restano sempre sullo schermo.
+- **In italiano** lo stato della serie dichiarato dalla fonte (Ongoing → In corso, Completed →
+  Conclusa, Hiatus → In pausa, Canceled → Interrotta) e le parole dei comics («Numeri», «6 numeri»,
+  «Vai al numero», «Numero 6» al posto di «Issue 6»). Titoli e nomi restano come sono; i nomi dei
+  file non cambiano.
+- **Schermata Download:** «In attesa della fonte» con il nome della fonte; mentre una fonte scarica,
+  le altre ferme sono indicate con l'ora del prossimo tentativo.
+- **Prestazioni:** elenchi della Libreria con molte serie circa 30 volte più rapidi (chiave di
+  ordinamento calcolata una volta), salvataggio della libreria più leggero.
+
+### Verificato
+- **«Riprendi» dalla Libreria di LibriMela** apre il file e il contenuto della serie premuta, anche
+  con serie della stessa fonte o di fonti diverse con gli stessi id di capitolo (nuovo test). Lo
+  screenshot `p46` della 0.22.0 mostrava Beta e non Alfa perché la griglia di LibriMela, ordinata per
+  lettura recente, si era riordinata: non era un difetto, era sbagliata la descrizione.
+- **Senza LibriMela e senza SimpleUI** Tascabile funziona da solo dal menu di KOReader: Home,
+  Libreria, scheda, lettura, ritorno, Download.
+
+### Sviluppo
+- Luacheck nella CI (0 avvisi), misure del modello in `tests/bench.lua`.
+
 ## [0.22.1] — 2026-12-07
 
 ### Corretto

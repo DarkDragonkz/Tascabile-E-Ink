@@ -2321,6 +2321,12 @@ T.test("V-10, V-11: segnaposto con il font dei titoli; in elenco i capitoli scar
     local item = Grid.from_entry({ key = "k", title = "Serie", downloaded_count = 5 })
     T.eq(item.offline_count, 5)
     T.ok(item.offline)
+    -- FIN: only the online-reading cache: «in cache» as in the Download screen
+    item = Grid.from_entry({ key = "k", title = "Serie", kind = "comic", cached_count = 1, offline_count = 1 })
+    T.ok(item.offline, "leggibile senza rete")
+    T.eq(Grid.offline_label(item), "1 in cache")
+    item = Grid.from_entry({ key = "k", title = "Serie", downloaded_count = 2, cached_count = 1, offline_count = 3 })
+    T.eq(Grid.offline_label(item), "2 scaricati", "la cache non si somma ai download")
     local w = C.cover(app.theme, nil, 200, 300, "Titolo senza copertina")
     T.ok(w, "segnaposto")
     local font_used
