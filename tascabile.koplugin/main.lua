@@ -111,9 +111,14 @@ function Tascabile:init()
             -- back where the chapter was opened from: the series page, inside
             -- the Library when it was opened from there
             local origin = state.origin
-            UIManager:nextTick(function() self:open(key, nil, origin) end)
+            -- the screens left for the reader (page, filter, where it came from): N-03
+            local saved = state.saved_ui
+            local opts = origin or {}
+            opts.restore = saved
+            UIManager:nextTick(function() self:open(key, nil, opts) end)
         end
         state.origin = nil
+        state.saved_ui = nil
     end
 end
 
@@ -162,7 +167,8 @@ function Tascabile:open(series_key, tab, opts)
                 SUILibrary.restore_library(app.library_state)
             end
         end
-        if series_key and ctx.library:get(series_key) then
+        local restored = opts.restore and app:restore(opts.restore)
+        if not restored and series_key and ctx.library:get(series_key) then
             app.tab = "library"
             app:open_series(ctx.library:get(series_key))
         end
@@ -179,7 +185,7 @@ function Tascabile:open(series_key, tab, opts)
         if tab == "downloads" then app:push(require("tascabile/ui/screens/downloads").new(app)) end
         -- opened from SimpleUI's Library or Home: back from the first screen
         -- returns there (App:pop), not to Tascabile's own section root
-        if opts.origin and (series_key or tab == "search" or tab == "downloads") then
+        if not restored and opts.origin and (series_key or tab == "search" or tab == "downloads") then
             local stack = app:stack()
             if #stack > 1 then app.entry = { tab = app.tab, screen = stack[#stack] } end
         end

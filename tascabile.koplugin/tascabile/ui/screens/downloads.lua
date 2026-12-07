@@ -21,6 +21,11 @@ function Downloads:on_enter()
     self.listener = self.app.ctx.queue:on_change(function() self.app:refresh_soon(self) end)
 end
 
+--- Ritorno dalla lettura (App:restore): di nuovo in ascolto della coda.
+function Downloads:on_restore()
+    self:on_enter()
+end
+
 function Downloads:on_leave()
     if self.listener then
         self.app.ctx.queue:off_change(self.listener)

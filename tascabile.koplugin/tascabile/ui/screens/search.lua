@@ -35,6 +35,19 @@ function Search:on_enter()
     end, function(err) self:set_offline(err) end)
 end
 
+--- Ritorno dalla lettura (App:restore): i risultati restano; solo le fonti la cui
+-- ricerca era in corso (annullata alla chiusura) vengono interrogate di nuovo.
+function Search:on_restore()
+    local pending = {}
+    for _, group in ipairs(self.groups) do
+        if group.loading then pending[#pending + 1] = group end
+    end
+    if #pending == 0 then return end
+    self.app:online(function()
+        for _, group in ipairs(pending) do self:run(group) end
+    end, function(err) self:set_offline(err) end)
+end
+
 --- Il dispositivo è offline: nessuna fonte viene interrogata finché non torna la rete.
 function Search:set_offline(err)
     for _, group in ipairs(self.groups) do group.loading, group.error = false, err end

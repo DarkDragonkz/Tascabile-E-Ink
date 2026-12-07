@@ -249,6 +249,135 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     S.shown = {}
 end)
 
+T.test("UI: N-01/N-02 — paginazione stabile e tocco sul capitolo giusto dopo «Vai a…»", function()
+    local Series = require("tascabile/ui/screens/series")
+    local screen = app:current()
+    T.eq(screen.key, "mangaworld:2278/berserk")
+    local function content_h() return app[1][1][2]:getSize().h end
+    local function layout()
+        return table.concat({ screen.page, screen:page_count(), screen.first_rows, screen.rest_rows }, "/")
+    end
+    -- the same space for the list on page 1 (no title in the bar) and on the others
+    screen.page = 1
+    app:refresh()
+    local h1 = content_h()
+    screen:on_page(1)
+    T.eq(content_h(), h1, "altezza del contenuto uguale su pagina 1 e 2")
+    -- every chapter on exactly one page, in order, for both orders and a filter
+    local function check_cover(label)
+        app:refresh()
+        local list = screen:chapters()
+        local next_i = 1
+        for p = 1, screen:page_count() do
+            local s, e = screen:page_range(p, #list)
+            T.eq(s, next_i, label .. ": pagina " .. p .. " inizia dove finisce la precedente")
+            T.ok(e >= s, label .. ": pagina " .. p .. " non vuota")
+            for i = s, e do T.eq(screen:page_of(i), p, label .. ": page_of(" .. i .. ")") end
+            next_i = e + 1
+        end
+        T.eq(next_i, #list + 1, label .. ": nessun capitolo saltato o ripetuto")
+    end
+    check_cover("recenti")
+    screen:toggle_order()
+    check_cover("dal primo")
+    screen:toggle_order()
+    -- from page 1, «Vai a… 182»: the page drawn is the page kept by later redraws
+    screen.page, screen.anchor_id = 1, nil
+    app:refresh()
+    S.tap(app, "Vai a…")
+    S.next_input = "182"
+    S.last("input").buttons[1][2].callback()
+    local first = layout()
+    local list = screen:chapters()
+    local idx = Series.find_chapter(list, "182")
+    T.eq(screen.page, screen:page_of(idx), "pagina del capitolo cercato")
+    T.contains(screen_text(), "Capitolo 182")
+    T.contains(screen_text(), "Berserk", "titolo della serie nella barra della pagina raggiunta")
+    -- a queue or cover update redraws the screen: nothing may move under the finger
+    app:refresh()
+    T.eq(layout(), first, "stesso stato dopo un nuovo disegno")
+    app:refresh_soon(screen)
+    S.flush()
+    T.eq(layout(), first, "stesso stato dopo refresh_soon")
+    -- the row tapped opens the chapter it shows (by id, not by position)
+    local opened
+    local orig = screen.read
+    screen.read = function(_, ch) opened = ch end
+    S.tap(app, "Capitolo 182")
+    screen.read = orig
+    T.ok(opened, "riga toccata")
+    T.eq(opened.id, list[idx].id, "aperto il capitolo mostrato")
+    T.eq(opened.number, 182)
+    -- the same after changing filter, order and page
+    screen:set_filter("unread")
+    screen:go_to(list[idx].id)
+    T.eq(screen.filter, "unread")
+    app:refresh()
+    T.contains(screen_text(), "Capitolo 182")
+    screen:set_filter("all")
+    screen:toggle_order()
+    screen:go_to(list[idx].id)
+    T.contains(screen_text(), "Capitolo 182")
+    local before = layout()
+    app:refresh()
+    T.eq(layout(), before, "stabile anche dal primo")
+    screen:toggle_order()
+    screen.highlight, screen.page, screen.anchor_id = nil, 1, nil
+    app:refresh()
+end)
+
+T.test("UI: N-03 — dopo la lettura la scheda torna alla stessa pagina, filtro e provenienza", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local Bridge = require("tascabile/reader/bridge")
+    local screen = app:current()
+    local below = app:stack()[#app:stack() - 1]
+    T.eq(screen.key, "mangaworld:2278/berserk")
+    T.ok(below, "la scheda è sopra la schermata da cui è stata aperta")
+    -- page 7, «Non letti», a chapter marked by «Vai a…»
+    screen:set_filter("unread")
+    screen.page = 7
+    app:refresh()
+    local page, anchor = screen.page, screen.anchor_id
+    local list = screen:chapters()
+    screen.highlight = list[60].id
+    -- reading: the window closes for the reader and keeps its screens
+    local orig_open = Bridge.open_file
+    local saved
+    Bridge.state.saved_ui = nil
+    saved = app:snapshot()
+    app:close(true)
+    Bridge.state.saved_ui = saved
+    -- back from the reader: the plugin reopens Tascabile with the saved screens
+    local plugin = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+    plugin:open(screen.key, nil, { restore = saved })
+    Bridge.open_file = orig_open
+    local app2 = Plugin._shared.app
+    T.ok(app2 and app2 ~= app, "finestra nuova")
+    local back = app2:current()
+    T.eq(back, screen, "la stessa scheda")
+    T.eq(back.app, app2, "riattaccata alla finestra nuova")
+    -- a build at another size first (inside LibriMela its bars arrive at show time)
+    back:build(S.SCREEN_W, S.SCREEN_H - 300)
+    app2:refresh()
+    T.eq(back.page, page, "stessa pagina")
+    T.eq(back.anchor_id, anchor, "stesso primo capitolo")
+    T.eq(back.filter, "unread", "stesso filtro")
+    T.eq(back.highlight, list[60].id, "stesso capitolo evidenziato")
+    T.ok(back.queue_listener, "di nuovo in ascolto della coda")
+    T.ok(not back.left, "schermata attiva")
+    -- «indietro» goes where the series was opened from, not to a section root
+    app2:pop()
+    T.eq(app2:current(), below, "indietro: la schermata di provenienza")
+    app2:push(back)
+    -- the next tests use the series page on page 1 with every chapter
+    back:set_filter("all")
+    back.page, back.anchor_id, back.highlight = 1, nil, nil
+    app = app2
+    app:refresh()
+    T.contains(screen_text(), "Inizia · Cap. 00.01")
+end)
+
 T.test("UI: lettura online → CBZ temporaneo → lettore KOReader (manga RTL)", function()
     local screen = app:current()
     S.tap(app, "Inizia · Cap. 00.01")
@@ -256,6 +385,7 @@ T.test("UI: lettura online → CBZ temporaneo → lettore KOReader (manga RTL)",
     local entry = ctx.library:get("mangaworld:2278/berserk")
     T.ok(entry.last_read_at, "lettura registrata")
     T.eq(#S.opened, 1, "showReader chiamato")
+    T.ok(require("tascabile/reader/bridge").state.saved_ui, "schermate conservate per il ritorno (N-03)")
     cbz_path = S.opened[1]
     T.ok(cbz_path:find("/cache/online/", 1, true), cbz_path)
     T.ok(require("tascabile/downloads/zip").verify(cbz_path))

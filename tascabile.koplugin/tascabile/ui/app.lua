@@ -322,28 +322,37 @@ function App:rebuild()
     local theme = self.theme
     local stack = self:stack()
     local screen = stack[#stack]
-    local bar = screen.top_bar and screen:top_bar() or {}
-    bar.title = bar.title or screen.title or ""
-    if #stack > 1 or self:is_entry_screen() then
-        bar.back = function() self:pop() end
-    elseif self:hub() then
-        -- inside LibriMela its bottom bar is the navigation: no section tabs here.
-        -- Esplora is the root (LibriMela's lit tab); another section opened as a
-        -- root (from LibriMela's Libreria) goes back to where it came from
-        if self.tab ~= "explore" then bar.back = function() self:close() end end
-    elseif self.integrated then
-        -- SimpleUI's tab bar is the way out: the sections become title-bar tabs
-        bar.tabs = App.INTEGRATED_TABS
-        bar.active = self.tab
-        bar.on_tab = function(id) self:switch(id) end
-    else
-        -- the Kindle has no Back key: the root screens need a visible way out
-        bar.close = function() self:close() end
+    local function make_bar()
+        local bar = screen.top_bar and screen:top_bar() or {}
+        bar.title = bar.title or screen.title or ""
+        if #stack > 1 or self:is_entry_screen() then
+            bar.back = function() self:pop() end
+        elseif self:hub() then
+            -- inside LibriMela its bottom bar is the navigation: no section tabs here.
+            -- Esplora is the root (LibriMela's lit tab); another section opened as a
+            -- root (from LibriMela's Libreria) goes back to where it came from
+            if self.tab ~= "explore" then bar.back = function() self:close() end end
+        elseif self.integrated then
+            -- SimpleUI's tab bar is the way out: the sections become title-bar tabs
+            bar.tabs = App.INTEGRATED_TABS
+            bar.active = self.tab
+            bar.on_tab = function(id) self:switch(id) end
+        else
+            -- the Kindle has no Back key: the root screens need a visible way out
+            bar.close = function() self:close() end
+        end
+        return C.top_bar(theme, w, bar)
     end
-    local top = C.top_bar(theme, w, bar)
+    local top = make_bar()
     local nav = not self.integrated and C.bottom_nav(theme, w, self.tab, function(id) self:switch(id) end) or nil
     local content_h = h - top:getSize().h - (nav and nav:getSize().h or 0)
     local ok, content = xpcall(screen.build, debug.traceback, screen, w, content_h)
+    if ok and screen.top_bar then
+        -- build() may change the screen's state (a series page: «Vai a…» picks the
+        -- page while building): the bar follows it, at the same height (N-01)
+        local again = make_bar()
+        if again:getSize().h == top:getSize().h then top = again end
+    end
     if not ok then
         -- the technical detail goes to the log, not on screen
         logger.err("Tascabile: schermata non disegnata:", content)
@@ -528,6 +537,41 @@ function App:show()
     self.shown = true
     if not self.integrated then self:_attach_librimela() end
     UIManager:show(self, "full")
+end
+
+--- Stato della navigazione da ritrovare dopo la lettura (N-03): le pile di
+-- schermate così come sono (serie, pagina, filtro, selezione, provenienza).
+-- La finestra si chiude per il lettore; le schermate sopravvivono e
+-- App:restore le riattacca alla finestra nuova.
+function App:snapshot()
+    return { tab = self.tab, stacks = self.stacks, entry = self.entry }
+end
+
+--- Riprende uno stato salvato da App:snapshot invece di partire dalla radice.
+-- Ogni schermata torna a questa finestra; `on_restore` (facoltativo) riattiva
+-- listener e lavori annullati alla chiusura, senza ricaricare ciò che c'è già.
+function App:restore(saved)
+    if not (saved and saved.stacks and saved.stacks[saved.tab]) then return false end
+    for _, stack in pairs(self.stacks) do
+        for i = #stack, 1, -1 do self:_leave(stack[i]) end
+    end
+    self.tab, self.entry, self.stacks = saved.tab, saved.entry, saved.stacks
+    for _, stack in pairs(self.stacks) do
+        for _, screen in ipairs(stack) do
+            screen.app = self
+            screen.left = nil
+            if screen.on_restore then
+                screen:on_restore()
+            elseif screen.loading then
+                -- its network work was cancelled when the window closed
+                screen.loading = false
+            end
+        end
+    end
+    local screen = self:current()
+    if screen and screen.on_show then screen:on_show() end
+    self:rebuild()
+    return true
 end
 
 --- Chiude ogni schermata una volta sola (dalla cima di ogni pila): toglie i listener,

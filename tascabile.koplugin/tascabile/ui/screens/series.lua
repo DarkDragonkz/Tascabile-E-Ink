@@ -69,6 +69,15 @@ function Series:on_enter()
     end
 end
 
+--- Ritorno dalla lettura (App:restore): stessa pagina, filtro e selezione; i
+-- progressi nuovi si vedono al disegno. Una richiesta alla fonte annullata alla
+-- chiusura riparte solo se serve (on_enter).
+function Series:on_restore()
+    self.loading = false
+    self.header_cache = nil
+    self:on_enter()
+end
+
 function Series:fetch()
     if not self.source or self.loading then return end
     local app, source, id = self.app, self.source, self.entry.id
@@ -115,7 +124,9 @@ function Series:top_bar()
         }
     end
     -- one secondary entry point ("…"); the title is in the header on page 1
-    return { title = self.page == 1 and "" or self.entry.title,
+    -- keep_height: the bar is as tall on page 1 as on the others, so the rows per
+    -- page never depend on the page (N-01/N-02)
+    return { title = self.page == 1 and "" or self.entry.title, keep_height = true,
              actions = { { icon = "more", callback = function() self:more_menu() end } } }
 end
 
@@ -976,8 +987,12 @@ function Series:measure(w, h, list, first_top)
     local row_h = self:row_height() + math.max(1, C.px(C.style.rule_px or 1))
     local sep = math.max(1, C.px(C.style.rule_px or 1))
     local bar_h = self:access_bar(w, list, true):getSize().h + sep
-    local sig = table.concat({ w, h, C.style.id, tostring(self.entry.description and #self.entry.description or 0),
-        tostring(self.entry.in_library), tostring(self.app.theme and self.app.theme.id) }, "|")
+    -- everything that changes the height of the page-1 header (a stale height gave
+    -- other pages a different number of rows than page 1 expected)
+    local e = self.entry
+    local sig = table.concat({ w, h, C.style.id, tostring(e.description and #e.description or 0),
+        tostring(e.in_library), tostring(self.app.theme and self.app.theme.id), e.title or "",
+        e.author or "", e.artist or "", e.status or "", tostring((tonumber(e.new_chapters) or 0) > 0) }, "|")
     local cache = self.header_cache
     if first_top then
         cache = { sig = sig, h = first_top:getSize().h }
@@ -1024,18 +1039,26 @@ function Series:build(w, h)
     self:measure(w, h - pager_h, list, first_top)
     -- where to be: a requested chapter, else the chapter that was first on screen
     -- (so new data, a new order or a new size never skip or repeat chapters)
+    -- The anchor changes only when the user changes page (on_page clears it) or asks
+    -- for a chapter: a build at another size (LibriMela attaching its bars after a
+    -- return from the reader) must not move it to the first row of another page.
     local target_id = self.goto_id or self.anchor_id
     self.goto_id = nil
+    local found = false
     if target_id then
         for i, ch in ipairs(list) do
-            if ch.id == target_id then self.page = self:page_of(i) break end
+            if ch.id == target_id then self.page, found = self:page_of(i), true break end
         end
     end
     local pages = self:page_count()
     self.page = math.max(1, math.min(self.page, pages))
     if self.page == 1 and not first_top then first_top = self:first_page_top(w) end
     local s, e = self:page_range(self.page, #list)
-    self.anchor_id = list[s] and list[s].id or nil
+    if found then
+        self.anchor_id = target_id
+    else
+        self.anchor_id = list[s] and list[s].id or nil
+    end
 
     local items = {}
     if self.page == 1 then items[#items + 1] = first_top end

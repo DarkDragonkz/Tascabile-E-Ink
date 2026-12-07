@@ -705,7 +705,10 @@ end
 function C.large_header(theme, w, opts)
     local pad = C.px(18)
     -- no title (a series page: its title is in the page): just the round buttons
-    local h = C.px((opts.title or "") == "" and 58 or 68)
+    -- `keep_height`: the same height with and without a title (series page: the
+    -- title appears from page 2, and a different height changed the rows per page,
+    -- N-01/N-02 of the visual audit)
+    local h = C.px(((opts.title or "") == "" and not opts.keep_height) and 58 or 68)
     local gap = C.px(10)
     local rounds = {}
     local rw = 0

@@ -23,6 +23,7 @@ Bridge.state = {
     switching = false,  -- passaggio diretto a un altro capitolo
     reopen_series = nil,
     origin = nil,       -- { origin = "library" | "home", library_state, host_origin } della lettura in corso
+    saved_ui = nil,     -- App:snapshot() della finestra chiusa per leggere (ritorno nello stesso punto)
     reading = nil,      -- { path, key, chapter } del capitolo aperto nel lettore (describe dei fornitori)
 }
 
@@ -125,7 +126,14 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
             and { origin = opts.app.origin, library_state = opts.app.library_state,
                 host_origin = opts.app.host_origin } or nil
     end
-    if opts.app then opts.app:close(true) end
+    -- the navigation to find again after reading (N-03): kept while the reader moves
+    -- to the next chapter (reader_ui), dropped for a reading started elsewhere
+    if opts.app then
+        Bridge.state.saved_ui = opts.app:snapshot()
+        opts.app:close(true)
+    elseif not reader then
+        Bridge.state.saved_ui = nil
+    end
     UIManager:nextTick(function()
         if opening ~= request then return end
         if not fs.is_file(path) or not reader_is_current(reader, document) then
