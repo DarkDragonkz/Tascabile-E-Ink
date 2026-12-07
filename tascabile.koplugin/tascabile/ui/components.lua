@@ -1196,6 +1196,10 @@ local ERROR_TITLES = {
 
 --- Titolo breve di un errore (`{ kind, message }` o testo).
 function C.error_title(err, fallback)
+    -- the gateway answers but cannot reach the source: it is the source that is down
+    if type(err) == "table" and err.kind == "gateway" and err.code == "UPSTREAM_UNAVAILABLE" then
+        return "Fonte non raggiungibile"
+    end
     return type(err) == "table" and ERROR_TITLES[err.kind] or fallback or "Impossibile caricare"
 end
 

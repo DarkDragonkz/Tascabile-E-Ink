@@ -43,10 +43,10 @@ function Details:facts()
     end
     add("Autore", e.author)
     if e.artist ~= e.author then add("Disegni", e.artist) end
-    add("Stato", e.status)
+    add("Stato", text.status_label(e.status))
     add("Fonte", self.source and self.source.name or "File locali")
     add("Lingua", e.lang == "it" and "Italiano" or (e.lang == "en" and "Inglese" or e.lang))
-    add(e.kind == "comic" and "Issue" or "Capitoli", e.chapter_count and text.thousands(e.chapter_count))
+    add(e.kind == "comic" and "Numeri" or "Capitoli", e.chapter_count and text.thousands(e.chapter_count))
     if e.completed_count and e.chapter_count then add("Letti", text.thousands(e.completed_count) .. " di " .. text.thousands(e.chapter_count)) end
     if (e.downloaded_count or 0) > 0 then add("Scaricati", e.downloaded_count) end
     if (e.imported_count or 0) > 0 then add("Importati", e.imported_count) end

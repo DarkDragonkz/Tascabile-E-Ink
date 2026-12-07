@@ -58,6 +58,38 @@ function M.thousands(n)
     return (n < 0 and "-" or "") .. out
 end
 
+-- Stato di pubblicazione dichiarato dalla fonte (spesso in inglese) → italiano.
+-- Solo parole note: un valore sconosciuto resta com'è (mai titoli o nomi).
+local STATUS_IT = {
+    ongoing = "In corso", ["on going"] = "In corso", publishing = "In corso", releasing = "In corso",
+    completed = "Conclusa", complete = "Conclusa", finished = "Conclusa", ended = "Conclusa",
+    hiatus = "In pausa", ["on hiatus"] = "In pausa",
+    cancelled = "Interrotta", canceled = "Interrotta", discontinued = "Interrotta", dropped = "Interrotta",
+    upcoming = "In arrivo",
+}
+
+function M.status_label(s)
+    if type(s) ~= "string" then return s end
+    return STATUS_IT[M.trim(s):lower()] or s
+end
+
+--- Etichetta di un capitolo da mostrare: le etichette generiche in inglese
+-- («Issue 6», «Issue #6», «Chapter 12») in italiano; le altre restano com'erano.
+function M.chapter_label(label)
+    if type(label) ~= "string" then return label end
+    local n = label:match("^%s*[Ii]ssue%s*#?%s*(%d[%d%.]*%a?)%s*$")
+    if n then return "Numero " .. n end
+    n = label:match("^%s*[Cc]hapter%s*(%d[%d%.]*%a?)%s*$")
+    if n then return "Capitolo " .. n end
+    return label
+end
+
+--- «12 capitoli», «1 numero» (comics): l'unità dei capitoli di un tipo di serie.
+function M.units(kind, n)
+    if kind == "comic" then return n == 1 and "numero" or "numeri" end
+    return n == 1 and "capitolo" or "capitoli"
+end
+
 local IT_MONTHS = {
     gennaio = 1, febbraio = 2, marzo = 3, aprile = 4, maggio = 5, giugno = 6, luglio = 7,
     agosto = 8, settembre = 9, ottobre = 10, novembre = 11, dicembre = 12,

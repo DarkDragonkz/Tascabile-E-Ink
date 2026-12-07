@@ -1731,6 +1731,19 @@ T.test("Fogli: Mela, nativo e LibriMela 1.2 con gli stessi campi (menu, conferme
     S.tap(box, "Annulla")
     S.flush()
     T.ok(cancelled, "«Annulla» chiama on_cancel")
+    -- very long text (release notes): it scrolls, the buttons stay on screen
+    local long = {}
+    for i = 1, 120 do long[i] = "• Novità numero " .. i .. " con una descrizione abbastanza lunga da andare a capo." end
+    local installed, dropped = false, false
+    box = Sheet.confirm(table.concat(long, "\n"), "Installa", function() installed = true end,
+        { app = app, title = "Aggiornamento disponibile", on_cancel = function() dropped = true end })
+    T.ok(box.scroll, "testo scorrevole")
+    T.ok(box.card:getSize().h <= S.SCREEN_H, "la scheda sta nello schermo: " .. box.card:getSize().h)
+    T.contains(S.render(box), "Installa")
+    S.flush()
+    S.tap(box, "Annulla")
+    S.flush()
+    T.ok(dropped and not installed, "«Annulla» raggiungibile")
     -- timed notice: closes by itself
     local note = Sheet.message("Fatto", 2, { app = app })
     T.eq(note.kind, "info")
@@ -2306,7 +2319,7 @@ T.test("V-10, V-11: segnaposto con il font dei titoli; in elenco i capitoli scar
     local Grid = require("tascabile/ui/grid")
     T.eq(Grid.offline_label({ offline_count = 12 }), "12 scaricati")
     T.eq(Grid.offline_label({ offline_count = 1 }), "1 scaricato")
-    T.eq(Grid.offline_label({ offline_count = 3, kind = "comic" }), "3 issue scaricati")
+    T.eq(Grid.offline_label({ offline_count = 3, kind = "comic" }), "3 numeri scaricati")
     local item = Grid.from_entry({ key = "k", title = "Serie", downloaded_count = 5 })
     T.eq(item.offline_count, 5)
     T.ok(item.offline)

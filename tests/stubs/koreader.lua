@@ -174,6 +174,13 @@ end
 function TextBoxWidget:paintTo()
     S.texts[#S.texts + 1] = self.text
 end
+-- testo scorrevole: alto quanto gli si chiede, il testo resta tutto
+local ScrollTextWidget = Widget:extend({})
+function ScrollTextWidget:init() self.text_widget = TextBoxWidget:new({ text = self.text, face = self.face, width = self.width }) end
+function ScrollTextWidget:getSize() return Geom:new({ w = self.width, h = self.height }) end
+function ScrollTextWidget:paintTo()
+    S.texts[#S.texts + 1] = self.text
+end
 local ImageWidget = Widget:extend({})
 function ImageWidget:paintTo()
     if S.images then S.images[#S.images + 1] = self.file end
@@ -298,6 +305,7 @@ local modules = {
     ["ui/widget/verticalspan"] = VerticalSpan,
     ["ui/widget/textwidget"] = TextWidget,
     ["ui/widget/textboxwidget"] = TextBoxWidget,
+    ["ui/widget/scrolltextwidget"] = ScrollTextWidget,
     ["ui/widget/imagewidget"] = ImageWidget,
     ["ui/widget/infomessage"] = InfoMessage,
     ["ui/widget/confirmbox"] = ConfirmBox,

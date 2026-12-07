@@ -189,11 +189,11 @@ function Grid.build_list(app, screen, items, page, w, h, opts)
 end
 
 --- Etichetta dei capitoli leggibili senza rete (V-11): «12 scaricati»,
--- «1 scaricato»; per i comics «issue».
+-- «1 scaricato»; per i comics «3 numeri scaricati».
 function Grid.offline_label(item)
     local n = tonumber(item.offline_count) or 0
     if n <= 0 then return "Scaricata" end
-    if item.kind == "comic" then return n .. " issue scaricat" .. (n == 1 and "o" or "i") end
+    if item.kind == "comic" then return n .. " " .. text.units("comic", n) .. " scaricat" .. (n == 1 and "o" or "i") end
     return n .. (n == 1 and " scaricato" or " scaricati")
 end
 
@@ -214,7 +214,7 @@ function Grid.from_entry(entry)
             subtitle = cap
         end
     elseif entry.chapter_count then
-        subtitle = entry.chapter_count .. (entry.kind == "comic" and " issue" or " capitoli")
+        subtitle = entry.chapter_count .. " " .. text.units(entry.kind, entry.chapter_count)
     end
     return {
         key = entry.key, source = entry.source, id = entry.id, title = entry.title,

@@ -272,8 +272,27 @@ local function mela_alert(theme, title, text, buttons, opts)
         lines[#lines + 1] = C.center(inner_w, C.px(30), C.text(theme, title, 19, { bold = true, max_width = inner_w - C.px(40) }))
         lines[#lines + 1] = C.vspace(C.px(6))
     end
+    local bh = C.px(54)
+    local scroll
     if text and text ~= "" then
-        local box = C.textbox(theme, text, inner_w - C.px(48), 17, { align = "center", color = title and theme.text2 or theme.text })
+        local tw = inner_w - C.px(48)
+        local box = C.textbox(theme, text, tw, 17, { align = "center", color = title and theme.text2 or theme.text })
+        -- the buttons always stay on screen (long release notes, landscape): beyond the
+        -- room left by title, image and buttons the text scrolls inside the card
+        local n = #buttons == 2 and 1 or #buttons
+        local room = H - C.px(64) - C.px(22) - (title and title ~= "" and C.px(36) or 0) - C.px(20)
+            - n * (bh + 1) - (opts.widget and (opts.widget:getSize().h + C.px(14)) or 0)
+        room = math.max(C.px(120), room)
+        if box:getSize().h > room then
+            box:free()
+            local ScrollTextWidget = require("ui/widget/scrolltextwidget")
+            scroll = ScrollTextWidget:new({
+                text = text, face = C.face(17), width = tw, height = room,
+                fgcolor = title and theme.text2 or theme.text, bgcolor = theme.bg,
+                alignment = "left", scroll_by_pan = true,
+            })
+            box = scroll
+        end
         lines[#lines + 1] = C.center(inner_w, box:getSize().h, box)
     end
     if opts.widget then
@@ -282,7 +301,6 @@ local function mela_alert(theme, title, text, buttons, opts)
         lines[#lines + 1] = C.center(inner_w, opts.widget:getSize().h, opts.widget)
     end
     lines[#lines + 1] = C.vspace(C.px(20))
-    local bh = C.px(54)
     if #buttons > 0 then
         lines[#lines + 1] = C.box(inner_w, 1, theme.separator)
         local function cell(b, w)
@@ -308,6 +326,12 @@ local function mela_alert(theme, title, text, buttons, opts)
         card = solid(card), ox = math.floor((W - card_w) / 2), oy = math.floor((H - sz.h) / 2),
         cancel_callback = opts.on_cancel, dismissable = opts.dismissable ~= false,
     })
+    if scroll then
+        -- the scrolled text repaints inside this window
+        scroll.dialog = overlay
+        if scroll.text_widget then scroll.text_widget.dialog = overlay end
+        overlay.scroll = scroll
+    end
     return overlay
 end
 

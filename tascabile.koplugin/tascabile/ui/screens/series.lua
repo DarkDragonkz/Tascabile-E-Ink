@@ -179,7 +179,7 @@ function Series:ask_chapter()
     if #nums > 0 then
         -- the count says it all: «da 1 a 358 · 359 capitoli» (an extra, a repeated number)
         hint = string.format("Numero da %s a %s · %d %s", text.number_label(nums[1]), text.number_label(nums[#nums]),
-            #list, self.entry.kind == "comic" and "issue" or "capitoli")
+            #list, text.units(self.entry.kind, #list))
         local unnumbered = #list - #nums
         if unnumbered > 0 then hint = hint .. string.format(", %d senza numero", unnumbered) end
     end
@@ -524,7 +524,7 @@ function Series:chapter_menu(ch)
         add("Togli dalla coda", function() queue:cancel(self.key, ch.id) app:refresh() end)
     elseif state == "downloaded" then
         add("Elimina il file scaricato", function()
-            app:confirm("Eliminare il CBZ di “" .. ch.label .. "”?\nSi libera " .. text.bytes(fs.size(info.path)) ..
+            app:confirm("Eliminare il CBZ di “" .. text.chapter_label(ch.label) .. "”?\nSi libera " .. text.bytes(fs.size(info.path)) ..
                 ". Il progresso di lettura resta salvato.", "Elimina", function()
                 done(queue:delete_download(self.key, ch.id))
             end)
@@ -541,7 +541,7 @@ function Series:chapter_menu(ch)
     elseif state == "missing" or state == "damaged" then
         if self.source then add("Scarica di nuovo", function() Bridge.redownload(app.ctx, self.key, ch.id, { app = app }) end) end
         add("Dimentica il file", function()
-            app:confirm("Dimenticare il file di “" .. ch.label .. "”?\nIl capitolo resta nella serie; letture e progressi restano salvati."
+            app:confirm("Dimenticare il file di “" .. text.chapter_label(ch.label) .. "”?\nIl capitolo resta nella serie; letture e progressi restano salvati."
                 .. ((state == "damaged") and "\nIl file non viene cancellato." or ""), "Dimentica", function()
                 done(lib:forget_file(self.key, ch.id))
             end)
@@ -555,7 +555,7 @@ function Series:chapter_menu(ch)
         app:refresh()
     end)
     local label = ChapterStatus.short(state, { offline = NetStatus.offline(), local_series = self.source == nil })
-    app:menu(ch.label .. (label and (" · " .. label) or ""), items)
+    app:menu(text.chapter_label(ch.label) .. (label and (" · " .. label) or ""), items)
 end
 
 --- Serie importata: rilegge la cartella (file spostati, aggiunti, dimenticati).
@@ -626,7 +626,7 @@ function Series:header_data()
     if entry.author and entry.author ~= "" then d.meta[#d.meta + 1] = entry.author end
     if entry.artist and entry.artist ~= "" and entry.artist ~= entry.author then d.meta[#d.meta + 1] = "Disegni: " .. entry.artist end
     d.lang = entry.lang == "it" and "Italiano" or (entry.lang == "en" and "Inglese" or nil)
-    d.unit = entry.kind == "comic" and " issue" or " capitoli"
+    d.unit = " " .. text.units(entry.kind, entry.chapter_count)
     d.resume = self:resume_info()
     d.next_ch = d.resume.enabled and d.resume.chapter or nil
     d.read_label = d.resume.text
@@ -686,7 +686,7 @@ function Series:header_mela(w)
         info[#info + 1] = C.vspace(C.px(2))
     end
     local facts = { d.source_name }
-    if entry.status and entry.status ~= "" then facts[#facts + 1] = entry.status end
+    if entry.status and entry.status ~= "" then facts[#facts + 1] = text.status_label(entry.status) end
     info[#info + 1] = C.text(theme, table.concat(facts, " · "), 15, { color = theme.text2, max_width = info_w })
     info[#info + 1] = C.vspace(C.px(2))
     -- the size of the series and its news, in the highlight colour (bold ink in grey)
@@ -754,7 +754,7 @@ function Series:header_simpleui(w)
     local cover_h = math.floor(cover_w * 1.5)
     local info_w = w - cover_w - pad * 3
     local facts = {}
-    if entry.status and entry.status ~= "" then facts[#facts + 1] = entry.status end
+    if entry.status and entry.status ~= "" then facts[#facts + 1] = text.status_label(entry.status) end
     facts[#facts + 1] = (entry.chapter_count or 0) .. d.unit
     local info = {
         C.textbox(theme, entry.title or "", info_w, 22, { bold = true, height = C.px(34) }),
@@ -791,7 +791,7 @@ function Series:header_library(w)
     local cover_h = math.floor(cover_w * 1.5)
     local facts = {}
     for _, m in ipairs(d.meta) do facts[#facts + 1] = m end
-    if entry.status then facts[#facts + 1] = entry.status end
+    if entry.status then facts[#facts + 1] = text.status_label(entry.status) end
     facts[#facts + 1] = (entry.chapter_count or 0) .. d.unit
     facts[#facts + 1] = d.source_name
     local items = {
@@ -824,7 +824,7 @@ function Series:header_shelf(w)
     local cover_h = math.floor(cover_w * 1.5)
     local info_w = w - cover_w - pad * 3
     local chips = {}
-    for _, label in ipairs({ entry.status, d.source_name, d.lang }) do
+    for _, label in ipairs({ text.status_label(entry.status), d.source_name, d.lang }) do
         if label then
             if #chips > 0 then chips[#chips + 1] = C.hspace(C.px(6)) end
             chips[#chips + 1] = C.chip(theme, label, { size = 13 })
@@ -1004,7 +1004,7 @@ function Series:chapter_row(ch, data, w)
     -- a new chapter: the dot in the highlight colour too (in grey mode the filled ink dot)
     if mark == "new" then leading = C.tint(theme, leading) end
     return C.row(theme, w, {
-        title = ch.label,
+        title = text.chapter_label(ch.label),
         subtitle = #sub > 0 and table.concat(sub, " · ") or nil,
         bold = not st.read and not st.unavailable,
         title_color = st.unavailable and theme.text2 or nil,
@@ -1055,7 +1055,7 @@ function Series:access_bar(w, list, first_page)
         C.hspace(gap),
         C.button(theme, "Vai a…", bw, function() self:ask_chapter() end, opts),
     })
-    local unit = self.entry.kind == "comic" and " issue" or " capitoli"
+    local unit = " " .. text.units(self.entry.kind, self._total or #list)
     local total = self._total or #list
     local info = { (self.filter ~= "all") and (#list .. " di " .. total .. unit) or (#list .. unit) }
     local new = self.entry.new_chapters or 0
@@ -1107,7 +1107,7 @@ function Series:chapters_head(w, list)
         info = text.thousands(total) .. (total == 1 and " disponibile" or " disponibili")
     end
     local head_h = C.px(50)
-    local heading = C.title_text(theme, comic and "Issue" or "Capitoli", 26)
+    local heading = C.title_text(theme, comic and "Numeri" or "Capitoli", 26)
     local info_w = math.max(C.px(80), inner - heading:getSize().w - C.px(16))
     local right = C.right(info_w, head_h, C.text(theme, info, 15, { color = theme.text2, max_width = info_w }))
     if self.error and not self.loading then right = C.tap(right, function() self:fetch() end, nil, info_w, head_h) end
@@ -1118,7 +1118,7 @@ function Series:chapters_head(w, list)
         { label = Series.FILTER_LABELS[self.filter or "all"], primary = true, callback = function() self:filter_menu() end },
         { label = desc and "Recenti" or "Dal primo", callback = function() self:toggle_order() end },
         { label = "In lettura", callback = function() self:show_current() end },
-        { label = comic and "Vai all'issue" or "Vai al capitolo", callback = function() self:ask_chapter() end },
+        { label = comic and "Vai al numero" or "Vai al capitolo", callback = function() self:ask_chapter() end },
     }
     local gap, size, seg_h = C.px(8), 15, C.px(38)
     local natural, sum = {}, 0
