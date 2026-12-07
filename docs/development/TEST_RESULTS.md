@@ -1,5 +1,38 @@
 # Risultati dei test · design «Mela»
 
+## 0.14.0 (07/12/2026) · N-01, N-02, N-03, N-07
+
+### Automatici
+
+| Prova | Risultato |
+|---|---|
+| `luajit scripts/check_syntax.lua .` | 79 file, 0 errori |
+| `luajit tests/run.lua . /tmp/tasc-tests-iso` | 190 superati, 0 falliti |
+
+Test nuovi: «N-01/N-02» (stessa altezza su pagina 1 e 2, ogni capitolo in una sola pagina con due ordini,
+«Vai a… 182» stabile dopo ridisegno e `refresh_soon`, il tocco apre l'id della riga, filtro e ordine);
+«N-03» (pile conservate, stessa pagina/filtro/evidenziazione anche dopo un disegno ad altra misura,
+«indietro» alla provenienza); «coda N-07» (pausa, lettura interattiva, nessun altro capitolo, pausa
+durante la preparazione, riavvio, Riprendi); `Bridge.read` senza `resume`.
+
+### Emulatore (profilo `ko_home_iso_dev`, LibriMela 4.1.2 integrata, codice del ramo)
+
+Fixture: serie locale «Serie lunga di prova» da 300 CBZ generati, una pagina «CAPITOLO NNN» ciascuno
+(importata da Altro › Importa una cartella), per verificare il contenuto aperto senza pagine protette.
+
+| Prova | Esito | Screenshot (`D:\Documents\Tascabile_Overhaul`) |
+|---|---|---|
+| Colorsoft, «Vai a… 182» da pagina 1 | Pagina 16 di 38 con titolo, stabile dopo un nuovo disegno | N01/dopo_03, dopo_04 |
+| Tocco su «Capitolo 182» | Il lettore mostra «CAPITOLO 182» | N01/dopo_05 |
+| One Piece (1203 capitoli), «Vai a… 300» | Pagina 114 di 151; pagina 1 «1 di 151» | N07/dopo_01 |
+| Paperwhite 1236×1648, One Piece | «1 di 151», «2 di 151» | N01/pw_scheda, pw_pagina2 |
+| Lettura e ritorno (pagina 23, «Vai a 120», tocco su 126) | Lettore «CAPITOLO 126», ritorno a pagina 23 con ▶ su 120 e ✓ su 126 | N03/dopo_01…03 |
+| Coda in pausa (297) + lettura online One Piece cap. 300 | Lettore aperto; per 90 s 297 in pausa, nessun CBZ permanente nuovo, cache online +1 | N07 (stato da `queue.lua`; pagina protetta non catturata) |
+| Ritorno dalla lettura online | Pagina 114, cap. 300 al 5%, coda ancora in pausa | N07/dopo_02 |
+| Aggiornamento 0.13.0 → 0.14.0 dall'updater | Vedi `RELEASE_STATUS.md` | UPD14/01…05 |
+
+Non provato in questa release: ritorno dopo «Riprendi» dalla Home di LibriMela, LibriMela 4.2.0, modalità notte.
+
 Distinguo test **automatici**, **emulatore** (KOReader vero su WSL, installazione e profili isolati
 `~/koreader-dev/emu-iso`, `~/koreader-dev/ko_home_iso_*`, display :87, script `scripts/emu-iso.sh`) e
 **dispositivo** (Kindle vero). L'emulatore e il profilo della chat di LibriMela (display :79, `lm-inst`)

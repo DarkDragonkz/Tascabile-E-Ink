@@ -1,5 +1,30 @@
 # Stato delle release
 
+## 0.14.0 (07/12/2026) · correzioni P0 dopo la revisione visiva
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.14.0"`, sezione `[0.14.0]` in `CHANGELOG.md` |
+| Tag | `v0.14.0` sul commit 7f61f3a del ramo `feature/librimela-content` |
+| Prove prima del tag | 190 test automatici superati, 79 file Lua senza errori; emulatore: N-01, N-02, N-03, N-07 (`TEST_RESULTS.md`) |
+| CI «CI e release» | run 47831907375: `check` e `release` riusciti |
+| Release GitHub | `v0.14.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.14.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | nessun cambiamento all'integrazione: LibriMela 4.1.x e 4.2.0 come la 0.13.0; ordine di aggiornamento indifferente |
+
+### Prova di aggiornamento dalla 0.13.0 (emulatore, profilo `ko_home_iso_upd14` copiato dal profilo di sviluppo)
+
+1. Release v0.13.0 installata (`sha256sum -c` OK) nel KOReader isolato, LibriMela 4.1.2.
+2. Altro → Controlla aggiornamenti: «È disponibile Tascabile E-Ink 0.14.0 (installata: 0.13.0)» con le note.
+3. Installa: «Tascabile aggiornato alla versione 0.14.0 (SHA-256 verificato)».
+4. Plugin installato identico al repository (in più LICENSE e THIRD_PARTY_NOTICES).
+5. Riavvio (`NOSYNC=1`): Libreria con le stesse 6 serie, One Piece «Cap. 300 · 5%», coda con 297
+   capitoli **ancora in pausa**, 110 CBZ scaricati.
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+
 ## 0.13.0 (07/12/2026)
 
 ### Pubblicazione
