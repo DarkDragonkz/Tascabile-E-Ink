@@ -12,6 +12,7 @@ requisito in `COMPLETION_MATRIX.md`.
 | Redesign dal mockup: scheda serie, elenco dei capitoli, trama e dettagli (§24–§26, V-06, V-12, V-13) | Fatto | 0.17.0 |
 | Redesign dal mockup: Download Manager, Impostazioni a categorie, Cronologia, Esplora e chip (§22, §27–§29, N-11, N-12, V-01, V-02, V-07…V-09) | Fatto | 0.18.0 |
 | Cataloghi e ricerca uniformi (resto di §23), finestre secondarie (§30, V-03…V-05, V-10, V-11), revisione tecnica e prestazioni (§31), avanzamento dell'aggiornamento (A32), raggio dei gruppi, matrice finale | Fatto | 0.19.0 |
+| Release 0.19.0 pubblicata (latest), ordini di aggiornamento provati con LibriMela 4.9.2: prima LibriMela poi Tascabile (0.18.0 → 0.19.0 dall'app), prima Tascabile poi LibriMela (4.4.0 → 4.9.2); dati identici | Fatto | 0.19.0 |
 | Prova sul Kindle dopo l'aggiornamento | Dell'utente | |
 
 ## Storico · design «Mela»

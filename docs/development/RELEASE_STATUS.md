@@ -1,5 +1,42 @@
 # Stato delle release
 
+## 0.19.0 (07/12/2026) · finestre di Tascabile, icone, prestazioni (§23, §30, §31, A32)
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.19.0"`, sezione `[0.19.0]` in `CHANGELOG.md` |
+| Tag | `v0.19.0` sul commit 0484791 del ramo `feature/librimela-content` |
+| Prove prima del tag | 226 test automatici superati, 85 file Lua senza errori; emulatore con LibriMela 4.7.0 e 4.9.2, notte, Paperwhite in grigio, senza LibriMela, SimpleUI 3.1.1 (`TEST_RESULTS.md`, `VISUAL_REVIEW.md`) |
+| CI «CI e release» | run 47869064270: `check` e `release` riusciti |
+| Release GitHub | `v0.19.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.19.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | LibriMela 4.3–4.9.2 (Content API 1.1, UI API 1.4; in più il token facoltativo `lengths.radius_card`), versioni precedenti, SimpleUI, nessun LibriMela. Dati: nessun formato nuovo |
+
+### Ordini di aggiornamento (emulatore)
+
+1. **Prima LibriMela, poi Tascabile.** Profilo `upd19a` copiato da `upd15`; LibriMela 4.9.2 e
+   Tascabile 0.18.0 dalle release (`sha256sum -c` OK). LibriMela › Altro › Aggiornamenti ›
+   Tascabile › Controlla: «È disponibile Tascabile E-Ink 0.19.0 (installata: 0.18.0)» con le note
+   della release → Installa → «Tascabile aggiornato alla versione 0.19.0 (SHA-256 verificato)».
+   Plugin installato identico al repository (in più LICENSE e THIRD_PARTY_NOTICES). Riavvio
+   (`NOSYNC=1`): istantanea dei dati (9 serie, stati, letture, 24 file dei capitoli, 419 CBZ)
+   identica; riga «Installata 0.19.0 · Aggiornato · controllo oggi 17:40»; Impostazioni Tascabile ›
+   Aggiornamenti «Versione installata 0.19.0»; Informazioni › Licenza apre la AGPL dal pacchetto in
+   una pagina di Tascabile («Pagina 1 di 23») (`28_aggiornamento\v00`–`v06`).
+2. **Prima Tascabile, poi LibriMela.** Profilo `upd19b` copiato da `upd15`; Tascabile 0.19.0 e
+   LibriMela 4.4.0 dalle release (`sha256sum -c` OK): Esplora e Download e archiviazione con la coda
+   di prima («294 da scaricare · in pausa», `v10`–`v12`). Poi LibriMela 4.9.2 (`sha256sum -c` OK)
+   sullo stesso profilo, con Tascabile tenuto: serie, stati, letture e 419 CBZ identici; i 4 file di
+   elenco dei capitoli in più sono la cache scritta al primo avvio (17:42), come nelle release
+   precedenti. Aggiornamenti con «Installata 4.9.2» e «Installata 0.19.0»; Libreria di Tascabile a
+   griglia (`v13`, `v14`).
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+- La riga di avanzamento (A32) durante l'installazione: si vede solo aggiornando *dalla* 0.19.0,
+  quindi dalla versione successiva; coperta dai test automatici.
+
 ## 0.18.0 (07/12/2026) · Download Manager, Impostazioni a categorie, Cronologia, Esplora (§22, §27–§29)
 
 | Voce | Stato |
