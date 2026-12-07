@@ -29,8 +29,8 @@ I profili `upd21a` e `upd21b` sono stati cancellati dopo la prova, per non occup
 
 ### Non verificato
 
-- Il gateway reale dall'emulatore e un capitolo vero di Read Comics Online: coperti dai test
-  automatici con un gateway finto; la rotta è stata provata dal server.
+- Il gateway reale dall'emulatore: coperto dai test automatici con un gateway finto. Con il
+  gateway vero l'utente ha confermato che funziona (07/12/2026).
 - Aggiornamento sul Kindle vero.
 
 ## 0.20.1 (07/12/2026) · icona download di LibriMela 4.10.1

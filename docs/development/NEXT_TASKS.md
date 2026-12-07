@@ -8,8 +8,8 @@ tecniche documentate lì.
 
 1. **Prova sul Kindle** dopo l'aggiornamento dalla Release 0.21.0 (Colorsoft; Paperwhite se
    possibile). È l'unica verifica che l'emulatore non sostituisce: refresh E-Ink reale, velocità.
-   Con la 0.21.0: «Verifica il Network Gateway», poi un capitolo di Read Comics Online, che deve
-   arrivare senza la verifica anti-bot.
+   Con la 0.21.0 l'utente ha confermato (07/12/2026) che le immagini di Read Comics Online
+   arrivano dal gateway.
 2. ~~**LibriMela**: richieste 7–12~~: fatte in LibriMela 4.10.0 (UI API 1.5) e usate dalla 0.20.0
    (`LIBRIMELA_API_REQUESTS.md`). Nessuna richiesta aperta.
 3. **Mai eseguiti nell'emulatore** (coperti da test automatici): download reali dalle fonti, scheda
