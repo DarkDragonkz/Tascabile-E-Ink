@@ -32,15 +32,24 @@ local function encode_number(n)
     return string.format("%.17g", n)
 end
 
-local function sorted_keys(t)
-    local keys = {}
-    for k in pairs(t) do keys[#keys + 1] = k end
-    table.sort(keys, function(a, b)
-        local ta, tb = type(a), type(b)
-        if ta ~= tb then return ta < tb end
-        if ta == "number" or ta == "string" then return a < b end
-        return tostring(a) < tostring(b)
-    end)
+local function mixed_order(a, b)
+    local ta, tb = type(a), type(b)
+    if ta ~= tb then return ta < tb end
+    if ta == "number" or ta == "string" then return a < b end
+    return tostring(a) < tostring(b)
+end
+
+--- Chiavi fuori dalla parte array (1..n), in ordine stabile. Le liste lunghe (3000
+-- capitoli) non passano dall'ordinamento: le loro chiavi sono già scritte in ordine.
+local function sorted_keys(t, n)
+    local keys, only_strings = {}, true
+    for k in pairs(t) do
+        if not (type(k) == "number" and k >= 1 and k <= n and math.floor(k) == k) then
+            keys[#keys + 1] = k
+            if type(k) ~= "string" then only_strings = false end
+        end
+    end
+    if only_strings then table.sort(keys) else table.sort(keys, mixed_order) end
     return keys
 end
 
@@ -68,21 +77,18 @@ local function encode_value(v, indent, depth, seen, out)
             encode_value(v[i], indent, depth + 1, seen, out)
             out[#out + 1] = "," .. nl
         end
-        for _, k in ipairs(sorted_keys(v)) do
-            local is_array_key = type(k) == "number" and k >= 1 and k <= n and math.floor(k) == k
-            if not is_array_key then
-                out[#out + 1] = pad
-                if is_identifier(k) then
-                    out[#out + 1] = k
-                else
-                    out[#out + 1] = "["
-                    encode_value(k, nil, depth + 1, seen, out)
-                    out[#out + 1] = "]"
-                end
-                out[#out + 1] = indent and " = " or "="
-                encode_value(v[k], indent, depth + 1, seen, out)
-                out[#out + 1] = "," .. nl
+        for _, k in ipairs(sorted_keys(v, n)) do
+            out[#out + 1] = pad
+            if is_identifier(k) then
+                out[#out + 1] = k
+            else
+                out[#out + 1] = "["
+                encode_value(k, nil, depth + 1, seen, out)
+                out[#out + 1] = "]"
             end
+            out[#out + 1] = indent and " = " or "="
+            encode_value(v[k], indent, depth + 1, seen, out)
+            out[#out + 1] = "," .. nl
         end
         out[#out + 1] = (indent and string.rep(indent, depth) or "") .. "}"
         seen[v] = nil

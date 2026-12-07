@@ -628,24 +628,37 @@ function Library:continue_reading(limit)
     return list
 end
 
+-- Chiave di ordinamento di un titolo, calcolata una volta: ordinare 300 serie la
+-- chiedeva a ogni confronto (migliaia di normalizzazioni per elenco).
+local title_keys, title_keys_n = {}, 0
+local function title_key(title)
+    title = title or ""
+    local k = title_keys[title]
+    if k then return k end
+    if title_keys_n > 5000 then title_keys, title_keys_n = {}, 0 end
+    k = text.sort_key(title)
+    title_keys[title], title_keys_n = k, title_keys_n + 1
+    return k
+end
+
 local SORTERS = {
-    title = function(a, b) return text.sort_key(a.title) < text.sort_key(b.title) end,
+    title = function(a, b) return title_key(a.title) < title_key(b.title) end,
     last_read = function(a, b)
         if (a.last_read_at or 0) ~= (b.last_read_at or 0) then return (a.last_read_at or 0) > (b.last_read_at or 0) end
-        return text.sort_key(a.title) < text.sort_key(b.title)
+        return title_key(a.title) < title_key(b.title)
     end,
     updated = function(a, b)
         if (a.updated_at or 0) ~= (b.updated_at or 0) then return (a.updated_at or 0) > (b.updated_at or 0) end
-        return text.sort_key(a.title) < text.sort_key(b.title)
+        return title_key(a.title) < title_key(b.title)
     end,
     added = function(a, b) return (a.added_at or 0) > (b.added_at or 0) end,
     unread = function(a, b)
         if (a.unread_count or 0) ~= (b.unread_count or 0) then return (a.unread_count or 0) > (b.unread_count or 0) end
-        return text.sort_key(a.title) < text.sort_key(b.title)
+        return title_key(a.title) < title_key(b.title)
     end,
     source = function(a, b)
         if a.source ~= b.source then return a.source < b.source end
-        return text.sort_key(a.title) < text.sort_key(b.title)
+        return title_key(a.title) < title_key(b.title)
     end,
 }
 Library.SORT_LABELS = {
