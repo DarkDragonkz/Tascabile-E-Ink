@@ -1,4 +1,4 @@
-# Stato della release 0.12.0
+# Stato della release 0.12.0 (e 0.12.1)
 
 Data: 07/12/2026.
 
@@ -29,7 +29,27 @@ quello pubblicato con la release; il controllo in emulatore qui sotto lo ha veri
 
 Avvio senza ricopiare il plugin del repo: `NOSYNC=1 scripts/emu-iso.sh start …`.
 
+## Installazione sul Kindle (07/12/2026, v0.12.1)
+
+Su richiesta dell'utente («sostituisci la versione sul kindle rimuovendo ciò che è obsoleto»),
+dal PC via cavo (MTP), non dall'aggiornamento interno all'app:
+
+1. Scaricata la release **v0.12.1**, SHA-256 verificato con il file `.sha256` della release.
+2. Sul Kindle c'era la **0.12.0-alpha.3**. Backup completo sul PC (`kindle-backup-2026-12-07/`
+   accanto al repo, con `LEGGIMI.txt`): 72 file letti dal Kindle, 12 presi dalla release
+   v0.12.0-alpha.3 verificata, perché la lettura MTP di quei file si bloccava.
+3. La 0.12.1 ha gli stessi 84 file della alpha.3: nel plugin non c'era nulla di obsoleto da
+   togliere. I 14 file cambiati sono stati sostituiti uno per uno (vecchio spostato sul PC, nuovo copiato).
+4. Verifica con un processo nuovo: 84 file con le dimensioni della release; i 14 file cambiati,
+   riletti dal Kindle, hanno lo stesso SHA-256 della release; `Context.VERSION = "0.12.1"`.
+5. Non toccati: `koreader/settings/tascabile` (dati, gateway) e la cartella `Tascabile/` dei download.
+
+Note tecniche MTP: `CopyHere` con «sì a tutto» **non sovrascrive** davvero i file sul Kindle
+(riporta successo, ma restano i vecchi); rinominare una cartella non è supportato (0x8004A802).
+Funziona: spostare il file vecchio sul PC (`MoveHere`) e poi copiare il nuovo.
+
 ## Non verificato
 
-- Aggiornamento sul Kindle vero (si fa dall'app, dalla Release).
+- Tascabile 0.12.1 usato sul Kindle vero dopo il riavvio di KOReader.
+- Aggiornamento sul Kindle dall'app (Altro → Controlla aggiornamenti).
 - Aggiornamento dalle 0.12.0-alpha (stessa logica di confronto, coperta dai test automatici).

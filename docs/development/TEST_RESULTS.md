@@ -45,5 +45,6 @@ Kindle, copiati solo nel profilo isolato `ko_home_iso_gw` senza mostrarli, e tol
 
 - **Senza rete**: non provato in emulatore questa volta (gli stati di errore sono coperti dai test automatici).
 - **Interfaccia in inglese**: Tascabile è solo in italiano; non provato.
-- **Dispositivo**: nessuna prova sul Kindle (la regola è aggiornare solo dalle Release).
+- **Dispositivo**: la v0.12.1 è installata sul Kindle Colorsoft (7/12, su richiesta dell'utente, vedi
+  `RELEASE_STATUS.md`), ma non è ancora stata usata: manca la prova dopo il riavvio di KOReader.
 - **Aggiornamento da una versione vecchia**: vedi `RELEASE_STATUS.md`.

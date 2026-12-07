@@ -20,6 +20,17 @@ LibriMela (`C.lm_blocks()` in `ui/components.lua`, `LM.blocks()` in `ui/librimel
 propri componenti come alternativa. Restano aperte le richieste 2–6 e: righe con sottotitolo in
 `group`, un'icona «indietro» a chevron, `roundButton` con contatore.
 
+## Risposta di LibriMela (7/12/2026)
+
+La sessione di LibriMela ha risposto punto per punto in `docs/development/TASCABILE_INTEGRATION_HANDOFF.md`,
+sezione «Risposta alle richieste» (commit d94fa22 sul ramo `feature/librimela-4-standalone` di LibriMela):
+
+- **1**: in parte con la MINOR 2 (vedi sopra); lo `switch` non c'è ancora.
+- **2–4**: non servono funzioni nuove. Con LibriMela attivo, ConfirmBox, InputDialog e InfoMessage
+  sono già ridisegnati dagli hook di `dialogs.lua` di LibriMela: Tascabile può continuare a usarli.
+- **5–6**: non ancora; candidate per la MINOR 3.
+- La regola qui sotto (controllare che la funzione esista, oltre a `MINOR >= 2`) è condivisa.
+
 ## Richieste
 
 Nessuna è necessaria per la 0.12.0: tutte hanno già un'alternativa in Tascabile. Servono a non
