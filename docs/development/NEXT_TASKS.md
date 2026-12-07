@@ -1,23 +1,27 @@
 # Prossimi passi
 
-Aggiornato il 07/12/2026 con la 0.18.0. Il programma completo e lo stato per requisito sono in
-`COMPLETION_MATRIX.md`.
+Aggiornato il 07/12/2026 con la 0.19.0. Il programma completo e lo stato per requisito sono in
+`COMPLETION_MATRIX.md`: tutti i punti della revisione definitiva sono fatti, con le eccezioni
+tecniche documentate lì.
 
-## Revisione definitiva · ancora aperto
+## Ancora aperto
 
-1. **LibriMela**: fatto nella 0.16.0 (UI API 1.4, Content API 1.1). Restano le richieste 7–12 in
-   `LIBRIMELA_API_REQUESTS.md` (11: badge di `roundButton`; 12: voce scelta nei fogli).
-2. **Cataloghi e ricerca (resto di §23)**: copertine, griglie, elenchi, stati di caricamento, vuoti,
-   errori e offline uniformi; ricerca raggruppata per fonte senza sovrapposizioni.
-3. **Finestre secondarie (§30)**: V-03 (etichetta della riga diversa da quella del foglio), V-04
-   (titolo lungo del foglio sotto «Fine»), V-05 (testi troncati), V-10 (copertine mancanti), V-11
-   («Offline» in Libreria senza spiegazione); conferme, campi, selettori, avvisi, TextViewer e
-   PathChooser con l'aspetto dell'ambiente.
-4. **Stabilità e prestazioni (§31)**: callback di schermate chiuse, timer (anche quello nuovo della
-   scheda dei download), misure con serie da molti capitoli.
-5. **Da provare nell'emulatore**: «Scarica di nuovo» da una fonte, sospensione e risveglio, scheda
-   dei download durante un download vero (solo con contenuti autorizzati).
-6. **Prova sul Kindle** dopo l'aggiornamento dalla Release.
+1. **Prova sul Kindle** dopo l'aggiornamento dalla Release 0.19.0 (Colorsoft; Paperwhite se
+   possibile). È l'unica verifica che l'emulatore non sostituisce: refresh E-Ink reale, velocità.
+2. **LibriMela**: richieste 7–12 in `LIBRIMELA_API_REQUESTS.md` (7: riga degli aggiornamenti che si
+   aggiorna da sola; 11: badge di `roundButton`; 12: voce scelta nei fogli con il segno a destra).
+   Quando arrivano: usarle con la verifica di `MINOR` e il ripiego di oggi.
+3. **Mai eseguiti nell'emulatore** (coperti da test automatici): download reali dalle fonti, scheda
+   Download durante un download vero, «Scarica di nuovo», sospensione e risveglio, installazione
+   dell'aggiornamento dalla pagina Aggiornamenti di Tascabile con l'avanzamento (A32), orientamento
+   orizzontale.
+
+## Storico della revisione definitiva
+
+- 0.14.0: N-01, N-02, N-03, N-07. 0.15.0: N-04…N-10, N-13…N-15. 0.16.0: integrazione con
+  LibriMela (I-01…I-06, §18, §21). 0.17.0: scheda serie, capitoli, trama (§24–§26). 0.18.0: Download,
+  Impostazioni, Cronologia, Esplora (§22, §27–§29). 0.19.0: finestre secondarie, cataloghi e ricerca,
+  revisione tecnica e prestazioni (§23, §30, §31, V-03…V-05, V-10, V-11, A32, task 8).
 
 # Storico · design «Mela»
 
@@ -48,11 +52,11 @@ Aggiornato il 07/12/2026 con la 0.13.0. Riferimenti alle voci di `UI_AUDIT.md` t
 ## Ancora aperto
 
 1. **Prova sul Kindle** dopo l'aggiornamento alla 0.13.0 dalla Release (Colorsoft; Paperwhite se possibile).
-2. **Chip della Libreria** (L05): «▾» di testo → icona.
-3. **Segno sulla scelta attuale** (E03, E11) nei menu di sezione e ordinamento.
-4. **Riga d'informazione nei download** (D03): voce disattivata usata come testo.
-5. **Avanzamento dell'aggiornamento** (A32): oggi nessun indicatore durante lo scaricamento.
-6. **Cronologia**: una riga per ogni apertura dello stesso capitolo; valutare di raggruppare.
-7. **Pagina Dettagli**: spazio vuoto in fondo alla prima pagina quando la trama è breve.
-8. **Raggio dei gruppi**: 12 contro 22 di LibriMela, da riallineare se serve.
+2. ~~**Chip della Libreria** (L05)~~: fatto nella 0.18.0.
+3. ~~**Segno sulla scelta attuale** (E03, E11)~~: fatto nella 0.18.0.
+4. ~~**Riga d'informazione nei download** (D03)~~: fatto nella 0.18.0.
+5. ~~**Avanzamento dell'aggiornamento** (A32)~~: fatto nella 0.19.0.
+6. ~~**Cronologia**~~: fatto nella 0.18.0.
+7. ~~**Pagina Dettagli**~~: fatto nella 0.17.0.
+8. ~~**Raggio dei gruppi**~~: fatto nella 0.19.0 (token `radius_card` di LibriMela).
 9. ~~Unire `feature/librimela-content` in `main`~~: fatto con la PR #2 il 07/12/2026.

@@ -11,7 +11,8 @@ requisito in `COMPLETION_MATRIX.md`.
 | Integrazione con LibriMela 4.2–4.4: tendina, scheda accesa, centro aggiornamenti, azioni e stati della Content API 1.1, «Impostazioni Tascabile» (I-01…I-06) | Fatto | 0.16.0 |
 | Redesign dal mockup: scheda serie, elenco dei capitoli, trama e dettagli (§24–§26, V-06, V-12, V-13) | Fatto | 0.17.0 |
 | Redesign dal mockup: Download Manager, Impostazioni a categorie, Cronologia, Esplora e chip (§22, §27–§29, N-11, N-12, V-01, V-02, V-07…V-09) | Fatto | 0.18.0 |
-| Cataloghi e ricerca uniformi (resto di §23), finestre secondarie (§30, V-03…V-05, V-10, V-11), prestazioni e stabilità (§31), matrice finale | Prossimo | |
+| Cataloghi e ricerca uniformi (resto di §23), finestre secondarie (§30, V-03…V-05, V-10, V-11), revisione tecnica e prestazioni (§31), avanzamento dell'aggiornamento (A32), raggio dei gruppi, matrice finale | Fatto | 0.19.0 |
+| Prova sul Kindle dopo l'aggiornamento | Dell'utente | |
 
 ## Storico · design «Mela»
 
@@ -39,5 +40,11 @@ Ramo `feature/librimela-content`. Ogni passo è un commit già pubblicato su Git
   rendering a colori, dipinto con `colorblitFromRGB32` (`C.tint`) perché i FrameContainer riducono i
   colori al grigio; in modalità notte già invertito. In bianco e nero resta l'inchiostro in grassetto.
   Paper e Scuro usano il loro verde, High Contrast e SimpleUI nessun colore.
-- **Niente widget di LibriMela**: l'API non li condivide; Tascabile li ricostruisce
+- **Widget di LibriMela quando l'API li offre** (UI API 1.3+: fogli, conferme, avvisi, campi di
+  testo, gruppi, interruttori, stati vuoti), altrimenti ricostruiti da Tascabile con lo stesso aspetto
   (`LIBRIMELA_API_REQUESTS.md`).
+- **Finestre di KOReader sostituite (0.19.0).** PathChooser, TextViewer e QRMessage diventano pagine o
+  finestre di Tascabile (`screens/files.lua`, `screens/textpage.lua`, `Sheet.qr`), con l'aspetto dello
+  stile in uso (anche SimpleUI). Restano di KOReader solo i messaggi del lettore e l'errore di
+  apertura (fuori dalla finestra di Tascabile; LibriMela li ridisegna) e i campi di testo
+  (`InputDialog`, ridisegnato da LibriMela).

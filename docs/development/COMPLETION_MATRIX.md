@@ -9,9 +9,22 @@ Legenda stato: **Fatto** (implementato, test automatico, provato nell'emulatore)
 Gli screenshot «dopo» sono in `D:\Documents\Tascabile_Overhaul\<ID>\`; i «prima» sono quelli
 dell'audit (colonna Screenshot di FINDINGS).
 
-Versioni di riferimento: Tascabile 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0 → 0.17.0 → 0.18.0; LibriMela 4.1.2, 4.4.0 e 4.7.0
+Versioni di riferimento: Tascabile 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0 → 0.17.0 → 0.18.0 → 0.19.0; LibriMela 4.1.2, 4.4.0 e 4.7.0
 (emulatore; UI API 1.4 e Content API 1.1 invariate dalla 4.4 alla 4.7, documenti confrontati); KOReader
 v2026.07.2-363 emulatore.
+
+## Punti generali
+
+| ID | Requisito | Stato |
+|---|---|---|
+| §1 | Missione e autorizzazioni (push, tag, release di Tascabile; niente force push, niente cancellazioni) | **Rispettato**: sei release ordinarie, nessun force push, nessun ramo o release cancellati |
+| §2 | Repository e responsabilità (LibriMela non modificato, richieste in `LIBRIMELA_API_REQUESTS.md`) | **Rispettato**: richieste 1–12; nessun commit nel repository di LibriMela |
+| §3 | Recupero del contesto | **Fatto** (CHECKPOINT, NEXT_TASKS, audit e mockup letti all'avvio) |
+| §4 | Ambiente di sviluppo separato (emulatore isolato `emu-iso`, profili propri, nessun intervento sul Kindle) | **Rispettato**: profili `ko_home_iso_*`, display :87; SimpleUI copiato e poi tolto dall'emulatore isolato per la prova del 0.19.0 |
+| §5 | Skill | Nessuna skill di progetto da usare oltre a quelle già seguite |
+| §6 | Design approvato (mockup Colorsoft) | Confronti nelle sezioni D7 e in VISUAL_REVIEW |
+| §35 | Matrice unica | Questo documento |
+| §36 | Condizione finale | Vedi la fine del documento |
 
 ## Fase D6.1 · problemi funzionali
 
@@ -49,24 +62,24 @@ v2026.07.2-363 emulatore.
 | ID | Requisito | Stato |
 |---|---|---|
 | §22 | Esplora: icone, fonti, lingua, tipo, connessione | **Fatto 0.18.0** (e19ece7): icone per Novità, Libreria, Cronologia (presenti in LibriMela e in Tascabile); fonti con «Manga · Italiano»/«Comics · Inglese» e l'icona dello stato (diretta, via gateway, limitata); «Fonti · sei offline» senza rete. Struttura invariata. `24_esplorae00`, `e02` (notte). Test «§22…» |
-| §23, V-01, V-02 | Cataloghi e ricerca; chip con «▾» di testo; scelta attuale segnata sempre allo stesso modo | **Parziale 0.18.0** (e19ece7): V-01 icona a freccia (`down.svg`) al posto di «▾» in chip e pulsanti di scelta (`24_esplorae01`); V-02 «✓» su ogni scelta attuale (Cerca in, filtri del catalogo, File locali, Refresh, Cache, Spazio libero…), resa dal foglio di ciascun ambiente (Mela: segno a destra e grassetto; LibriMela e KOReader: «✓ » nel testo). Restano per la 0.19: uniformità di griglie, elenchi, stati di caricamento ed errori dei cataloghi |
+| §23, V-01, V-02 | Cataloghi e ricerca; chip con «▾» di testo; scelta attuale segnata sempre allo stesso modo | **Fatto 0.19.0** (e19ece7, b4419ef, 9f511d1, f62e172). 0.19.0: la ricerca raggruppata divide le righe libere tra le fonti con più risultati (`Search.share_rows`), errori su due righe, nessuna sovrapposizione (TE-030); la ricerca in una fonte ne mostra il nome (TE-031/032); «↓ ✓ → ↻ ⚠» nel testo sostituiti da icone (`C.button` con `icon`, `C.notice`) e un test controlla tutte le stringhe; percorsi delle impostazioni secondo l'interfaccia (`App:settings_path`). `26_finestre/w23`–`w25`, `w13`. Test «§23…». Prima, 0.18.0: V-01 icona a freccia (`down.svg`) al posto di «▾» in chip e pulsanti di scelta (`24_esplorae01`); V-02 «✓» su ogni scelta attuale (Cerca in, filtri del catalogo, File locali, Refresh, Cache, Spazio libero…), resa dal foglio di ciascun ambiente (Mela: segno a destra e grassetto; LibriMela e KOReader: «✓ » nel testo). Restano per la 0.19: uniformità di griglie, elenchi, stati di caricamento ed errori dei cataloghi |
 | §24 | Scheda serie compatta come nel mockup | **Fatto 0.17.0**: copertina, titolo serif, autore, fonte · stato, «N capitoli · N nuovo» nel colore di richiamo, «Riprendi» nero, capsule In Libreria · Scarica… · Trama e dettagli (serie locali: Ricontrolla, o due capsule se il pulsante nero già ricontrolla la cartella); niente trama nella scheda. Screenshot `18_scheda/p08`, `p13_notte`, `p14_paperwhite`, `p21_standalone`, `p25_locale`, `19_lm47/q01` |
 | §25, V-12, V-13 | Elenco capitoli: intestazione persistente «Titolo / Capitoli», filtri a segmenti, indicatori uniformi | **Fatto 0.17.0**: «Capitoli» + «N disponibili»/«N di M» e quattro capsule su ogni pagina, titolo della serie in alto dalla pagina 2 (`p09`); filtro attivo in nero (`q03`); «Nuovo» e pallino nel colore di richiamo, stato del file con icona + parola (`ChapterStatus.ICONS`, `p25_locale`); righe per pagina stabili (test «§25…»). Nello stile Mela e dentro LibriMela; gli stili Scaffale e Indice tengono la riga d'accesso precedente con le stesse icone |
 | §26, V-06 | Trama e dettagli a pagine misurate | **Fatto 0.17.0**: pagine composte sulle altezze misurate, dati divisi riga per riga (anche un valore più alto della pagina, «(segue)»), titolo della serie in alto (`p10`–`p12`). Test «§26…». V-06 per «Altri titoli» risolto qui; «Altre serie scaricate» resta con §27 |
 | §27, V-07, V-08 | Download Manager come nel mockup | **Fatto 0.18.0** (2695b32): scheda di stato con capitolo in corso o interrotto, percentuale e pagine solo se contate (pausa ed errori ricordano le pagine, `Queue:focus`), «N in attesa», Riprendi/Metti in pausa, Gestisci coda; aggiornamento della sola scheda durante il download (`C.live`, `App:refresh_region`); righe con icona di stato e numero per pagina dallo spazio libero (V-07); «Sul dispositivo» con spazio occupato; badge «99+» fuori dall'icona (V-08). `21_downloadd00`–`d07` (notte `d04`, Paperwhite `d05`, autonoma `d07`). Test «§27…» in `test_downloads` e `test_ui_smoke`. Stato «In download» provato nei test automatici e non nell'emulatore (nessun download reale) |
 | §28, V-09 | Impostazioni Tascabile a categorie | **Fatto 0.18.0** (2c4ba57): prima pagina come il mockup 04 (Preferenze: Lettura, Aspetto, Fonti, Download e archiviazione; Servizi e dati: Network Gateway, Backup e dati, Aggiornamenti, Informazioni), una pagina per categoria; fuori da LibriMela anche Cronologia e Download; tutte le impostazioni di prima conservate; titolo del gruppo ripetuto sulla pagina successiva (V-09). `22_impostazionis00`–`s07` |
 | §29 | Cronologia | **Fatto 0.18.0** (e0c7564): viste «Serie» e «Capitoli» (vedi N-11); tocco su una serie → scheda; su un capitolo → lettura; tocco lungo → serie. `23_cronologiah00`–`h02` |
-| §30, V-03…V-05 | Finestre secondarie uniformi | Aperto |
-| V-10, V-11 | Copertine mancanti, etichetta «Offline» | Aperto |
+| §30, V-03…V-05 | Finestre secondarie uniformi | **Fatto 0.19.0** (b4419ef, de610eb, 9f511d1, 1d90bc8, f62e172): conferme, avvisi, messaggi e campi di testo passano da LibriMela 1.3+ (`confirm`, `alert`, `toast`, `input`) o dal foglio Mela locale; scelta di cartelle e file (`screens/files.lua`), testi lunghi (`screens/textpage.lua`) e QR (`Sheet.qr`) ora sono finestre di Tascabile al posto di PathChooser, TextViewer e QRMessage; V-03 stesse parole nella riga e nel foglio; V-04 titoli su una riga (`Sheet.clip_title`); V-05 sottotitoli su più righe dove servono (`subtitle_lines`: stile, colori, esito della verifica delle fonti, errori della ricerca). `26_finestre/w01n`–`w10n` (notte), `w17` (QR), `p01` (Paperwhite), `a02` (autonoma), `u08` (SimpleUI). Test «V-03, V-04…», «§30…». **Eccezioni documentate:** i messaggi del lettore (`reader/bridge.lua`: «Preparazione del capitolo…», capitolo che non si apre) e l'errore di apertura in `main.lua` restano `InfoMessage` di KOReader, perché compaiono senza la finestra di Tascabile; LibriMela li ridisegna con `dialogs.lua`. Il campo di testo è l'`InputDialog` di KOReader (ridisegnato da LibriMela). Nel foglio di LibriMela la scelta attuale resta «✓ » nel testo (richiesta 12) |
+| V-10, V-11 | Copertine mancanti, etichetta «Offline» | **Fatto 0.19.0** (b4419ef): il segnaposto usa il font dei titoli dello stile (serif in Mela e LibriMela); nell'elenco della Libreria «105 scaricati» al posto di «Offline» (`Grid.offline_label`). `26_finestre/w12`, `w13`. Test «V-10, V-11…» |
 
 ## Fase E · stabilità, prestazioni, dati
 
 | ID | Requisito | Stato |
 |---|---|---|
-| §31 | Revisione tecnica (callback di schermate chiuse, timer, refresh) | Parziale: `App:restore` riattacca le schermate; `refresh_if_current` già presente |
+| §31 | Revisione tecnica (callback di schermate chiuse, timer, refresh) | **Fatto 0.19.0**: callback asincroni ignorati a finestra chiusa (`App:task`), ridisegni solo della schermata visibile (`refresh_if_current`, `refresh_soon`), il timer della scheda Download si ferma senza listener o fuori schermata, il timer dell'aggiornamento (A32) si ferma a installazione finita o finestra chiusa, `Overlay:dismiss` idempotente (timeout dei messaggi), sondaggio di `Async` annullato con `unschedule`; `App:refresh_region` non disegna a finestra chiusa. Prestazioni: test «§31…» su 3000 capitoli (0–2 ms senza disegno per apertura, pagine, filtri, Vai a, ritorno dalla lettura); emulatore con One Piece (1203 capitoli): circa 0,45 s fino allo schermo fermo per apertura, pagina successiva, ultima pagina, filtro, ordine, «Vai al capitolo», indietro (misura con cattura dello schermo, PC e non Kindle). Parser, downloader e servizi di rete non riscritti |
 | §32 | Preservazione dei dati e migrazioni | Parziale: aggiornamenti 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0 → 0.17.0 (→ 0.18.0, vedi RELEASE_STATUS) con libreria, coda e progressi conservati (RELEASE_STATUS) |
-| §33 | Collaudo (LibriMela corrente/precedente/assente, notte, Paperwhite…) | Parziale |
-| §34 | Release intermedie | 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0 pubblicate |
+| §33 | Collaudo (LibriMela corrente/precedente/assente, notte, Paperwhite…) | **Fatto 0.19.0** per quanto eseguibile nell'emulatore: LibriMela 4.7.0 (corrente) e 4.4.0/4.1.2 (precedenti, release 0.16–0.18), senza LibriMela (`sa`), modalità autonoma, SimpleUI 3.1.1 (`26_finestre/u05`–`u08`), giorno, notte, Colorsoft, Paperwhite in grigio, cataloghi, ricerca, serie, capitoli, download, pausa e ripresa, offline, errori, riavvio, persistenza, migrazione (RELEASE_STATUS). Non eseguiti: orientamento orizzontale (non provato), download reali dalle fonti (solo test automatici), prova sul Kindle (dell'utente) |
+| §34 | Release intermedie | 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0 pubblicate |
 
 ## Task aperti ereditati (NEXT_TASKS della 0.13.0)
 
@@ -76,7 +89,7 @@ v2026.07.2-363 emulatore.
 | 2 | Chip della Libreria con «▾» (L05) | **Fatto 0.18.0** (V-01) |
 | 3 | Segno sulla scelta attuale (E03, E11) | **Fatto 0.18.0** (V-02) |
 | 4 | Riga d'informazione nei download (D03) | **Fatto 0.18.0** (§27) |
-| 5 | Avanzamento dell'aggiornamento (A32) | Aperto |
+| 5 | Avanzamento dell'aggiornamento (A32) | **Fatto 0.19.0** (7ee3ffd): «Scaricamento di X · 1,2 MB di 3,4 MB · 35%» e «Verifica e installazione» nella pagina Aggiornamenti, aggiornata ogni 2 s (`Updater.progress`). Test «A32…»; nell'emulatore solo il test automatico (nessuna installazione reale lanciata da questa pagina) |
 | 6 | Cronologia raggruppata | **Fatto 0.18.0** (N-11) |
 | 7 | Spazio vuoto in Dettagli | **Fatto 0.17.0** (§26) |
-| 8 | Raggio dei gruppi 12 contro 22 | Aperto |
+| 8 | Raggio dei gruppi 12 contro 22 | **Fatto 0.19.0** (7ee3ffd): dentro LibriMela il raggio viene dal token `radius_card`; fuori resta 12. `26_finestre/w14`. Test «Task 8…» |

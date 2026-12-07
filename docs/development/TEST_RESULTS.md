@@ -1,5 +1,70 @@
 # Risultati dei test · design «Mela»
 
+## 0.19.0 (07/12/2026) · finestre di Tascabile, icone, prestazioni (§23, §30, §31, V-03…V-05, V-10, V-11, A32, task 8)
+
+### Automatici
+
+| Prova | Risultato |
+|---|---|
+| `luajit scripts/check_syntax.lua .` | 85 file, 0 errori |
+| `luajit tests/run.lua . /tmp/tasc-tests-iso` | 226 superati, 0 falliti |
+| `python3 scripts/package.py` | zip con 106 file, compresi `files.lua`, `textpage.lua`, LICENSE e THIRD_PARTY_NOTICES; nessun test, `.git` o token |
+
+Test nuovi (`test_ui_smoke`):
+- «V-03, V-04…»: le scelte di Doppie pagine, Fine del capitolo, Barra di stato, Colori, Refresh e
+  Contenuti per adulti usano le stesse parole della riga; i titoli delle finestre coincidono con le
+  righe; i sottotitoli lunghi vanno su due righe.
+- «V-10, V-11…»: la copertina segnaposto usa il carattere dei titoli; la colonna di destra della
+  Libreria dice «N scaricati», «1 scaricato», «N issue scaricati» o «Scaricata».
+- «§23: la ricerca per fonte…»: ogni fonte con risultati ha almeno una riga, quelle in più si
+  dividono a turno; gli errori vanno su due righe.
+- «§30: cartelle, file, testo e QR…»: scelta di una cartella e di un file di backup con la schermata
+  `Files` (cartella superiore, file filtrati, «Usa questa cartella»), testo lungo a pagine
+  (`TextPage`), QR in una finestra di Tascabile con «Chiudi».
+- «§31: prestazioni con una serie di 3000 capitoli…»: apertura, pagine, filtri, «Vai al capitolo» e
+  ritorno dalla lettura in 0–2 ms senza disegno.
+- «§23: nessun simbolo di testo…»: nessuna stringa dell'interfaccia contiene ↓ → ↻ ▾ ⟳ ⚠ (tranne
+  «A → Z»).
+- «A32…»: durante un aggiornamento la pagina Aggiornamenti mostra «Scaricamento di 0.19.0»,
+  «1,2 MB di 3,4 MB» e «35%», poi «Verifica e installazione»; il timer si ferma a fine lavoro.
+- «Task 8…»: gruppi con il raggio delle schede di LibriMela (`lengths.radius_card`), quello di
+  Tascabile senza LibriMela o con un valore non valido.
+- «§30: i messaggi citano il percorso giusto…»: «Impostazioni Tascabile › …» dentro LibriMela,
+  «Altro › …» senza.
+
+### Emulatore (codice del ramo)
+
+Screenshot in `D:\Documents\Tascabile_Overhaul\26_finestre`. Profili: `f19` (copia di `dm18`,
+LibriMela 4.7.0), `dm18p` (Paperwhite in grigio), `sa` (senza LibriMela), `sui` (SimpleUI 3.1.1,
+LibriMela disattivato, interfaccia inglese).
+
+| Prova | Esito | Screenshot |
+|---|---|---|
+| Informazioni › Licenza (notte) | Testo della AGPL in una pagina di Tascabile con «Pagina 1 di N»; la pagina 2 continua | `w01n`, `w02n` |
+| Download e archiviazione › Cartella dei download (notte) | Schermata `Files` con «Posizione», «Cartella superiore», cartelle e «Usa questa cartella»; la cartella superiore ha più pagine | `w03n`–`w05n` |
+| Lettura, «Fine del capitolo» (notte) | Finestra di LibriMela con «Capitolo successivo» / «Come KOReader», le stesse parole della riga | `w06n`, `w07n` |
+| Aspetto, «Stile senza LibriMela» (notte) | Titolo e voci corti, sottotitolo su due righe | `w08n`–`w10n`, `w11` |
+| Libreria di Tascabile | Copertine segnaposto con il carattere dei titoli; elenco con «105 scaricati»; gruppi con il raggio di LibriMela | `w12`–`w14` |
+| Scheda di One Piece (1203 capitoli) | Pulsanti quadrati con icone, «Leggi» senza freccia; menu «…» | `w15`, `w16` |
+| QR della pagina della serie | Finestra di Tascabile con il codice e «Chiudi» | `w17` |
+| Capitoli: ultima pagina, filtri, «Vai al capitolo» | Pager, chip e casella numerica funzionano | `w18`–`w22` |
+| Fonti, verifica | Icona di avvertimento al posto di «⚠»; esito della verifica per intero su tre righe | `w23`–`w25` |
+| Paperwhite in grigio | Impostazioni e Libreria leggibili | `p00`, `p01` |
+| Senza LibriMela | Altro, Aspetto, finestra locale con la spunta, Libreria vuota con il percorso «Altro › Download e archiviazione» | `a00`–`a03` |
+| SimpleUI 3.1.1 | Tascabile si apre, Altro, impostazioni e finestre locali leggibili | `u00`–`u08` |
+| LibriMela 4.9.2 (uscita durante il lavoro), profilo `f19lm49` | Home, Esplora, Informazioni («LibriMela · UI API 1.4»), Libreria di Tascabile; nessun errore nel log | `27_lm492\m00`–`m03` |
+
+Tempi nell'emulatore (One Piece, 1203 capitoli, dal tocco allo schermo fermo, misurati con catture
+dello schermo su PC): apertura, pagina successiva, ultima pagina, filtro, ordine, «Vai al capitolo»
+e indietro circa 0,2 s al primo cambiamento e 0,45 s allo schermo fermo. Non sono tempi del Kindle.
+
+### Non provato nell'emulatore
+
+- Orientamento orizzontale.
+- Avanzamento dell'aggiornamento (A32) durante un aggiornamento vero: solo test automatici; la
+  pagina viene vista dopo l'aggiornamento (RELEASE_STATUS).
+- Download reali dalle fonti: solo test automatici.
+
 ## 0.18.0 (07/12/2026) · Download Manager, Impostazioni, Cronologia, Esplora (§22, §27–§29, N-11, N-12, V-01, V-02, V-07…V-09)
 
 ### Automatici

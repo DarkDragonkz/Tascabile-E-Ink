@@ -11,6 +11,25 @@ Data: 07/12/2026 (0.13.0). Screenshot dall'emulatore isolato al 50%, in `ui-audi
 | Scheda serie | `comparisons/lm-serie.png` | Copertina con titolo, azione principale nera e tre azioni grigie a fianco; filtri a capsula |
 | Novità | `comparisons/lm-novita.png` | Stato in grigio sotto il titolo, serie in un gruppo |
 
+## 0.19.0 (`D:\Documents\Tascabile_Overhaul\26_finestre`)
+
+| Area | Screenshot | Prima | Ora |
+|---|---|---|---|
+| Licenza e terze parti | `w01n`, `w02n` | TextViewer nativo di KOReader | Pagina di Tascabile con titolo, testo e pager |
+| Scelta della cartella | `w03n`–`w05n` | PathChooser nativo | Schermata a gruppi: Posizione, Cartelle, «Usa questa cartella» |
+| Scelte nelle impostazioni | `w06n`, `w07n`, `w10n` | Parole diverse tra riga e finestra («Sì/No», «Attivo») | Le stesse parole della riga, titoli uguali alle righe |
+| Sottotitoli lunghi | `w11`, `w25` | Tagliati con «…» | Su due o tre righe |
+| Copertine segnaposto | `w12` | Carattere del testo | Carattere dei titoli, come i libri di LibriMela |
+| Libreria in elenco | `w13` | «✓ scaricati» | «105 scaricati», «1 scaricato», «Scaricata» |
+| Gruppi | `w14` | Raggio fisso di Tascabile | Raggio delle schede di LibriMela |
+| Scheda della serie | `w15`, `w16` | «Scarica ↓», «Leggi →» | Pulsanti con icone, testo senza frecce |
+| QR | `w17` | QRMessage nativo a tutto schermo | Finestra di Tascabile con «Chiudi» |
+| Fonti | `w23`–`w25` | «⚠» nel testo, verifica tagliata | Icona di avvertimento, verifica per intero |
+| Paperwhite, senza LibriMela, SimpleUI | `p00`, `p01`, `a00`–`a03`, `u00`–`u08` | — | Leggibili; senza LibriMela le finestre sono quelle di Tascabile con la spunta |
+
+Restano native, di proposito: i messaggi del lettore (InfoMessage durante la lettura), l'errore di
+apertura in `main.lua`, la casella di testo (InputDialog, che LibriMela ristila da sé).
+
 ## 0.18.0 (`D:\Documents\Tascabile_Overhaul\21_download`, `22_impostazioni`, `23_cronologia`, `24_esplora`)
 
 Confronto con le schermate 03 e 04 del mockup approvato:

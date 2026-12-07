@@ -1,9 +1,13 @@
 # Richieste a LibriMela: widget condivisi
 
-Data: 07/12/2026 · Tascabile 0.18.0 · LibriMela UI Integration API 1.4 (LibriMela 4.2.0) e
-Content API 1.1 (LibriMela 4.3.0); provato con LibriMela 4.7.0, 4.4.0 e 4.1.2. Nella v4.7.0 i tre
-documenti (`UI_API.md`, `CONTENT_API.md`, `TASCABILE_INTEGRATION_HANDOFF.md`) hanno lo stesso testo
-della v4.4.0: le versioni 4.5–4.7 non portano contratti nuovi per Tascabile.
+Data: 07/12/2026 · Tascabile 0.19.0 · LibriMela UI Integration API 1.4 (LibriMela 4.2.0) e
+Content API 1.1 (LibriMela 4.3.0); provato con LibriMela 4.9.2, 4.7.0, 4.4.0 e 4.1.2. Le versioni
+4.5–4.9.2 non portano contratti nuovi per Tascabile (CHANGELOG di LibriMela).
+
+Nella 0.19.0 Tascabile usa anche `tokens().lengths.radius_card` per il raggio dei gruppi e sostituisce
+con finestre proprie quelle native che LibriMela non ristila (TextViewer, PathChooser, QRMessage).
+Le richieste 7–12 qui sotto restano aperte. Per testo lungo, scelta di cartelle e QR LibriMela non
+offre widget: Tascabile li disegna con i token di LibriMela e li sostituirà se l'API li aggiungerà.
 
 ## Stato: UI API 1.4 e Content API 1.1 adottate (Tascabile 0.16.0)
 
