@@ -310,7 +310,7 @@ if sui_file and fs.is_file(sui_file) then
         T.eq(one.recent_time, 50)
         T.eq(one.percent_finished, nil, "nessuna percentuale della serie")
         -- elsewhere (another folder) nothing is added
-        local _d2, f2 = ext.filterAndMerge(fc, {}, files, "/home/Tascabile/op")
+        local _, f2 = ext.filterAndMerge(fc, {}, files, "/home/Tascabile/op")
         T.eq(#f2, 3, "solo la radice della Library")
         -- type filter
         ext.setKind("book")
@@ -318,14 +318,14 @@ if sui_file and fs.is_file(sui_file) then
         T.eq(#d, 0, "con un filtro di tipo le cartelle restano in Tutti")
         T.eq(#f, 1, "Libri: solo dune.epub")
         ext.setKind("manga")
-        _d2, f = ext.filterAndMerge(fc, dirs, files, "/home")
+        _, f = ext.filterAndMerge(fc, dirs, files, "/home")
         T.eq(#f, 2, "Manga: le due serie manga")
         ext.setKind("comic")
-        _d2, f = ext.filterAndMerge(fc, dirs, files, "/home")
+        _, f = ext.filterAndMerge(fc, dirs, files, "/home")
         T.eq(#f, 2, "Comics: il CBZ locale e Batman")
         ext.setKind("all")
         ext.setOfflineOnly(true)
-        _d2, f = ext.filterAndMerge(fc, dirs, files, "/home")
+        _, f = ext.filterAndMerge(fc, dirs, files, "/home")
         T.eq(#f, 4, "offline: i file e le serie con capitoli disponibili")
         ext.setOfflineOnly(false)
         -- synthetic book info: title and caption, no cover file

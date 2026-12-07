@@ -162,17 +162,17 @@ function Details:paginate(w, h)
             probe[#probe + 1] = self:fact_row(w, f.label, "x")
             local base = C.group(theme, w, probe):getSize().h - C.textbox(theme, "x", value_w, 17):getSize().h
             local room = h - used - cap_h - base
-            local words = {}
-            for word in f.value:gmatch("%S+") do words[#words + 1] = word end
+            local value_words = {}
+            for word in f.value:gmatch("%S+") do value_words[#value_words + 1] = word end
             local box, nxt
-            if room > C.px(60) then box, nxt = fit_words(theme, words, 1, value_w, room, 17) end
+            if room > C.px(60) then box, nxt = fit_words(theme, value_words, 1, value_w, room, 17) end
             if box and nxt > 1 then
                 taken[#taken + 1] = self:fact_row(w, f.label, box)
                 group = C.group(theme, w, taken)
                 close_group()
                 facts[i] = { label = f.label:gsub(" %(segue%)$", "") .. " (segue)",
-                    value = table.concat(words, " ", nxt) }
-                if nxt > #words then i = i + 1 end
+                    value = table.concat(value_words, " ", nxt) }
+                if nxt > #value_words then i = i + 1 end
                 new_page()
             elseif #page > 0 or group then
                 close_group()

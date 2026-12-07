@@ -112,7 +112,7 @@ function Files:items()
 end
 
 function Files:build(w, h)
-    local app, theme = self.app, self.app.theme
+    local theme = self.app.theme
     local More = require("tascabile/ui/screens/more")
     local mela = C.style.mela
     local inner = mela and C.group_inner_w(w) or w

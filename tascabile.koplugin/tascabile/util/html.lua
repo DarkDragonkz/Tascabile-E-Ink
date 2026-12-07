@@ -126,14 +126,12 @@ function M.each_tag(html, name, init)
     local pos = init or 1
     local pattern = "<" .. name .. "[%s>/]"
     return function()
-        while true do
-            local s = html:find(pattern, pos)
-            if not s then return nil end
-            local e = html:find(">", s, true)
-            if not e then return nil end
-            pos = e + 1
-            return html:sub(s, e), s, e
-        end
+        local s = html:find(pattern, pos)
+        if not s then return nil end
+        local e = html:find(">", s, true)
+        if not e then return nil end
+        pos = e + 1
+        return html:sub(s, e), s, e
     end
 end
 
@@ -192,13 +190,11 @@ end
 function M.each_element_with_class(html, name, class, init)
     local pos = init or 1
     return function()
-        while true do
-            local tag, _, e = M.find_tag_with_class(html, name, class, pos)
-            if not tag then return nil end
-            local inner, close_end = M.inner(html, name, e)
-            pos = close_end + 1
-            return tag, inner
-        end
+        local tag, _, e = M.find_tag_with_class(html, name, class, pos)
+        if not tag then return nil end
+        local inner, close_end = M.inner(html, name, e)
+        pos = close_end + 1
+        return tag, inner
     end
 end
 

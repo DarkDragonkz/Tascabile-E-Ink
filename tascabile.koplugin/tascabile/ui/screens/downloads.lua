@@ -404,10 +404,6 @@ function Downloads:build(w, h)
     self.pages = math.max(1, math.ceil(#rows / per))
     if self.page > self.pages then self.page = self.pages end
     local downloaded = app.ctx.library:with_downloads("title")
-    local function to_library()
-        app.ctx.settings:set("library_filter", "downloaded")
-        app:open_section("library")
-    end
     local summary = #downloaded == 0 and "Nessun capitolo scaricato"
         or (#downloaded .. " serie con capitoli sul dispositivo")
     local first = downloaded[1]

@@ -516,7 +516,7 @@ function Series:chapter_menu(ch)
         end },
         { text = "Segna letti fino a qui", callback = function() lib:set_read_upto(self.key, ch.order, true) lib:save() app:refresh() end },
     }
-    local function add(text, cb) items[#items + 1] = { text = text, callback = cb } end
+    local function add(label, cb) items[#items + 1] = { text = label, callback = cb } end
     if state == "running" or state == "queued" or state == "paused" then
         add("Annulla download", function() queue:cancel(self.key, ch.id) app:refresh() end)
     elseif state == "failed" then

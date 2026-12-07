@@ -2032,7 +2032,6 @@ T.test("UI N-06: file sparito o danneggiato → avviso con le scelte, la finestr
 end)
 
 T.test("UI N-04/N-14: stato del capitolo nella riga e «Solo online» senza rete", function()
-    local fs = require("tascabile/util/fs")
     local NetStatus = require("tascabile/network/status")
     local key = "mangaworld:2278/berserk"
     local a = App:new({ ctx = ctx })
@@ -2100,7 +2099,6 @@ T.test("UI N-08: le conferme dicono quanti capitoli e quanto spazio", function()
 end)
 
 T.test("UI N-09: le serie scaricate fuori dalla Libreria sono raggiungibili", function()
-    local fs = require("tascabile/util/fs")
     local Device = require("tascabile/ui/screens/device")
     local key = ctx.library:upsert({ source = "mangaworld", id = "9/fuori", title = "Fuori dalla Libreria" }).key
     ctx.library:set_chapters(key, { { id = "f1", label = "Capitolo 1", number = 1, order = 1 } })

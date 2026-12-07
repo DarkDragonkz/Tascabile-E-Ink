@@ -146,7 +146,6 @@ T.test("model: normalizzazione dei capitoli", function()
 end)
 
 T.test("testo: stato della fonte ed etichette generiche in italiano, titoli intatti", function()
-    local text = require("tascabile/util/text")
     T.eq(text.status_label("Ongoing"), "In corso")
     T.eq(text.status_label(" Completed "), "Conclusa")
     T.eq(text.status_label("On Hiatus"), "In pausa")
