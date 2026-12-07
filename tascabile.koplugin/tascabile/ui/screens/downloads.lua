@@ -22,7 +22,12 @@ end
 function Downloads:on_enter()
     if self.listener then return end
     -- files deleted outside Tascabile stop counting (N-06)
-    pcall(function() if self.app.ctx.library:verify_files() > 0 then self.app.ctx.library:save() end end)
+    -- a failure must not keep the screen from opening, but it goes to KOReader's log
+    local ok, err = pcall(function() if self.app.ctx.library:verify_files() > 0 then self.app.ctx.library:save() end end)
+    if not ok then
+        local has_logger, logger = pcall(require, "logger")
+        if has_logger and logger then logger.warn("Tascabile: verifica dei file non riuscita:", err) end
+    end
     self.space = nil
     self.listener = self.app.ctx.queue:on_change(function(event)
         -- the space used changes only when files come or go, not at every page
