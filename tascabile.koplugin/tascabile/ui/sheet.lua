@@ -284,7 +284,7 @@ function Sheet.confirm(text, ok_text, on_ok, opts)
     ok_text = ok_text or "OK"
     if Sheet.mode() == "mela" then
         local alert = mela_alert(theme_for(opts), opts.title, text, {
-            { text = "Annulla" },
+            { text = "Annulla", callback = opts.on_cancel },
             { text = ok_text, bold = true, callback = on_ok },
         }, { on_cancel = opts.on_cancel })
         alert.kind, alert.text, alert.ok_text, alert.ok_callback = "confirm", text, ok_text, on_ok
