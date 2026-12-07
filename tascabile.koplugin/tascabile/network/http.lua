@@ -37,7 +37,10 @@ local MESSAGES = {
     server = "La fonte ha un problema temporaneo.",
     local_io = "Impossibile aggiornare la cache delle richieste. Controlla lo spazio disponibile.",
     http = "Risposta inattesa dalla fonte.",
-    tls = "Il certificato HTTPS del sito non è valido (o mancano i certificati di sistema): connessione interrotta.",
+    tls = "Il certificato HTTPS del sito non è valido: connessione interrotta.",
+    tls_ca_missing = "KOReader non ha i certificati per verificare le connessioni HTTPS (data/ca-bundle.crt): "
+        .. "nessuna richiesta inviata. Reinstalla KOReader o ripristina quel file.",
+    private_dns = "L'indirizzo del sito punta alla rete locale: richiesta bloccata.",
 }
 
 local function make_error(kind, extra)
@@ -60,6 +63,12 @@ function Http.tls_problem(err)
 end
 Http.make_error = make_error
 
+local function tls_error(target, detail)
+    local err = make_error("tls", { url = target, detail = detail })
+    if Http.tls_problem(err) == "ca_missing" then err.message = MESSAGES.tls_ca_missing end
+    return err
+end
+
 --- Vero se la risposta è una pagina di verifica Cloudflare.
 function Http.is_challenge(resp)
     if not resp or not resp.status then return false end
@@ -75,7 +84,9 @@ function Http.is_challenge(resp)
     return false
 end
 
---- @param opts table { transport, user_agent, clock, sleep, retries, min_interval, rate_limit_dir }
+--- @param opts table { transport, user_agent, clock, sleep, retries, min_interval, rate_limit_dir, resolve }
+-- `resolve(host)`: indirizzi IPv4 del nome (lista) oppure nil; se c'è, `request`
+-- rifiuta i nomi che puntano alla rete locale (vedi `Http:_check_dns`).
 function Http.new(opts)
     opts = opts or {}
     local has_socket, socket = pcall(require, "socket")
@@ -90,6 +101,8 @@ function Http.new(opts)
         min_interval = opts.min_interval or {},
         rate_limit_dir = fs.lfs and fs.lfs.lock and opts.rate_limit_dir,
         last_request = {},
+        resolve = opts.resolve,
+        resolved = {},
         log = opts.log,
     }, Http)
 end
@@ -153,6 +166,8 @@ function Http:request(target, opts)
     for _ = 1, 6 do
         local ok, why = url.validate(current, allowed)
         if not ok then return nil, make_error("blocked_url", { url = current, detail = why }) end
+        local dns_ok, dns_err = self:_check_dns(current)
+        if not dns_ok then return nil, dns_err end
         local resp, err = self:_attempt(current, opts, max_bytes)
         if not resp then return nil, err end
         local status = resp.status
@@ -165,6 +180,45 @@ function Http:request(target, opts)
         end
     end
     return nil, make_error("redirects", { url = target })
+end
+
+Http.DNS_TTL = 300
+
+--- Nomi che risolvono verso la rete locale (`*.nip.io`, DNS dell'attaccante): rifiutati
+-- prima della richiesta, per le fonti, le loro immagini e GitHub. Il Network Gateway
+-- passa da `raw`, senza questo controllo: è l'indirizzo scelto dall'utente, anche in
+-- rete locale. 100.64.0.0/10 (Tailscale) resta ammessa come negli URL. Un nome che
+-- non si risolve passa: la richiesta fallirà da sola. Il trasporto risolve di nuovo
+-- il nome: un DNS che cambia risposta tra le due letture (rebinding) non è coperto.
+function Http:_check_dns(target)
+    if not self.resolve then return true end
+    local host = url.parse(target).host
+    if host:match("^[%d.]+$") then return true end -- an address: already checked by url.validate
+    local now = self.clock()
+    local cached = self.resolved[host]
+    if cached and cached.at <= now and now - cached.at < Http.DNS_TTL then
+        if cached.ok then return true end
+        return nil, make_error("private_dns", { url = target, detail = cached.ip })
+    end
+    local ok_call, ips = pcall(self.resolve, host)
+    if not ok_call or type(ips) ~= "table" then return true end
+    for _, ip in ipairs(ips) do
+        if url.is_private_host(tostring(ip)) then
+            self.resolved[host] = { at = now, ok = false, ip = tostring(ip) }
+            return nil, make_error("private_dns", { url = target, detail = tostring(ip) })
+        end
+    end
+    self.resolved[host] = { at = now, ok = true }
+    return true
+end
+
+--- Risolutore di sistema (LuaSocket): tutti gli indirizzi IPv4 del nome, o nil.
+function Http.system_resolve(host)
+    local ok, socket = pcall(require, "socket")
+    if not ok or type(socket) ~= "table" or not socket.dns then return nil end
+    local ip, info = socket.dns.toip(host)
+    if not ip then return nil end
+    return type(info) == "table" and type(info.ip) == "table" and info.ip or { ip }
 end
 
 function Http:_attempt(target, opts, max_bytes)
@@ -197,7 +251,7 @@ function Http:_attempt(target, opts, max_bytes)
             return nil, make_error("too_large", { url = target })
         elseif resp.error and Http.tls_problem({ detail = resp.error }) then
             -- a certificate does not get better by asking again
-            return nil, make_error("tls", { url = target, detail = resp.error })
+            return nil, tls_error(target, resp.error)
         elseif resp.error then
             last_err = make_error(resp.error == "timeout" and "timeout" or "network", { url = target, detail = resp.error })
         elseif Http.is_challenge(resp) then
@@ -248,7 +302,7 @@ function Http:raw(target, opts)
     if resp.error and opts.sink_path then os.remove(opts.sink_path) end
     if resp.error == "too_large" then return nil, make_error("too_large", { url = target }) end
     if resp.error and Http.tls_problem({ detail = resp.error }) then
-        return nil, make_error("tls", { url = target, detail = resp.error })
+        return nil, tls_error(target, resp.error)
     end
     if resp.error then
         return nil, make_error(resp.error == "timeout" and "timeout" or "network", { url = target, detail = resp.error })

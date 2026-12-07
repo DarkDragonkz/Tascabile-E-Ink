@@ -198,7 +198,8 @@
 - Tutte le richieste passano da `tascabile/network/http` (https, host consentiti,
   limiti, Cloudflare, retry). Mai `verify = "none"`: dalla 0.25.0
   `network/transport_koreader` chiede sempre `verify = "peer"` con il bundle di KOReader o
-  quello di sistema; senza bundle gateway e aggiornamenti (`verified = true`) non partono.
+  quello di sistema; senza bundle nessuna richiesta HTTPS parte (0.27.0). `Http:_check_dns`
+  rifiuta i nomi di fonti e immagini che risolvono verso la rete locale (gateway escluso).
 - La coda (`downloads/queue.lua`) aspetta per ambito: interruttori per rete, Network Gateway e
   fonte (non salvati), tentativi contati per capitolo (dalla 0.23.0).
 - Lettura sempre con il lettore nativo (CBZ), via `tascabile/reader/bridge`.

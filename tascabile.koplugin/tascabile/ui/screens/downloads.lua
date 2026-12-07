@@ -208,6 +208,11 @@ function Downloads:status_card(w, rows)
         return C.hgroup({ C.hspace(pad), C.left(text_w - rw, l:getSize().h, l), r or C.hspace(0) })
     end
     local others = {}
+    local overall = q.overall and q:overall()
+    if overall and overall.total > 1 and focus_row and not focus_row.job.temporary then
+        others[#others + 1] = "capitolo " .. text.thousands(math.min(overall.done + 1, overall.total))
+            .. " di " .. text.thousands(overall.total)
+    end
     if waiting > 0 then others[#others + 1] = text.thousands(waiting) .. " in attesa" end
     if failed > 0 then others[#others + 1] = failed .. (failed == 1 and " non riuscito" or " non riusciti") end
     local lines = {

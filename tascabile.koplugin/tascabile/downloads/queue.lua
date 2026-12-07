@@ -423,6 +423,7 @@ function Queue:_complete(job, info, cb)
     end
     local _, index = self:find(job.key, job.chapter)
     if index then table.remove(self.store.data.jobs, index) end
+    if not job.temporary then self.batch_done = (self.batch_done or 0) + 1 end
     if cb then self:pin_file(info.path) end
     self:_notify({ type = "done", job = job, info = info })
     if cb then
@@ -651,6 +652,19 @@ function Queue:cancel(key, chapter_id)
     if fs.is_dir(work) then fs.remove_tree(work, self.ctx:work_dir()) end
     self:_notify({ type = "cancel" })
     self:_continue()
+end
+
+--- Avanzamento complessivo dei download (non delle letture online): `done` capitoli
+-- finiti da quando la coda si è riempita, `total` = finiti + ancora da fare (in corso
+-- e in attesa, non quelli non riusciti). Torna a zero quando la coda si svuota.
+function Queue:overall()
+    local pending = 0
+    for _, job in ipairs(self.store.data.jobs) do
+        if job.state ~= "failed" and not job.temporary then pending = pending + 1 end
+    end
+    if pending == 0 then self.batch_done = 0 end
+    local done = self.batch_done or 0
+    return { done = done, total = done + pending }
 end
 
 function Queue:clear_finished()

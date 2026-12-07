@@ -224,6 +224,24 @@ function Updater.install(zip_path, plugin_dir, version)
     return true
 end
 
+--- All'avvio, con il plugin caricato da `plugin_dir`: un aggiornamento interrotto
+-- dopo il cambio di cartella (KOReader spento mentre cancellava la copia vecchia)
+-- lascia `.old`, che bloccherebbe il prossimo aggiornamento; un'estrazione
+-- interrotta lascia `.update`. Il plugin che gira è completo: si tolgono entrambe.
+-- Non copre il caso opposto (resta solo `.old`): senza la cartella del plugin
+-- KOReader non carica Tascabile, e nessun suo codice può partire.
+-- @return numero di cartelle rimosse
+function Updater.cleanup(plugin_dir)
+    if type(plugin_dir) ~= "string" or not fs.is_file(plugin_dir .. "/main.lua") then return 0 end
+    local parent = plugin_dir:match("^(.*)/[^/]+$")
+    if not parent then return 0 end
+    local removed = 0
+    for _, leftover in ipairs({ plugin_dir .. ".old", plugin_dir .. ".update" }) do
+        if fs.is_dir(leftover) and fs.remove_tree(leftover, parent) then removed = removed + 1 end
+    end
+    return removed
+end
+
 -- ------------------------------------------------------------- interfaccia --
 
 --- Novità leggibili sull'e-reader: la prima sezione del CHANGELOG (le note della

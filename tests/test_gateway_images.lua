@@ -240,3 +240,26 @@ T.test("gateway immagini: un piccolo passo indietro dell'orologio non fa rilegge
     T.eq(gw:images_stale(1000 - Gateway.CLOCK_SLACK - 1), true, "orologio spostato indietro")
     T.eq(gw:images_stale(1000 + Gateway.IMAGES_MAX_AGE + 1), true, "stato vecchio")
 end)
+
+T.test("copertine: limite in pixel letto dall'intestazione prima della decodifica (T3)", function()
+    local Covers = require("tascabile/network/covers")
+    local fs = require("tascabile/util/fs")
+    local dir = T.tmpdir("covers-size")
+    local function be32(n) return string.char(math.floor(n / 16777216) % 256, math.floor(n / 65536) % 256, math.floor(n / 256) % 256, n % 256) end
+    local function png(w, h) return "\137PNG\r\n\26\n" .. be32(13) .. "IHDR" .. be32(w) .. be32(h) .. "\8\2\0\0\0" end
+    local function check(name, data)
+        local path = dir .. "/" .. name
+        T.ok(fs.write_atomic(path, data))
+        return Covers.check_size(path)
+    end
+    T.eq(check("ok.png", png(1500, 2250)), true)
+    local ok, err = check("bomb.png", png(20000, 20000))
+    T.eq(ok, nil)
+    T.eq(err.kind, "too_large")
+    T.contains(err.message, "20000×20000")
+    ok = check("wide.png", png(12000, 100))
+    T.eq(ok, nil, "un lato oltre 10000 pixel")
+    ok = check("pixels.png", png(5000, 4000))
+    T.eq(ok, nil, "oltre 16 milioni di pixel")
+    T.eq(check("broken.png", "\137PNG\r\n\26\nrotto"), true, "intestazione illeggibile: decide KOReader")
+end)

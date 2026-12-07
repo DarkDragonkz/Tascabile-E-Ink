@@ -43,7 +43,11 @@ function Registry.http_client(opts)
         end
     end
     opts.min_interval = min_interval
-    opts.transport = opts.transport or require("tascabile/network/transport_koreader")
+    if not opts.transport then
+        opts.transport = require("tascabile/network/transport_koreader")
+        -- on the device: names that resolve to the local network are refused too
+        opts.resolve = opts.resolve or Http.system_resolve
+    end
     return Http.new(opts)
 end
 

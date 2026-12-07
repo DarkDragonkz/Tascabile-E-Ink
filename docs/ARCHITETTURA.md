@@ -118,9 +118,13 @@ un solo tentativo per richiesta.
   resta consentita: è quella di Tailscale, usata per raggiungere il Network Gateway
   (`util/url.lua`).
 - TLS (dalla 0.25.0): `network/transport_koreader.lua` chiede sempre `verify = "peer"` con
-  `data/ca-bundle.crt` di KOReader o i certificati di sistema; mai `verify = "none"`. Le
-  richieste con `verified = true` (Network Gateway, aggiornamenti) senza nessun bundle non
-  partono. Il controllo del nome host è quello del LuaSec della build di KOReader.
+  `data/ca-bundle.crt` di KOReader o i certificati di sistema; mai `verify = "none"`. Senza
+  nessun bundle nessuna richiesta HTTPS parte (dalla 0.27.0 anche verso le fonti). Il
+  controllo del nome host è quello del LuaSec della build di KOReader.
+- DNS (dalla 0.27.0): `Http:_check_dns` risolve il nome prima delle richieste alle fonti, alle
+  loro immagini e a GitHub e rifiuta gli indirizzi della rete locale; il Network Gateway (che
+  passa da `Http:raw`) è escluso. Copertine: al massimo 10000 pixel per lato e 16 milioni di
+  pixel, letti con `util/imagesize` prima della decodifica.
 - Limiti: 6 MB per pagina HTML, 30 MB per immagine, 250 MB per capitolo, 2 MB per
   copertina, 20 MB per il pacchetto di aggiornamento, 8 MB per la directory centrale di un
   ZIP (0.24.0); spazio libero minimo configurabile prima di ogni download.

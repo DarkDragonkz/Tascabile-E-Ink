@@ -32,7 +32,9 @@ Stato alla versione 0.25.0. I dettagli delle correzioni sono nel [`CHANGELOG.md`
 **HTTPS**
 - Solo `https://`. Dalla 0.25.0 ogni richiesta chiede la verifica del certificato
   (`verify = "peer"`) con il bundle di KOReader (`data/ca-bundle.crt`) o quello di sistema.
-- Senza nessun bundle, Network Gateway e aggiornamenti non partono e il token non viene inviato.
+- Senza nessun bundle nessuna richiesta HTTPS parte (dalla 0.27.0 anche verso le fonti; prima
+  solo Network Gateway e aggiornamenti): mai una richiesta non verificata, il token non viene
+  inviato. I pacchetti di KOReader includono `data/ca-bundle.crt`.
 - Certificato non valido e certificati mancanti hanno messaggi distinti.
 
 **Indirizzi**
@@ -72,14 +74,14 @@ Stato alla versione 0.25.0. I dettagli delle correzioni sono nel [`CHANGELOG.md`
   download corrotto, non da un account GitHub o da un workflow compromessi.
 - **Il controllo del nome host** del certificato dipende dal LuaSec della build di KOReader
   (le build recenti lo fanno).
-- **Le fonti senza certificati** (nessun bundle sul dispositivo) restano come in KOReader:
-  solo gateway e aggiornamenti vengono bloccati.
 - **`text.is_inside` è un controllo testuale** del percorso: non risolve i link simbolici.
   Sul Kindle (`/mnt/us`, FAT) non ci sono link; su altri dispositivi è un limite da ricordare.
-- **Nomi DNS che puntano alla rete locale.** Il filtro guarda l'host scritto nell'URL, non
-  l'indirizzo risolto. Le copertine e le pagine di WeebCentral possono arrivare da qualunque
-  host pubblico HTTPS (i CDN delle scansioni cambiano).
-- **Copertine limitate in byte (2 MB), non in pixel.**
+- **DNS che cambia risposta (rebinding).** Dalla 0.27.0 i nomi delle fonti e delle immagini
+  vengono risolti prima della richiesta e quelli che puntano alla rete locale sono rifiutati.
+  La connessione però risolve il nome di nuovo: un DNS che risponde in modo diverso le due
+  volte non è coperto. Il Network Gateway dell'utente è escluso dal controllo.
+- **Copertine:** 2 MB e, dalla 0.27.0, 10000 pixel per lato e 16 milioni di pixel, letti
+  dall'intestazione. Un'intestazione che Tascabile non sa leggere passa a KOReader.
 - **Backup di altri.** Un backup può ancora segnare come «importato» un file con un percorso
   fuori dalle cartelle di Tascabile; «Elimina file» su quel capitolo lo cancella dopo
   la conferma. Ripristina solo backup tuoi.

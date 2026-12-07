@@ -1027,3 +1027,27 @@ T.test("coda: un errore della fonte dietro il gateway ferma solo quella fonte; n
     T.eq(queue:gateway_changed(), false)
     ctx:reload_gateway()
 end)
+
+T.test("coda: avanzamento complessivo dei capitoli, azzerato quando la coda si svuota", function()
+    local ctx = breaker_context()
+    local queue = ctx.queue
+    local function progress() local o = queue:overall() return o.done .. "/" .. o.total end
+    with_fake_runs(queue, function(started)
+        T.eq(progress(), "0/0")
+        queue:enqueue(SERIES.key, { "m1", "m2", "m3" })
+        T.eq(progress(), "0/3")
+        local function finish(i, chapter)
+            local path = ctx:download_dir() .. "/" .. chapter .. ".cbz"
+            T.ok(fs.write_atomic(path, "cbz"))
+            started[i].callback({ path = path, pages = 1, size = 3 })
+        end
+        finish(1, "m1")
+        T.eq(progress(), "1/3")
+        started[2].callback(nil, { kind = "http", message = "404" })
+        T.eq(progress(), "1/2", "i non riusciti non contano")
+        finish(3, "m3")
+        T.eq(progress(), "0/0", "coda finita: si riparte da zero")
+        queue:enqueue("batcave:x", { "b1" })
+        T.eq(progress(), "0/1")
+    end)
+end)

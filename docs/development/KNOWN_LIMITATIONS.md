@@ -35,8 +35,13 @@ registrata su un Kindle vero.
   progressi tornano. Visto nelle prove con un profilo copiato (`compat/e03`, `e05`).
 - **Nomi dei CBZ già scaricati.** Contengono l'etichetta della fonte («Issue 005»). Dalla 0.26.0 il
   titolo nel ComicInfo dei nuovi download è in italiano; i file vecchi restano come sono.
-- **Ripristino dopo un aggiornamento interrotto.** Se resta solo `tascabile.koplugin.old`, va
-  rinominato a mano.
+- **Ripristino dopo un aggiornamento interrotto.** L'aggiornamento cambia cartella con due
+  rinomine consecutive. Se KOReader si spegne proprio tra le due resta solo
+  `tascabile.koplugin.old`: KOReader carica soltanto le cartelle che finiscono in `.koplugin`,
+  quindi Tascabile non parte e nessun suo codice può ripararsi; la copia va rinominata a mano
+  (`STATO.md`, punto 4). Sul FAT del Kindle non esiste uno scambio atomico di cartelle. Se invece
+  si spegne dopo il cambio, mentre cancella la copia vecchia, dalla 0.27.0 la pulizia avviene da
+  sola all'avvio successivo.
 - **Fuori dagli stili Mela e LibriMela** (Scaffale, Indice, SimpleUI) menu, conferme e avvisi sono
   le finestre di KOReader.
 - **Campo del token** come `InputDialog` di KOReader anche dentro LibriMela: l'API di LibriMela non
@@ -51,9 +56,13 @@ Dettagli in [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
 
 - Lo sha256 degli aggiornamenti viene dalla stessa release: non c'è una firma.
 - Il controllo del nome host dei certificati lo fa solo il LuaSec delle build recenti di KOReader.
-- Senza un bundle di certificati le fonti funzionano senza verifica, come in KOReader.
-- Un nome DNS che risolve a un indirizzo della rete locale passa il controllo degli URL.
-- Copertine limitate in byte, non in pixel.
+- Senza un bundle di certificati nessuna richiesta HTTPS parte (0.27.0): le fonti non si aprono
+  finché KOReader non ha di nuovo `data/ca-bundle.crt`.
+- I nomi che puntano alla rete locale sono rifiutati (0.27.0), ma un DNS che cambia risposta tra
+  il controllo e la connessione (rebinding) non è coperto: servirebbe connettersi all'indirizzo
+  controllato, cosa che il trasporto di KOReader non permette mantenendo la verifica del nome nel
+  certificato.
+- Copertine: un'intestazione che Tascabile non sa leggere passa alla decodifica di KOReader.
 - Token in chiaro nelle impostazioni sul dispositivo.
 
 ## Limiti delle prove

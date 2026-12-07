@@ -7,7 +7,9 @@ Cache delle copertine su disco.
   decodifica/rete contemporanea), e a ogni copertina pronta viene chiamato il
   callback della schermata che l'ha richiesta, che ridisegna solo se è ancora
   visibile.
-- Limite di 2 MB per copertina e dimensione totale della cache controllata
+- Limite di 2 MB per copertina e, dalla 0.27.0, di 10000 pixel per lato e 16
+  milioni di pixel, letti dall'intestazione prima che KOReader la decodifichi;
+  dimensione totale della cache controllata
   (le copertine meno recenti vengono rimosse oltre il limite).
 ]]
 
@@ -19,6 +21,10 @@ local Covers = {}
 Covers.__index = Covers
 
 local MAX_COVER = 2 * 1024 * 1024
+-- limits in pixels, read from the header before KOReader decodes the cover: a
+-- small file can declare a huge image (T3); real covers stay well below
+Covers.MAX_SIDE = 10000
+Covers.MAX_PIXELS = 16 * 1000 * 1000
 Covers.STATUS_RETRY = 300
 local EXTS = { "jpg", "png", "webp", "gif" }
 
@@ -66,6 +72,17 @@ function Covers:request(cover_url, referer, on_ready)
 end
 
 --- Annulla le richieste in attesa (es. quando si cambia schermata).
+--- Vero se l'immagine dichiara dimensioni accettabili per una copertina; altrimenti
+-- nil, errore. Un'intestazione che non si legge passa: la decide KOReader.
+function Covers.check_size(path)
+    local w, h = require("tascabile/util/imagesize").from_file(path, MAX_COVER)
+    if not w or not h then return true end
+    if w > Covers.MAX_SIDE or h > Covers.MAX_SIDE or w * h > Covers.MAX_PIXELS then
+        return nil, { kind = "too_large", message = string.format("Copertina troppo grande (%d×%d pixel).", w, h) }
+    end
+    return true
+end
+
 function Covers:clear_pending()
     for i = #self.queue, 1, -1 do
         local entry = self.queue[i]
@@ -111,6 +128,11 @@ function Covers:_pump()
             })
         end
         if not kind then return done(nil, err) end
+        local size_ok, size_err = Covers.check_size(part)
+        if not size_ok then
+            os.remove(part)
+            return done(nil, size_err)
+        end
         local final = base .. "." .. kind
         os.remove(final)
         os.rename(part, final)

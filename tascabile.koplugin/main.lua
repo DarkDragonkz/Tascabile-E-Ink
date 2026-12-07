@@ -37,6 +37,10 @@ local function context()
         shared.ctx = Context.new()
         -- where updates from GitHub Releases are installed
         shared.ctx.plugin_dir = plugin_dir
+        -- leftovers of an update interrupted after the folder swap
+        local ok_clean, removed = pcall(require("tascabile/core/updater").cleanup, plugin_dir)
+        if ok_clean and removed > 0 then logger.info("Tascabile: rimossi i resti di un aggiornamento interrotto:", removed) end
+        if not ok_clean then logger.warn("Tascabile: pulizia dopo l'aggiornamento non riuscita:", removed) end
         logger.info("Tascabile: dati in", shared.ctx.data_dir, "download in", shared.ctx:download_dir())
     end
     return shared.ctx

@@ -17,7 +17,7 @@ local fs = require("tascabile/util/fs")
 local Context = {}
 Context.__index = Context
 
-Context.VERSION = "0.26.0"
+Context.VERSION = "0.27.0"
 
 local function default_download_dir()
     local ok_dev, Device = pcall(require, "device")

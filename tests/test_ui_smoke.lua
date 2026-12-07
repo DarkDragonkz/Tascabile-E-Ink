@@ -504,6 +504,12 @@ T.test("UI: download in coda, pausa e ripresa", function()
         T.contains(txt, "88%", "percentuale dalle pagine contate, per difetto")
         T.contains(txt, "102 di 115 pagine")
         T.contains(txt, "1 in attesa")
+        T.contains(txt, "capitolo 1 di 2", "avanzamento complessivo della coda")
+        ctx.queue.batch_done = 3
+        app:refresh()
+        T.contains(screen_text(), "capitolo 4 di 5", "con i capitoli già finiti")
+        ctx.queue.batch_done = 0
+        app:refresh()
         T.contains(txt, "In pausa", "il capitolo interrotto")
         T.contains(txt, "In coda", "l'altro aspetta")
         ctx.queue:jobs()[1].partial = nil

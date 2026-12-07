@@ -4,6 +4,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.27.0] — 2026-12-07
+
+Chiusura delle ultime verifiche dopo la revisione esterna della 0.26.0. Nessuna funzione nuova.
+
+### Sicurezza
+- **Mai HTTPS senza verifica:** se KOReader non ha né `data/ca-bundle.crt` né i certificati di
+  sistema, nessuna richiesta HTTPS parte, nemmeno verso le fonti (prima solo Network Gateway e
+  aggiornamenti si fermavano). L'errore dice cosa manca. I pacchetti di KOReader includono quel file.
+- **Nomi che puntano alla rete locale:** prima di ogni richiesta a una fonte, alle sue immagini o a
+  GitHub il nome viene risolto; se un indirizzo è della rete locale la richiesta è bloccata. Il
+  Network Gateway dell'utente non passa da questo controllo; gli indirizzi di Tailscale
+  (100.64.0.0/10) restano ammessi. Resta scoperto il DNS che cambia risposta tra il controllo e la
+  connessione (rebinding).
+- **Copertine limitate anche in pixel:** al massimo 10000 pixel per lato e 16 milioni di pixel,
+  letti dall'intestazione prima che KOReader le decodifichi.
+
+### Corretto
+- **Resti di un aggiornamento interrotto:** se KOReader si spegne mentre cancella la copia vecchia,
+  all'avvio successivo `tascabile.koplugin.old` (e `.update`) vengono tolte: prima bloccavano il
+  prossimo aggiornamento.
+
+### Interfaccia
+- **Avanzamento complessivo della coda:** la scheda Download mostra «capitolo 2 di 5» accanto alle
+  pagine del capitolo in corso. Si azzera quando la coda si svuota; i non riusciti non contano.
+
+### Verificato
+- «Trama e dettagli» in orizzontale: trama lunga e dettagli divisi su più pagine senza righe perse o
+  tagliate (`Tascabile_Final/final27`).
+
 ## [0.26.0] — 2026-12-07
 
 Ultima release della finalizzazione: correzioni trovate nelle prove di compatibilità e nella revisione

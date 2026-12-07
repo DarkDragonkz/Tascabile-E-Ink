@@ -328,3 +328,22 @@ T.test("aggiornamenti: stato per LibriMela (librimelaUpdateStatus, UI API 1.4)",
     T.eq(s.state, "available")
     T.contains(s.note, "riavvia")
 end)
+
+T.test("aggiornamenti: all'avvio si tolgono i resti di un aggiornamento interrotto dopo il cambio di cartella", function()
+    local dir = T.tmpdir("upd-cleanup")
+    local p = plugin(dir)
+    T.ok(fs.mkdirp(p .. ".old/tascabile"))
+    T.ok(fs.write_atomic(p .. ".old/main.lua", "-- main old"))
+    T.ok(fs.mkdirp(p .. ".update"))
+    T.eq(Updater.cleanup(p), 2)
+    T.eq(fs.exists(p .. ".old"), false)
+    T.eq(fs.exists(p .. ".update"), false)
+    T.eq(fs.read(p .. "/main.lua") ~= nil, true, "il plugin resta")
+    -- only the old copy left: the plugin is not running from there, nothing is touched
+    local q = T.tmpdir("upd-cleanup-only-old") .. "/tascabile.koplugin"
+    T.ok(fs.mkdirp(q .. ".old"))
+    T.ok(fs.write_atomic(q .. ".old/main.lua", "-- main old"))
+    T.eq(Updater.cleanup(q), 0)
+    T.eq(fs.read(q .. ".old/main.lua"), "-- main old")
+    T.eq(Updater.cleanup(nil), 0)
+end)

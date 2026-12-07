@@ -141,5 +141,7 @@ function M.validate(u, allowed, port)
 end
 
 M._host_allowed = host_allowed
+--- Vero per un host della rete locale (anche un indirizzo risolto da un nome).
+M.is_private_host = is_private_host
 
 return M

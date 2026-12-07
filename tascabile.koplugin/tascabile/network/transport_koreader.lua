@@ -1,13 +1,13 @@
 --[[--
 Trasporto HTTP basato sulle librerie incluse in KOReader.
 
-- HTTPS con verifica del certificato: come fa `ssl.https` delle build di KOReader
-  più recenti, qui si chiede sempre `verify = "peer"` con i certificati di
-  sistema (`ssl.get_system_ca`) o il bundle di KOReader (`data/ca-bundle.crt`).
-  Le build fino alla v2026.07 non lo chiedono da sole (SEC-T1). Se non si trova
-  nessun bundle, le richieste con `verified` (Network Gateway, aggiornamenti) non
-  partono; le altre restano come in KOReader. Il controllo del nome host dipende
-  dal LuaSec della build (quello delle build recenti lo fa).
+- HTTPS sempre con verifica del certificato: `verify = "peer"` con il bundle di
+  KOReader (`data/ca-bundle.crt`, incluso nei pacchetti di KOReader) o, se manca,
+  i certificati di sistema (`ssl.get_system_ca`). Le build fino alla v2026.07 non
+  lo chiedono da sole (SEC-T1). Senza nessun bundle nessuna richiesta HTTPS parte
+  (errore `tls_ca_missing`, dalla 0.27.0): mai una richiesta non verificata. Il
+  controllo del nome host dipende dal LuaSec della build (quello delle build
+  recenti lo fa).
 - Mai `verify = "none"`.
 - I redirect non vengono seguiti automaticamente: li gestisce
   `tascabile/network/http`, che valida ogni salto.
@@ -45,7 +45,8 @@ end
 return function(req)
     local secure = req.url:match("^https://") ~= nil
     local cafile = secure and find_ca()
-    if secure and not cafile and req.verified then return { error = "tls_ca_missing" } end
+    -- no certificates to check against: no HTTPS request at all, never an unverified one
+    if secure and not cafile then return { error = "tls_ca_missing" } end
     local chunks, size = {}, 0
     local total_timeout = req.total_timeout or TOTAL_TIMEOUT
     local started = os.time()

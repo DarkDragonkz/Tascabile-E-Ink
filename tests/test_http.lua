@@ -107,6 +107,7 @@ T.test("trasporto KOReader: un errore alla chiusura del download rimuove il file
     local original, stubs = {}, {
         ["socket.http"] = { request = request },
         ["ssl.https"] = { request = request },
+        ssl = { get_system_ca = function() return "/etc/ssl/ca.pem" end },
         socketutil = {
             set_timeout = function() end,
             reset_timeout = function() end,
@@ -143,7 +144,7 @@ T.test("trasporto KOReader: un errore alla chiusura del download rimuove il file
     T.eq(require("tascabile/util/fs").is_file(path), false)
 end)
 
-T.test("trasporto KOReader: HTTPS sempre con verifica del certificato; senza certificati gateway e aggiornamenti non partono (SEC-T1)", function()
+T.test("trasporto KOReader: HTTPS sempre con verifica del certificato; senza certificati nessuna richiesta HTTPS parte (SEC-T1, 0.27.0)", function()
     local name = "tascabile/network/transport_koreader"
     local function run(system_ca, req)
         local seen
@@ -174,8 +175,8 @@ T.test("trasporto KOReader: HTTPS sempre con verifica del certificato; senza cer
     T.eq(resp.error, "tls_ca_missing")
     T.eq(seen, nil, "nessuna connessione senza certificati")
     resp, seen = run(nil, { url = "https://example.test/a" })
-    T.eq(resp.status, 200, "le fonti restano come in KOReader")
-    T.eq(seen.verify, nil)
+    T.eq(resp.error, "tls_ca_missing", "anche le fonti: mai una richiesta non verificata")
+    T.eq(seen, nil)
     local Http2 = require("tascabile/network/http")
     T.eq(Http2.tls_problem({ detail = "tls_ca_missing" }), "ca_missing")
     T.eq(Http2.tls_problem({ detail = "certificate verify failed" }), "invalid")
@@ -286,4 +287,52 @@ T.test("http: un certificato rifiutato non si ritenta ed è un errore «tls», n
     T.eq(require("tascabile/downloads/queue").waits_for_network(err), false)
     local _, raw_err = c:raw("https://www.mangaworld.me/y", { allowed_hosts = { "www.mangaworld.me" } })
     T.eq(raw_err.kind, "tls")
+end)
+
+T.test("http: senza certificati l'errore lo dice e non si riprova", function()
+    local calls = 0
+    local c = Http.new({ transport = function() calls = calls + 1 return { error = "tls_ca_missing" } end, sleep = function() end })
+    local body, err = c:get_text("https://example.test/a")
+    T.eq(body, nil)
+    T.eq(err.kind, "tls")
+    T.eq(calls, 1)
+    T.ok(err.message:find("ca-bundle.crt", 1, true), err.message)
+    err = select(2, c:raw("https://example.test/b"))
+    T.ok(err.message:find("ca-bundle.crt", 1, true), err.message)
+end)
+
+T.test("http: i nomi che risolvono verso la rete locale sono rifiutati, il gateway no", function()
+    local answers = {
+        ["evil.nip.example"] = { "192.168.1.10" },
+        ["cdn.example.test"] = { "93.184.216.34", "93.184.216.35" },
+        ["mixed.example.test"] = { "93.184.216.34", "127.0.0.1" },
+        ["ts.example.test"] = { "100.101.102.103" },
+        ["gw.example.test"] = { "10.0.0.2" },
+    }
+    local lookups = 0
+    local now = 1000
+    local c, log = client({
+        ["https://cdn.example.test/a.jpg"] = "ok",
+        ["https://ts.example.test/a"] = "ok",
+        ["https://gw.example.test:8443/v1/status"] = "{}",
+        ["https://unknown.example.test/a"] = "ok",
+    }, { resolve = function(host) lookups = lookups + 1 return answers[host] end, clock = function() return now end })
+    local body, err = c:get_text("https://evil.nip.example/x")
+    T.eq(body, nil)
+    T.eq(err.kind, "private_dns")
+    T.eq(err.detail, "192.168.1.10")
+    err = select(2, c:get_text("https://mixed.example.test/x"))
+    T.eq(err.kind, "private_dns", "basta un indirizzo locale")
+    T.eq(c:get_text("https://cdn.example.test/a.jpg"), "ok")
+    T.eq(c:get_text("https://ts.example.test/a"), "ok", "Tailscale (100.64/10) resta ammessa")
+    T.eq(c:get_text("https://unknown.example.test/a"), "ok", "un nome che non si risolve passa al trasporto")
+    local resp = c:raw("https://gw.example.test:8443/v1/status", { allowed_hosts = { "gw.example.test" }, port = 8443 })
+    T.eq(resp.status, 200, "il Network Gateway dell'utente non passa dal controllo DNS")
+    local before = lookups
+    c:get_text("https://cdn.example.test/a.jpg")
+    T.eq(lookups, before, "risposta ricordata per 5 minuti")
+    now = now + Http.DNS_TTL
+    c:get_text("https://cdn.example.test/a.jpg")
+    T.eq(lookups, before + 1)
+    T.eq(#log > 0, true)
 end)
