@@ -72,7 +72,7 @@ case "${1:-}" in
         [ "${NOSYNC:-0}" = 1 ] || sync_plugin   # NOSYNC=1: keep local edits in ~/koplugins
         profile
         echo "$DEVICE" > "$OUT/device"
-        pkill -f "Xvfb $DISP" 2>/dev/null; sleep 0.5
+        pkill -f "Xvfb $DISP " 2>/dev/null; sleep 0.5
         Xvfb $DISP -screen 0 ${W}x${H}x24 -nolisten tcp >/dev/null 2>&1 &
         echo $! > "$OUT/xvfb.pid"
         sleep 1
@@ -81,12 +81,19 @@ case "${1:-}" in
         export SDL_VIDEO_DRIVER=x11 DISPLAY=$DISP KO_HOME="$KO_HOME_TASC"
         mkdir -p "$KODEV/books"
         echo "emulatore avviato (log: $OUT/emulator.log)"
+        echo $$ > "$OUT/kodev.pid"   # exec keeps this PID
         exec ./kodev run -b -W $W -H $H -D $DPI "$KODEV/books" > "$OUT/emulator.log" 2>&1 < /dev/null
         ;;
     stop)
-        pkill -f "reader.lua" 2>/dev/null; pkill -f "luajit.*reader" 2>/dev/null
+        # only this emulator: other KOReader instances (LibriMela's chat on :79, emu-iso.sh
+        # on :87) must keep running. A reader belongs to us if its DISPLAY is ours.
+        for p in $(pgrep -f "reader.lua"); do
+            tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "DISPLAY=$DISP" && kill "$p" 2>/dev/null
+        done
+        [ -e "$OUT/kodev.pid" ] && kill "$(cat "$OUT/kodev.pid")" 2>/dev/null
         [ -e "$OUT/xvfb.pid" ] && kill "$(cat "$OUT/xvfb.pid")" 2>/dev/null
-        pkill -f "Xvfb $DISP" 2>/dev/null
+        pkill -f "Xvfb $DISP " 2>/dev/null
+        rm -f "$OUT/kodev.pid"
         true ;;
     tap) x xdotool mousemove "$2" "$3" click 1 ;;
     hold) x xdotool mousemove "$2" "$3" mousedown 1 sleep 1.2 mouseup 1 ;;
