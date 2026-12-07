@@ -9,6 +9,29 @@ con finestre proprie quelle native che LibriMela non ristila (TextViewer, PathCh
 Per testo lungo, scelta di cartelle e QR LibriMela non offre widget: Tascabile li disegna con i
 token di LibriMela e li sostituirà se l'API li aggiungerà.
 
+## Riconciliazione finale con LibriMela 4.10.10 (08/12/2026, Tascabile 0.28.0)
+
+Confronto con `KNOWN_LIMITATIONS.md` §5 di LibriMela (voci T-01…T-07 «Dipendono da Tascabile»),
+`LIBRARY_PARITY.md`, `CONTENT_API.md` e il registro `content/registry.lua` della 4.10.10, letti in
+sola lettura. Ogni voce è stata controllata nel codice prima di cambiarlo.
+
+| Voce | Richiesta di LibriMela | Verifica nel codice di Tascabile 0.27.0 | Esito |
+|---|---|---|---|
+| T-01 (LM-020) | Titoli non troncati nel menu | `Sheet.clip_title` accorciava a 42 caratteri; il foglio di LibriMela gestisce da sé i titoli lunghi (`Actions.splitTitle`, dalla 4.0: oltre 34 caratteri il titolo va a capo nella scheda) | **Corretto nella 0.28.0**: titolo intero (`final28/r15`) |
+| T-02 | `describe()` come `owns` con `device = true` | Il fornitore di LibriMela 1.1 dichiarava suoi (`owns`) i capitoli delle serie scaricate fuori libreria, ma `describe` usava la regola senza `device`: tendina e statistiche non li riconoscevano | **Corretto nella 0.28.0** |
+| T-03 | Esportare «Da leggere» (`plan`) | `plan` senza letture dava già `status = "unread"` («Da leggere»); con un capitolo letto Tascabile stesso passa a «In lettura» | **Già fatto**: nessuna modifica; test aggiunto, emulatore `final28/r11` |
+| T-04 | Dichiarare «Segna come letto» ed «Elimina capitoli» | Mancavano | **Corretto nella 0.28.0**: `mark_read` / `mark_unread` con `confirm`; `x_delete` con `destructive = true` e conferma (numero, spazio, file importati mai toccati) (`final28/r03`–`r08`, `r16`–`r18`) |
+| T-05 | Fornire `updated_time` | Mancava | **Corretto nella 0.28.0**: data dell'ultimo capitolo in secondi; LibriMela 4.10.10 la usa per «Aggiornati» (Content API MINOR 2) (`final28/r32`) |
+| T-06 | Nome leggibile per la fonte locale | `source` era `nil` per la fonte `local`: LibriMela mostrava «Tascabile» | **Corretto nella 0.28.0**: «File locali», come nella Libreria di Tascabile (`final28/r09`–`r11`) |
+| T-07 | Rifare la foto p46 (ritorno da Alfa) | p46 mostrava Beta (FIN-001, documentato dalla 0.23.0) | **Prova rifatta**: Alfa › Riprendi → Alfa n. 3 → scheda di Alfa → griglia (`final28/r16`–`r23`) |
+| INV-061 | C3 (ritorno alla scheda) | Come T-07 | Chiuso nell'emulatore da tutte e due le parti; Kindle |
+| INV-060 | Due «Esplora» (K-12 di LibriMela) | Due copie di Tascabile caricate insieme: un fornitore per id, una sola «Esplora» | Non riprodotta (`final28/r24`, `r25`); Kindle |
+| Segnalazione 13 | Altro e Cerca in orizzontale | — | Corretta in 4.10.6; verificata con 4.10.9 (`final28/r26`, `r27`) |
+| Segnalazione 14 | Libreria in orizzontale | — | Riprodotta con 4.10.9 (`final28/r02`); **corretta in LibriMela 4.10.10** (`final28/r30`) |
+
+Contratti: nessuno nuovo. `updated_time` è il campo facoltativo della Content API MINOR 2; il
+fornitore di Tascabile usa il ramo 1.1 per ogni `MINOR >= 1`, quindi funziona con 4.3–4.10.10.
+
 ## Riconciliazione con LibriMela (finalizzazione, 07/12/2026)
 
 Confronto con `docs/development/FINALIZATION_MATRIX.md` di LibriMela (commit 7324835, 4.10.6),
@@ -19,7 +42,7 @@ letto in sola lettura. Il repository di LibriMela non è stato modificato da qui
 | LM-055 / LM-014 | **Chiuso**: filtro «Scaricati» (`R.onDevice`), «saved» non conta come offline | `storage = "downloaded"` solo con file veri sul dispositivo (0.16.0); dalla 0.23.0 la Libreria conta come il Download Manager e una serie con soli capitoli in cache dice «N in cache» | Allineati: stesso criterio dalle due parti |
 | LM-032 | **Chiuso** (prova congiunta) | `LM.tab_for("search")` dalla 0.16.0 (`l18`–`l22`) | Allineati |
 | LM-038b | **Chiuso** (prova congiunta) | `onTascabileCheckUpdates(done)` e `librimelaUpdateStatus()` (0.16.0, 0.20.0; `x03`, `x04`) | Allineati |
-| LM-020 | «da fare nel repo di Tascabile»: titoli troncati nel menu | Troncamento **voluto** (V-04, 0.19.0): il titolo del foglio d'azioni passato a `api.menu` è accorciato a 42 caratteri con «…» perché il foglio di LibriMela lo andrebbe a capo sotto «Fine». Il titolo intero resta nella scheda della serie | Chiuso lato Tascabile come scelta di design. Se `api.menu` imparerà a gestire titoli lunghi (come LM-129 per `Menu`), Tascabile toglierà il limite |
+| LM-020 | «da fare nel repo di Tascabile»: titoli troncati nel menu | Troncamento **voluto** (V-04, 0.19.0): il titolo del foglio d'azioni passato a `api.menu` è accorciato a 42 caratteri con «…» perché il foglio di LibriMela lo andrebbe a capo sotto «Fine». Il titolo intero resta nella scheda della serie | Chiuso lato Tascabile come scelta di design. **Superato nella 0.28.0** (T-01): il foglio di LibriMela gestisce già i titoli lunghi, Tascabile passa il titolo intero |
 | Segnalazione 13 | Chiusa in 4.10.6 (`Nav.fitRows`, Altro in orizzontale) | — | Da riprovare in orizzontale con LibriMela 4.10.6 |
 
 ### Segnalazione 14 (07/12/2026, prove di compatibilità della 0.25.0)
@@ -29,6 +52,10 @@ In orizzontale (`fm_rotation_mode = 1`, Colorsoft 1696×1272) la **Libreria** di
 copertine. Dentro la scheda di una serie di Tascabile, aperta dalla stessa Libreria, l'orizzontale è
 corretto. Prova: `Tascabile_Final/compat/l02` (Libreria), `l03` (scheda di Tascabile). Va sistemato in
 LibriMela; non è un contratto per Tascabile.
+
+Aggiornamento dell'08/12/2026: ancora presente con LibriMela 4.10.9 (`final28/r02`, `r02z`;
+con un filtro attivo i titoli finiscono anche sotto la barra delle schede, `r11`), **corretta in
+LibriMela 4.10.10** (copertine più piccole in orizzontale, `final28/r30`).
 
 ## Stato: UI API 1.5 adottata (Tascabile 0.20.0)
 

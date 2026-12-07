@@ -1,6 +1,6 @@
 # Tascabile E-Ink — istruzioni per gli assistenti AI
 
-> Leggere prima di modificare il progetto. Aggiornato al **07/12/2026** (v0.27.0 su `main`,
+> Leggere prima di modificare il progetto. Aggiornato all'**08/12/2026** (v0.28.0 su `main`,
 > release «latest»; design «Mela»). Come contribuire e pubblicare: `CONTRIBUTING.md`;
 > sicurezza: `SECURITY.md`.
 > Il codice e lo stato Git restano la fonte di verità: se divergono da questo file,
@@ -74,9 +74,9 @@
   `network/transport_koreader.lua`); non indebolire i controlli su indirizzi, backup, CBZ e
   token. Limiti noti e segnalazioni: `SECURITY.md`.
 
-## 3. Stato al 07/12/2026 (v0.27.0)
+## 3. Stato all'08/12/2026 (v0.28.0)
 
-- **v0.23.0–v0.27.0 (finalizzazione, nessuna funzione nuova):** coda con attese per ambito
+- **v0.23.0–v0.28.0 (finalizzazione):** coda con attese per ambito
   (interruttori per rete, Network Gateway e fonte in `downloads/queue.lua`; tentativi contati per
   capitolo); luacheck in CI e `tests/bench.lua` (0.23.0); correzioni di sicurezza su indirizzi
   locali, backup, CBZ e token residuo (0.24.0); certificati HTTPS verificati, diagnostica della
@@ -84,7 +84,10 @@
   percorsi relativi sul Kindle, errori `UPSTREAM_*` per fonte, errori TLS delle fonti, gateway
   cambiato) e report finali in `docs/development/` (0.26.0); HTTPS mai senza verifica, nomi
   verso la rete locale rifiutati, copertine limitate in pixel, resti di un aggiornamento tolti
-  all'avvio, «capitolo N di M» nei Download (0.27.0). **264 test automatici** (LuaJIT,
+  all'avvio, «capitolo N di M» nei Download (0.27.0); riconciliazione con LibriMela 4.10.10
+  (T-01…T-06: titoli interi nei fogli, `describe` come `owns`, azioni «Segna tutto come letto» ed
+  «Elimina capitoli scaricati» con conferma, `updated_time`, fonte «File locali», 0.28.0).
+  **265 test automatici** (LuaJIT,
   CI), luacheck 0 avvisi. Storia delle release in `docs/development/RELEASE_STATUS.md`.
   Nessuna di queste versioni è stata provata sul Kindle.
 - **v0.14.0–v0.22.1:** revisione definitiva e redesign dal mockup (`docs/development/COMPLETION_MATRIX.md`),
@@ -142,7 +145,7 @@
   della v0.11.1 vengono da un controllo dei menu sul Kindle, non da una prova completa) e
   0.12.0-alpha.3 con LibriMela 4.0.0-alpha.11 il 06/12 (file verificati, **non provata in
   uso**). La alpha.4 non è sul Kindle. SimpleUI non è più installato sul Kindle.
-  Dalla 0.12.0 alla 0.27.0 nessuna versione è stata provata sul Kindle: le prove sono test
+  Dalla 0.12.0 alla 0.28.0 nessuna versione è stata provata sul Kindle: le prove sono test
   automatici ed emulatore. Da fare sul dispositivo: `docs/development/NEXT_TASKS.md`.
 - MangaWorld: dominio `www.mangaworld.me`; HTML server-side (il JSON `$MC` di Paperback
   non esiste più). WeebCentral: raggiungibile, ID ULID. Read Comics Online:
@@ -236,7 +239,7 @@
 
 ## 6. Prossimi passi suggeriti (non approvati)
 
-Elenco aggiornato alla 0.27.0: `docs/development/NEXT_TASKS.md` (prima di tutto la prova sul
+Elenco aggiornato alla 0.28.0: `docs/development/NEXT_TASKS.md` (prima di tutto la prova sul
 Kindle). Qui sotto la lista storica.
 
 0. **29/11/2026, prima prova sul Kindle:** capitolo MangaWorld scaricato, CBZ aperto

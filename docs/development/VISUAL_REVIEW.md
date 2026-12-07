@@ -116,5 +116,5 @@ I dati del mockup non sono copiati: titolo, capitoli e date vengono dalla fonte.
 - ~~Chip della Libreria con «▾» di testo; nessun segno sulla scelta attuale~~: corretti nella
   0.18.0 (V-01, V-02).
 - Pager in stile LibriMela «Pagina X di Y» dentro LibriMela (scelta voluta), «1 / N» fuori.
-- Titoli dei fogli d'azioni di LibriMela accorciati a 42 caratteri con «…» (V-04, LM-020): scelta
-  voluta finché `api.menu` va a capo sotto «Fine».
+- ~~Titoli dei fogli d'azioni di LibriMela accorciati a 42 caratteri con «…» (V-04, LM-020)~~: dalla
+  0.28.0 il titolo passa intero e il foglio di LibriMela lo manda a capo nella scheda (T-01).

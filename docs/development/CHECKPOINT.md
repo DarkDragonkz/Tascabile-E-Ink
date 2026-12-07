@@ -1,6 +1,6 @@
 # Checkpoint · revisione definitiva e finalizzazione (07/12/2026)
 
-Versione attuale: **0.27.0** (release «latest»). Ramo `main` (prima `feature/librimela-content`,
+Versione attuale: **0.28.0** (release «latest»). Ramo `main` (prima `feature/librimela-content`,
 unito con la PR #3). Ogni passo è un commit già pubblicato su GitHub. Dettaglio per requisito in
 `COMPLETION_MATRIX.md`.
 
@@ -25,7 +25,8 @@ unito con la PR #3). Ogni passo è un commit già pubblicato su GitHub. Dettagli
 | Documenti di contributo e sicurezza (`CONTRIBUTING.md`, `SECURITY.md`, modelli di issue e PR); documenti aggiornati alla 0.25.0 | Fatto | dopo la 0.25.0 |
 | Correzioni della revisione indipendente (backup con percorsi relativi sul Kindle, `UPSTREAM_*` per fonte, errori TLS delle fonti, gateway cambiato, rete di Tailscale) e report finali (`FINAL_AUDIT.md` e altri) | Fatto | 0.26.0 |
 | Verifiche finali dopo la revisione esterna: HTTPS mai senza verifica, DNS verso la rete locale, copertine in pixel, resti di un aggiornamento, «capitolo N di M», «Trama e dettagli» in orizzontale, OTA nei due ordini con LibriMela 4.10.8 | Fatto | 0.27.0 |
-| Prova sul Kindle dopo l'aggiornamento (nessuna versione dalla 0.12.0 alla 0.27.0 è stata provata sul dispositivo) | Dell'utente, da fare | |
+| Riconciliazione con LibriMela 4.10.10: T-01…T-06 corrette, T-03 già fatta, C3 con Alfa rifatta (T-07, INV-061), INV-060 non riprodotta, segnalazione 14 corretta da LibriMela, OTA nei due ordini con le ultime release | Fatto | 0.28.0 |
+| Prova sul Kindle dopo l'aggiornamento (nessuna versione dalla 0.12.0 alla 0.28.0 è stata provata sul dispositivo) | Dell'utente, da fare | |
 
 ## Storico · design «Mela»
 

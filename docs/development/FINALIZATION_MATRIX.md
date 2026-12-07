@@ -1,6 +1,6 @@
 # Matrice di finalizzazione · Tascabile E-Ink
 
-Data: 07/12/2026. Dalla 0.22.1 alla 0.27.0. Fonte delle voci: inventario dei requisiti non chiusi
+Data: 07/12/2026, riconciliazione finale l'08/12/2026. Dalla 0.22.1 alla 0.28.0. Fonte delle voci: inventario dei requisiti non chiusi
 (89 voci, di cui 22 solo verificabili sul Kindle), revisione di sicurezza, prove della finalizzazione.
 
 Legenda dello stato:
@@ -71,9 +71,9 @@ benchmark e delle prove OTA in `Tascabile_Final/evidenze`. I nomi tra «» sono 
 | UI-01 | §11 | P1 | Chiuso | Note di rilascio lunghe: pulsanti fuori dallo schermo | Testo scorrevole (`ScrollTextWidget`) nell'avviso Mela, pulsanti sempre visibili | T | E | bef46ed | 0.23.0 | — |
 | UI-02 | §11 | P2 | Chiuso | «Ongoing/Completed», «Issue 6» in inglese | `text.status_label`, `text.chapter_label`, `text.units`; i titoli non si traducono | T | E `compat/n01`, `l03`, `s03` | bef46ed | 0.23.0 | — |
 | INV-022 / INV-021 | Regola dei due schermi | P2 | Chiuso | Paperwhite, notte, orizzontale e SimpleUI non riprovati dopo la 0.20 | Prove nell'emulatore con la 0.25.0 | — | E `compat/e01–e05` (Paperwhite in grigio), `n01–n02` (notte), `l01–l03` (orizzontale), `s01–s03` (SimpleUI 3.1.1), `o01–o03` (LibriMela 4.1.2) | — | 0.25.0 | Stili Scaffale e Indice non ripresi |
-| LM-020 | LibriMela | P3 | Scelta | Titolo del foglio di LibriMela accorciato a 42 caratteri (V-04) | — | — | — | a4bcec0 | — | Si toglie se `api.menu` gestirà titoli lunghi |
+| LM-020 / T-01 | LibriMela | P3 | Chiuso | Titolo del foglio di LibriMela accorciato a 42 caratteri (V-04) | Titolo intero: il foglio di LibriMela tiene in riga quelli corti e manda a capo nella scheda quelli lunghi (`Actions.splitTitle`, dalla 4.0) | T «Fogli: Mela, nativo e LibriMela 1.2 con gli stessi campi…» (titolo lungo intero) | E `final28/r15` | 21eabc5 | 0.28.0 | — |
 | INV-017 / INV-018 / M08 | UI_AUDIT | P3 | Limite | Fuori dagli stili Mela e LibriMela restano finestre di KOReader | — | — | — | — | — | Stili alternativi |
-| Segn. 14 | Prove di compatibilità | — | Da LibriMela | La Libreria di LibriMela 4.10.6 in orizzontale sovrappone «Pagina 1 di 2» ai titoli | Segnalata in `LIBRIMELA_API_REQUESTS.md` | — | E `compat/l02` | e7015a1 | — | Fuori dal repository |
+| Segn. 14 | Prove di compatibilità | — | Chiuso in LibriMela 4.10.10 | La Libreria di LibriMela 4.10.6–4.10.9 in orizzontale sovrappone «Pagina 1 di 2» ai titoli | Corretta da LibriMela (4.10.10: copertine più piccole in orizzontale) | — | E `compat/l02`, `final28/r02`, `r02z` (4.10.9), `final28/r30` (4.10.10) | e7015a1 | LM 4.10.10 | Kindle |
 
 ## Architettura, prestazioni e qualità (§12–16)
 
@@ -88,14 +88,24 @@ benchmark e delle prove OTA in `Tascabile_Final/evidenze`. I nomi tra «» sono 
 
 ## LibriMela (§6)
 
-| ID | Stato in LibriMela 4.10.6 | Stato in Tascabile | Esito |
+Stato con LibriMela **4.10.10** (latest, 08/12/2026), letta in sola lettura. Nessuna voce
+realizzabile resta attribuita all'altro progetto senza un responsabile.
+
+| ID | Stato in LibriMela | Stato in Tascabile | Esito |
 |---|---|---|---|
 | LM-055 / LM-014 | Chiuso (filtro «Scaricati») | `storage = "downloaded"` solo con file veri; conteggi come il Download Manager dalla 0.23.0 | Allineati |
 | LM-032 | Chiuso | `LM.tab_for("search")` | Allineati |
 | LM-038b | Chiuso | `onTascabileCheckUpdates(done)`, `librimelaUpdateStatus()` | Allineati |
-| LM-020 | «Lato Tascabile» | Scelta V-04 | Chiuso come scelta |
-| Segn. 13 | Chiusa in 4.10.6 | — | Da riprovare sul Kindle |
-| INV-060, INV-061 | Aperte in LibriMela | — | Fuori dal repository |
+| LM-020 / T-01 | «Lato Tascabile» | Titolo intero dalla 0.28.0 | Chiuso (Tascabile) |
+| T-02 | «Lato Tascabile» | `describe` con la stessa regola di `owns` (serie scaricate fuori libreria), 0.28.0 | Chiuso (Tascabile) |
+| T-03 | «Lato Tascabile» | Già esportato: `plan` senza letture → `status = "unread"` («Da leggere»); con letture Tascabile stesso passa a «In lettura» | Chiuso (verifica, nessuna modifica) |
+| T-04 | «Lato Tascabile» | `mark_read`, `mark_unread` con conferma; `x_delete` distruttiva con conferma (numero e spazio), mai sui file importati, 0.28.0 | Chiuso (Tascabile) |
+| T-05 | «Lato Tascabile» → LibriMela 4.10.10 lo usa | `updated_time` = data dell'ultimo capitolo (secondi), 0.28.0; ordine «Aggiornati» di LibriMela 4.10.10 (Content API MINOR 2) | Allineati |
+| T-06 | «Lato Tascabile» | `source = "File locali"` per le cartelle importate, 0.28.0 | Chiuso (Tascabile) |
+| T-07 / INV-061 | C3 chiuso (E) in 4.10.6; foto p46 di Tascabile da rifare | Prova rifatta: Libreria › Alfa › Riprendi → Alfa n. 3 → scheda di Alfa con «Libreria» accesa → griglia (`final28/r16`–`r23`) | Chiuso (emulatore) · Kindle |
+| INV-060 | K-12: due «Esplora», non riprodotto | Due copie di Tascabile caricate insieme: una sola «Esplora», nessun doppione (`final28/r24`, `r25`) | Non riprodotto · Kindle (K-12 di LibriMela) |
+| Segn. 13 | Chiusa in 4.10.6 | Altro e Cerca in orizzontale corretti con 4.10.9 (`final28/r26`, `r27`) | Chiuso (emulatore) · Kindle |
+| Segn. 14 | Chiusa in 4.10.10 | Riprodotta con 4.10.9 (`r02`), corretta con 4.10.10 (`r30`) | Chiuso (emulatore) · Kindle |
 
 ## Documentazione (§21–22)
 
@@ -120,13 +130,24 @@ benchmark e delle prove OTA in `Tascabile_Final/evidenze`. I nomi tra «» sono 
 | FV-09 | Evidenze della matrice | Chiuso (doc) | Ogni riga «Chiuso» nomina il test o dice che è verificata a lettura del codice (GW-01, REV-3, INV-036) | — | Questa matrice | 0.27.0 |
 | FV-10 | Pacchetto di revisione | Chiuso | `Tascabile_Final_Review.zip`: sette report, screenshot, benchmark, registri | — | `evidenze/` | 0.27.0 |
 
+## Riconciliazione con LibriMela 4.10.10 (0.28.0)
+
+| ID | Voce | Stato | Correzione o esito | Test | Evidenza | Versione |
+|---|---|---|---|---|---|---|
+| RC-01 | T-01…T-06 (KNOWN_LIMITATIONS di LibriMela, §5) | Chiuso | Vedi la sezione LibriMela sopra | T «LibriMela 1.1: describe come owns, «Da leggere», azioni con conferma, data, fonte locale» | E `final28/r03`–`r15` | 0.28.0 |
+| RC-02 | T-07, INV-061 (C3 con Alfa) | Chiuso (emulatore) · Kindle | Ritorno alla scheda di Alfa | T «LibriMela: «Riprendi» apre il file della serie indicata…» (FIN-001) | E `final28/r16`–`r23` | 0.28.0 |
+| RC-03 | INV-060 | Non riprodotto · Kindle | Due copie di Tascabile: una sola «Esplora» | — | E `final28/r24`, `r25` | — |
+| RC-04 | Segnalazioni 13 e 14 | Chiuse in LibriMela · Kindle | 13 corretta in 4.10.6, 14 in 4.10.10 | — | E `final28/r02`, `r26`, `r27`, `r30` | LM 4.10.10 |
+| RC-05 | Ultime release insieme, OTA nei due ordini | Chiuso (emulatore) · Kindle | Prima LibriMela: 0.27.0 + 4.10.8 → LibriMela 4.10.10 → Tascabile 0.28.0. Prima Tascabile: 0.27.0 + 4.10.8 → 0.28.0 → 4.10.10. SHA-256 verificato, dati identici, nessun resto di aggiornamento | — | E `final28/s01`–`s06`, `t01`–`t06`; `evidenze/ota-upd28{a,b}-*` | 0.28.0 |
+| RC-06 | «Aggiornati» con Tascabile | Chiuso (emulatore) | LibriMela 4.10.10 ordina per `updated_time`; senza data, per data di aggiunta | — | E `final28/r31`, `r32` | 0.28.0 + LM 4.10.10 |
+
 ## Riepilogo delle evidenze
 
 - Righe «Chiuso» con test automatico nominato: tutte tranne INV-035 (suite e luacheck dopo una
   rimozione), INV-036, GW-01 e REV-3 (verificate a lettura del codice), INV-057 (CI) e i
   documenti.
 - Righe che toccano l'interfaccia: tutte con uno screenshot dell'emulatore (`p0`, `auto`,
-  `compat`, `final27`).
+  `compat`, `final27`, `final28`).
 - Righe «Kindle» e «Limite»: non dichiarate superate; motivazioni in KNOWN_LIMITATIONS.
 
 ## Solo sul Kindle (non dichiarate superate)

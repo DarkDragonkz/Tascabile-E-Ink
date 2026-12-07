@@ -10,7 +10,7 @@ registrata su un Kindle vero.
 
 | # | Verifica | Su quale dispositivo | Cosa guardare |
 |---|---|---|---|
-| K1 | Aggiornamento dall'app (OTA) alla release più recente (0.27.0) e riavvio automatico di KOReader (nell'emulatore riuscito nei due ordini con LibriMela 4.10.8) | Colorsoft | La release si scarica, lo sha256 torna, KOReader si riavvia e Tascabile riparte |
+| K1 | Aggiornamento dall'app (OTA) alla release più recente (0.28.0) e riavvio automatico di KOReader (nell'emulatore riuscito nei due ordini con LibriMela 4.10.10) | Colorsoft | La release si scarica, lo sha256 torna, KOReader si riavvia e Tascabile riparte |
 | K2 | HTTPS con la verifica dei certificati (0.25.0; dalla 0.27.0 nessuna richiesta senza bundle) | Colorsoft e Paperwhite | Le fonti si aprono; «Verifica il Network Gateway» riesce; «Controlla aggiornamenti» riesce. Se compare «Certificati di sistema non trovati», la build di KOReader non ha `data/ca-bundle.crt` |
 | K3 | Download dalle fonti reali (MangaWorld, WeebCentral, BatCave e Read Comics Online tramite gateway) | Colorsoft | Un capitolo per fonte, tempi e memoria |
 | K4 | Wi-Fi che cade e riposo/risveglio durante un download | Colorsoft | La coda aspetta («In attesa della rete»), al risveglio riparte, nessun capitolo «non riuscito» |
@@ -19,7 +19,7 @@ registrata su un Kindle vero.
 | K7 | Lettore: destra-sinistra, doppie pagine divise, ripresa della pagina, capitolo successivo, fine capitolo, uscita | Colorsoft | Come nell'emulatore |
 | K8 | Resa di palette, colore di richiamo, notte e refresh sul Kaleido; ghosting | Colorsoft | Leggibilità del grigio e dell'arancione |
 | K9 | Paperwhite fisico (bianco e nero, 1236×1648) | Paperwhite | Home, Libreria, scheda, Download, lettore |
-| K10 | Integrazione con LibriMela 4.10.6: Riprendi, Libreria, Cerca, Altro › Aggiornamenti, ritorno dalla lettura | Colorsoft | Come in `Tascabile_Final/p0` |
+| K10 | Integrazione con LibriMela 4.10.10: Riprendi, Libreria (anche in orizzontale), menu di una serie con «Segna tutto come letto» ed «Elimina capitoli scaricati», filtro «File locali», ordine «Aggiornati», Cerca, Altro › Aggiornamenti, ritorno dalla lettura da Alfa | Colorsoft | Come in `Tascabile_Final/p0` e `final28` |
 | K11 | Tastiera a schermo nei campi (ricerca, «Vai al numero», token) | Colorsoft | Il campo del token resta mascherato |
 | K12 | Tempi, memoria e batteria | Entrambi | Vedi [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
 | K13 | Backup e ripristino della Libreria con capitoli letti online (0.26.0) | Colorsoft | Il backup riesce con i percorsi relativi del Kindle; il ripristino ritrova i file |
@@ -77,8 +77,13 @@ Dettagli in [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
 
 ## Dipende da LibriMela
 
-- **Segnalazione 14:** la Libreria di LibriMela 4.10.6 in orizzontale sovrappone «Pagina 1 di 2»
-  ai titoli.
-- **LM-020:** titoli lunghi accorciati nel foglio d'azioni (scelta V-04 finché `api.menu` non li
-  gestisce).
-- **INV-060**, **INV-061**: aperte nel repository di LibriMela.
+Nessuna voce realizzabile resta aperta (riconciliazione con LibriMela 4.10.10, 08/12/2026):
+
+- **T-01…T-06** (le richieste di LibriMela a Tascabile): fatte nella 0.28.0; T-03 era già
+  esportato.
+- **T-07 / INV-061** (ritorno C3 da Alfa): prova rifatta nell'emulatore (`final28/r16`–`r23`);
+  resta la prova sul Kindle.
+- **INV-060** (due «Esplora»): non riprodotta nemmeno con due copie di Tascabile caricate
+  (`final28/r24`); resta la K-12 di LibriMela, da osservare sul Kindle.
+- **Segnalazioni 13 e 14:** corrette da LibriMela (4.10.6 e 4.10.10) e verificate
+  nell'emulatore; restano da guardare sul Kindle in orizzontale.

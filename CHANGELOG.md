@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Documentazione
+- Riconciliazione finale con LibriMela 4.10.10: le due direzioni di richieste chiuse o verificate
+  (`LIBRIMELA_API_REQUESTS.md`, `FINALIZATION_MATRIX.md` RC-01…RC-06). Segnalazione 14 corretta da
+  LibriMela 4.10.10; OTA della 0.28.0 nei due ordini con LibriMela 4.10.10, dati identici
+  (`Tascabile_Final/final28`).
+
 ## [0.28.0] — 2026-12-07
 
 Riconciliazione finale con LibriMela 4.10.9: le voci T-01…T-06 che LibriMela attribuiva a Tascabile

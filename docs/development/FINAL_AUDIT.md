@@ -1,9 +1,10 @@
 # Audit finale
 
-Tascabile E-Ink è finito sul PC: la 0.27.0 chiude la finalizzazione senza funzioni nuove. Restano le
+Tascabile E-Ink è finito sul PC: la 0.28.0 chiude la finalizzazione e la riconciliazione con
+LibriMela 4.10.10. Restano le
 prove sul Kindle (K1–K13), che **non** sono dichiarate superate.
 
-Data: 07/12/2026. Release finale: **0.27.0**.
+Data: 08/12/2026. Release finale: **0.28.0**.
 
 ## In breve
 
@@ -15,8 +16,8 @@ Data: 07/12/2026. Release finale: **0.27.0**.
 | Integrità dei dati | Nessun dato utente cancellato o migrato; i backup si leggono senza eseguire codice | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Prestazioni | Misure nell'emulatore; nessuna regressione | [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
 | Qualità del codice | luacheck 0 avvisi su 87 file; 8 funzioni morte tolte | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| Compatibilità | Emulatore: Paperwhite in bianco e nero, notte, orizzontale, SimpleUI 3.1.1, LibriMela 4.1.2, 4.10.6 e 4.10.8; OTA alla 0.27.0 nei due ordini con LibriMela | `Tascabile_Final/compat`, `final27` |
-| Test | 264 test, 0 falliti; 15 esecuzioni di fila senza errori (0.26.0) | [FINAL_TEST_REPORT.md](FINAL_TEST_REPORT.md) |
+| Compatibilità | Emulatore: Paperwhite in bianco e nero, notte, orizzontale, SimpleUI 3.1.1, LibriMela 4.1.2, 4.10.6, 4.10.8, 4.10.9 e 4.10.10; OTA alla 0.28.0 nei due ordini con LibriMela 4.10.10 | `Tascabile_Final/compat`, `final27`, `final28` |
+| Test | 265 test, 0 falliti; 15 esecuzioni di fila senza errori (0.26.0) | [FINAL_TEST_REPORT.md](FINAL_TEST_REPORT.md) |
 | Documentazione | README, AGENTS, STATO, TEST, ARCHITETTURA, CONTRIBUTING, SECURITY, modelli di issue e PR, questi report | [FINALIZATION_MATRIX.md](FINALIZATION_MATRIX.md) |
 
 ## Release della finalizzazione
@@ -28,6 +29,7 @@ Data: 07/12/2026. Release finale: **0.27.0**.
 | 0.25.0 | Verifica dei certificati HTTPS (T1), diagnostica del gateway, codice morto | run 47910439870 |
 | 0.26.0 | Correzioni delle prove di compatibilità e della revisione indipendente, report finali | run 47916773113 |
 | 0.27.0 | Ultime verifiche dopo la revisione esterna (sotto) | run 47924295744 |
+| 0.28.0 | Riconciliazione con LibriMela 4.10.10: T-01…T-06 (sotto) | run 47934388750 |
 
 Ogni release: non bozza, ZIP e `.sha256` costruiti dalla CI sul tag, `Context.VERSION` uguale al tag.
 
@@ -86,4 +88,25 @@ ultimi controlli, senza refactoring né funzioni nuove. Dettaglio per punto: mat
   dispositivo.
 - **Segnalazioni di vulnerabilità private:** disattivate nelle impostazioni del repository GitHub.
   `SECURITY.md` indica un'issue senza dettagli come ripiego; attivarle è una scelta del proprietario.
-- **LibriMela:** segnalazione 14, INV-060, INV-061, da risolvere nel suo repository.
+- **LibriMela:** niente di aperto. T-01…T-07 chiuse (sotto); INV-060 non riprodotta; INV-061 e
+  segnalazioni 13 e 14 chiuse nell'emulatore; sul Kindle restano da guardare in orizzontale.
+
+## Riconciliazione finale con LibriMela (0.28.0)
+
+Le due matrici finali dicono ora la stessa cosa. LibriMela attribuiva a Tascabile T-01…T-07
+(`KNOWN_LIMITATIONS.md` §5 della 4.10.9); Tascabile attribuiva a LibriMela la segnalazione 14 e
+INV-060/061. Ogni voce è stata controllata nel codice e nell'emulatore:
+
+| Voce | Esito |
+|---|---|
+| T-01, T-02, T-04, T-05, T-06 | Difetti o mancanze reali di Tascabile: corretti nella 0.28.0, con test |
+| T-03 | Già fatto (`plan` → `unread`): nessuna modifica |
+| T-07, INV-061 | Prova C3 rifatta con Alfa (`final28/r16`–`r23`) |
+| INV-060 | Non riprodotta con due copie di Tascabile caricate (`r24`) |
+| Segnalazione 14 | Ancora presente in LibriMela 4.10.9, corretta da LibriMela nella 4.10.10 (`r30`) |
+| Ultime release insieme | Tascabile 0.28.0 + LibriMela 4.10.10: OTA nei due ordini, dati identici (`s01`–`s06`, `t01`–`t06`) |
+
+Nessun contratto nuovo: `updated_time` è il campo facoltativo della Content API MINOR 2 di
+LibriMela 4.10.10, che Tascabile fornisce dalla 0.28.0. Il repository di LibriMela non è stato
+modificato. Le voci T-0x restano scritte come aperte nei documenti di LibriMela finché la sua
+sessione non li aggiorna: lo stato vero è questo.

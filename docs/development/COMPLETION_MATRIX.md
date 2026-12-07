@@ -94,7 +94,7 @@ KOReader per PC con un Network Gateway di prova (contenuti generati, nessuna fon
 | F-2 | Coda sospesa durante la lettura online (N-07) | **Verificato 0.22.0**: la lettura scarica solo il capitolo aperto, la coda resta in pausa (`p19`–`p22`) |
 | F-3 | Sospensione, risveglio e riconnessione | **Corretto e verificato 0.22.0**: prima il capitolo diventava «non riuscito»; ora «In attesa del Network Gateway / della rete», pagine conservate, ripartenza al risveglio, al ritorno della rete, a tempo o con «Riprova ora» (`p23`–`p26`); dalla 0.22.1, con il dispositivo in rete, al più 4 attese di fila, poi il capitolo fallisce e la coda prosegue. Test «coda: senza rete…», «coda: con il dispositivo in rete…» |
 | F-4 | «Scarica di nuovo» per file mancanti o danneggiati | **Verificato 0.22.0** (`p27`–`p35`) |
-| F-5 | Ritorno dalla lettura avviata dalla Home o dalla Libreria di LibriMela | **Verificato 0.22.0**: ritorno alla scheda nella stessa scheda di LibriMela, poi indietro all'elenco (design N-03) (`p17`, `p38`–`p46`) |
+| F-5 | Ritorno dalla lettura avviata dalla Home o dalla Libreria di LibriMela | **Verificato 0.22.0**: ritorno alla scheda nella stessa scheda di LibriMela, poi indietro all'elenco (design N-03) (`p17`, `p38`–`p46`); ritorno da **Alfa** con «Riprendi» dalla Libreria rifatto nella 0.28.0 (`final28/r16`–`r23`, T-07) |
 | F-6 | Parità della Libreria unificata, mantenendo quella autonoma | **Fatto 0.22.0**: stessa pressione lunga (Riprendi, Apri scheda, novità, Scarica capitoli, preferiti, raccolte, stati, rimozione); la Libreria autonoma resta (`p47`, `p48`). Test «UI: la pressione lunga…» |
 | F-7 | Orientamento orizzontale | **Fatto 0.22.0**: Esplora a due colonne, scheda serie affiancata, griglie a 4 colonne, Download senza sovrapposizioni (`r00`–`r10`). Test «UI: in orizzontale…». Altro di LibriMela: segnalato |
 | F-8 | Backup, ripristino e OTA con avanzamento | **Corretto e verificato 0.22.0**: backup che falliva con riferimenti orfani corretto; ripristino verificato (`p50`–`p57`); OTA reale 0.20.1 → 0.21.0 con avanzamento visibile e dati identici (`p60`–`p66`). Test «library: un riferimento a file orfano…» |
@@ -115,7 +115,7 @@ Nessuna funzione nuova. Prove: test automatici e CI; nessuna prova sul Kindle.
 | G-7 | Certificati HTTPS sempre verificati; messaggi per certificato non valido o mancante | **Fatto 0.25.0** (d3600f7). Test SEC-T1; provato nel runtime di KOReader sul PC. ○ Kindle |
 | G-8 | Diagnostica della verifica del Network Gateway (passo, risposta, codice, protocollo facoltativo); risposte di una configurazione superata ignorate | **Fatto 0.25.0** (e0e0595). ○ con il gateway vero sul Kindle |
 | G-9 | Codice morto: 8 funzioni mai chiamate tolte | **Fatto 0.25.0** (cddba34) |
-| G-10 | Riconciliazione con LibriMela 4.10.6 (LM-055/014, LM-032, LM-038b, LM-020, segnalazione 13) | **Fatto** (a4bcec0, `LIBRIMELA_API_REQUESTS.md`); segnalazione 13 da riprovare con LibriMela 4.10.6 |
+| G-10 | Riconciliazione con LibriMela 4.10.6 (LM-055/014, LM-032, LM-038b, LM-020, segnalazione 13) | **Fatto** (a4bcec0, `LIBRIMELA_API_REQUESTS.md`); segnalazione 13 da riprovare con LibriMela 4.10.6; riconciliazione finale con LibriMela 4.10.10 (T-01…T-07, INV-060/061, segnalazioni 13 e 14) nella 0.28.0 |
 
 ## Task aperti ereditati (NEXT_TASKS della 0.13.0)
 
