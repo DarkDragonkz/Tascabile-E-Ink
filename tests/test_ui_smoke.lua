@@ -2185,3 +2185,49 @@ T.test("Colore di richiamo: arancione solo con i colori, in grigio niente (inchi
     T.eq(require("tascabile/util/text").thousands(1234567), "1.234.567")
     T.eq(require("tascabile/util/text").thousands(12), "12")
 end)
+
+T.test("§29, N-11: Cronologia per serie e per capitoli, ogni capitolo una volta, sessioni conservate", function()
+    local History = require("tascabile/ui/screens/history")
+    local lib = ctx.library
+    local key = "mangaworld:2278/berserk"
+    local chapters = lib:chapter_data(key).chapters
+    local a, b = chapters[2].id, chapters[3].id
+    local saved = lib.data.history
+    lib.data.history = {}
+    -- A, B, A: three sessions, two chapters
+    lib:set_progress(key, a, 2, 20)
+    lib:set_progress(key, b, 5, 20)
+    lib:set_progress(key, a, 10, 20)
+    T.eq(#lib.data.history, 3, "tre sessioni salvate")
+    local series, list = History.collect(lib)
+    T.eq(#series, 1, "una riga per serie")
+    T.eq(series[1].last.chapter, a, "ultimo capitolo letto")
+    T.eq(#list, 2, "ogni capitolo una volta")
+    T.eq(list[1].chapter, a)
+    T.eq(list[1].opens, 2)
+    T.eq(list[2].opens, 1)
+    -- day labels
+    local now = os.time({ year = 2026, month = 12, day = 7, hour = 16 })
+    T.eq(History.day_label(now - 3600, now), "Oggi")
+    T.eq(History.day_label(now - 86400, now), "Ieri")
+    T.eq(History.day_label(os.time({ year = 2026, month = 12, day = 2, hour = 9 }), now), "2 dicembre")
+    T.eq(History.day_label(os.time({ year = 2025, month = 3, day = 1, hour = 9 }), now), "1 marzo 2025")
+    -- the screen: series first, then the chapters by day
+    app:push(History.new(app))
+    local txt = screen_text()
+    T.contains(txt, "Berserk")
+    T.contains(txt, "Ultimo: ")
+    T.ok(txt:find("letto", 1, true) or txt:find("50%", 1, true), "avanzamento dell'ultimo capitolo")
+    S.tap(app, "Capitoli")
+    txt = screen_text()
+    T.contains(txt, C.style.mela and "OGGI" or "Oggi")
+    T.contains(txt, "aperto 2 volte")
+    T.eq(#lib.data.history, 3, "nessuna sessione tolta")
+    -- tapping a series row opens its page
+    S.tap(app, "Serie")
+    S.tap(app, "Berserk")
+    T.eq(app:current().key, key)
+    app:pop()
+    app:pop()
+    lib.data.history = saved
+end)
