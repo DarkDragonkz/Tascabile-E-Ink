@@ -171,7 +171,7 @@ function Screen:build(w, h)
             all_empty and "Aggiungi le serie dalla loro scheda, oppure importa una cartella di CBZ da Altro." or "Cambia filtro per vedere le altre serie.",
             all_empty and "Esplora" or "Mostra tutti",
             function()
-                if all_empty then app:switch("explore") else s:set("library_filter", "all") s:save() app:refresh() end
+                if all_empty then app:open_section("explore") else s:set("library_filter", "all") s:save() app:refresh() end
             end) })
     end
 

@@ -1309,7 +1309,7 @@ end)
 T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, quelli di Tascabile", function()
     local LM = require("tascabile/ui/librimela")
     local saved = package.loaded[LM.MODULE]
-    local calls, rows_seen = {}, nil
+    local calls, rows_seen, hub_seen = {}, nil, nil
     local function block(name, label)
         calls[#calls + 1] = name
         return C.text(app.theme, "LM:" .. name .. ":" .. tostring(label), 16)
@@ -1325,7 +1325,11 @@ T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, que
         largeTitle = function(text) return block("largeTitle", text) end,
         groupCaption = function(label) return block("groupCaption", label) end,
         searchField = function(o) return block("searchField", o.placeholder) end,
-        group = function(o) if o.rows[1].label ~= "Cerca in" then rows_seen = o.rows end return block("group", o.rows[1].label) end,
+        group = function(o)
+            if o.rows[1].label == "Novità" then hub_seen = o.rows
+            elseif o.rows[1].label ~= "Cerca in" then rows_seen = o.rows end
+            return block("group", o.rows[1].label)
+        end,
         segmented = function(o) return block("segmented", o.selected) end,
         roundButton = function(o) return block("roundButton", o.icon) end,
     }
@@ -1339,7 +1343,20 @@ T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, que
     a:switch("explore")
     local txt = S.render(a)
     T.contains(txt, "LM:largeTitle:Esplora", "titolo grande di LibriMela")
-    T.contains(txt, "LM:segmented:explore", "sezioni nel controllo segmentato di LibriMela")
+    -- navigation: LibriMela's bottom bar, no section tabs (they doubled it)
+    T.eq(txt:find("LM:segmented", 1, true), nil, "niente schede Libreria · Novità · Esplora · Altro")
+    T.eq(txt:find("Altro", 1, true), nil, "nessuna scheda doppia")
+    T.contains(txt, "LM:groupCaption:Tascabile", "le sezioni di Tascabile in un gruppo")
+    T.ok(hub_seen and #hub_seen == 3, "Novità, Libreria di Tascabile, Cronologia")
+    T.eq(hub_seen[2].label, "Libreria di Tascabile")
+    hub_seen[1].callback()
+    T.eq(a:current().title, "Novità", "Novità si apre come pagina")
+    T.eq(#a:stack(), 2, "sopra Esplora, con indietro")
+    a:pop()
+    hub_seen[2].callback()
+    T.eq(a.tab, "explore", "la Libreria non cambia scheda")
+    a:pop()
+    T.eq(#a:stack(), 1)
     T.contains(txt, "LM:searchField:Cerca titoli", "campo di ricerca di LibriMela")
     T.contains(txt, "LM:groupCaption:Fonti")
     T.ok(rows_seen and rows_seen[1].label == "MangaWorld", "una riga per fonte")

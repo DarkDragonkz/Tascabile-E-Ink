@@ -125,7 +125,7 @@ function Downloads:build(w, h)
     local downloaded = app.ctx.library:list("downloaded", "title")
     local function to_library()
         app.ctx.settings:set("library_filter", "downloaded")
-        app:switch("library")
+        app:open_section("library")
     end
     local summary = #downloaded == 0 and "Nessun capitolo scaricato"
         or (#downloaded .. " serie con capitoli sul dispositivo")

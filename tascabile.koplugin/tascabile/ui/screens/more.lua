@@ -116,11 +116,11 @@ function More:rows()
 
     -- ------------------------------------------------ Libreria e download
     section("Libreria e download")
-    if app.integrated then
-        -- inside SimpleUI the Home is SimpleUI's: history lives here
-        row({ title = "Cronologia", subtitle = "I capitoli letti di recente",
-            callback = function() app:push(require("tascabile/ui/screens/history").new(app)) end })
-    end
+    -- every mode: the Home links to it only in the Mela style (B and C had no way in)
+    local recent = #ctx.library:history(200)
+    row({ title = "Cronologia", subtitle = "I capitoli letti di recente",
+        right = recent > 0 and tostring(recent) or "Vuota",
+        callback = function() app:push(require("tascabile/ui/screens/history").new(app)) end })
     local pending = queue:pending_count()
     row({ title = "Coda dei download", subtitle = "Anche dall'icona ↓ in Libreria",
         right = (pending > 0 and (pending .. " da scaricare") or "Vuota") .. (queue.paused and " · in pausa" or ""),

@@ -288,6 +288,26 @@ function App:_leave(screen)
     self.ctx.covers:clear_pending()
 end
 
+--- Dentro LibriMela le sezioni non sono schede: Tascabile è la scheda Esplora di
+-- LibriMela, e Novità, Libreria, Cronologia, Download e Altro si aprono da lì come
+-- pagine (con «indietro»), senza doppioni della barra in basso di LibriMela.
+function App:hub()
+    return self.integrated and self.host == "librimela"
+end
+
+--- Apre una sezione: come scheda in modalità autonoma e in SimpleUI, come pagina
+-- dentro LibriMela (vedi App:hub).
+function App:open_section(id)
+    if not self:hub() then return self:switch(id) end
+    if id == self.tab then
+        local stack = self:stack()
+        while #stack > 1 do self:_leave(table.remove(stack)) end
+        return self:refresh("flip")
+    end
+    local Root = require(SCREENS[id])
+    self:push(Root.new(self))
+end
+
 --- Apre la scheda di una serie (riassunto da ricerca, libreria o Home).
 function App:open_series(item)
     local Series = require("tascabile/ui/screens/series")
@@ -310,6 +330,11 @@ function App:rebuild()
     bar.title = bar.title or screen.title or ""
     if #stack > 1 or self:is_entry_screen() then
         bar.back = function() self:pop() end
+    elseif self:hub() then
+        -- inside LibriMela its bottom bar is the navigation: no section tabs here.
+        -- Esplora is the root (LibriMela's lit tab); another section opened as a
+        -- root (from LibriMela's Libreria) goes back to where it came from
+        if self.tab ~= "explore" then bar.back = function() self:close() end end
     elseif self.integrated then
         -- SimpleUI's tab bar is the way out: the sections become title-bar tabs
         bar.tabs = App.INTEGRATED_TABS
