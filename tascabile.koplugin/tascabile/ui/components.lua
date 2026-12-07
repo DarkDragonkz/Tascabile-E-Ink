@@ -430,20 +430,38 @@ end
 --- Interruttore (UI.switch di LibriMela, come iOS): capsula nera con il pomello a
 -- destra se acceso, grigia con il pomello a sinistra se spento. Con la parola per
 -- chi legge in bianco e nero: `label` facoltativa a sinistra.
+-- Painted directly (capsule and round knob): nested FrameContainers placed the
+-- knob off-centre and clipped it (seen in the emulator on 07/12/2026).
+local Switch = WidgetContainer:extend({})
+
+function Switch:getSize()
+    return Geom:new({ w = self.w, h = self.h })
+end
+
+function Switch:paintTo(bb, x, y)
+    self.dimen = Geom:new({ x = x, y = y, w = self.w, h = self.h })
+    if not bb then return end
+    local w, h, inset, bw = self.w, self.h, self.inset, self.bw
+    local r = math.floor(h / 2)
+    local k = h - inset * 2
+    local kx = self.on and (x + w - inset - k) or (x + inset)
+    local ky = y + inset
+    if self.on then
+        bb:paintRoundedRect(x, y, w, h, self.fill, r)
+    else
+        bb:paintRoundedRect(x, y, w, h, self.track, r)
+        bb:paintBorder(x, y, w, h, bw, self.border, r)
+    end
+    bb:paintRoundedRect(kx, ky, k, k, self.knob, math.floor(k / 2))
+    if not self.on then bb:paintBorder(kx, ky, k, k, bw, self.border, math.floor(k / 2)) end
+end
+
 function C.switch(theme, on)
-    local sw, sh = C.px(52), C.px(30)
-    local knob = sh - C.px(6)
-    local k = FrameContainer:new({
-        bordersize = on and 0 or math.max(1, C.px(1)), color = theme.border or theme.separator,
-        padding = 0, margin = 0, radius = math.floor(knob / 2), background = theme.bg, width = knob, height = knob,
-        C.hspace(1),
-    })
-    local inset = C.px(3)
-    return FrameContainer:new({
-        bordersize = on and 0 or math.max(1, C.px(1)), color = theme.border or theme.separator,
-        padding = 0, margin = 0, radius = math.floor(sh / 2),
-        background = on and theme.text or theme.surface, width = sw, height = sh,
-        C.left(sw - 2, sh - 2, C.hgroup({ C.hspace(on and (sw - knob - inset - 2) or inset), k })),
+    return Switch:new({
+        on = on and true or false,
+        w = C.px(52), h = C.px(30), inset = C.px(3), bw = math.max(1, C.px(1)),
+        fill = theme.text, track = theme.surface or theme.bg, knob = theme.bg,
+        border = theme.border or theme.separator,
     })
 end
 

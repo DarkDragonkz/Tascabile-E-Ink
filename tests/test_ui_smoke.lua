@@ -1569,3 +1569,33 @@ T.test("LibriMela 1.1 o assente: Esplora integrata con i gruppi Mela di Tascabil
     package.loaded[LM.MODULE] = saved
     C.set_style(require("tascabile/ui/style").DEFAULT)
 end)
+
+T.test("Ridisegno raggruppato: una richiesta per un'altra schermata non blocca quella visibile", function()
+    local other = { title = "Altra", build = function() return C.hspace(1) end }
+    local current = app:current()
+    local rebuilds = 0
+    local orig = app.rebuild
+    app.rebuild = function(self) rebuilds = rebuilds + 1 return orig(self) end
+    app:refresh_soon(other)   -- e.g. a cover of a screen no longer visible
+    app:refresh_soon(current) -- e.g. the Download queue changing
+    S.flush()
+    app.rebuild = orig
+    T.ok(rebuilds >= 1, "la schermata visibile viene ridisegnata")
+end)
+
+T.test("Download: «Sul dispositivo» elenca anche le serie scaricate non in libreria", function()
+    local lib = ctx.library
+    lib:upsert({ source = "mangaworld", id = "777/solo", key = "mangaworld:777/solo", title = "Solo scaricata", kind = "manga" })
+    local entry = lib:get("mangaworld:777/solo")
+    entry.downloaded_count = 2
+    T.ok(not entry.in_library, "non in libreria")
+    local found = false
+    for _, e in ipairs(lib:with_downloads()) do if e.key == entry.key then found = true end end
+    T.ok(found, "with_downloads la include")
+    local Downloads = require("tascabile/ui/screens/downloads")
+    app:push(Downloads.new(app))
+    T.contains(screen_text(), "Solo scaricata")
+    assert_fits("download")
+    app:pop()
+    entry.downloaded_count = 0
+end)

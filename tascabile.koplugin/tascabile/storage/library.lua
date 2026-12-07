@@ -578,6 +578,17 @@ function Library:list(filter, sort)
     return list
 end
 
+--- Serie con capitoli scaricati, anche se non sono in libreria (un download dalla
+-- scheda di una serie non la aggiunge): per la schermata Download.
+function Library:with_downloads(sort)
+    local list = {}
+    for _, entry in pairs(self.data.series) do
+        if (entry.downloaded_count or 0) > 0 then list[#list + 1] = entry end
+    end
+    table.sort(list, SORTERS[sort] or SORTERS.title)
+    return list
+end
+
 function Library:history(limit)
     local out = {}
     for i, item in ipairs(self.data.history) do

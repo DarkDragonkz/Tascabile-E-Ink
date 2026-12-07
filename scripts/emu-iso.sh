@@ -24,6 +24,7 @@
 # Variabili: PLUGINS_OFF="simpleui librimela" disattiva plugin nel profilo nuovo;
 # NIGHT=1 profilo nuovo in modalità notte; LANG_UI=en per l'inglese.
 # NOSYNC=1 avvia senza copiare il plugin del repo (prova di aggiornamento da una release).
+# OFFLINE=1 avvia KOReader senza Internet (scripts/nonet.c in LD_PRELOAD), per gli stati offline.
 set -u
 KODEV="${KODEV:-$HOME/koreader-dev}"
 SRC_EMU="${SRC_EMU:-$HOME/koreader/koreader-emulator-x86_64-linux-gnu-debug/koreader}"
@@ -97,7 +98,15 @@ case "${1:-}" in
         cd "$ISO" || exit 1
         unset WAYLAND_DISPLAY
         export SDL_VIDEO_DRIVER=x11 DISPLAY=$DISP KO_HOME="$prof"
-        EMULATE_READER_W=$W EMULATE_READER_H=$H EMULATE_READER_DPI=300 \
+        # OFFLINE=1: no Internet for this KOReader only (scripts/nonet.c via
+        # LD_PRELOAD: names don't resolve, IP connections are refused; the X
+        # display and local sockets keep working)
+        PRELOAD=""
+        if [ "${OFFLINE:-}" = 1 ]; then
+            PRELOAD="$KODEV/nonet.so"
+            gcc -shared -fPIC -o "$PRELOAD" "$REPO/scripts/nonet.c" -ldl || exit 1
+        fi
+        LD_PRELOAD="$PRELOAD" EMULATE_READER_W=$W EMULATE_READER_H=$H EMULATE_READER_DPI=300 \
             setsid ./luajit reader.lua -d "$prof/books" > "$OUT/emulator.log" 2>&1 < /dev/null &
         echo $! > "$OUT/reader.pid"
         sleep 3 # lets setsid detach before a short-lived `wsl` call ends and kills the session

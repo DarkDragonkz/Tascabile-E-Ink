@@ -397,12 +397,19 @@ end
 
 --- Raggruppa i ridisegni ravvicinati (es. copertine che arrivano una alla volta)
 -- in un solo refresh parziale, per non far lampeggiare lo schermo E-Ink.
+-- Every screen that asked is remembered: a pending request for another screen
+-- (covers of the Home) used to swallow the Download queue's updates, and the
+-- queue stayed on «In coda» after finishing (seen in the emulator on 07/12/2026).
 function App:refresh_soon(screen)
+    self.refresh_screens = self.refresh_screens or {}
+    self.refresh_screens[screen] = true
     if self.refresh_pending then return end
     self.refresh_pending = true
     UIManager:scheduleIn(0.8, function()
-        self.refresh_pending = false
-        self:refresh_if_current(screen)
+        local asked = self.refresh_screens
+        self.refresh_pending, self.refresh_screens = false, {}
+        local current = self:current()
+        if current and asked[current] then self:refresh_if_current(current) end
     end)
 end
 
@@ -470,17 +477,21 @@ function App:cancel_tasks(owner)
 end
 
 --- Esegue `fn` quando la rete è disponibile (KOReader chiede di attivare il Wi-Fi).
--- Se il dispositivo non è connesso, `on_offline(err)` viene chiamata subito, così
+-- Con `on_offline` la rete si verifica prima (`isOnline`, la stessa prova di
+-- `runWhenOnline`): senza connessione `on_offline(err)` viene chiamata subito, così
 -- la schermata mostra lo stato offline con «Riprova» invece di restare in
--- caricamento se il Wi-Fi non viene attivato; `fn` resta comunque in attesa
+-- caricamento, sia con il Wi-Fi spento sia con il Wi-Fi connesso ma senza
+-- Internet (lì KOReader non richiama mai `fn`). `fn` resta comunque in attesa
 -- della connessione che KOReader propone.
 function App:online(fn, on_offline)
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
     if not (ok and NetworkMgr and NetworkMgr.runWhenOnline) then return fn() end
-    if on_offline and type(NetworkMgr.isConnected) == "function" then
-        local ok_c, connected = pcall(NetworkMgr.isConnected, NetworkMgr)
-        if ok_c and not connected then
-            on_offline(require("tascabile/network/http").error("offline"))
+    if on_offline then
+        local probe = NetworkMgr.isOnline or NetworkMgr.isConnected
+        if type(probe) == "function" then
+            local ok_p, online = pcall(probe, NetworkMgr)
+            if ok_p and online then return fn() end
+            if ok_p then on_offline(require("tascabile/network/http").error("offline")) end
         end
     end
     NetworkMgr:runWhenOnline(fn)

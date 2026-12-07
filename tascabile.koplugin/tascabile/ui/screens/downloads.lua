@@ -142,7 +142,9 @@ function Downloads:build_mela(w, h, rows, downloaded, to_library)
         status_lines[#status_lines + 1] = C.hgroup({ C.hspace(pad), C.progress(theme, inner - pad * 2, C.px(6), p.done / p.total) })
     end
     status_lines[#status_lines + 1] = C.vspace(C.px(12))
-    local status_rows = { C.vgroup(status_lines) }
+    -- as wide as the group (a bare vgroup made the card only as wide as its text)
+    local status = C.vgroup(status_lines)
+    local status_rows = { C.left(inner, status:getSize().h, status) }
     if q.paused and #rows > failed then
         status_rows[#status_rows + 1] = C.row(theme, inner, { title = "Riprendi i download", height = C.px(52),
             callback = function() q:resume() app:refresh() end })
@@ -162,8 +164,16 @@ function Downloads:build_mela(w, h, rows, downloaded, to_library)
     if #downloaded == 0 then
         bottom_rows[1] = C.row(theme, inner, { title = "Nessun capitolo scaricato", chevron = false })
     else
-        bottom_rows[#bottom_rows + 1] = C.row(theme, inner, { title = "Mostra in Libreria",
-            right = #downloaded .. " serie", callback = to_library })
+        -- the Library shows only the series added to it
+        local in_lib = 0
+        for _, e in ipairs(downloaded) do if e.in_library then in_lib = in_lib + 1 end end
+        if #downloaded > shown_series then
+            bottom_rows[#bottom_rows + 1] = C.row(theme, inner, { title = "Altre serie scaricate",
+                right = tostring(#downloaded - shown_series), chevron = in_lib > 0, callback = in_lib > 0 and to_library or nil })
+        elseif in_lib > 0 then
+            bottom_rows[#bottom_rows + 1] = C.row(theme, inner, { title = "Mostra in Libreria",
+                right = in_lib .. " serie", callback = to_library })
+        end
     end
     if read_n > 0 then
         bottom_rows[#bottom_rows + 1] = C.row(theme, inner, { title = "Elimina capitoli già letti",
@@ -224,7 +234,7 @@ function Downloads:build(w, h)
     local per = math.max(1, math.floor((h - actions_h - C.px(40) - pager_h - C.px(200)) / C.px(65)))
     self.pages = math.max(1, math.ceil(#rows / per))
     if self.page > self.pages then self.page = self.pages end
-    local downloaded = app.ctx.library:list("downloaded", "title")
+    local downloaded = app.ctx.library:with_downloads("title")
     local function to_library()
         app.ctx.settings:set("library_filter", "downloaded")
         app:open_section("library")
