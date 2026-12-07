@@ -13,12 +13,12 @@ smartphone o server sempre acceso.
   luce, refresh), manga da destra a sinistra, ripresa dall'ultima pagina.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache.
 
-> **Stato: v0.12.1** (07/12/2026), serie 0.12 stabile, con il nuovo design
-> «Mela» in stile LibriMela 4 / Apple Books. Funziona da sola, con **LibriMela 4.0.0-alpha.11
-> alpha.12 e alpha.13** (con questa usa gli elementi stessi di LibriMela) e con SimpleUI.
-> Logica, parser e flussi sono coperti da 177 test automatici.
-> Il design è stato provato nell'emulatore di KOReader (Colorsoft e Paperwhite, giorno e
-> notte, con e senza LibriMela, con SimpleUI): [`docs/development/TEST_RESULTS.md`](docs/development/TEST_RESULTS.md).
+> **Stato: v0.13.0** (07/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> Funziona da sola, con **LibriMela 4.0.0-alpha.11 o più recente** (con la 4.1.0 usa interruttori,
+> conferme, avvisi, campi e stati di errore di LibriMela stesso) e con SimpleUI.
+> Logica, parser e flussi sono coperti da 186 test automatici.
+> Il design è stato provato nell'emulatore di KOReader (autonomo, dentro LibriMela 4.0.1 e 4.1.0,
+> senza Internet; con la 0.12 anche Paperwhite, notte e SimpleUI): [`docs/development/TEST_RESULTS.md`](docs/development/TEST_RESULTS.md).
 > Le prove sul Kindle vero risalgono alle versioni 0.1–0.2 e coprono solo una parte del flusso.
 > Dettagli in [`docs/STATO.md`](docs/STATO.md) e [`docs/TEST.md`](docs/TEST.md).
 
@@ -46,7 +46,7 @@ Con **SimpleUI** Tascabile si apre dentro le sue barre, con il suo aspetto, e of
 Con **LibriMela 4** (dalla v0.12.0-alpha.1) le serie compaiono nella Home e nella
 Libreria di LibriMela accanto ai libri, senza patch: una voce per serie, con fonte e
 capitoli nuovi. Dentro LibriMela, Tascabile usa le sue barre, il suo aspetto e i suoi
-menu. Senza LibriMela, o con LibriMela spento, non cambia nulla. I contratti sono nel
+menu, e parte da Esplora: Libreria, Novità, Download e Impostazioni si aprono come pagine. Senza LibriMela, o con LibriMela spento, non cambia nulla. I contratti sono nel
 repository di LibriMela (`docs/development/CONTENT_API.md` e `UI_API.md`).
 
 Il plugin non modifica firmware, jailbreak o file di sistema: scrive solo nelle sue

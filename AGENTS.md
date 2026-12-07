@@ -59,8 +59,15 @@
   un ramo nuovo per il compito) e push automatico a fine sessione, senza chiedere.
   Merge su `main`, tag, release e installazione sul Kindle **solo su richiesta esplicita**.
 
-## 3. Stato al 07/12/2026 (v0.12.0)
+## 3. Stato al 07/12/2026 (v0.13.0)
 
+- **v0.13.0:** fogli Mela (`ui/sheet.lua`: menu, conferme, avvisi, campi), trama e dettagli in
+  pagina propria, ricerca per fonte, offline ed errori con titolo per tipo (`C.error_state`,
+  `App:online(fn, on_offline)`), download e impostazioni rifatti. Dentro LibriMela niente schede:
+  Esplora è la radice. Con la UI Integration API 1.3 di LibriMela (`LM.v13`, `C.lm13`) usa i suoi
+  `switch`, `progressBar`, `emptyState`/`errorState`, `backButton`, `roundButton{count}`, `confirm`,
+  `alert`, `toast`, `input`; altrimenti i componenti di Tascabile. Emulatore senza Internet:
+  `OFFLINE=1 scripts/emu-iso.sh …` (`scripts/nonet.c`, LD_PRELOAD). 186 test automatici.
 - **Design «Mela» (v0.12.0):** stile Libreria (A) e stile interno dentro LibriMela in
   stile LibriMela 4 / Apple Books; componenti in `ui/components.lua` (sezione «design
   system Mela»: `round_button`, `segmented`, `group`, `group_header`, `search_field`,

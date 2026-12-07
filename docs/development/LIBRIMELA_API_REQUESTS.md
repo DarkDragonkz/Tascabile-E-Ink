@@ -1,8 +1,35 @@
 # Richieste a LibriMela: widget condivisi
 
-Data: 07/12/2026 · Tascabile 0.12.0 · LibriMela UI Integration API 1 (MINOR 1, alpha.12).
+Data: 07/12/2026 · Tascabile 0.13.0 · LibriMela UI Integration API 1.3 (LibriMela 4.1.0).
 
-## Cosa offre oggi l'API
+## Stato: API 1.3 adottata (Tascabile 0.13.0)
+
+LibriMela 4.1.0 ha pubblicato la MINOR 3 (consegna in `docs/development/TASCABILE_INTEGRATION_HANDOFF.md`
+di LibriMela, letta in sola lettura). Tascabile la usa dentro LibriMela tramite `LM.v13(nome)`
+(`ui/librimela.lua`: mattoni disponibili, `MINOR >= 3` e funzione presente) e `C.lm13(nome)`:
+
+| Funzione 1.3 | Dove la usa Tascabile | Ripiego (1.2, alpha.11, senza LibriMela) |
+|---|---|---|
+| `switch` | `C.switch` (Altro, Fonti) | interruttore disegnato da Tascabile |
+| `progressBar` | `C.progress` (Download, Home) | barra propria |
+| `emptyState`, `errorState` | `C.empty_state`, `C.error_state` (senza azione secondaria) | stato vuoto ed errore Mela; con «Apri la Libreria» sempre quello di Tascabile |
+| `backButton` | `C.large_header` (indietro a chevron) | pulsante tondo |
+| `roundButton{ count }` | pulsante Download con contatore (Esplora, Libreria) | pulsante tondo con numero disegnato da Tascabile |
+| `confirm` | `Sheet.confirm` | avviso Mela con «Annulla» |
+| `alert`, `toast` | `Sheet.message` (titolo in testa al testo) | avviso Mela |
+| `input` | `Sheet.input` (tranne password e descrizioni) | InputDialog nativo |
+
+Ogni chiamata è in `pcall`: se la funzione manca, restituisce `nil` o va in errore, Tascabile usa il
+ripiego. Prove automatiche in `tests/test_ui_smoke.lua` («LibriMela 1.3»); prova in emulatore con
+LibriMela 4.1.0 e 4.0.1 (vedi `TEST_RESULTS.md`).
+
+Esito delle richieste qui sotto (risposta di LibriMela, sezione «Risposta alle richieste di Tascabile»):
+**1–5 fatte**, **6 non fatta per scelta** (il TextViewer di KOReader ha scorrimento, ricerca e selezione;
+con LibriMela attivo è già ridisegnato): Tascabile ha comunque spostato trama e dettagli in una pagina
+propria (S05, S06), e usa il TextViewer solo dove serve.
+
+
+## Cosa offriva l'API 1 (MINOR 1, alpha.12)
 
 La UI Integration API (`librimela/integration/ui`) condivide colori, misure e caratteri (`tokens()`),
 l'area libera (`area()`), le barre (`attach`, `update`, `setTab`, `on_refresh`), il foglio d'azioni
@@ -45,7 +72,7 @@ duplicare il codice e a seguire LibriMela quando cambia aspetto.
 | 5 | Stato vuoto e avanzamento (`API.empty(...)`, `API.progress(...)`) | Stessa tipografia e stesso spazio dei vuoti di LibriMela | `C.empty_state`, barra di avanzamento propria |
 | 6 | Visore di testo (trama, dettagli) in un foglio | La trama usa TextViewer nativo | TextViewer nativo |
 
-## Regole per usarle quando arriveranno
+## Regole per usarle
 
 - Controllare `API_VERSION == 1` e che la funzione esista prima di chiamarla (`MINOR` non basta).
 - Tenere sempre l'alternativa: Tascabile deve funzionare con LibriMela alpha.11 e senza LibriMela.

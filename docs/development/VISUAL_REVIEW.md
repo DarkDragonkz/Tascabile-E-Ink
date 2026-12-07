@@ -1,31 +1,41 @@
 # Revisione visiva · design «Mela»
 
-Data: 07/12/2026. Screenshot dall'emulatore al 50%, in `ui-audit/` (`before/`, `after/`, `comparisons/`).
-Esclusi gli screenshot con percorsi del computer (Altro, Download).
+Data: 07/12/2026 (0.13.0). Screenshot dall'emulatore isolato al 50%, in `ui-audit/` (`before/`, `after/`,
+`comparisons/`). Esclusi gli screenshot con percorsi del computer e le pagine dei manga (diritti).
 
-## Confronti prima/dopo (dentro LibriMela)
+## Confronti prima/dopo (dentro LibriMela, 0.12.0)
 
 | Schermata | Confronto | Cosa cambia |
 |---|---|---|
-| Esplora | `comparisons/lm-esplora.png` | Titolo grande serif, sezioni in un controllo segmentato, ricerca a capsula grigia, fonti in un gruppo arrotondato |
-| Scheda serie | `comparisons/lm-serie.png` | Copertina con titolo, azione principale nera e tre azioni grigie a fianco; trama in due righe (un tocco la apre); filtri a capsula; 4 capitoli in prima pagina |
+| Esplora | `comparisons/lm-esplora.png` | Titolo grande serif, ricerca a capsula grigia, fonti in un gruppo arrotondato |
+| Scheda serie | `comparisons/lm-serie.png` | Copertina con titolo, azione principale nera e tre azioni grigie a fianco; filtri a capsula |
 | Novità | `comparisons/lm-novita.png` | Stato in grigio sotto il titolo, serie in un gruppo |
 
-## Solo dopo
+## 0.13.0 (`after/v013-*`)
 
-`after/`: fonte, catalogo, ricerca, Home autonoma, Paperwhite (Home e serie), notte, LibriMela
-alpha.11, SimpleUI (stile invariato).
+| Area | Screenshot | Cosa si vede |
+|---|---|---|
+| Home e ritorno | `v013-home`, `v013-ritorno-scheda` | Home autonoma; scheda serie con avanzamento dopo la lettura |
+| Capitoli | `v013-stati-capitoli`, `v013-selezione` | Segni di stato disegnati, barra delle pagine a icone, caselle di selezione |
+| Trama e dettagli | `v013-trama`, `v013-dettagli` | Pagina propria con trama a pagine e gruppo Dettagli |
+| Esplora e cronologia | `v013-esplora`, `v013-cronologia` | Esplora autonoma; Cronologia come pagina |
+| Offline | `v013-offline-catalogo`, `v013-offline-ricerca` | «Sei offline» con «Riprova» e «Apri la Libreria»; una sola pagina per la ricerca |
+| Impostazioni e fonti | `v013-altro-lettura`, `v013-fonti-verifica` | Interruttori disegnati; gruppo per fonte con esito della verifica |
+| Fogli | `v013-foglio-scarica` | Foglio Mela «Scarica capitoli» |
+| Download | `v013-download`, `v013-download-pausa`, `v013-download-coda-vuota` | Scheda di stato, coda, pausa e ripresa, serie sul dispositivo |
+| LibriMela 4.0.1 (API 1.2) | `v013-lm401-esplora` | Esplora come radice, gruppo «Tascabile», niente schede doppie |
+| LibriMela 4.1.0 (API 1.3) | `v013-lm410-*` | Indietro a chevron, interruttori, conferma, errore, foglio, contatore dei download, barra di avanzamento, ritorno dalla lettura |
 
 ## Coerenza con LibriMela
 
 - Colori: quelli di `UI.COLOR` di LibriMela 4 (nero, #555555, #EFEFEF, #BDBDBD, #E2E2E2).
-- Pulsanti tondi da 48 con anello grigio, come in LibriMela; azione principale nera a capsula.
-- Gruppi: raggio 12 e filo #E2E2E2. LibriMela usa raggio 22 per le schede grandi: differenza voluta
-  per le righe dense di Tascabile, da riallineare se LibriMela espone i suoi widget.
+- Pulsanti tondi da 48 con anello grigio; azione principale nera a capsula.
+- Con LibriMela 1.3 interruttori, barre, stati vuoti ed errori, indietro, contatori, conferme, avvisi e
+  campi di testo sono quelli di LibriMela; con la 1.2 o più vecchio li disegna Tascabile nello stesso stile.
+- Gruppi: raggio 12 e filo #E2E2E2 (LibriMela usa 22 per le schede grandi): differenza voluta per le righe dense.
 
 ## Resta diverso (vedi `NEXT_TASKS.md`)
 
-- Conferme, campi di testo, trama e QR: widget nativi di KOReader.
-- Barra delle pagine con «‹ › « »» testuali.
-- Stati dei capitoli come simboli di testo (● ○ ✓).
-- Risultati della ricerca: titoli di sezione serif, non gruppi.
+- TextViewer, QR, PathChooser e campi password: widget nativi di KOReader.
+- Chip della Libreria con «▾» di testo; nessun segno sulla scelta attuale nei menu di sezione.
+- Pager in stile LibriMela «Pagina X di Y» dentro LibriMela (scelta voluta), «1 / N» fuori.

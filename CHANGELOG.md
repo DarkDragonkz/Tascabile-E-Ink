@@ -2,6 +2,44 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.13.0] — 2026-12-07
+
+### Aggiunto
+- **Fogli Mela** per menu, conferme e avvisi: la scelta attuale ha una spunta, «Annulla» è a parte,
+  le conferme hanno un titolo e il verbo dell'azione. A fine capitolo un foglio «Capitolo finito»
+  con «Capitolo successivo», «Torna a Tascabile» e «Resta qui».
+- **Trama e dettagli** in una pagina propria: trama a pagine, poi autore, stato, fonte, lingua,
+  capitoli, spazio sul dispositivo, generi e altri titoli.
+- **Ricerca raggruppata per fonte**, con il numero di risultati, «Mostra tutti» e «Riprova» sulla
+  fonte che non ha risposto.
+- **Pagina «Sei offline»** con «Riprova» e «Apri la Libreria» (i capitoli scaricati restano leggibili);
+  vale anche con il Wi-Fi acceso ma senza Internet. Gli errori hanno un titolo per tipo (fonte che non
+  risponde, verifica anti-bot, troppe richieste, contenuto non trovato…).
+- **Download**: scheda di stato in cima con avanzamento, coda con segni per stato, pausa e ripresa,
+  serie scaricate anche se non sono in libreria; la schermata si aggiorna da sola.
+- **Impostazioni**: interruttori per le opzioni sì/no; Fonti in gruppi con «Attiva», lingua, dominio
+  e «Verifica connessione».
+- **Cronologia** sempre raggiungibile da Altro (e da Esplora dentro LibriMela).
+- **Con LibriMela 4.1.0** (UI Integration API 1.3) interruttori, barre di avanzamento, stati vuoti
+  ed errori, «indietro» a chevron, contatore dei download, conferme, avvisi e campi di testo sono
+  quelli di LibriMela. Con LibriMela 4.0.x, alpha o senza LibriMela restano quelli di Tascabile.
+
+### Cambiato
+- **Dentro LibriMela** niente più schede Libreria · Novità · Esplora · Altro che doppiavano la barra
+  di LibriMela: Esplora è la radice e le altre sezioni si aprono come pagine dal gruppo «Tascabile».
+- Barra delle pagine con icone tonde (pressione lunga: prima e ultima pagina).
+- Stati dei capitoli disegnati (letto, iniziato, nuovo, corrente, errore, in download, in pausa) e
+  caselle di selezione disegnate, più leggibili sull'E-Ink.
+- Novità: le serie non controllate hanno una riga sola con «Riprova» che ricontrolla solo quelle.
+- Gli avvisi nel lettore e i dialoghi dell'aggiornamento hanno un titolo.
+
+### Corretto
+- Una schermata che va in errore mostra «Errore interno» con «Riprova» invece del messaggio Lua;
+  il dettaglio resta nel registro di KOReader.
+- Offline il catalogo poteva restare su «Caricamento…» se il Wi-Fi era acceso senza Internet.
+- La schermata Download non si aggiornava se un'altra schermata aveva chiesto un ridisegno.
+- «Annulla» nelle conferme Mela non avvisava chi aveva aperto la conferma.
+
 ## [0.12.1] — 2026-12-07
 
 ### Aggiunto
