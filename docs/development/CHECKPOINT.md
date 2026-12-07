@@ -9,7 +9,8 @@ requisito in `COMPLETION_MATRIX.md`.
 | Capitoli, paginazione, ritorno dalla lettura, coda in pausa (N-01, N-02, N-03, N-07) | Fatto | 0.14.0 |
 | Stati dei file e della cache, file mancanti o danneggiati, azioni massive, serie sul dispositivo, offline (N-04/05, N-06, N-08, N-09, N-10, N-13, N-14, N-15) | Fatto | 0.15.0 |
 | Integrazione con LibriMela 4.2–4.4: tendina, scheda accesa, centro aggiornamenti, azioni e stati della Content API 1.1, «Impostazioni Tascabile» (I-01…I-06) | Fatto | 0.16.0 |
-| Redesign dal mockup: scheda serie, capitoli, trama, Download Manager, Impostazioni a categorie, Cronologia (N-11, N-12) | Prossimo | |
+| Redesign dal mockup: scheda serie, elenco dei capitoli, trama e dettagli (§24–§26, V-06, V-12, V-13) | Fatto | 0.17.0 |
+| Redesign dal mockup: Download Manager, Impostazioni a categorie, Cronologia (§27–§29, N-11, N-12) | Prossimo | |
 | Finestre secondarie, prestazioni, stabilizzazione | Da fare | |
 
 ## Storico · design «Mela»
@@ -34,5 +35,9 @@ Ramo `feature/librimela-content`. Ogni passo è un commit già pubblicato su Git
 - **Tema Mela predefinito.** Chi aveva lo stile Libreria con il tema Paper (il vecchio predefinito)
   passa a Mela **una volta sola** (`Settings._mela_once`, chiave `mela_v012`). Chi sceglie di nuovo
   Paper lo tiene. Nessun aumento dello schema: si può tornare a una versione precedente.
+- **Colore di richiamo (0.17.0).** L'arancione di LibriMela (`#E8590C`, `UI.ACCENT`) solo con il
+  rendering a colori, dipinto con `colorblitFromRGB32` (`C.tint`) perché i FrameContainer riducono i
+  colori al grigio; in modalità notte già invertito. In bianco e nero resta l'inchiostro in grassetto.
+  Paper e Scuro usano il loro verde, High Contrast e SimpleUI nessun colore.
 - **Niente widget di LibriMela**: l'API non li condivide; Tascabile li ricostruisce
   (`LIBRIMELA_API_REQUESTS.md`).

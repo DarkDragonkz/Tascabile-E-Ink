@@ -4,6 +4,41 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.17.0] — 2026-12-07
+
+Quarta release del programma di correzioni: scheda della serie, capitoli e trama secondo il mockup
+approvato.
+
+### Cambiato
+- **Scheda della serie (§24):** copertina a sinistra; accanto titolo, autore, fonte e stato, il
+  numero dei capitoli e dei nuovi («1.203 capitoli · 1 nuovo») e il pulsante nero «Riprendi».
+  Sotto, a tutta larghezza, «In Libreria», «Scarica…» e «Trama e dettagli». La trama non occupa più
+  la scheda: lo spazio va ai capitoli. Per le cartelle importate «Scarica…» diventa «Ricontrolla».
+- **Elenco dei capitoli (§25, V-12):** su ogni pagina il titolo «Capitoli» con «1.203 disponibili»
+  (con un filtro «1 di 1.203»; durante l'aggiornamento o dopo un errore lo dice, con «Riprova») e
+  quattro capsule: il filtro attivo in nero (tocco: Tutti, Non letti, Scaricati, Nuovi), Recenti o
+  Dal primo, In lettura, Vai al capitolo. Dalla seconda pagina resta in alto il titolo della serie.
+- **Stati dei capitoli (§25, V-13):** «Nuovo» e il pallino del capitolo nuovo nel colore di
+  richiamo; lo stato del file ha sempre icona e parola (Scaricato, In coda, In pausa, In cache,
+  Non riuscito, File mancante o danneggiato, Solo online).
+- **Trama e dettagli (§26, V-06):** pagine composte sulle altezze misurate. Con una trama breve i
+  dati partono subito sotto; con molti dati continuano riga per riga, anche un valore più lungo di
+  una pagina («Altri titoli (segue)»). In alto il titolo della serie. Numeri con il punto delle
+  migliaia.
+- **Colore di richiamo:** con i colori attivi (Colorsoft) l'arancione di LibriMela per i capitoli
+  nuovi e le barre di avanzamento dello stile Mela; in modalità notte resta arancione. In bianco e
+  nero (Paperwhite, «Colori: bianco e nero») inchiostro in grassetto.
+- **Barra delle pagine** nello stile Mela: «Pagina 1 di 151».
+- «Riprendi · Cap. 002» anche per i file importati con il nome della serie nell'etichetta.
+
+### Corretto
+- Cerchi degli stati dei capitoli un po' sotto il centro della riga; separatori e barre che non
+  contavano nell'altezza delle pagine misurate.
+
+Il nuovo aspetto è quello dello stile Mela, senza LibriMela e dentro LibriMela (qualsiasi versione).
+Gli stili Scaffale e Indice e l'integrazione con SimpleUI tengono la loro scheda, con le nuove icone
+degli stati.
+
 ## [0.16.0] — 2026-12-07
 
 Terza release del programma di correzioni: integrazione con LibriMela 4.2–4.4.

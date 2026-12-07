@@ -217,3 +217,13 @@ Tutte le voci sono righe di `screens/more.lua:rows`, paginate (`More.paginate`).
 | S21 | Menu del capitolo per stato | screens/series.lua:chapter_menu | Pressione lunga su un capitolo | Voci secondo lo stato (online, cache, scaricato, importato, in coda, fallito, mancante) | Fatto (N-04/05) |
 | S22 | Aggiungi alla Libreria come… | screens/series.lua:status_menu | «+ Libreria» nella scheda | Scelta dello stato e avviso dell'aggiunta; «Rimuovi dalla Libreria…» | Fatto (N-10) |
 | M10 | Scelta con più pulsanti | sheet.lua:choice | — | Avviso di LibriMela con pulsanti in colonna; ButtonDialog fuori da LibriMela | Fatto |
+
+## Aggiunte della 0.17.0
+
+| ID | Nome | Modulo | Percorso | Funzioni | Stato |
+|---|---|---|---|---|---|
+| S23 | Intestazione della scheda (Mela) | screens/series.lua:header_mela | Tocco su una serie | Riprendi; In Libreria (tocco: stato di lettura, pressione lunga: aggiungi o togli); Scarica… (serie online) o Ricontrolla (cartella importata); Trama e dettagli | Fatto (§24) |
+| S24 | Intestazione «Capitoli» | screens/series.lua:chapters_head | Ogni pagina dei capitoli | Filtro (Tutti, Non letti, Scaricati, Nuovi), Recenti o Dal primo, In lettura, Vai al capitolo; «Riprova» dopo un errore della fonte | Fatto (§25) |
+| S25 | Stato del capitolo con icona | screens/series.lua:row_trailing, chapter_status.lua:ICONS | Righe dei capitoli | «Nuovo» nel colore di richiamo; Scaricato, In coda, In pausa, In cache, Non riuscito, File mancante o danneggiato, Solo online con l'icona | Fatto (§25, V-13) |
+| S26 | Trama e dettagli a pagine misurate | screens/details.lua:paginate | «Trama e dettagli» | Trama e dati sulle altezze misurate; un valore lungo continua con «(segue)» | Fatto (§26) |
+| C01 | Colore di richiamo | components.lua:tint, theme.lua:highlight_color | — | Arancione solo con i colori attivi, già invertito di notte; inchiostro in bianco e nero | Fatto |

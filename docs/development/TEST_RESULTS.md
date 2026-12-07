@@ -1,5 +1,53 @@
 # Risultati dei test · design «Mela»
 
+## 0.17.0 (07/12/2026) · scheda della serie, capitoli e trama (§24–§26, V-06, V-12, V-13)
+
+### Automatici
+
+| Prova | Risultato |
+|---|---|
+| `luajit scripts/check_syntax.lua .` | 83 file, 0 errori |
+| `luajit tests/run.lua . /tmp/tasc-tests-iso` | 212 superati, 0 falliti |
+
+Test nuovi:
+- «§25: scheda Mela come il mockup»: niente trama nella scheda; ci sono «Capitoli», «disponibili» e
+  «Vai al capitolo»; nessun «▾». Dalla pagina 2 restano il titolo della serie e «Capitoli», e le
+  pagine 2 e 3 hanno lo stesso numero di righe. «Trama e dettagli» apre la trama con il titolo.
+- «§26: trama breve e molti dati»: ogni pagina resta entro l'altezza; con una trama breve i dati
+  partono subito sotto; «Altri titoli» è nell'ultima pagina.
+- «Colore di richiamo»: arancione solo a colori, già invertito in modalità notte; niente colore con
+  High Contrast e in bianco e nero. `C.tint` senza colore restituisce il widget com'è. Separatore
+  delle migliaia.
+- Icone degli stati (`offline`, `download`) e `Resume.short_label` dopo il nome della serie.
+
+Lo stub di KOReader usato nei test misurava i `FrameContainer` con `width` e `height`. Il vero
+KOReader invece li misura dal contenuto (`framecontainer.lua` dell'emulatore). Con lo stub corretto
+sono emersi tre difetti reali, ora corretti:
+- i cerchi degli stati erano alti 0 px, quindi disegnati sotto il centro della riga e non colorabili;
+- i pulsanti tondi erano 4 px più larghi;
+- `C.box` (separatori e barre) era alto 0 px nelle misure.
+
+### Emulatore (codice del ramo)
+
+Screenshot in `D:\Documents\Tascabile_Overhaul\18_scheda` e `19_lm47`.
+
+| Prova | Esito | Screenshot |
+|---|---|---|
+| Scheda di One Piece dentro LibriMela 4.4.0, Colorsoft | Come il mockup: «1.203 capitoli · 1 nuovo» e «Nuovo» in arancione, le capsule, «Capitoli · 1.203 disponibili» e i segmenti | `p07` (prima della correzione del pallino), `p08` |
+| Pallino del capitolo nuovo | Prima era nero e sotto il centro: il cerchio era alto 0 px e `C.tint` lo saltava (verificato con il log). Ora è arancione e centrato | `p07`, `p08` |
+| Pagina 2 | Titolo «One Piece» in alto, «Capitoli» e segmenti, 7 righe, «Pagina 2 di 173» | `p09` |
+| Trama e dettagli | Trama breve con «Autore» subito sotto, poi i dati su due pagine; «Altri titoli» intero | `p10`–`p12` |
+| Modalità notte (profilo `upd16n`, copia) | Tema scuro; l'arancione resta arancione | `p13_notte` |
+| Bianco e nero (profilo `upd16p`, Paperwhite, `color_rendering = false`) | Conteggio e «Nuovo» in nero grassetto, pallino nero pieno | `p14_paperwhite` |
+| Senza LibriMela (profilo `upd16s`, plugin disattivato) | Stessa scheda; la barra delle pagine ora dice «Pagina 1 di 151» anche qui | `p21_standalone` |
+| Serie locale (copia di profilo con i percorsi cambiati) | «Ricontrolla la cartella» con due sole capsule, senza doppione. Dopo il tocco: 2 capitoli e «File danneggiato» con l'icona ⚠ | `p24_locale`, `p25_locale` |
+| LibriMela **4.7.0** (pacchetto della release, `sha256sum -c` OK) | La Home mostra «Cap. 002»; la scheda è uguale; il filtro «Nuovi» è in nero con «1 di 1.203» | `19_lm47/q00`–`q03` |
+
+### Non provato nell'emulatore
+
+- Stili Scaffale e Indice e integrazione SimpleUI dopo il cambio delle icone: solo test automatici.
+- Una serie con un errore della fonte («… · Riprova» nella riga «Capitoli»): verificato solo nel codice.
+
 ## 0.16.0 (07/12/2026) · integrazione con LibriMela 4.2–4.4 (I-01…I-06, §18, §21)
 
 ### Automatici

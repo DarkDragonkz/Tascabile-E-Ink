@@ -1,15 +1,15 @@
 # Prossimi passi
 
-Aggiornato il 07/12/2026 con la 0.16.0. Il programma completo e lo stato per requisito sono in
+Aggiornato il 07/12/2026 con la 0.17.0. Il programma completo e lo stato per requisito sono in
 `COMPLETION_MATRIX.md`.
 
 ## Revisione definitiva · ancora aperto
 
 1. **LibriMela**: fatto nella 0.16.0 (UI API 1.4, Content API 1.1). Restano le richieste 7–9 in
    `LIBRIMELA_API_REQUESTS.md`.
-2. **Redesign dal mockup**: scheda serie compatta, elenco capitoli con segmenti e intestazione
-   «Titolo / Capitoli», trama e dettagli, Download Manager, Impostazioni a categorie (N-12),
-   Cronologia raggruppata (N-11), Esplora.
+2. **Redesign dal mockup**: scheda serie, elenco dei capitoli e trama fatti nella 0.17.0. Restano
+   Download Manager (§27), Impostazioni a categorie (§28, N-12), Cronologia raggruppata (§29, N-11),
+   Esplora e chip (§22, §23, V-01, V-02).
 3. **Finestre secondarie** (V-03…V-11), prestazioni, modalità notte, Paperwhite e modalità autonoma
    per ogni schermata nuova.
 4. **Da provare nell'emulatore**: «Scarica di nuovo» da una fonte, sospensione e risveglio.

@@ -9,8 +9,9 @@ Legenda stato: **Fatto** (implementato, test automatico, provato nell'emulatore)
 Gli screenshot «dopo» sono in `D:\Documents\Tascabile_Overhaul\<ID>\`; i «prima» sono quelli
 dell'audit (colonna Screenshot di FINDINGS).
 
-Versioni di riferimento: Tascabile 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0; LibriMela 4.1.2 (emulatore) e 4.2.0 (UI API 1.4,
-pubblicata dalla sessione di LibriMela); KOReader v2026.07.2-363 emulatore.
+Versioni di riferimento: Tascabile 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0 → 0.17.0; LibriMela 4.1.2, 4.4.0 e 4.7.0
+(emulatore; UI API 1.4 e Content API 1.1 invariate dalla 4.4 alla 4.7, documenti confrontati); KOReader
+v2026.07.2-363 emulatore.
 
 ## Fase D6.1 · problemi funzionali
 
@@ -49,9 +50,9 @@ pubblicata dalla sessione di LibriMela); KOReader v2026.07.2-363 emulatore.
 |---|---|---|
 | §22 | Esplora: icone, fonti, lingua, tipo, connessione | Aperto |
 | §23, V-01, V-02 | Cataloghi e ricerca; chip con «▾» di testo; scelta attuale segnata sempre allo stesso modo | Aperto |
-| §24 | Scheda serie compatta come nel mockup | Aperto |
-| §25, V-12, V-13 | Elenco capitoli: intestazione persistente «Titolo / Capitoli», filtri a segmenti, indicatori uniformi | Aperto |
-| §26, V-06 | Trama e dettagli a pagine misurate | Aperto |
+| §24 | Scheda serie compatta come nel mockup | **Fatto 0.17.0**: copertina, titolo serif, autore, fonte · stato, «N capitoli · N nuovo» nel colore di richiamo, «Riprendi» nero, capsule In Libreria · Scarica… · Trama e dettagli (serie locali: Ricontrolla, o due capsule se il pulsante nero già ricontrolla la cartella); niente trama nella scheda. Screenshot `18_scheda/p08`, `p13_notte`, `p14_paperwhite`, `p21_standalone`, `p25_locale`, `19_lm47/q01` |
+| §25, V-12, V-13 | Elenco capitoli: intestazione persistente «Titolo / Capitoli», filtri a segmenti, indicatori uniformi | **Fatto 0.17.0**: «Capitoli» + «N disponibili»/«N di M» e quattro capsule su ogni pagina, titolo della serie in alto dalla pagina 2 (`p09`); filtro attivo in nero (`q03`); «Nuovo» e pallino nel colore di richiamo, stato del file con icona + parola (`ChapterStatus.ICONS`, `p25_locale`); righe per pagina stabili (test «§25…»). Nello stile Mela e dentro LibriMela; gli stili Scaffale e Indice tengono la riga d'accesso precedente con le stesse icone |
+| §26, V-06 | Trama e dettagli a pagine misurate | **Fatto 0.17.0**: pagine composte sulle altezze misurate, dati divisi riga per riga (anche un valore più alto della pagina, «(segue)»), titolo della serie in alto (`p10`–`p12`). Test «§26…». V-06 per «Altri titoli» risolto qui; «Altre serie scaricate» resta con §27 |
 | §27, V-07, V-08 | Download Manager come nel mockup | Aperto |
 | §28, V-09 | Impostazioni Tascabile a categorie | Aperto |
 | §29 | Cronologia | Aperto |
@@ -63,9 +64,9 @@ pubblicata dalla sessione di LibriMela); KOReader v2026.07.2-363 emulatore.
 | ID | Requisito | Stato |
 |---|---|---|
 | §31 | Revisione tecnica (callback di schermate chiuse, timer, refresh) | Parziale: `App:restore` riattacca le schermate; `refresh_if_current` già presente |
-| §32 | Preservazione dei dati e migrazioni | Parziale: aggiornamento 0.13.0 → 0.14.0 con libreria, coda e progressi conservati |
+| §32 | Preservazione dei dati e migrazioni | Parziale: aggiornamenti 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0 → 0.17.0 con libreria, coda e progressi conservati (RELEASE_STATUS) |
 | §33 | Collaudo (LibriMela corrente/precedente/assente, notte, Paperwhite…) | Parziale |
-| §34 | Release intermedie | 0.14.0 pubblicata |
+| §34 | Release intermedie | 0.14.0, 0.15.0, 0.16.0, 0.17.0 pubblicate |
 
 ## Task aperti ereditati (NEXT_TASKS della 0.13.0)
 
@@ -77,5 +78,5 @@ pubblicata dalla sessione di LibriMela); KOReader v2026.07.2-363 emulatore.
 | 4 | Riga d'informazione nei download (D03) | → §27 |
 | 5 | Avanzamento dell'aggiornamento (A32) | Aperto |
 | 6 | Cronologia raggruppata | → N-11 |
-| 7 | Spazio vuoto in Dettagli | → §26 |
+| 7 | Spazio vuoto in Dettagli | **Fatto 0.17.0** (§26) |
 | 8 | Raggio dei gruppi 12 contro 22 | Aperto |

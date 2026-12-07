@@ -11,6 +11,19 @@ Data: 07/12/2026 (0.13.0). Screenshot dall'emulatore isolato al 50%, in `ui-audi
 | Scheda serie | `comparisons/lm-serie.png` | Copertina con titolo, azione principale nera e tre azioni grigie a fianco; filtri a capsula |
 | Novità | `comparisons/lm-novita.png` | Stato in grigio sotto il titolo, serie in un gruppo |
 
+## 0.17.0 (`D:\Documents\Tascabile_Overhaul\18_scheda`, `19_lm47`)
+
+Confronto con le schermate 01 e 02 del mockup approvato:
+
+| Area | Screenshot | Mockup | Differenze rimaste |
+|---|---|---|---|
+| Scheda serie | `p08` | 01 · Scheda serie | Nessuna di sostanza: 4 righe in pagina 1, come nel mockup. Il pulsante «…» è quello di LibriMela |
+| Pagina 2 | `p09` | 02 · Capitoli, pagina successiva | 7 righe invece di 8: le righe sono un po' più alte per tenere leggibili titolo e «Vol. · data» |
+| Trama e dettagli | `p10`–`p12` | non è nel mockup | Titolo della serie in alto, «Trama e dettagli» sotto, gruppi Mela |
+| Notte, bianco e nero, senza LibriMela | `p13_notte`, `p14_paperwhite`, `p21_standalone` | — | Senza LibriMela la barra in basso è quella di Tascabile, con 4 sezioni |
+
+I dati del mockup non sono copiati: titolo, capitoli e date vengono dalla fonte.
+
 ## 0.15.0 (`D:\Documents\Tascabile_Overhaul\15_stati`)
 
 | Area | Screenshot | Cosa si vede |
