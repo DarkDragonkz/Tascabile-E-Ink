@@ -74,7 +74,7 @@ end)
 T.test("settings: valori predefiniti e validazione", function()
     local dir = T.tmpdir("settings")
     local st = Settings.open(dir .. "/settings.lua")
-    T.eq(st:get("theme"), "paper")
+    T.eq(st:get("theme"), "mela")
     T.eq(st:set("theme", "neon"), nil)
     T.ok(st:set("theme", "bianco"))
     T.ok(st:source_enabled("weebcentral"))
@@ -83,6 +83,28 @@ T.test("settings: valori predefiniti e validazione", function()
     local again = Settings.open(dir .. "/settings.lua")
     T.eq(again:get("theme"), "bianco")
     T.eq(again:source_enabled("weebcentral"), false)
+end)
+
+T.test("settings: tema Mela una sola volta (0.12.0), le scelte esplicite restano", function()
+    local dir = T.tmpdir("mela-once")
+    local function saved_as(name, data)
+        local s = Settings.open(dir .. "/" .. name .. ".lua")
+        for k, v in pairs(data) do s.store.data[k] = v end
+        s.store.data.mela_v012 = nil -- as written by 0.12.0-alpha.4 or earlier
+        s.store:mark_dirty()
+        s:save()
+        return Settings.open(dir .. "/" .. name .. ".lua")
+    end
+    -- the old default (Libreria + Paper) moves to Mela...
+    local a = saved_as("a", { theme = "paper" })
+    T.eq(a:get("theme"), "mela")
+    -- ...only once: choosing Paper again afterwards is kept
+    T.ok(a:set("theme", "paper"))
+    a:save()
+    T.eq(Settings.open(dir .. "/a.lua"):get("theme"), "paper")
+    -- another theme, or another style, is left alone
+    T.eq(saved_as("b", { theme = "dark" }):get("theme"), "dark")
+    T.eq(saved_as("c", { theme = "paper", style = "indice" }):get("theme"), "paper")
 end)
 
 T.test("library: aggiunta, stati, preferiti e raccolte", function()

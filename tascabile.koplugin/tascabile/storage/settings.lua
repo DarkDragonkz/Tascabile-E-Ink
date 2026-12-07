@@ -10,8 +10,8 @@ local Settings = {}
 Settings.__index = Settings
 
 Settings.DEFAULTS = {
-    theme = "paper",              -- paper | bianco | contrast | dark (sepia tolto nella v0.8.2: chi lo aveva torna a paper)
-    style = "libreria",           -- forma dell'interfaccia: libreria (A) | scaffale (B) | indice (C)
+    theme = "mela",               -- mela | paper | bianco | contrast | dark (sepia tolto nella v0.8.2: chi lo aveva torna a paper)
+    style = "libreria",           -- forma dell'interfaccia: libreria (A, «Mela») | scaffale (B) | indice (C)
     color_mode = "auto",          -- auto (colori se lo schermo li ha) | gray (sempre bianco e nero)
     library_view = "grid",        -- grid | list
     library_columns = 3,          -- 2 | 3
@@ -39,7 +39,7 @@ Settings.DEFAULTS = {
 }
 
 local VALID = {
-    theme = { paper = true, bianco = true, contrast = true, dark = true },
+    theme = { mela = true, paper = true, bianco = true, contrast = true, dark = true },
     style = { libreria = true, scaffale = true, indice = true },
     color_mode = { auto = true, gray = true },
     library_view = { grid = true, list = true },
@@ -59,7 +59,22 @@ function Settings.open(path)
         schema = 1,
         defaults = function() return {} end,
     })
+    Settings._mela_once(self.store)
     return self
+end
+
+--- v0.12.0: style A takes LibriMela's look. Once, whoever still has style A with the
+-- old default theme (Paper) moves to the Mela palette; other choices stay as they are.
+-- A flag instead of a schema step: an older Tascabile still opens these settings
+-- (it ignores the flag and reads the unknown theme as its default).
+function Settings._mela_once(store)
+    local d = store.data
+    if d.mela_v012 then return end
+    if (d.style == nil or d.style == "libreria") and (d.theme == nil or d.theme == "paper") then
+        d.theme = "mela"
+    end
+    d.mela_v012 = true
+    store:mark_dirty()
 end
 
 function Settings:get(key)

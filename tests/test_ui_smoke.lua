@@ -185,7 +185,7 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     pd.buttons[1][2].callback()
     T.eq(screen.page, 1)
     -- download menu after "Vai al capitolo": from the chapter found
-    S.tap(app, "↓") -- square download button beside the primary action
+    S.tap(app, "Scarica…") -- download button under the primary action (Mela)
     local menu = S.last("buttons")
     T.contains(menu.buttons[1][1].text, "5 da Capitolo 100")
     screen.highlight = nil
@@ -393,8 +393,8 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
         T.contains(txt, group)
     end
     T.contains(txt, "Tema")
-    T.contains(txt, "Paper")
-    for _, theme in ipairs({ "bianco", "contrast", "dark", "paper" }) do
+    T.contains(txt, "Mela")
+    for _, theme in ipairs({ "bianco", "contrast", "dark", "paper", "mela" }) do
         app:set_theme(theme)
         T.eq(app.theme.id, theme)
         screen_text()
@@ -697,7 +697,7 @@ T.test("UI: la chiusura distingue errore di scrittura e avviso del backup", func
     T.eq(close_app(true, "Backup giornaliero non riuscito", true), nil, "nessun dialogo durante l'apertura del lettore")
 end)
 
-T.test("tema: niente seppia (v0.8.2): grigi neutri e chi aveva Sepia torna a Paper", function()
+T.test("tema: niente seppia (v0.8.2): grigi neutri e chi aveva Sepia torna al tema predefinito (Mela dalla 0.12.0)", function()
     local Theme = require("tascabile/ui/theme")
     T.eq(Theme.PALETTES.sepia, nil)
     for _, id in ipairs(Theme.ORDER) do
@@ -717,7 +717,7 @@ T.test("tema: niente seppia (v0.8.2): grigi neutri e chi aveva Sepia torna a Pap
     local raw = io.open(dir .. "/settings.lua", "rb"):read("*a")
     T.contains(raw, "sepia", "valore vecchio sul disco")
     local st = Settings.open(dir .. "/settings.lua")
-    T.eq(st:get("theme"), "paper")
+    T.eq(st:get("theme"), "mela")
 end)
 
 T.test("SimpleUI: senza SimpleUI non si registra nulla e Tascabile resta com'era", function()
@@ -1279,4 +1279,28 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     T.eq(LM.title_font({ fonts = {} }), nil)
     package.loaded[LM.MODULE] = saved
     require("tascabile/ui/components").set_style(require("tascabile/ui/style").DEFAULT)
+end)
+
+T.test("Mela: componenti del design system (misure e tocchi)", function()
+    local theme = app.theme
+    local w = 1272
+    local picked
+    local items = { { id = "a", label = "Libreria" }, { id = "b", label = "Raccolte" } }
+    local seg = C.segmented(theme, w - 36, items, "a", function(id) picked = id end)
+    T.eq(seg:getSize().w, w - 36)
+    T.eq(picked, nil)
+    T.eq(C.round_button(theme, "back", function() end):getSize().w, C.px(C.ROUND))
+    local with_count = C.round_button(theme, "download", function() end, { count = 3 })
+    T.ok(with_count:getSize().w > C.px(C.ROUND), "badge accanto al pulsante")
+    local header = C.large_header(theme, w, { title = "Libreria", segments = items, active = "a",
+        on_tab = function() end, close = function() end,
+        actions = { { icon = "search", callback = function() end } } })
+    T.ok(header:getSize().w <= w, "intestazione entro lo schermo")
+    local plain = C.large_header(theme, w, { back = function() end })
+    T.ok(plain:getSize().h < header:getSize().h, "senza titolo né sezioni è più bassa")
+    local inner = C.group_inner_w(w)
+    local group = C.group(theme, w, { C.row(theme, inner, { title = "Tema", right = "Mela" }),
+        C.row(theme, inner, { title = "Stile", right = "Libreria" }) })
+    T.ok(group:getSize().w <= w, "gruppo entro lo schermo")
+    T.eq(C.search_field(theme, w - 36, "Cerca titoli", function() end):getSize().w, w - 36)
 end)

@@ -58,6 +58,7 @@ function M.palette(tokens, fallback)
         text = pick("text", f.text), text2 = pick("text2", f.text2),
         accent = pick("accent", f.accent), on_accent = pick("on_accent", f.on_accent),
         separator = pick("rule", f.separator), track = pick("track", f.track),
+        border = pick("border", f.border),
         dark = false,
     }
 end

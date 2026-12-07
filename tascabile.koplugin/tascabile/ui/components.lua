@@ -279,7 +279,9 @@ function C.cover(theme, path, w, h, title)
         return C.overlap(w, h, { shadow, framed })
     end
     return FrameContainer:new({
-        bordersize = border, color = theme.text, padding = 0, margin = 0,
+        bordersize = border, padding = 0, margin = 0,
+        -- Mela: a thin grey line like LibriMela's covers; the other styles draw it in ink
+        color = C.style.cover_line == "border" and (theme.border or theme.separator) or theme.text,
         radius = C.px(C.style.cover_radius or C.RADIUS),
         background = theme.surface,
         width = w, height = h,
@@ -313,6 +315,14 @@ end
 --- Barra di avanzamento.
 function C.progress(theme, w, h, fraction)
     fraction = math.max(0, math.min(1, fraction or 0))
+    if C.style.mela then
+        -- LibriMela: a rounded grey track with a black fill on top
+        local r = math.floor(h / 2)
+        local filled = math.floor(w * fraction + 0.5)
+        local track = C.box(w, h, theme.progress_track, r)
+        if filled <= 0 then return track end
+        return C.overlap(w, h, { track, C.box(math.max(h, filled), h, theme.progress_fill, r) })
+    end
     local filled = math.floor(w * fraction + 0.5)
     local items = {}
     if filled > 0 then items[#items + 1] = C.box(filled, h, theme.progress_fill) end
@@ -348,6 +358,18 @@ end
 --- Etichetta compatta (generi, stato, fonte).
 function C.chip(theme, label, opts)
     opts = opts or {}
+    if C.style.mela then
+        -- LibriMela: grey capsule, black when chosen
+        local t = C.text(theme, label, opts.size or 15, { bold = true, color = opts.active and theme.on_accent or theme.text })
+        local frame = FrameContainer:new({
+            bordersize = 0, padding = 0, padding_left = C.px(14), padding_right = C.px(14),
+            padding_top = C.px(6), padding_bottom = C.px(6),
+            radius = C.px(16), background = opts.active and theme.text or theme.surface,
+            t,
+        })
+        if opts.callback then return C.tap(frame, opts.callback) end
+        return frame
+    end
     local outline = C.style.id ~= "libreria"
     local t = C.text(theme, label, opts.size or 14, { color = opts.active and theme.bg or (outline and theme.text or theme.text2), bold = opts.active or outline })
     local frame = FrameContainer:new({
@@ -374,10 +396,11 @@ function C.row(theme, w, opts)
         right_w = math.max(C.px(90), math.min(natural, math.floor(w * 0.4)))
     end
     local text_w = w - pad * 2 - right_w - (opts.leading and (opts.leading_w or C.px(36)) or 0)
-    local lines = { C.text(theme, opts.title, opts.size or 19, { bold = opts.bold, max_width = text_w }) }
+    local mela = C.style.mela
+    local lines = { C.text(theme, opts.title, opts.size or (mela and 18 or 19), { bold = opts.bold, max_width = text_w }) }
     if opts.subtitle then
-        lines[#lines + 1] = C.vspace(C.px(2))
-        lines[#lines + 1] = C.text(theme, opts.subtitle, 15, { color = theme.text2, max_width = text_w })
+        lines[#lines + 1] = C.vspace(C.px(mela and 3 or 2))
+        lines[#lines + 1] = C.text(theme, opts.subtitle, mela and 14 or 15, { color = theme.text2, max_width = text_w })
     end
     local right
     if opts.right then
@@ -418,6 +441,187 @@ function C.section_title(theme, w, title, link_label, link_cb)
     return C.hgroup(items)
 end
 
+-- ------------------------------------------------- design system «Mela» --
+-- The pieces of LibriMela 4's screens (librimela/ui.lua: UI.round, UI.segmented,
+-- UI.group, UI.row), rebuilt here with KOReader widgets: LibriMela's UI Integration
+-- API 1 shares tokens and the action sheet, not widgets (requests in
+-- docs/development/LIBRIMELA_API_REQUESTS.md). Same sizes and greys, so a Tascabile
+-- screen and a LibriMela screen look alike with or without LibriMela.
+
+C.ROUND = 48 -- diameter of a round button (logical px, like LibriMela's)
+
+--- Pulsante tondo con icona: anello grigio sottile su bianco; `active` = nero
+-- (interruttore acceso, come UI.round di LibriMela). `count`: numero in un badge.
+function C.round_button(theme, icon, callback, opts)
+    opts = opts or {}
+    local d = opts.size or C.px(C.ROUND)
+    local face = C.icon(theme, opts.active and (icon .. ".active") or icon, opts.icon_size or math.floor(d * 0.52))
+    local ring = FrameContainer:new({
+        bordersize = math.max(1, C.px(1)), color = theme.border or theme.separator,
+        padding = 0, margin = 0, radius = math.floor(d / 2),
+        background = opts.active and theme.text or theme.bg, width = d, height = d,
+        C.center(d - 2, d - 2, face),
+    })
+    local widget = ring
+    if (tonumber(opts.count) or 0) > 0 then
+        local b = C.round_badge(theme, tostring(opts.count))
+        local bw = b:getSize().w
+        local tw = d + math.floor(bw / 3)
+        widget = C.overlap(tw, d + math.floor(bw / 3), {
+            C.vgroup({ C.vspace(math.floor(bw / 3)), ring }),
+            C.hgroup({ C.hspace(tw - bw), b }),
+        })
+    end
+    if not callback then return widget end
+    local sz = widget:getSize()
+    return C.tap(widget, callback, opts.hold, sz.w, sz.h)
+end
+
+--- Pulsante tondo con l'etichetta grigia sotto (UI.labelledButton di LibriMela).
+function C.labelled_button(theme, icon, label, w, callback, opts)
+    opts = opts or {}
+    local d = opts.size or C.px(56)
+    local round = C.round_button(theme, icon, nil, { size = d, active = opts.active })
+    local cell = C.vgroup({
+        C.center(w, d, round),
+        C.vspace(C.px(6)),
+        C.center(w, C.px(20), C.text(theme, label, 13, { color = opts.disabled and theme.separator or theme.text2, max_width = w })),
+    }, "center")
+    if opts.disabled or not callback then return cell end
+    return C.tap(cell, callback, opts.hold, w, cell:getSize().h)
+end
+
+--- Controllo segmentato: capsula grigia, la scelta su una pillola bianca (UI.segmented).
+-- items = { { id, label } … }
+function C.segmented(theme, w, items, active, on_select, opts)
+    opts = opts or {}
+    local h = opts.height or C.px(46)
+    local inset = C.px(4)
+    local n = math.max(1, #items)
+    local cell_w = math.floor((w - inset * 2) / n)
+    local cells = { C.hspace(inset) }
+    for _, it in ipairs(items) do
+        local on = it.id == active
+        local label = C.text(theme, it.label, opts.size or 16, { bold = true, color = theme.text, max_width = cell_w - C.px(8) })
+        local inner = on and FrameContainer:new({
+            bordersize = 0, padding = 0, margin = 0, radius = math.floor((h - inset * 2) / 2),
+            background = theme.bg, width = cell_w, height = h - inset * 2,
+            C.center(cell_w, h - inset * 2, label),
+        }) or C.center(cell_w, h - inset * 2, label)
+        cells[#cells + 1] = C.tap(inner, function() if not on then on_select(it.id) end end, nil, cell_w, h - inset * 2)
+    end
+    return FrameContainer:new({
+        bordersize = 0, padding = 0, margin = 0, radius = math.floor(h / 2),
+        background = theme.surface, width = w, height = h,
+        C.center(w, h, C.hgroup(cells)),
+    })
+end
+
+--- Intestazione di un gruppo di impostazioni: maiuscolo piccolo e grigio, come iOS.
+function C.group_header(theme, w, label)
+    local pad = C.px(20)
+    return C.vgroup({
+        C.vspace(C.px(14)),
+        C.hgroup({ C.hspace(pad), C.text(theme, (label or ""):upper(), 13, { bold = true, color = theme.text2, max_width = w - pad * 2 }) }),
+        C.vspace(C.px(6)),
+    })
+end
+
+--- Gruppo di righe: scheda bianca dagli angoli arrotondati, filo grigio, righe
+-- separate da un filo rientrato (UI.group). `rows` sono widget larghi `w - 2*margin`.
+function C.group(theme, w, rows, opts)
+    opts = opts or {}
+    local margin = opts.margin or C.px(16)
+    local inner_w = w - margin * 2
+    local items = {}
+    for i, r in ipairs(rows) do
+        if i > 1 then
+            items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.box(inner_w - C.px(16) - 2, 1, theme.separator) })
+        end
+        items[#items + 1] = r
+    end
+    local frame = FrameContainer:new({
+        bordersize = math.max(1, C.px(1)), color = theme.separator,
+        padding = 0, margin = 0, radius = C.px(12), background = theme.card or theme.bg,
+        C.vgroup(items),
+    })
+    return C.hgroup({ C.hspace(margin), frame })
+end
+
+--- Larghezza interna di una riga dentro `C.group`.
+function C.group_inner_w(w, margin)
+    return w - (margin or C.px(16)) * 2 - 2 * math.max(1, C.px(1))
+end
+
+--- Campo di ricerca: capsula grigia con la lente (un tocco apre la tastiera).
+function C.search_field(theme, w, placeholder, callback, opts)
+    opts = opts or {}
+    local h = opts.height or C.px(46)
+    local icon = C.icon(theme, "search", C.px(22))
+    local label = C.text(theme, opts.value or placeholder or "Cerca", 17,
+        { color = opts.value and theme.text or theme.text2, max_width = w - C.px(64) })
+    local frame = FrameContainer:new({
+        bordersize = 0, padding = 0, margin = 0, radius = math.floor(h / 2),
+        background = theme.surface, width = w, height = h,
+        C.left(w, h, C.hgroup({ C.hspace(C.px(14)), icon, C.hspace(C.px(10)), label })),
+    })
+    return C.tap(frame, callback, nil, w, h)
+end
+
+--- Intestazione grande delle schermate «Mela»: titolo serif a sinistra, pulsanti
+-- tondi a destra; sotto, facoltativi, un controllo segmentato (`segments`) e una
+-- riga di testo grigio (`subtitle`). Come «Libreria» e «Home» di LibriMela.
+function C.large_header(theme, w, opts)
+    local pad = C.px(18)
+    -- no title (a series page: its title is in the page): just the round buttons
+    local h = C.px((opts.title or "") == "" and 58 or 68)
+    local gap = C.px(10)
+    local rounds = {}
+    local rw = 0
+    if opts.back then
+        -- back: a round button on the left, before the title (as in iOS)
+        rounds.lead = C.round_button(theme, "back", opts.back)
+    end
+    local list = {}
+    for _, a in ipairs(opts.actions or {}) do list[#list + 1] = a end
+    -- close (root screens without LibriMela): last round button on the right
+    if opts.close and not opts.back then list[#list + 1] = { icon = "close", callback = opts.close } end
+    local actions = {}
+    for _, a in ipairs(list) do
+        local b = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
+        actions[#actions + 1] = b
+        rw = rw + b:getSize().w + gap
+    end
+    local lead_w = rounds.lead and (rounds.lead:getSize().w + C.px(14)) or 0
+    local title_w = math.max(C.px(80), w - pad * 2 - rw - lead_w)
+    local size = opts.title_size or (opts.back and 26 or 34)
+    local title = C.title_text(theme, opts.title or "", size, { max_width = title_w })
+    local row = { C.hspace(pad) }
+    if rounds.lead then
+        row[#row + 1] = C.center(rounds.lead:getSize().w, h, rounds.lead)
+        row[#row + 1] = C.hspace(C.px(14))
+    end
+    row[#row + 1] = C.left(title_w, h, title)
+    for i, b in ipairs(actions) do
+        row[#row + 1] = C.center(b:getSize().w, h, b)
+        if i < #actions then row[#row + 1] = C.hspace(gap) end
+    end
+    row[#row + 1] = C.hspace(pad)
+    local lines = { C.vspace(C.px(6)), C.hgroup(row) }
+    if opts.subtitle then
+        lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.text(theme, opts.subtitle, 15, { color = theme.text2, max_width = w - pad * 2 }) })
+        lines[#lines + 1] = C.vspace(C.px(6))
+    end
+    if opts.segments then
+        lines[#lines + 1] = C.vspace(C.px(4))
+        lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.segmented(theme, w - pad * 2, opts.segments, opts.active, opts.on_tab) })
+        lines[#lines + 1] = C.vspace(C.px(10))
+    else
+        lines[#lines + 1] = C.vspace(C.px(6))
+    end
+    return C.vgroup(lines)
+end
+
 --- Azione della barra del titolo: icona, con un numero facoltativo (`count`).
 local function action_slot(theme, a, slot, h, icon)
     local inner = C.center(slot, h, C.icon(theme, a.icon, icon))
@@ -433,6 +637,17 @@ end
 -- Series · Tags): la scheda attiva in grassetto e sottolineata, azioni a destra.
 -- opts: { tabs = { { id, label } … }, active, on_tab, actions }
 function C.tab_bar(theme, w, opts)
+    if C.style.titlebar == "large" then
+        -- Mela: the active section as the large title, the sections as a segmented capsule
+        local title
+        for _, tab in ipairs(opts.tabs) do
+            if tab.id == opts.active then title = tab.label end
+        end
+        return C.large_header(theme, w, {
+            title = title or opts.title, actions = opts.actions,
+            segments = opts.tabs, active = opts.active, on_tab = opts.on_tab,
+        })
+    end
     local h = opts.height or C.px(56)
     local pad = C.px(16)
     local icon = C.px(28)
@@ -467,6 +682,7 @@ end
 --- Barra superiore: indietro (se serve), titolo, azioni.
 function C.top_bar(theme, w, opts)
     if opts.tabs then return C.tab_bar(theme, w, opts) end
+    if C.style.titlebar == "large" then return C.large_header(theme, w, opts) end
     local h = opts.height or C.px(64)
     local pad = C.px(12)
     local icon = C.px(30)
@@ -552,7 +768,8 @@ function C.bottom_nav(theme, w, active, on_select, h)
             C.vspace(C.px(2)),
             C.center(item_w, C.px(20), C.text(theme, item.label, 14, { bold = is_active, color = is_active and theme.text or theme.text2 })),
             C.vspace(C.px(4)),
-            C.center(item_w, C.px(4), is_active and C.box(C.px(28), C.px(3), theme.accent, C.px(2)) or C.hspace(1)),
+            -- Mela: like LibriMela's bar, the active tab is only bold (no underline)
+            C.center(item_w, C.px(4), (is_active and not C.style.mela) and C.box(C.px(28), C.px(3), theme.accent, C.px(2)) or C.hspace(1)),
         }, "center")
         items[#items + 1] = C.tap(cell, function() on_select(item.id) end, nil, item_w, h)
     end
@@ -650,8 +867,10 @@ end
 
 --- Messaggio centrato per stati vuoti o di errore, con azione facoltativa.
 function C.empty_state(theme, w, h, title, message, action_label, action_cb)
+    local heading = C.style.mela and C.title_text(theme, title, 24, { max_width = w - C.px(32) })
+        or C.text(theme, title, 22, { bold = true, max_width = w - C.px(32) })
     local items = {
-        C.center(w, C.px(36), C.text(theme, title, 22, { bold = true })),
+        C.center(w, C.px(40), heading),
         C.vspace(C.px(8)),
         C.center(w, C.px(10), C.hspace(1)),
     }
