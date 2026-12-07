@@ -34,4 +34,4 @@ Aggiornato il 07/12/2026 con la 0.13.0. Riferimenti alle voci di `UI_AUDIT.md` t
 6. **Cronologia**: una riga per ogni apertura dello stesso capitolo; valutare di raggruppare.
 7. **Pagina Dettagli**: spazio vuoto in fondo alla prima pagina quando la trama è breve.
 8. **Raggio dei gruppi**: 12 contro 22 di LibriMela, da riallineare se serve.
-9. Unire `feature/librimela-content` in `main` (solo su richiesta).
+9. ~~Unire `feature/librimela-content` in `main`~~: fatto con la PR #2 il 07/12/2026.

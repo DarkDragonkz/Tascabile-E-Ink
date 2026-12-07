@@ -12,7 +12,7 @@
 | CI «CI e release» | run 47788952375: `check` e `release` riusciti |
 | Release GitHub | `v0.13.0`, non bozza, **non prerelease**, **latest** (pubblicata 09:21 UTC) |
 | File | `tascabile-e-ink-v0.13.0.zip` (SHA-256 `7ccf589c…d664d1de`) e `.zip.sha256`, costruiti dalla CI |
-| `main` | **non aggiornato**: il merge del ramo su `main` va chiesto all'utente |
+| `main` | aggiornato con la PR #2 (commit di merge c1683f5, 07/12/2026) |
 
 ### Prova di aggiornamento dalla 0.12.1 (emulatore, profilo isolato nuovo `ko_home_iso_upd13`)
 
