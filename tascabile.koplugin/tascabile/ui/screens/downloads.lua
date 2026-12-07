@@ -122,6 +122,49 @@ function Downloads:build(w, h)
     local per = math.max(1, math.floor((h - actions_h - C.px(40) - pager_h - C.px(200)) / C.px(65)))
     self.pages = math.max(1, math.ceil(#rows / per))
     if self.page > self.pages then self.page = self.pages end
+    local downloaded = app.ctx.library:list("downloaded", "title")
+    local function to_library()
+        app.ctx.settings:set("library_filter", "downloaded")
+        app:switch("library")
+    end
+    local summary = #downloaded == 0 and "Nessun capitolo scaricato"
+        or (#downloaded .. " serie con capitoli sul dispositivo")
+    local first = downloaded[1]
+    local function first_row(width)
+        return C.row(theme, width, { title = first.title, subtitle = (first.downloaded_count or 0) .. " scaricati",
+            leading = C.cover(theme, app:cover_path(self, first.cover_url, Grid.referer_for(first.source)), C.px(40), C.px(60), ""),
+            leading_w = C.px(52), callback = function() app:open_series(first) end })
+    end
+    if C.style.mela then
+        -- Mela: the queue and the downloaded series as rounded groups
+        local inner = C.group_inner_w(w)
+        items[#items + 1] = C.group_header(theme, w, "In coda (" .. #rows .. ")")
+        local queue = {}
+        if #rows == 0 then
+            queue[1] = C.row(theme, inner, { title = "Nessun download in corso", chevron = false })
+        end
+        for i = (self.page - 1) * per + 1, math.min(#rows, self.page * per) do
+            queue[#queue + 1] = C.row(theme, inner, rows[i])
+        end
+        local failed = 0
+        for _, r in ipairs(rows) do if r.right == "Errore" then failed = failed + 1 end end
+        if failed > 0 then
+            queue[#queue + 1] = C.row(theme, inner, { title = "Togli dalla coda i download non riusciti",
+                callback = function() q:clear_finished() app:refresh() end })
+        end
+        items[#items + 1] = C.group(theme, w, queue)
+        if self.pages > 1 then
+            items[#items + 1] = C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end)
+        end
+        items[#items + 1] = C.group_header(theme, w, "Scaricati")
+        local done = { C.row(theme, inner, { title = summary, subtitle = app.ctx:download_dir(), chevron = false }) }
+        if first then done[#done + 1] = first_row(inner) end
+        if #downloaded > 0 then
+            done[#done + 1] = C.row(theme, inner, { title = "Mostra in Libreria", callback = to_library })
+        end
+        items[#items + 1] = C.group(theme, w, done)
+        return C.vgroup(items)
+    end
     items[#items + 1] = C.section_title(theme, w, "In coda (" .. #rows .. ")", #rows > 0 and "Svuota errori" or nil,
         function() q:clear_finished() app:refresh() end)
     if #rows == 0 then
@@ -131,22 +174,13 @@ function Downloads:build(w, h)
         items[#items + 1] = C.row(theme, w, rows[i])
         items[#items + 1] = C.separator(theme, w)
     end
-    items[#items + 1] = C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end)
-
-    local downloaded = app.ctx.library:list("downloaded", "title")
-    items[#items + 1] = C.section_title(theme, w, "Scaricati", #downloaded > 0 and "Libreria" or nil, function()
-        app.ctx.settings:set("library_filter", "downloaded")
-        app:switch("library")
-    end)
-    local summary = #downloaded == 0 and "Nessun capitolo scaricato"
-        or (#downloaded .. " serie con capitoli sul dispositivo")
-    items[#items + 1] = C.row(theme, w, { title = summary, subtitle = app.ctx:download_dir(), chevron = false })
-    local first = downloaded[1]
-    if first then
-        items[#items + 1] = C.row(theme, w, { title = first.title, subtitle = (first.downloaded_count or 0) .. " scaricati",
-            leading = C.cover(theme, app:cover_path(self, first.cover_url, Grid.referer_for(first.source)), C.px(40), C.px(60), ""),
-            leading_w = C.px(52), callback = function() app:open_series(first) end })
+    -- the pager only with more than one page («Pagina 1 di 1» said nothing)
+    if self.pages > 1 then
+        items[#items + 1] = C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end)
     end
+    items[#items + 1] = C.section_title(theme, w, "Scaricati", #downloaded > 0 and "Libreria" or nil, to_library)
+    items[#items + 1] = C.row(theme, w, { title = summary, subtitle = app.ctx:download_dir(), chevron = false })
+    if first then items[#items + 1] = first_row(w) end
     return C.vgroup(items)
 end
 

@@ -66,7 +66,13 @@ function Updates:build(w, h)
     if self.running then status = string.format("Controllo in corso: %d di %d serie", self.done, self.total)
     elseif self.total > 0 then status = string.format("Controllate %d serie", self.done) .. (#self.errors > 0 and (" · " .. #self.errors .. " errori") or "")
     else status = "Tocca ↻ per cercare nuovi capitoli nelle serie della libreria." end
-    items[#items + 1] = C.row(theme, w, { title = status, chevron = false, height = C.px(56) })
+    if C.style.mela then
+        -- Mela: the state as grey text under the header, like LibriMela's subtitles
+        items[#items + 1] = C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(C.px(20)),
+            C.text(theme, status, 15, { color = theme.text2, max_width = w - C.px(40) }) }), C.vspace(C.px(12)) })
+    else
+        items[#items + 1] = C.row(theme, w, { title = status, chevron = false, height = C.px(56) })
+    end
     for i = 1, math.min(3, #self.errors) do
         items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.text(theme, self.errors[i], 13, { color = theme.text2, max_width = w - C.px(32) }) })
     end
@@ -100,12 +106,14 @@ function Updates:rows(list, w, body_h)
     self.pages = math.max(1, math.ceil(#list / per_page))
     if self.page > self.pages then self.page = self.pages end
     local out = {}
+    local mela = C.style.mela
+    local row_w = mela and C.group_inner_w(w) or w
     local first = (self.page - 1) * per_page + 1
     for i = first, math.min(#list, first + per_page - 1) do
         local e = list[i]
         local src = e.source and app.ctx:source(e.source)
         local path = app:cover_path(self, e.cover_url, Grid.referer_for(e.source))
-        out[#out + 1] = C.row(theme, w, {
+        out[#out + 1] = C.row(theme, row_w, {
             title = e.title or e.key,
             subtitle = src and src.name or nil,
             right = new_label(e.new_chapters),
@@ -117,8 +125,10 @@ function Updates:rows(list, w, body_h)
                 app:open_series(e)
             end,
         })
-        out[#out + 1] = C.separator(theme, w)
+        if not mela then out[#out + 1] = C.separator(theme, w) end
     end
+    -- Mela: one rounded group (its inset rules replace the separators)
+    if mela then return C.group(theme, w, out), self.pages end
     return C.vgroup(out), self.pages
 end
 
