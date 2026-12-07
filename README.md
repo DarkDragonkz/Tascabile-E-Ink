@@ -13,13 +13,12 @@ smartphone o server sempre acceso.
   luce, refresh), manga da destra a sinistra, ripresa dall'ultima pagina.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache.
 
-> **Stato: v0.12.0-alpha.4** (versione di prova, 06/12/2026), da usare con
-> **LibriMela 4.0.0-alpha.12**; l'ultima versione stabile numerata è la v0.11.1.
-> Logica, parser e flussi sono coperti da 174 test automatici.
-> Il percorso MangaWorld è stato provato nell'emulatore di KOReader (Colorsoft e
-> Paperwhite); l'integrazione con LibriMela solo nell'emulatore Colorsoft.
-> Le prove sul Kindle vero risalgono alle versioni 0.1–0.2 e coprono solo una parte
-> del flusso: la 0.12.0-alpha.3 è installata sul Kindle dell'autore ma non ancora provata.
+> **Stato: v0.12.0** (07/12/2026), prima stabile della serie 0.12, con il nuovo design
+> «Mela» in stile LibriMela 4 / Apple Books. Funziona da sola, con **LibriMela 4.0.0-alpha.11
+> e alpha.12** e con SimpleUI. Logica, parser e flussi sono coperti da 176 test automatici.
+> Il design è stato provato nell'emulatore di KOReader (Colorsoft e Paperwhite, giorno e
+> notte, con e senza LibriMela, con SimpleUI): [`docs/development/TEST_RESULTS.md`](docs/development/TEST_RESULTS.md).
+> Le prove sul Kindle vero risalgono alle versioni 0.1–0.2 e coprono solo una parte del flusso.
 > Dettagli in [`docs/STATO.md`](docs/STATO.md) e [`docs/TEST.md`](docs/TEST.md).
 
 ## Installazione
@@ -88,10 +87,8 @@ Dalla v0.7.0 gli aggiornamenti arrivano dal Kindle:
 A mano, come prima: sostituisci la cartella `koreader/plugins/tascabile.koplugin` con
 quella nuova e riavvia KOReader.
 
-**Dalla v0.11.1 alla 0.12:** l'aggiornamento della v0.11.1 (e precedenti) accetta solo
-versioni stabili come `v0.12.0`, quindi **non propone la v0.12.0-alpha.4** anche se oggi
-è l'ultima release. Per passare alla alpha.4 installala a mano; dalle 0.12 alpha in poi
-l'aggiornamento riconosce anche le versioni di prova e proporrà la 0.12.0 finale.
+**Dalla v0.11.1 alla 0.12:** la v0.12.0 è una versione stabile, quindi l'aggiornamento
+della v0.11.1 la propone (le 0.12.0-alpha andavano installate a mano).
 
 ### Pubblicare una versione (sviluppo)
 

@@ -2,6 +2,30 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.12.0] — 2026-12-07
+
+Prima versione stabile della serie 0.12: comprende tutto ciò che c'era nelle 0.12.0-alpha.1–4
+(integrazione con LibriMela 4 e con la sua libreria, fonte BatCave) e il nuovo **design «Mela»**.
+La v0.11.1 la propone con l'aggiornamento automatico (accetta solo versioni `vX.Y.Z`).
+Funziona con LibriMela 4.0.0-alpha.11 e alpha.12, con SimpleUI e da solo.
+
+### Cambiato
+- **Design «Mela»**, in stile LibriMela 4 / Apple Books, per lo stile Libreria (il predefinito)
+  e dentro LibriMela, uguale con e senza LibriMela:
+  - intestazione grande con titolo serif e pulsanti tondi; le sezioni Libreria · Novità ·
+    Esplora · Altro in un controllo segmentato;
+  - Esplora con ricerca a capsula e fonti in un gruppo arrotondato; così anche la pagina della
+    fonte, Altro, Download, Novità e i collegamenti della Home;
+  - scheda della serie: copertina e titolo con l'azione principale nera e Libreria · Scarica… ·
+    Dettagli a fianco, trama in due righe (un tocco la apre), filtri a capsula, più capitoli in
+    prima pagina.
+- **Tema Mela** (i colori di LibriMela 4) predefinito. Chi usava lo stile Libreria con il tema
+  Paper passa a Mela una volta sola; chi poi sceglie di nuovo Paper, o usava altri temi o stili,
+  tiene la sua scelta. Libreria, progressi, download e impostazioni non cambiano.
+- Download: niente più «Pagina 1 di 1» con una sola pagina.
+
+Scaffale (B), Indice (C) e l'aspetto dentro SimpleUI non cambiano.
+
 ## [0.12.0-alpha.4] — 2026-12-06 (prova, non stabile)
 
 Versione di prova da usare con **LibriMela 4.0.0-alpha.12**. Pubblicata come prerelease,
