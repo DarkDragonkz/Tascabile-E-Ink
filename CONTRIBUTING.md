@@ -1,0 +1,70 @@
+# Contribuire a Tascabile E-Ink
+
+Prima di cambiare qualcosa leggi [`AGENTS.md`](AGENTS.md) (regole del proprietario),
+[`docs/ARCHITETTURA.md`](docs/ARCHITETTURA.md) e, per l'interfaccia,
+[`docs/DESIGN.md`](docs/DESIGN.md). Per i problemi di sicurezza vedi
+[`SECURITY.md`](SECURITY.md).
+
+## Regole
+
+- Si lavora su `main`, con commit piccoli. Niente force push, niente riscrittura della
+  storia, niente rami, tag o release cancellati.
+- Nessuna nuova fonte senza l'autorizzazione del proprietario (`AGENTS.md`, §2).
+- Niente dati personali, token, indirizzi del Network Gateway o contenuti reali nei test,
+  nelle fixture, negli screenshot, nei log, negli issue e nelle PR.
+- I test usano solo file locali: le fixture in `fixtures/<fonte>/` (pagine pubbliche delle
+  fonti, mai tavole dei capitoli), una rete finta e la UI simulata (`tests/stubs/`). Nessun
+  test fa richieste a Internet.
+- Le prove nell'emulatore con download veri usano il Network Gateway di prova
+  (`FAKEGW=1 scripts/emu-iso.sh …`, `scripts/fake_gateway.py`, serie generate). Mai il gateway
+  vero dell'utente, mai contenuti reali.
+- Negli screenshot niente pagine di manga o comics e niente percorsi del computer.
+- Indirizzo e token del Network Gateway non entrano mai nel repository: vivono solo nelle
+  impostazioni del plugin sul dispositivo. L'unico modello versionato è
+  [`docs/gateway.txt.esempio`](docs/gateway.txt.esempio), con valori finti.
+- Non dichiarare provato ciò che non lo è: distinguere test automatici, emulatore e Kindle
+  vero (`docs/TEST.md`).
+
+## Controlli
+
+Gli stessi comandi della CI (`.github/workflows/ci.yml`, LuaJIT come KOReader):
+
+```text
+luajit scripts/check_syntax.lua .                    # sintassi di tutti i file Lua
+luacheck --no-color tascabile.koplugin tests scripts # regole in .luacheckrc
+luajit tests/run.lua . /tmp/tascabile-tests          # test offline
+python3 scripts/package.py                           # ZIP installabile in dist/
+```
+
+- Un solo file di test: `TASCABILE_TEST=test_sources luajit tests/run.lua`.
+- Luacheck deve dare **0 avvisi**: un avviso fa fallire la CI. Su Debian/Ubuntu i pacchetti
+  sono `luajit`, `lua-filesystem` e `lua-check`.
+- Su Windows: `python -m pip install lupa`, poi `python scripts/lua.py tests/run.lua`. Con lupa
+  alcuni test legati ai percorsi e alle rinomine di Windows falliscono (6 alla 0.25.0): fanno
+  fede LuaJIT su Linux o WSL e la CI. In WSL da Git Bash usare `MSYS_NO_PATHCONV=1`.
+- Misure del modello (non è un test): `luajit tests/bench.lua`.
+- Per l'interfaccia: aggiungere il caso a `tests/test_ui_smoke.lua` e provare nell'emulatore
+  (`scripts/emu-iso.sh`, istruzioni nell'intestazione) nei tre stili, su Colorsoft e
+  Paperwhite.
+
+## Pubblicare una release
+
+1. Aggiornare `Context.VERSION` in `tascabile.koplugin/tascabile/core/context.lua`.
+2. In `CHANGELOG.md` spostare le voci di «Non rilasciato» in una sezione
+   `## [X.Y.Z] — AAAA-MM-GG`. Questa sezione diventa il testo della release.
+3. Commit su `main`, poi tag `vX.Y.Z` sullo stesso commit e push del tag.
+4. Il workflow «CI e release» esegue il job `check` (sintassi, luacheck, test, pacchetto). Solo
+   se riesce, il job `release` ricostruisce lo ZIP, controlla che il tag sia uguale a
+   `v` + `Context.VERSION` e pubblica la release con `tascabile-e-ink-vX.Y.Z.zip` e
+   `.zip.sha256`.
+5. Un tag con «-» (per esempio `v0.12.0-alpha.4`) diventa una prerelease: l'aggiornamento dal
+   Kindle non la propone.
+6. Dopo la pubblicazione: controllare che la release non sia bozza né prerelease e abbia i due
+   file, provare l'aggiornamento nell'emulatore e annotare l'esito in
+   [`docs/development/RELEASE_STATUS.md`](docs/development/RELEASE_STATUS.md). L'installazione
+   sul Kindle la fa solo l'utente.
+
+## Licenza
+
+Il progetto è distribuito con licenza AGPL-3.0-or-later ([`LICENSE`](LICENSE)). Un contributo
+viene distribuito con la stessa licenza.

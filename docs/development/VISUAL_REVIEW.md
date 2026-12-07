@@ -1,7 +1,19 @@
 # Revisione visiva · design «Mela»
 
-Data: 07/12/2026 (0.13.0). Screenshot dall'emulatore isolato al 50%, in `ui-audit/` (`before/`, `after/`,
+Data: 07/12/2026 (0.13.0, aggiornato alla 0.25.0). Screenshot dall'emulatore isolato al 50%, in `ui-audit/` (`before/`, `after/`,
 `comparisons/`). Esclusi gli screenshot con percorsi del computer e le pagine dei manga (diritti).
+Tutte le revisioni sono nell'emulatore: **nessuna è stata fatta sul Kindle** (resa del Kaleido e del
+Paperwhite, refresh e tempi restano da verificare sul dispositivo).
+
+## 0.20.0–0.25.0
+
+- 0.20.0–0.22.0: prove visive nell'emulatore descritte in `TEST_RESULTS.md` (LibriMela 4.10.0 e
+  4.10.1, orizzontale, Download durante download veri con il gateway di prova).
+- 0.23.0: avvisi lunghi (note di versione, orizzontale) con il testo che scorre dentro la scheda e i
+  pulsanti sempre visibili; stato della serie e parole dei comics in italiano; «In attesa della
+  fonte» nella scheda Download. Coperti dai test automatici; nessuno screenshot nuovo registrato.
+- 0.24.0 e 0.25.0: nessuna modifica visiva, salvo i messaggi della verifica del Network Gateway e
+  dei certificati (testo).
 
 ## Confronti prima/dopo (dentro LibriMela, 0.12.0)
 
@@ -92,9 +104,17 @@ I dati del mockup non sono copiati: titolo, capitoli e date vengono dalla fonte.
 - Con LibriMela 1.3 interruttori, barre, stati vuoti ed errori, indietro, contatori, conferme, avvisi e
   campi di testo sono quelli di LibriMela; con la 1.2 o più vecchio li disegna Tascabile nello stesso stile.
 - Gruppi: raggio 12 e filo #E2E2E2 (LibriMela usa 22 per le schede grandi): differenza voluta per le righe dense.
+  Dalla 0.19.0, dentro LibriMela, il raggio viene dal suo token `radius_card`.
+- Dalla 0.20.0 (LibriMela 4.10, UI API 1.5) il colore di richiamo viene dai token di LibriMela, la
+  spunta e i contatori sono quelli di LibriMela; dalla 0.20.1 anche l'icona Download.
 
 ## Resta diverso (vedi `NEXT_TASKS.md`)
 
-- TextViewer, QR, PathChooser e campi password: widget nativi di KOReader.
-- Chip della Libreria con «▾» di testo; nessun segno sulla scelta attuale nei menu di sezione.
+- ~~TextViewer, QR, PathChooser~~: sostituiti da finestre di Tascabile nella 0.19.0. Restano
+  native, di proposito, i messaggi del lettore, l'errore di apertura in `main.lua` e i campi di
+  testo e password (InputDialog).
+- ~~Chip della Libreria con «▾» di testo; nessun segno sulla scelta attuale~~: corretti nella
+  0.18.0 (V-01, V-02).
 - Pager in stile LibriMela «Pagina X di Y» dentro LibriMela (scelta voluta), «1 / N» fuori.
+- Titoli dei fogli d'azioni di LibriMela accorciati a 42 caratteri con «…» (V-04, LM-020): scelta
+  voluta finché `api.menu` va a capo sotto «Fine».

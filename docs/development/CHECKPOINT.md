@@ -1,7 +1,8 @@
-# Checkpoint · revisione definitiva (07/12/2026)
+# Checkpoint · revisione definitiva e finalizzazione (07/12/2026)
 
-Ramo `main` (prima `feature/librimela-content`, unito con la PR #3). Ogni passo è un commit già pubblicato su GitHub. Dettaglio per
-requisito in `COMPLETION_MATRIX.md`.
+Versione attuale: **0.25.0** (release «latest»). Ramo `main` (prima `feature/librimela-content`,
+unito con la PR #3). Ogni passo è un commit già pubblicato su GitHub. Dettaglio per requisito in
+`COMPLETION_MATRIX.md`.
 
 | Passo | Stato | Release |
 |---|---|---|
@@ -17,7 +18,12 @@ requisito in `COMPLETION_MATRIX.md`.
 | Icona download di LibriMela 4.10.1; release pubblicata (latest), ordini di aggiornamento provati con LibriMela 4.10.1, dati identici | Fatto | 0.20.1 |
 | Immagini dal Network Gateway per ogni fonte con `images: true` (Read Comics Online), stato aggiornato a «Verifica» e prima del capitolo | Fatto | 0.21.0 |
 | Collaudo reale con il Network Gateway di prova (Download Manager, coda e lettura online, riposo e risveglio, file da riscaricare, ritorno da LibriMela, Libreria autonoma, orizzontale, backup e OTA, gateway non disponibile); difetti trovati corretti | Fatto | 0.22.0 |
-| Prova sul Kindle dopo l'aggiornamento | Dell'utente | |
+| Limite dell'attesa della coda con il dispositivo in rete; ordini di aggiornamento provati con LibriMela 4.10.1 | Fatto | 0.22.1 |
+| Finalizzazione: coda con interruttori per rete, gateway e fonte, attese per capitolo; avvisi lunghi scorrevoli; stato e parole dei comics in italiano; Libreria «N in cache»; prestazioni della Libreria; luacheck in CI (0 avvisi), `tests/bench.lua` | Fatto | 0.23.0 |
+| Sicurezza: indirizzi locali in forme insolite, percorsi dei backup, directory centrale dei CBZ, token nella copia `.corrupt` | Fatto | 0.24.0 |
+| Certificati HTTPS sempre verificati, diagnostica della verifica del gateway, risposte di una configurazione superata ignorate, 8 funzioni mai chiamate tolte | Fatto | 0.25.0 |
+| Documenti di contributo e sicurezza (`CONTRIBUTING.md`, `SECURITY.md`, modelli di issue e PR); documenti aggiornati alla 0.25.0 | Fatto | dopo la 0.25.0 |
+| Prova sul Kindle dopo l'aggiornamento (nessuna versione dalla 0.12.0 alla 0.25.0 è stata provata sul dispositivo) | Dell'utente, da fare | |
 
 ## Storico · design «Mela»
 

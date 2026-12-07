@@ -1,5 +1,47 @@
 # Stato delle release
 
+Versione attuale: **0.25.0** (latest). Nessuna release dalla 0.12.0 alla 0.25.0 è stata provata
+sul Kindle: le prove da fare sono in `NEXT_TASKS.md`.
+
+## 0.25.0 (07/12/2026) · certificati HTTPS, diagnostica del gateway, codice morto
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.25.0"`, sezione `[0.25.0]` in `CHANGELOG.md` |
+| Tag | `v0.25.0` sul commit d3600f7 di `main` |
+| Prove prima del tag | 254 test automatici, luacheck 0 avvisi; verifica dei certificati provata nel runtime di KOReader (CHANGELOG) |
+| CI «CI e release» | run 47910439870 sul tag: `check` e `release` riusciti |
+| Release GitHub | `v0.25.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.25.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Ordini di aggiornamento (emulatore) | Non registrati in questo documento |
+| Kindle | Non provata |
+
+## 0.24.0 (07/12/2026) · correzioni di sicurezza
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.24.0"`, sezione `[0.24.0]` in `CHANGELOG.md` |
+| Tag | `v0.24.0` sul commit 9b4ece2 di `main` |
+| Prove prima del tag | 250 test automatici, luacheck 0 avvisi |
+| CI «CI e release» | run 47908876959 sul tag: `check` e `release` riusciti |
+| Release GitHub | `v0.24.0`, non bozza, non prerelease (latest fino alla 0.25.0) |
+| File | `tascabile-e-ink-v0.24.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Ordini di aggiornamento (emulatore) | Non registrati in questo documento |
+| Kindle | Non provata |
+
+## 0.23.0 (07/12/2026) · coda per ambito, interfaccia, prestazioni, luacheck
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.23.0"`, sezione `[0.23.0]` in `CHANGELOG.md` |
+| Tag | `v0.23.0` sul commit f3fa133 di `main` |
+| Prove prima del tag | 247 test automatici (conteggio dei `T.test` al tag), luacheck 0 avvisi (nuovo passo della CI) |
+| CI «CI e release» | run 47907799661 sul tag: `check` e `release` riusciti |
+| Release GitHub | `v0.23.0`, non bozza, non prerelease (latest fino alla 0.24.0) |
+| File | `tascabile-e-ink-v0.23.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Ordini di aggiornamento (emulatore) | Non registrati in questo documento |
+| Kindle | Non provata |
+
 ## 0.22.1 (07/12/2026) · limite dell'attesa della rete con il dispositivo in rete
 
 | Voce | Stato |
@@ -8,7 +50,7 @@
 | Tag | `v0.22.1` sul commit 5db491e di `main` |
 | Prove prima del tag | 240 test automatici, 86 file Lua senza errori, pacchetto di 106 file |
 | CI «CI e release» | run 47898983415: `check` e `release` riusciti |
-| Release GitHub | `v0.22.1`, non bozza, non prerelease, latest |
+| Release GitHub | `v0.22.1`, non bozza, non prerelease (latest fino alla 0.23.0) |
 | File | `tascabile-e-ink-v0.22.1.zip` e `.zip.sha256`, costruiti dalla CI |
 
 ### Ordini di aggiornamento (emulatore)
@@ -49,7 +91,7 @@ pacchetto della release; dopo il riavvio (`NOSYNC=1`) dati identici (9 serie, 24
 419 CBZ), Esplora senza errori (`u02`), coda del profilo ancora in pausa. L'ordine inverso è stato
 provato con la 0.22.1, uscita subito dopo.
 
- · immagini dal Network Gateway per ogni fonte con `images: true`
+## 0.21.0 (07/12/2026) · immagini dal Network Gateway per ogni fonte con `images: true`
 
 | Voce | Stato |
 |---|---|

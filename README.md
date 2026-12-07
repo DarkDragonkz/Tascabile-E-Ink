@@ -8,18 +8,21 @@ smartphone o server sempre acceso.
   tuo Network Gateway), Read Comics Online (inglese,
   oggi bloccata da Cloudflare: vedi sotto).
 - **Interfaccia propria** con Home, Libreria, Esplora e Altro, copertine protagoniste,
-  temi Paper / Bianco / High Contrast / Scuro in grigi neutri, layout paginati senza animazioni.
+  temi Mela (predefinito) / Paper / Bianco / High Contrast / Scuro, layout paginati senza animazioni.
 - **Lettura con il motore di KOReader** (zoom, ritaglio, doppia pagina, colore,
   luce, refresh), manga da destra a sinistra, ripresa dall'ultima pagina.
-- **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache.
+- **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
+  rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.13.0** (07/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
-> Funziona da sola, con **LibriMela 4.0.0-alpha.11 o più recente** (con la 4.1.0 usa interruttori,
-> conferme, avvisi, campi e stati di errore di LibriMela stesso) e con SimpleUI.
-> Logica, parser e flussi sono coperti da 186 test automatici.
-> Il design è stato provato nell'emulatore di KOReader (autonomo, dentro LibriMela 4.0.1 e 4.1.0,
-> senza Internet; con la 0.12 anche Paperwhite, notte e SimpleUI): [`docs/development/TEST_RESULTS.md`](docs/development/TEST_RESULTS.md).
-> Le prove sul Kindle vero risalgono alle versioni 0.1–0.2 e coprono solo una parte del flusso.
+> **Stato: v0.25.0** (07/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> Funziona da sola, con **LibriMela 4** (usa i componenti, i colori e le icone che la versione
+> installata offre; provata fino alla 4.10.1) e con SimpleUI. Logica, parser e flussi sono coperti da 254 test automatici; luacheck in CI
+> senza avvisi. Le release 0.23.0–0.25.0 sono di finalizzazione: coda più robusta, sicurezza
+> (certificati HTTPS sempre verificati, indirizzi, backup, CBZ), nessuna funzione nuova.
+> Il design e i download veri (con un Network Gateway di prova) sono stati provati
+> nell'emulatore di KOReader: [`docs/development/TEST_RESULTS.md`](docs/development/TEST_RESULTS.md).
+> Le prove sul Kindle vero risalgono alle versioni 0.1–0.2 e coprono solo una parte del flusso:
+> le versioni successive restano da provare sul dispositivo.
 > Dettagli in [`docs/STATO.md`](docs/STATO.md) e [`docs/TEST.md`](docs/TEST.md).
 
 ## Installazione
@@ -36,9 +39,10 @@ v2026.07.1, pacchetto `kindlehf` per il Colorsoft).
 4. Riavvia KOReader.
 5. Apri **☰ (menu principale) → Tascabile**.
 
-**Aspetto**: in *Altro → Aspetto* scegli lo **stile** (A · Libreria, B · Scaffale,
+**Aspetto**: in *Altro → Aspetto* scegli lo **stile** (A · Mela, B · Scaffale,
 C · Indice: vedi [`docs/DESIGN.md`](docs/DESIGN.md)), i **colori** (a colori o bianco
-e nero) e il **tema**.
+e nero) e il **tema**. Dentro LibriMela le impostazioni si chiamano *Impostazioni Tascabile*
+(rotella in Esplora).
 
 Con **SimpleUI** Tascabile si apre dentro le sue barre, con il suo aspetto, e offre moduli per la sua Home; puoi aggiungere una scheda "Fumetti" alla sua barra in basso. Dalla v0.11.0, con una piccola estensione di SimpleUI consegnata a parte, le serie compaiono nella **Library di SimpleUI** accanto ai libri e il modulo «Continua a leggere» unisce libri, manga e comics nella Home: vedi
 [`docs/SIMPLEUI.md`](docs/SIMPLEUI.md).
@@ -75,8 +79,9 @@ Dalla v0.7.0 gli aggiornamenti arrivano dal Kindle:
   il Wi-Fi è già acceso, il plugin chiede a GitHub l'ultima release stabile di
   [questo repository](https://github.com/DarkDragonkz/Tascabile-E-Ink/releases). Se è
   più recente propone **Installa**: niente si installa senza conferma.
-- **A mano**: *Altro → Controlla aggiornamenti*. *Altro → Controllo automatico*
-  lo spegne.
+- **A mano**: *Altro → Aggiornamenti → Controlla aggiornamenti* (dentro LibriMela:
+  *Impostazioni Tascabile → Aggiornamenti*, oppure la riga di Tascabile in *Altro →
+  Aggiornamenti* di LibriMela). *Controllo automatico*, nella stessa pagina, lo spegne.
 - Installazione: lo ZIP si usa solo se il suo SHA-256 coincide con il file `.sha256`
   della stessa release e se la versione al suo interno coincide con il tag; la cartella
   del plugin viene sostituita (con ripristino di quella vecchia in caso di errore) e
@@ -84,6 +89,9 @@ Dalla v0.7.0 gli aggiornamenti arrivano dal Kindle:
   `koreader/settings/tascabile/` e non vengono toccati.
 - L'unica richiesta è a `api.github.com` / `github.com` e non contiene dati
   dell'utente. Mai codice dall'ultimo commit di un ramo.
+- Dalla 0.25.0 il certificato HTTPS di GitHub viene sempre verificato: se KOReader non ha
+  un bundle di certificati, l'aggiornamento non parte e lo dice. Vedi
+  [`SECURITY.md`](SECURITY.md).
 
 A mano, come prima: sostituisci la cartella `koreader/plugins/tascabile.koplugin` con
 quella nuova e riavvia KOReader.
@@ -94,10 +102,11 @@ della v0.11.1 la propone (le 0.12.0-alpha andavano installate a mano).
 ### Pubblicare una versione (sviluppo)
 
 Aggiorna `Context.VERSION` e `CHANGELOG.md`, poi crea il tag `vX.Y.Z` su `main` e
-pubblicalo: la CI esegue i test, ricostruisce lo ZIP (non compresso, così il plugin lo
-legge senza librerie esterne) e pubblica la release con il file `.sha256`.
+pubblicalo: la CI esegue sintassi, luacheck e test, ricostruisce lo ZIP (non compresso, così
+il plugin lo legge senza librerie esterne) e pubblica la release con il file `.sha256`.
 Un tag con «-» (es. `v0.12.0-alpha.4`) diventa una prerelease, che l'aggiornamento
-automatico non vede finché non viene resa «latest» a mano su GitHub.
+automatico non vede finché non viene resa «latest» a mano su GitHub. Passi completi in
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Disinstallazione
 
@@ -121,18 +130,19 @@ automatico non vede finché non viene resa «latest» a mano su GitHub.
 | --- | --- | --- |
 | MangaWorld | Italiano | Raggiungibile da client HTTP semplice; il sito ora è su `mangaworld.me` ed è HTML puro (i parser sono nuovi). |
 | WeebCentral | Inglese | Raggiungibile; Tascabile distanzia le richieste (≥ 2 s) e scarica un capitolo alla volta. |
-| Read Comics Online | Inglese | **Verifica Cloudflare** su ogni pagina per i client non browser: KOReader non può completarla e Tascabile **non la aggira**. La fonte è visibile con l'avviso; il parser è pronto se il sito toglie la verifica o se il tuo Network Gateway aggiunge la fonte al suo registro. |
+| Read Comics Online | Inglese | **Verifica Cloudflare** su ogni pagina per i client non browser: KOReader non può completarla e Tascabile **non la aggira**. La fonte è visibile con l'avviso. Se il tuo Network Gateway ha la fonte nel suo registro, le pagine passano dal gateway e, quando dichiara `images: true`, anche tavole e copertine (dalla 0.21.0). |
 | BatCave | Inglese | Solo tramite il **tuo Network Gateway** (dal 30/11/2026): pagine, copertine e immagini passano dal tuo server. Senza gateway la fonte mostra un errore esplicito. Vedi [`docs/GATEWAY.md`](docs/GATEWAY.md). |
 
 Tascabile legge solo pagine pubbliche, non aggira DRM, paywall, CAPTCHA o verifiche
 anti-bot, non esegue codice dei siti e non invia dati a terzi. I titoli segnalati 18+
-dalle fonti sono nascosti per impostazione predefinita (*Altro → Contenuti per adulti*).
+dalle fonti sono nascosti per impostazione predefinita (*Altro → Fonti → Contenuti per adulti*).
 Sei responsabile del rispetto dei termini delle fonti e dei diritti sui contenuti.
 
 ## Sviluppo
 
 ```text
 luajit tests/run.lua                   # test (Linux, CI)
+luacheck --no-color tascabile.koplugin tests scripts   # regole in .luacheckrc
 python -m pip install lupa             # Windows: LuaJIT 2.1 incorporato
 python scripts/lua.py tests/run.lua    # test su Windows
 luajit scripts/check_syntax.lua .      # controllo sintattico
@@ -141,8 +151,10 @@ python scripts/package.py              # ZIP installabile in dist/
 
 Struttura, decisioni e regole: [`docs/ARCHITETTURA.md`](docs/ARCHITETTURA.md),
 [`docs/DESIGN.md`](docs/DESIGN.md), [`docs/RICERCA.md`](docs/RICERCA.md) e
-[`AGENTS.md`](AGENTS.md). La CI (`.github/workflows/ci.yml`) esegue controllo
-sintattico, test e pacchetto a ogni push e pubblica la release sui tag `v*`.
+[`AGENTS.md`](AGENTS.md). Come contribuire e pubblicare una release:
+[`CONTRIBUTING.md`](CONTRIBUTING.md); segnalazioni di sicurezza: [`SECURITY.md`](SECURITY.md).
+La CI (`.github/workflows/ci.yml`) esegue controllo sintattico, luacheck, test e pacchetto a
+ogni push e pubblica la release sui tag `v*`.
 
 ## Licenza
 

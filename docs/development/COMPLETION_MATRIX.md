@@ -11,13 +11,14 @@ dell'audit (colonna Screenshot di FINDINGS).
 
 Versioni di riferimento: Tascabile 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0 → 0.17.0 → 0.18.0 → 0.19.0; LibriMela 4.1.2, 4.4.0 e 4.7.0
 (emulatore; UI API 1.4 e Content API 1.1 invariate dalla 4.4 alla 4.7, documenti confrontati); KOReader
-v2026.07.2-363 emulatore.
+v2026.07.2-363 emulatore. Poi 0.20.0–0.22.1 (LibriMela 4.10.0–4.10.1, Fase F) e la finalizzazione
+0.23.0–0.25.0 (Fase G). Versione attuale: **0.25.0**.
 
 ## Punti generali
 
 | ID | Requisito | Stato |
 |---|---|---|
-| §1 | Missione e autorizzazioni (push, tag, release di Tascabile; niente force push, niente cancellazioni) | **Rispettato**: sei release ordinarie, nessun force push, nessun ramo o release cancellati |
+| §1 | Missione e autorizzazioni (push, tag, release di Tascabile; niente force push, niente cancellazioni) | **Rispettato**: release ordinarie dalla 0.14.0 alla 0.25.0, nessun force push, nessuna release cancellata (il ramo `feature/librimela-content` è stato cancellato dopo la PR #3, su richiesta dell'utente) |
 | §2 | Repository e responsabilità (LibriMela non modificato, richieste in `LIBRIMELA_API_REQUESTS.md`) | **Rispettato**: richieste 1–12; nessun commit nel repository di LibriMela |
 | §3 | Recupero del contesto | **Fatto** (CHECKPOINT, NEXT_TASKS, audit e mockup letti all'avvio) |
 | §4 | Ambiente di sviluppo separato (emulatore isolato `emu-iso`, profili propri, nessun intervento sul Kindle) | **Rispettato**: profili `ko_home_iso_*`, display :87; SimpleUI copiato e poi tolto dall'emulatore isolato per la prova del 0.19.0 |
@@ -77,9 +78,9 @@ v2026.07.2-363 emulatore.
 | ID | Requisito | Stato |
 |---|---|---|
 | §31 | Revisione tecnica (callback di schermate chiuse, timer, refresh) | **Fatto 0.19.0**: callback asincroni ignorati a finestra chiusa (`App:task`), ridisegni solo della schermata visibile (`refresh_if_current`, `refresh_soon`), il timer della scheda Download si ferma senza listener o fuori schermata, il timer dell'aggiornamento (A32) si ferma a installazione finita o finestra chiusa, `Overlay:dismiss` idempotente (timeout dei messaggi), sondaggio di `Async` annullato con `unschedule`; `App:refresh_region` non disegna a finestra chiusa. Prestazioni: test «§31…» su 3000 capitoli (0–2 ms senza disegno per apertura, pagine, filtri, Vai a, ritorno dalla lettura); emulatore con One Piece (1203 capitoli): circa 0,45 s fino allo schermo fermo per apertura, pagina successiva, ultima pagina, filtro, ordine, «Vai al capitolo», indietro (misura con cattura dello schermo, PC e non Kindle). Parser, downloader e servizi di rete non riscritti |
-| §32 | Preservazione dei dati e migrazioni | **Fatto 0.19.0**: aggiornamenti 0.13.0 → 0.14.0 → … → 0.18.0 → 0.19.0 → 0.20.0 → 0.20.1 → 0.21.0 con libreria (9 serie, stati, letture), coda e 419 CBZ conservati, in entrambi gli ordini di aggiornamento con LibriMela (RELEASE_STATUS). Nessun formato nuovo nella 0.19.0 e nella 0.20.0. I file importati e i dati di lettura non vengono mai cancellati da soli |
+| §32 | Preservazione dei dati e migrazioni | **Fatto 0.19.0**: aggiornamenti 0.13.0 → 0.14.0 → … → 0.18.0 → 0.19.0 → 0.20.0 → 0.20.1 → 0.21.0 → 0.22.0 → 0.22.1 con libreria (9 serie, stati, letture), coda e 419 CBZ conservati, negli ordini di aggiornamento con LibriMela (RELEASE_STATUS). Nessun formato nuovo nella 0.19.0 e nella 0.20.0. Per 0.23.0–0.25.0 nessuna prova di aggiornamento registrata. I file importati e i dati di lettura non vengono mai cancellati da soli |
 | §33 | Collaudo (LibriMela corrente/precedente/assente, notte, Paperwhite…) | **Fatto 0.19.0** per quanto eseguibile nell'emulatore: LibriMela 4.9.2 (corrente, `27_lm492`, `28_aggiornamento`), 4.7.0 e 4.4.0/4.1.2 (precedenti, release 0.16–0.19), senza LibriMela (`sa`), modalità autonoma, SimpleUI 3.1.1 (`26_finestre/u05`–`u08`), giorno, notte, Colorsoft, Paperwhite in grigio, cataloghi, ricerca, serie, capitoli, download, pausa e ripresa, offline, errori, riavvio, persistenza, migrazione (RELEASE_STATUS). Dalla 0.22.0 anche orizzontale, download veri con contenuti di prova, sospensione e risveglio, backup, OTA reale e gateway non disponibile (Fase F). Non eseguiti: download dalle fonti reali, prova sul Kindle (dell'utente) |
-| §34 | Release intermedie | 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0, 0.20.0, 0.20.1, 0.21.0, 0.22.0, 0.22.1 pubblicate (non bozza, non prerelease, latest, zip e sha256), ciascuna con i due ordini di aggiornamento provati nell'emulatore (RELEASE_STATUS) |
+| §34 | Release intermedie | 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0, 0.20.0, 0.20.1, 0.21.0, 0.22.0, 0.22.1 pubblicate (non bozza, non prerelease, latest, zip e sha256), ciascuna con gli ordini di aggiornamento provati nell'emulatore (RELEASE_STATUS; per la 0.22.0 un ordine, l'altro con la 0.22.1). 0.23.0, 0.24.0 e 0.25.0 pubblicate allo stesso modo (0.25.0 latest); per queste tre gli ordini di aggiornamento non sono registrati in RELEASE_STATUS |
 
 ## Fase F · collaudo reale (0.22.0)
 
@@ -98,6 +99,23 @@ KOReader per PC con un Network Gateway di prova (contenuti generati, nessuna fon
 | F-7 | Orientamento orizzontale | **Fatto 0.22.0**: Esplora a due colonne, scheda serie affiancata, griglie a 4 colonne, Download senza sovrapposizioni (`r00`–`r10`). Test «UI: in orizzontale…». Altro di LibriMela: segnalato |
 | F-8 | Backup, ripristino e OTA con avanzamento | **Corretto e verificato 0.22.0**: backup che falliva con riferimenti orfani corretto; ripristino verificato (`p50`–`p57`); OTA reale 0.20.1 → 0.21.0 con avanzamento visibile e dati identici (`p60`–`p66`). Test «library: un riferimento a file orfano…» |
 | F-9 | Capacità del Network Gateway, anche con il server non disponibile | **Corretto e verificato 0.22.0**: `images: true/false`, server aggiornato senza nuova verifica (prima restava lo stato vecchio), 503 con messaggio chiaro (prima generico), server spento, «Riprova» al ritorno (`p70`–`p85`). Test nuovi in `test_gateway_images` e `test_gateway` |
+
+## Fase G · finalizzazione (0.23.0–0.25.0)
+
+Nessuna funzione nuova. Prove: test automatici e CI; nessuna prova sul Kindle.
+
+| # | Attività | Stato |
+|---|---|---|
+| G-1 | Coda con una fonte o un gateway irraggiungibili: attese per ambito, tentativi contati per capitolo, stato del gateway di una configurazione superata ignorato | **Fatto 0.23.0** (a447467). Test «coda §8…», «coda §9…» |
+| G-2 | «Riprendi» dalla Libreria di LibriMela con id di capitolo uguali tra serie (FIN-001) | **Verificato 0.23.0** con un test nuovo; lo screenshot `p46` della 0.22.0 era descritto male (TEST_RESULTS corretto) |
+| G-3 | Avvisi lunghi scorrevoli, stato della serie e parole dei comics in italiano, «Fonte non raggiungibile», Download «In attesa della fonte», Libreria «N in cache» | **Fatto 0.23.0** (bef46ed, f3fa133). ○ Kindle |
+| G-4 | Prestazioni della Libreria e del salvataggio; misure in `tests/bench.lua` | **Fatto 0.23.0** (b62f063): misure sul PC, non sul Kindle |
+| G-5 | Luacheck nella CI, 0 avvisi | **Fatto 0.23.0** (8b25b26) |
+| G-6 | Sicurezza: indirizzi locali in forme insolite, percorsi dei backup, directory centrale dei CBZ, token nella copia `.corrupt` | **Fatto 0.24.0** (9b4ece2). Test SEC-002, SEC-003 e controlli aggiunti |
+| G-7 | Certificati HTTPS sempre verificati; messaggi per certificato non valido o mancante | **Fatto 0.25.0** (d3600f7). Test SEC-T1; provato nel runtime di KOReader sul PC. ○ Kindle |
+| G-8 | Diagnostica della verifica del Network Gateway (passo, risposta, codice, protocollo facoltativo); risposte di una configurazione superata ignorate | **Fatto 0.25.0** (e0e0595). ○ con il gateway vero sul Kindle |
+| G-9 | Codice morto: 8 funzioni mai chiamate tolte | **Fatto 0.25.0** (cddba34) |
+| G-10 | Riconciliazione con LibriMela 4.10.6 (LM-055/014, LM-032, LM-038b, LM-020, segnalazione 13) | **Fatto** (a4bcec0, `LIBRIMELA_API_REQUESTS.md`); segnalazione 13 da riprovare con LibriMela 4.10.6 |
 
 ## Task aperti ereditati (NEXT_TASKS della 0.13.0)
 
@@ -119,8 +137,9 @@ Tutti i punti del prompt, dei FINDINGS, delle interfacce dell'audit e dei task e
 
 | Eccezione | Perché | Dove |
 |---|---|---|
-| Prova sul Kindle vero | Il Kindle non si tocca da qui; l'aggiornamento arriva dall'updater | NEXT_TASKS, RELEASE_STATUS |
+| Prova sul Kindle vero (nessuna versione dalla 0.12.0 alla 0.25.0) | Il Kindle non si tocca da qui; l'aggiornamento arriva dall'updater | NEXT_TASKS, RELEASE_STATUS |
 | Download dalle fonti reali | Nelle prove non si scaricano contenuti reali: dalla 0.22.0 i download veri passano da un Network Gateway di prova con lo stesso protocollo (`scripts/fake_gateway.py`) | TEST_RESULTS 0.22.0 |
 | Wi-Fi e sospensione del Kindle vero | Nell'emulatore la rete cade fermando il gateway di prova e il riposo è F2 | TEST_RESULTS 0.22.0 |
-| Altro di LibriMela in orizzontale | Esce dallo schermo; è di LibriMela (segnalazione 13) | LIBRIMELA_API_REQUESTS |
+| Altro di LibriMela in orizzontale | Usciva dallo schermo; è di LibriMela (segnalazione 13), chiusa in LibriMela 4.10.6: da riprovare | LIBRIMELA_API_REQUESTS |
+| Limiti di sicurezza noti | Hash senza firma, controllo del nome host del LuaSec di KOReader, `is_inside` testuale e altri | SECURITY.md |
 | Finestre native rimaste | Messaggi del lettore durante la lettura, errore di apertura in `main.lua`, casella di testo (ristilata da LibriMela) | VISUAL_REVIEW 0.19.0 |

@@ -6,10 +6,41 @@
 luajit tests/run.lua                  # Linux/macOS/CI
 python scripts/lua.py tests/run.lua   # Windows (pip install lupa: LuaJIT 2.1 incorporato)
 luajit scripts/check_syntax.lua .     # compila tutti i file Lua
+luacheck --no-color tascabile.koplugin tests scripts   # regole in .luacheckrc (dalla 0.23.0)
 python scripts/package.py             # crea dist/tascabile-e-ink-v<versione>.zip (+ .sha256)
+luajit tests/bench.lua                # misure del modello, non è un test (dalla 0.23.0)
 ```
 
-Un solo file: `TASCABILE_TEST=test_sources luajit tests/run.lua`.
+Un solo file: `TASCABILE_TEST=test_sources luajit tests/run.lua`. La CI usa
+`luajit tests/run.lua . "$RUNNER_TEMP/tascabile-tests"` (secondo argomento: cartella
+temporanea). Regole per test e fixture: `CONTRIBUTING.md`.
+
+## Esito al 07/12/2026 (v0.25.0)
+
+**Test automatici:** 254 superati, 0 falliti con LuaJIT nella CI («CI e release», run
+47910439870 sul tag `v0.25.0`); luacheck 0 avvisi; sintassi di 87 file Lua senza errori. Con
+lupa su Windows 248 superati e 6 falliti: 4 in `test_storage.lua` (backup e importazione, che
+vogliono percorsi assoluti Unix) e i 2 già noti di `test_downloads.lua` (rinomina). Sulla CI
+gli stessi casi passano.
+
+Casi nuovi delle release 0.23.0–0.25.0 (da 240 della 0.22.1 a 254), con il nome del test:
+- 0.23.0: «coda §8: …» (una fonte irraggiungibile ferma solo i suoi capitoli; un gateway che
+  non risponde ferma solo le fonti che lo usano; centinaia di capitoli senza tentativi a
+  raffica; la lettura subito ignora le attese), «coda §9: lo stato del gateway letto con la
+  configurazione vecchia…», «LibriMela: «Riprendi» apre il file della serie indicata anche con
+  id di capitolo uguali», «testo: stato della fonte ed etichette generiche in italiano…».
+- 0.24.0: «coda: la promozione non cancella un CBZ fuori dalla cache online (SEC-002)»,
+  «zip: una directory centrale oltre il limite viene rifiutata (SEC-003)», «library: un backup
+  con percorsi relativi o con «..» viene rifiutato (SEC-002)»; controlli aggiunti per gli
+  indirizzi numerici insoliti e per il token nella copia `.corrupt`.
+- 0.25.0: «trasporto KOReader: HTTPS sempre con verifica del certificato…», «gateway:
+  certificato non valido o assente…», «gateway: protocollo facoltativo, stato di un'altra
+  configurazione ignorato», «UI: la verifica del Network Gateway dice quale passo non è
+  riuscito, senza token».
+
+**Emulatore e Kindle:** per la 0.23.0–0.25.0 nessuna prova nuova registrata in
+`docs/development/TEST_RESULTS.md` (l'ultima è la 0.22.1). La verifica dei certificati è stata
+provata nel runtime di KOReader (CHANGELOG 0.25.0). **Kindle vero: non provato.**
 
 ## Esito al 07/12/2026 (v0.12.0-alpha.4, unita a `main`)
 

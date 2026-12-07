@@ -9,23 +9,34 @@ Tascabile-E-Ink/
 │   ├── main.lua                   ingresso: menu, azioni Dispatcher, eventi del lettore
 │   ├── icons/                     icone SVG (tratto, invertite nel tema scuro)
 │   └── tascabile/                 tutti i moduli, con prefisso unico
-│       ├── core/        context (servizi condivisi), model (ID e capitoli)
-│       ├── sources/     base (contratto), registry, mangaworld, weebcentral, readcomicsonline
-│       ├── network/     http (sicurezza, retry, limiti), transport_koreader, async (sottoprocessi), covers
-│       ├── storage/     store (file atomici), library, settings, importer
-│       ├── downloads/   worker (capitolo → CBZ), queue (coda persistente), zip (scrittura/verifica)
+│       ├── core/        context (servizi condivisi), model (ID e capitoli), updater (GitHub Releases)
+│       ├── sources/     base (contratto), registry, mangaworld, weebcentral, readcomicsonline, batcave
+│       ├── network/     http (sicurezza, retry, limiti), transport_koreader (HTTPS verificato),
+│       │                async (sottoprocessi), covers, gateway (Network Gateway), status (offline)
+│       ├── storage/     store (file atomici), library, settings, importer, backup
+│       ├── downloads/   worker (capitolo → CBZ), queue (coda persistente, attese per ambito),
+│       │                zip (scrittura/verifica), spread e image_koreader (doppie pagine)
 │       ├── reader/      bridge (apertura nel lettore nativo, direzione, ripresa)
-│       ├── ui/          app (finestra e navigazione), components, grid, theme, screens/*
-│       └── util/        html, url, text, hash, fs, serialize, json
-├── tests/               test offline (fixture reali) e simulati (stub KOReader)
+│       ├── ui/          app (finestra e navigazione), components, grid, theme, style, sheet,
+│       │                integrazioni (librimela, simpleui*), screens/*
+│       └── util/        html, url, text, hash, sha256, fs, serialize, json, imagesize
+├── tests/               test offline (fixture reali) e simulati (stub KOReader); bench.lua (misure)
 ├── fixtures/            pagine HTML reali delle fonti
-├── scripts/             lua.py (LuaJIT su Windows), check_syntax.lua, package.py
-└── docs/                ricerca, architettura, design, test, stato
+├── scripts/             lua.py (LuaJIT su Windows), check_syntax.lua, package.py; emulatore
+│                        (emulatore.sh, emu-iso.sh, nonet.c) e gateway di prova (fake_gateway.py, provagw.c)
+├── .luacheckrc          regole di luacheck (CI)
+└── docs/                ricerca, architettura, design, test, stato, gateway; development/ (sviluppo)
 ```
 
 Dipendenze a runtime: solo ciò che KOReader include (LuaJIT, FFI, LuaSocket,
 LuaSec, LuaFileSystem, widget). Nessun binario compilato, nessun Node.js o Python
 sul dispositivo. Python serve solo sul PC per i test su Windows e per creare lo ZIP.
+
+Pulizia della 0.25.0: tolte 8 funzioni mai chiamate (verificate con grep su codice, test e
+script): `Context:image_source`, `model.split_key`, `Base:not_supported`,
+`Store:export_to`, `C.labelled_button`, `Details:fact_rows`, `is_registered` di
+`ui/simpleui_library.lua` e `text.title_key`. Dalla 0.23.0 luacheck nella CI segnala codice
+non usato.
 
 ## Flusso dei dati
 
@@ -101,17 +112,25 @@ un solo tentativo per richiesta.
 
 ### ADR-007 — Sicurezza
 - Solo `https://`; host consentiti per ogni fonte (redirect compresi); vietati IP
-  privati, porte non standard, credenziali nell'URL.
-- TLS: certificato e hostname verificati da LuaSec di KOReader (mai `verify=none`).
+  privati, porte non standard, credenziali nell'URL. Dalla 0.24.0 sono rifiutate anche le
+  forme numeriche insolite (`127.1`, intere, esadecimali, ottali), il multicast e
+  `100.64.0.0/10` (`util/url.lua`).
+- TLS (dalla 0.25.0): `network/transport_koreader.lua` chiede sempre `verify = "peer"` con
+  `data/ca-bundle.crt` di KOReader o i certificati di sistema; mai `verify = "none"`. Le
+  richieste con `verified = true` (Network Gateway, aggiornamenti) senza nessun bundle non
+  partono. Il controllo del nome host è quello del LuaSec della build di KOReader.
 - Limiti: 6 MB per pagina HTML, 30 MB per immagine, 250 MB per capitolo, 2 MB per
-  copertina; spazio libero minimo configurabile prima di ogni download.
+  copertina, 20 MB per il pacchetto di aggiornamento, 8 MB per la directory centrale di un
+  ZIP (0.24.0); spazio libero minimo configurabile prima di ogni download.
 - Ogni immagine è controllata (firma JPEG/PNG/WebP/GIF) prima di finire nel CBZ.
 - Nomi di file ripuliti (niente `..`, separatori, caratteri non validi su FAT);
   ogni percorso è verificato dentro la cartella di Tascabile prima di scrivere o
-  cancellare; lo ZIP rifiuta voci con percorsi pericolosi.
+  cancellare (`text.is_inside`, controllo testuale); lo ZIP rifiuta voci con percorsi
+  pericolosi.
 - Un parser legge la sintassi dei file di dati prodotti dal plugin senza eseguirla.
-  Il ripristino di un backup controlla anche lo schema e i riferimenti tra file.
-- Nessuna telemetria; nessun dato personale raccolto.
+  Il ripristino di un backup controlla anche lo schema, i riferimenti tra file e, dalla
+  0.24.0, che i percorsi dei download siano assoluti e senza `..`.
+- Nessuna telemetria; nessun dato personale raccolto. Limiti noti: `SECURITY.md`.
 
 ### ADR-008 — ID stabili
 Serie `fonte:id` con l'id più stabile dell'URL (MangaWorld `linkId/slug` come in
@@ -138,6 +157,16 @@ da altri plugin (es. *Apple Books Experience* imposta la scheda di stato).
 capitolo come letto e propone *Capitolo successivo / Torna a Tascabile / Resta qui*.
 Con l'impostazione "Come KOReader" il gestore nativo resta l'unico. Il capitolo
 successivo si apre con `ReaderUI:switchDocument` nello stesso lettore.
+
+### ADR-011 — Attese della coda per ambito (v0.22.0–v0.23.0)
+*Contesto:* senza rete, con il Network Gateway fermo o con una fonte giù, i capitoli in coda
+diventavano «non riusciti», e un solo contatore di attese era condiviso da tutta la coda.
+*Decisione:* `downloads/queue.lua` tiene un interruttore per ambito (`network`, `gateway`,
+`source:<id>`), solo in memoria. Un errore apre l'interruttore del suo ambito: senza rete si
+ferma tutto, un gateway fermo ferma solo le fonti che lo usano, una fonte giù solo i suoi
+capitoli. Nuovi tentativi dopo 1, 2, 5, 10 minuti e poi uno ogni 30; una risposta della fonte
+chiude gli interruttori del capitolo. Le attese si contano per capitolo: con il dispositivo in
+rete, dopo 4 attese il capitolo non riesce e la coda prosegue (0.22.1).
 
 ## Contratto delle fonti
 

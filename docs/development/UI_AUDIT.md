@@ -1,6 +1,6 @@
 # Inventario delle interfacce di Tascabile E-Ink
 
-Data: 07/12/2026 · Versione: 0.13.0 · Inventario ricavato dal codice (`tascabile.koplugin/main.lua`, `tascabile/ui/`, `tascabile/reader/bridge.lua`, `tascabile/core/updater.lua`), compilato dopo le prove della 0.13.0.
+Data: 07/12/2026 · Versione: 0.13.0, con le aggiunte fino alla **0.25.0** in fondo · Inventario ricavato dal codice (`tascabile.koplugin/main.lua`, `tascabile/ui/`, `tascabile/reader/bridge.lua`, `tascabile/core/updater.lua`), compilato dopo le prove della 0.13.0. Le righe delle sezioni 1–10 descrivono lo stato della 0.13.0 (alcune hanno nella colonna Stato la release che le ha chiuse dopo); le sezioni «Aggiunte» e «Modifiche» in fondo dicono cosa è cambiato dopo. Nessuna schermata è stata provata sul Kindle dalla 0.12.0.
 
 Stato del passaggio al design «Mela»: `VISUAL_REVIEW.md`, `NEXT_TASKS.md`, esito delle prove in `TEST_RESULTS.md`, screenshot in `ui-audit/` (`before/` = prima, `after/v013-*` = 0.13.0).
 
@@ -255,3 +255,18 @@ Tutte le voci sono righe di `screens/more.lua:rows`, paginate (`More.paginate`).
 | C07 | Sottotitoli su più righe | components.lua:row (subtitle_lines) | Impostazioni, Fonti, ricerca | Sottotitolo fino a N righe, riga più alta | Fatto (V-03) |
 | A43 | Avanzamento dell'aggiornamento | updater.lua:progress, more.lua (aggiornamenti) | Impostazioni › Aggiornamenti durante l'installazione | «Scaricamento di X», «1,2 MB di 3,4 MB», percentuale, poi «Verifica e installazione» | Fatto (A32) |
 | C08 | Raggio dei gruppi | librimela.lua:card_radius, components.lua:group | Tutte le schermate con gruppi | Raggio delle schede di LibriMela (`lengths.radius_card`) quando c'è | Fatto (task 8) |
+
+## Modifiche della 0.23.0–0.25.0
+
+Nessuna schermata nuova. Voci già nell'inventario cambiate dalla finalizzazione; tutte provate con
+i test automatici, **nessuna sul Kindle** (resa, scorrimento e tempi da verificare sul dispositivo).
+
+| ID | Nome | Modulo | Cosa cambia | Release | Stato |
+|---|---|---|---|---|---|
+| M02, A31 | Avvisi lunghi (note di versione, orizzontale) | sheet.lua:mela_alert | Oltre lo spazio disponibile il testo scorre dentro la scheda; «Annulla» e «Installa» restano sullo schermo | 0.23.0 | Fatto · ○ Kindle |
+| S23, S24, S10 | Stato della serie e parole dei comics | util/text.lua:status_label, chapter_label; screens/series.lua | Ongoing → In corso, Completed → Conclusa, Hiatus → In pausa, Canceled → Interrotta; «Numeri», «Vai al numero», «Numero 6» al posto di «Issue 6». Titoli e nomi dei file invariati | 0.23.0 | Fatto · ○ Kindle |
+| D10 | Scheda di stato dei download | screens/downloads.lua:status_card | «In attesa della fonte» con il nome della fonte; le fonti ferme mentre un'altra scarica, con l'ora del prossimo tentativo | 0.23.0 | Fatto · ○ Kindle |
+| L05 | Libreria in elenco | grid.lua:offline_label | Una serie con sole copie della lettura online dice «1 in cache», come Download | 0.23.0 | Fatto |
+| E09, S18 | Errori con titolo per tipo | components.lua:error_title | Errore del gateway che non raggiunge la fonte: «Fonte non raggiungibile» | 0.23.0 | Fatto |
+| A22 | Verifica il Network Gateway | screens/more.lua:gateway_rows | Se non riesce dice il passo (server o token), la risposta e il codice, mai il token; mostra il protocollo se il server lo dichiara; messaggi distinti per certificato non valido o mancante | 0.25.0 | Fatto · ○ con il gateway vero sul Kindle |
+| A29 | Controlla aggiornamenti | core/updater.lua:check_now | Messaggi distinti per certificato di GitHub non valido e certificati mancanti | 0.25.0 | Fatto · ○ Kindle |
