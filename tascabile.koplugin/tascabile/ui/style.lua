@@ -1,5 +1,5 @@
 --[[--
-Stili dell'interfaccia (scelti dall'utente in Altro → Aspetto → Stile).
+Stili dell'interfaccia (scelti dall'utente in Altro › Aspetto › Stile).
 
 Lo stile decide la *forma* (caratteri dei titoli, pulsanti, barra in basso,
 copertine, impaginazione di Home e scheda della serie); il tema decide i

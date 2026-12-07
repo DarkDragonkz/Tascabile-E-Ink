@@ -169,7 +169,7 @@ function Screen:build(w, h)
         local all_empty = #app.ctx.library:list("all") == 0
         return C.vgroup({ top, C.empty_state(theme, w, h - bar_h,
             all_empty and "La libreria è vuota" or "Nessuna serie con questo filtro",
-            all_empty and "Aggiungi le serie dalla loro scheda, oppure importa una cartella di CBZ da Altro." or "Cambia filtro per vedere le altre serie.",
+            all_empty and "Aggiungi le serie dalla loro scheda, oppure importa una cartella di CBZ da " .. app:settings_path("Download e archiviazione") .. "." or "Cambia filtro per vedere le altre serie.",
             all_empty and "Esplora" or "Mostra tutti",
             function()
                 if all_empty then app:open_section("explore") else s:set("library_filter", "all") s:save() app:refresh() end

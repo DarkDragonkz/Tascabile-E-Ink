@@ -33,7 +33,7 @@ Gateway.MAX_BODY = 4 * 1024 * 1024 + 64 * 1024 -- 4 MiB of page + JSON envelope
 local FORWARDED = { ["Accept"] = true, ["Content-Type"] = true, ["X-Requested-With"] = true, ["Referer"] = true }
 
 local MESSAGES = {
-    UNAUTHORIZED = "Il Network Gateway ha rifiutato il token: controllalo in Impostazioni › Network Gateway.",
+    UNAUTHORIZED = "Il Network Gateway ha rifiutato il token: controllalo in impostazioni di Tascabile › Network Gateway.",
     HUMAN_VERIFICATION_REQUIRED = "Il Network Gateway non è riuscito a superare la verifica della fonte. Riprova più tardi.",
     ACCESS_DENIED = "Il Network Gateway ha rifiutato l'indirizzo della fonte.",
     UNKNOWN_SOURCE = "Questa fonte non è nel registro del tuo Network Gateway (va aggiunta sul server).",

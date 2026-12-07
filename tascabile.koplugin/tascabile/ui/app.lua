@@ -295,6 +295,15 @@ function App:hub()
     return self.integrated and self.host == "librimela"
 end
 
+--- Percorso delle impostazioni da citare nei messaggi: la pagina si chiama
+-- «Impostazioni Tascabile» dentro LibriMela (rotella in Esplora), «Altro»
+-- altrove. `...`: le pagine successive («Fonti», «Gestione delle fonti»).
+function App:settings_path(...)
+    local parts = { self:hub() and "Impostazioni Tascabile" or "Altro" }
+    for _, p in ipairs({ ... }) do parts[#parts + 1] = p end
+    return table.concat(parts, " › ")
+end
+
 --- Apre una sezione: come scheda in modalità autonoma e in SimpleUI, come pagina
 -- dentro LibriMela (vedi App:hub).
 function App:open_section(id)

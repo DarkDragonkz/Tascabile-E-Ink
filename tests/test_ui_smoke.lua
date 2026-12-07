@@ -2507,3 +2507,12 @@ T.test("Task 8: i gruppi usano il raggio di LibriMela quando c'è (token radius_
     local frame = g[2]
     T.eq(frame.radius, 22)
 end)
+
+T.test("§30: i messaggi citano il percorso giusto delle impostazioni (Altro o Impostazioni Tascabile)", function()
+    local hub = app.hub
+    app.hub = function() return false end
+    T.eq(app:settings_path("Fonti", "Gestione delle fonti"), "Altro › Fonti › Gestione delle fonti")
+    app.hub = function() return true end
+    T.eq(app:settings_path("Download e archiviazione"), "Impostazioni Tascabile › Download e archiviazione")
+    app.hub = hub
+end)

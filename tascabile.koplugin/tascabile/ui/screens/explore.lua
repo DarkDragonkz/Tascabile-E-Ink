@@ -186,7 +186,7 @@ function Explore:build_mela(w)
     end
     if #sources == 0 then
         items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
-            "Attiva almeno una fonte in Altro › Fonti › Gestione delle fonti.", "Gestisci fonti",
+            "Attiva almeno una fonte in " .. app:settings_path("Fonti", "Gestione delle fonti") .. ".", "Gestisci fonti",
             function() app:push(require("tascabile/ui/screens/sources").new(app)) end)
         return C.vgroup(items)
     end
@@ -235,7 +235,7 @@ function Explore:build(w, h)
     end
     if #sources == 0 then
         items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
-            "Attiva almeno una fonte in Altro › Fonti › Gestione delle fonti.", "Gestisci fonti",
+            "Attiva almeno una fonte in " .. app:settings_path("Fonti", "Gestione delle fonti") .. ".", "Gestisci fonti",
             function() app:push(require("tascabile/ui/screens/sources").new(app)) end)
     end
     local _ = h

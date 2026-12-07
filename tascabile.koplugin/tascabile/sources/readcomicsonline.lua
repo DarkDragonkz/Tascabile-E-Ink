@@ -43,7 +43,7 @@ local ReadComicsOnline = Base.extend({
     filters = {},
     notice = "Dal 28/11/2026 il sito risponde a ogni client non browser con una verifica Cloudflare "
         .. "che KOReader non può completare da solo. Si può usare con un tuo Network Gateway che abbia "
-        .. "questa fonte nel registro (Impostazioni › Network Gateway).",
+        .. "questa fonte nel registro (impostazioni di Tascabile › Network Gateway).",
     -- id of this source in the user's Tascabile Network Gateway registry
     gateway_id = "readcomicsonline",
 })
