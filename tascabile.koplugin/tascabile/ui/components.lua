@@ -693,20 +693,6 @@ function C.round_button(theme, icon, callback, opts)
     return C.tap(widget, callback, opts.hold, sz.w, sz.h)
 end
 
---- Pulsante tondo con l'etichetta grigia sotto (UI.labelledButton di LibriMela).
-function C.labelled_button(theme, icon, label, w, callback, opts)
-    opts = opts or {}
-    local d = opts.size or C.px(56)
-    local round = C.round_button(theme, icon, nil, { size = d, active = opts.active })
-    local cell = C.vgroup({
-        C.center(w, d, round),
-        C.vspace(C.px(6)),
-        C.center(w, C.px(20), C.text(theme, label, 13, { color = opts.disabled and theme.separator or theme.text2, max_width = w })),
-    }, "center")
-    if opts.disabled or not callback then return cell end
-    return C.tap(cell, callback, opts.hold, w, cell:getSize().h)
-end
-
 --- Controllo segmentato: capsula grigia, la scelta su una pillola bianca (UI.segmented).
 -- items = { { id, label } … }
 function C.segmented(theme, w, items, active, on_select, opts)

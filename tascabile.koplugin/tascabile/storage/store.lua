@@ -121,11 +121,6 @@ function Store:save(force)
     return true, warning
 end
 
---- Esporta una copia leggibile (Lua indentato) in `dest`.
-function Store:export_to(dest)
-    return fs.write_atomic(dest, serialize.encode(self.data, true))
-end
-
 --- Sostituisce i dati con quelli di un backup esportato (dopo verifica).
 function Store:restore_from(src)
     if self.read_only then return nil, "file creato da una versione più recente di Tascabile" end

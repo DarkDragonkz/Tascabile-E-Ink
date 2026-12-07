@@ -21,11 +21,6 @@ function M.series_key(source_id, series_id)
     return source_id .. ":" .. series_id
 end
 
-function M.split_key(key)
-    local source_id, series_id = (key or ""):match("^([%w_]+):(.+)$")
-    return source_id, series_id
-end
-
 --- Riassunto di una serie nei risultati di ricerca o di catalogo.
 function M.summary(t)
     assert(t.source and t.id and t.title, "summary: source, id e title sono obbligatori")

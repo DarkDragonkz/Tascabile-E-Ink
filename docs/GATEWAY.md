@@ -81,7 +81,7 @@ Indirizzo e token **non stanno mai** nel codice, negli esempi o nei test (che us
 Codice: `tascabile/network/gateway.lua`, instradamento in `sources/base.lua`
 (`gateway_id` della fonte; `gateway_images` per le immagini, usato da
 `Base:download_image`, dal worker dei download e dalle copertine tramite
-`Context:image_source`), impostazioni in `ui/screens/more.lua`. Test:
+`Context:gateway_image_owner`), impostazioni in `ui/screens/more.lua`. Test:
 `tests/test_gateway.lua`, `tests/test_batcave.lua`.
 
 ## Verifica e diagnostica (dalla 0.25.0)

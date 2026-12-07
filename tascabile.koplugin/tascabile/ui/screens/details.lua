@@ -79,12 +79,6 @@ function Details:fact_row(w, label, value)
     })
 end
 
-function Details:fact_rows(w)
-    local rows = {}
-    for _, f in ipairs(self:facts()) do rows[#rows + 1] = self:fact_row(w, f.label, f.value) end
-    return rows
-end
-
 --- Parole della trama che entrano in `h` a partire dalla parola `first`
 -- (ricerca binaria sull'altezza del testo). Restituisce il widget e l'indice seguente.
 local function fit_words(theme, words, first, width, h, size)

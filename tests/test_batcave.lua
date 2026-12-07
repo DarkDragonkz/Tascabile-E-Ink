@@ -7,6 +7,13 @@ local Http = require("tascabile/network/http")
 local Registry = require("tascabile/sources/registry")
 local json = require("tascabile/util/json")
 
+-- the routing covers.lua uses: owner of the image host, if its images go through the gateway
+local function image_source(ctx, image_url)
+    local source = ctx:gateway_image_owner(image_url)
+    if source and source:images_via_gateway() then return source end
+    return nil
+end
+
 local ORIGIN = "https://gateway.example.test:8445"
 local FETCH = ORIGIN .. "/v1/sources/batcave/fetch"
 local BASE = "https://batcave.biz"
@@ -224,12 +231,12 @@ T.test("BatCave: copertine tramite il gateway, le altre fonti dirette", function
         [other] = { status = 200, body = T.JPEG },
     })
     local ctx = Context.new({ data_dir = dir .. "/data", download_dir = dir .. "/dl", transport = transport })
-    T.eq(ctx:image_source(cover), nil, "senza gateway: diretta")
+    T.eq(image_source(ctx, cover), nil, "senza gateway: diretta")
     T.ok(ctx.settings:set("gateway_url", ORIGIN))
     T.ok(ctx.settings:set("gateway_token", TOKEN))
     ctx:reload_gateway()
-    T.eq(ctx:image_source(cover).id, "batcave")
-    T.eq(ctx:image_source(other), nil)
+    T.eq(image_source(ctx, cover).id, "batcave")
+    T.eq(image_source(ctx, other), nil)
     local ready = {}
     ctx.covers:request(cover, BASE .. "/", function(p) ready[#ready + 1] = p end)
     ctx.covers:request(other, "https://www.mangaworld.me/", function(p) ready[#ready + 1] = p end)

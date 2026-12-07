@@ -195,11 +195,6 @@ function M.sort_key(s)
     return s
 end
 
---- Chiave per riconoscere lo stesso titolo su fonti diverse.
-function M.title_key(s)
-    return (M.sort_key(s):gsub("%b()", ""):gsub("[%p%s]+", ""))
-end
-
 --- Tronca a `max` caratteri (UTF-8) aggiungendo "…".
 function M.truncate(s, max)
     s = s or ""

@@ -514,8 +514,6 @@ function M.changed_soon()
     end)
 end
 
-function M.is_registered() return registered end
-
 --- Legge un capitolo ricordando da dove si è partiti (per il ritorno dal lettore).
 function M.read(tctx, key, chapter_id, origin)
     local Bridge = require("tascabile/reader/bridge")

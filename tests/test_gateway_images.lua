@@ -6,6 +6,13 @@ local Http = require("tascabile/network/http")
 local Registry = require("tascabile/sources/registry")
 local json = require("tascabile/util/json")
 
+-- the routing covers.lua uses: owner of the image host, if its images go through the gateway
+local function image_source(ctx, image_url)
+    local source = ctx:gateway_image_owner(image_url)
+    if source and source:images_via_gateway() then return source end
+    return nil
+end
+
 local ORIGIN = "https://gateway.example.test:8445"
 local TOKEN = string.rep("ab", 32)
 local STATUS = ORIGIN .. "/v1/status"
@@ -163,11 +170,11 @@ T.test("gateway immagini: stato ricordato nelle impostazioni e copertine RCO dal
     T.ok(ctx.settings:set("gateway_url", ORIGIN))
     T.ok(ctx.settings:set("gateway_token", TOKEN))
     ctx:reload_gateway()
-    T.eq(ctx:image_source(cover), nil, "stato non ancora letto: copertina diretta")
+    T.eq(image_source(ctx, cover), nil, "stato non ancora letto: copertina diretta")
     -- «Verifica il Network Gateway» / «Verifica connessione»: the state is remembered
     ctx:remember_gateway_status(ctx.gateway:status(), 1234)
-    T.eq(ctx:image_source(cover).id, "readcomicsonline")
-    T.eq(ctx:image_source(site_cover).id, "readcomicsonline", "copertine anche sul sito")
+    T.eq(image_source(ctx, cover).id, "readcomicsonline")
+    T.eq(image_source(ctx, site_cover).id, "readcomicsonline", "copertine anche sul sito")
     local saved = ctx.settings:get("gateway_images")
     T.eq(saved.sources.readcomicsonline, true)
     T.eq(saved.checked, 1234)

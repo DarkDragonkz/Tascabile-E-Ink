@@ -100,14 +100,6 @@ function Context:gateway_image_owner(image_url)
     return nil
 end
 
---- Fonte che scarica dal Network Gateway le immagini dell'host di `image_url`
--- (es. le copertine di BatCave), oppure nil: allora l'immagine si scarica direttamente.
-function Context:image_source(image_url)
-    local source = self:gateway_image_owner(image_url)
-    if source and source:images_via_gateway() then return source end
-    return nil
-end
-
 --- Ricorda lo stato di /v1/status (rotta immagini per fonte) nel client del gateway
 -- e nelle impostazioni, per i prossimi avvii.
 -- `from`: the gateway the status was read from. A check that started before the

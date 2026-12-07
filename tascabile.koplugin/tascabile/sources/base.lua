@@ -132,8 +132,4 @@ function Base.unique(items)
     return out
 end
 
-function Base:not_supported(what)
-    return nil, { kind = "unsupported", message = self.name .. " non supporta " .. what .. "." }
-end
-
 return Base
