@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.20.1] — 2026-12-07
+
+### Cambiato
+- **Icona download di LibriMela (4.10.1):** dentro LibriMela il pulsante Download di Esplora e della
+  Libreria è il pulsante tondo di LibriMela, con la sua icona e il contatore fuori dall'icona; le
+  righe e il pulsante «Scarica» usano lo stesso disegno. Con LibriMela 4.10.0 o precedente resta
+  l'icona di Tascabile.
+
 ## [0.20.0] — 2026-12-07
 
 Integrazione con LibriMela 4.10.0 (UI API 1.5): le richieste 7–12 di Tascabile ora sono usate.

@@ -65,6 +65,24 @@ end
 -- (not `back`: LibriMela's is a curved «return» arrow, Tascabile's back is the chevron)
 M.ICONS = { close = true, more = true, search = true, filter = true, menu = true }
 
+--- Icone che LibriMela ha solo da una certa versione (`download`: 4.10.1): passano a
+-- LibriMela solo se `iconFile` trova il file, altrimenti resta quella di Tascabile.
+M.LATER_ICONS = { download = true }
+
+--- File dell'icona `name` di LibriMela (`api.iconFile`), oppure nil.
+function M.icon_file(name)
+    local api = M.api()
+    if not api or type(api.iconFile) ~= "function" then return nil end
+    local ok, f = pcall(api.iconFile, name)
+    return ok and type(f) == "string" and f ~= "" and f or nil
+end
+
+--- true se il pulsante tondo con l'icona `name` può essere quello di LibriMela.
+function M.has_icon(name)
+    if M.ICONS[name] then return true end
+    return M.LATER_ICONS[name] == true and M.icon_file(name) ~= nil
+end
+
 --- Funzione `name` della MINOR 4 (LibriMela 4.2.0: enableTopDrawer, openTopDrawer,
 -- isTopDrawerGesture, currentTab), oppure nil con la 1.3 o più vecchio.
 function M.v14(name)

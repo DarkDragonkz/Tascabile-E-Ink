@@ -1,5 +1,14 @@
 # Risultati dei test · design «Mela»
 
+## 0.20.1 (07/12/2026) · icona download di LibriMela 4.10.1
+
+| Prova | Risultato |
+|---|---|
+| `luajit tests/run.lua . /tmp/tasc-tests-iso` | 229 superati, 0 falliti |
+| Test «LibriMela 4.10.1…» | Senza `iconFile` pulsante e icona di Tascabile; con `iconFile("download")` il `roundButton` di LibriMela con `count` e `badge_outside`, e `C.icon("download")` usa il file di LibriMela solo nello stile LibriMela; un `iconFile` che va in errore lascia quella di Tascabile |
+| Emulatore, LibriMela 4.10.1, profilo `f20` | Esplora: pulsante Download di LibriMela con «99+» fuori dall'icona (`z00`); Impostazioni Tascabile: riga «Download e archiviazione» con la stessa icona (`z01`); Libreria di Tascabile (`z02`). Screenshot in `D:\Documents\Tascabile_Overhaul\31_lm4101` |
+
+
 ## 0.20.0 (07/12/2026) · LibriMela 4.10.0, UI API 1.5 (richieste 7, 8, 10–12)
 
 ### Automatici

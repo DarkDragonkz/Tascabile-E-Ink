@@ -2627,3 +2627,44 @@ T.test("Richieste 7 e 8: «Controlla» chiama done a controllo finito; «Tascabi
     S.flush()
     T.ok(ok, err)
 end)
+
+T.test("LibriMela 4.10.1: icona download di LibriMela (iconFile) nel pulsante Download e nelle righe", function()
+    local LM = require("tascabile/ui/librimela")
+    local saved = package.loaded[LM.MODULE]
+    local rounds = {}
+    local api = { API_VERSION = 1, MINOR = 5, active = function() return true end, attach = function() end,
+        roundButton = function(o) rounds[#rounds + 1] = o; return C.text(app.theme, "LM:round", 14) end }
+    for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented" }) do
+        api[f] = function() return C.text(app.theme, "LM:" .. f, 14) end
+    end
+    package.loaded[LM.MODULE] = api
+    local ok, err = pcall(function()
+        C.set_style("librimela")
+        -- 4.10.0: no iconFile, Tascabile's button and icon
+        C.round_button(app.theme, "download", function() end, { count = 7 })
+        T.eq(#rounds, 0, "senza iconFile: pulsante di Tascabile")
+        T.eq(C.icon(app.theme, "download", 20).file, C.ICON_DIR .. "/download.svg")
+        -- 4.10.1: iconFile("download") exists
+        api.iconFile = function(name) return name == "download" and "/lm/icons/lm-download.svg" or nil end
+        T.eq(LM.has_icon("download"), true)
+        T.eq(LM.has_icon("refresh"), false, "solo le icone previste")
+        C.round_button(app.theme, "download", function() end, { count = 7 })
+        T.eq(rounds[1] and rounds[1].icon, "download", "pulsante tondo di LibriMela")
+        T.eq(rounds[1].count, 7)
+        T.eq(rounds[1].badge_outside, true)
+        T.eq(C.icon(app.theme, "download", 20).file, "/lm/icons/lm-download.svg", "stesso disegno nelle righe")
+        T.eq(C.icon(app.theme, "search", 20).file, C.ICON_DIR .. "/search.svg", "le altre restano di Tascabile")
+        -- iconFile that fails: Tascabile's
+        api.iconFile = function() error("rotto") end
+        rounds = {}
+        C.round_button(app.theme, "download", function() end, { count = 7 })
+        T.eq(#rounds, 0)
+        -- outside LibriMela's style: Tascabile's icon
+        api.iconFile = function() return "/lm/icons/lm-download.svg" end
+        C.set_style(require("tascabile/ui/style").DEFAULT)
+        T.eq(C.icon(app.theme, "download", 20).file, C.ICON_DIR .. "/download.svg")
+    end)
+    package.loaded[LM.MODULE] = saved
+    C.set_style(require("tascabile/ui/style").DEFAULT)
+    T.ok(ok, err)
+end)

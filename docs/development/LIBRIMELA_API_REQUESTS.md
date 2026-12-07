@@ -1,6 +1,6 @@
 # Richieste a LibriMela: widget condivisi
 
-Data: 07/12/2026 · Tascabile 0.20.0 · UI API 1.5 (LibriMela 4.10.0), LibriMela UI Integration API 1.4 (LibriMela 4.2.0) e
+Data: 07/12/2026 · Tascabile 0.20.1 · UI API 1.5 (LibriMela 4.10.0), LibriMela UI Integration API 1.4 (LibriMela 4.2.0) e
 Content API 1.1 (LibriMela 4.3.0); provato con LibriMela 4.9.2, 4.7.0, 4.4.0 e 4.1.2. Le versioni
 4.5–4.9.2 non portano contratti nuovi per Tascabile (CHANGELOG di LibriMela).
 
@@ -24,6 +24,11 @@ LibriMela 4.10.0 (UI API MINOR 5, PR DarkDragonkz/LibriMela#19) ha fatto le rich
 | 12 | `checked = true` nelle voci di `menu` | La voce con «✓ » in testa diventa `checked = true` senza il segno nel testo |
 
 Prove: test «UI API 1.5…» e «Richieste 7 e 8…»; emulatore con LibriMela 4.10.0 (`29_lm410`).
+
+LibriMela 4.10.1 aggiunge l'icona `download` (`api.iconFile("download")`, MINOR invariata). Tascabile
+0.20.1 la usa: il pulsante Download diventa il `roundButton` di LibriMela con il contatore fuori
+dall'icona, e le righe con l'icona download usano lo stesso file. Senza `iconFile` o senza il file
+resta l'icona di Tascabile (test «LibriMela 4.10.1…», emulatore `31_lm4101`).
 Nessuna richiesta aperta.
 
 ## Stato: UI API 1.4 e Content API 1.1 adottate (Tascabile 0.16.0)

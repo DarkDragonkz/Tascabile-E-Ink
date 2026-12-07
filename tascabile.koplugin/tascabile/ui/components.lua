@@ -202,8 +202,11 @@ end
 -- schermo inverte (dentro LibriMela), stessa regola.
 function C.icon(theme, name, size)
     local inverted = theme.night or theme.screen_inverted
+    -- inside LibriMela 4.10.1+: its download glyph, the same as its own buttons
+    local file = C.style.id == "librimela" and require("tascabile/ui/librimela").LATER_ICONS[name]
+        and require("tascabile/ui/librimela").icon_file(name)
     return ImageWidget:new({
-        file = C.ICON_DIR .. "/" .. name .. ".svg",
+        file = file or (C.ICON_DIR .. "/" .. name .. ".svg"),
         width = size, height = size,
         alpha = true,
         invert = (theme.dark and not inverted) or nil,
@@ -657,7 +660,7 @@ function C.round_button(theme, icon, callback, opts)
     local LMod = require("tascabile/ui/librimela")
     -- UI API 1.5 (request 11): LibriMela's badge can sit outside the icon
     local lm = callback and not (opts.active or opts.hold or opts.size)
-        and (not counted or LMod.v15()) and LMod.ICONS[icon] and C.lm_blocks()
+        and (not counted or LMod.v15()) and LMod.has_icon(icon) and C.lm_blocks()
     local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND,
         count = counted and math.floor(tonumber(opts.count)) or nil, badge_outside = counted or nil })
     if own then return own end
