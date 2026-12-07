@@ -4,6 +4,49 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.18.0] — 2026-12-07
+
+Quinta release del programma di correzioni: Download Manager, Impostazioni Tascabile, Cronologia ed
+Esplora secondo il mockup approvato.
+
+### Cambiato
+- **Download (§27, V-07):** in cima una scheda di stato. Dice lo stato della coda (In download, Coda
+  in pausa, In attesa, Download non riusciti) e mostra il capitolo in corso o interrotto. Percentuale,
+  barra e «102 di 115 pagine» compaiono solo quando le pagine sono state contate davvero: durante il
+  download, oppure al momento della pausa o di un errore (le pagine già scaricate si riusano alla
+  ripresa). Poi «N in attesa · N non riusciti» e i pulsanti «Riprendi coda»/«Metti in pausa» e
+  «Gestisci coda» (riprova o togli i non riusciti, svuota la coda, con conferma). Durante il download
+  si aggiorna solo la scheda, ogni pochi secondi, senza ridisegnare la schermata. Ogni riga della coda
+  ha un'icona di stato, le pagine contate o «Non avviato», e «In pausa» o «In coda». Il numero di
+  righe segue lo spazio libero. «Sul dispositivo» mostra lo spazio occupato e le serie con capitoli
+  scaricati; con la sola cache «Letture online in cache (34 MB)». Accanto al titolo «297 elementi».
+- **Contatore sui pulsanti tondi (V-08):** un badge piccolo nell'angolo, fuori dall'icona, al più
+  «99+». Prima «294» copriva la freccia di download.
+- **Impostazioni Tascabile (§28):** la prima pagina elenca le categorie. Sotto Preferenze: Lettura,
+  Aspetto, Fonti, Download e archiviazione. Sotto Servizi e dati: Network Gateway, Backup e dati,
+  Aggiornamenti, Informazioni. Ogni categoria ha icona e riassunto e apre una pagina con le sue
+  impostazioni. Fuori da LibriMela, in cima, ci sono anche Cronologia e Download. Informazioni dice
+  la versione, l'integrazione in uso (LibriMela con la UI API, SimpleUI o nessuna) e la licenza. Il
+  testo di licenza e note di terze parti si apre quando è nel pacchetto installato.
+- **Scelte (N-12, V-02):** «Barra di stato nei capitoli», «Colori», «Doppie pagine», «Refresh
+  completo», «Spazio libero minimo», «Cache online» e «Contenuti per adulti» aprono un elenco con la
+  scelta attuale spuntata, invece di cambiare al primo tocco. La spunta compare ora anche in «Cerca
+  in», nei filtri del catalogo e in «File locali».
+- **Gruppi divisi tra due pagine (V-09):** la pagina successiva ripete il titolo del gruppo.
+- **Cronologia (§29, N-11):** due viste. «Serie»: una riga per serie, con l'ultimo capitolo letto,
+  l'avanzamento e il momento; il tocco apre la scheda. «Capitoli»: ogni capitolo una volta sola, con
+  «aperto 3 volte» se serve, raggruppati per giorno (Oggi, Ieri, 5 dicembre); il tocco riapre il
+  capitolo, il tocco lungo apre la serie. Le sessioni salvate restano tutte.
+- **Esplora (§22):** icone per Novità, Libreria di Tascabile e Cronologia. Ogni fonte dice il tipo e
+  la lingua («Comics · Inglese»), con un'icona per lo stato: diretta, via Network Gateway, accesso
+  limitato. Senza rete il gruppo si intitola «Fonti · sei offline».
+- **Chip e pulsanti di scelta (V-01):** un'icona a freccia al posto di «▾» scritto nel testo
+  (Libreria, scheda della serie negli stili Scaffale e Indice). «Recenti»/«Dal primo» senza freccia:
+  il tocco inverte l'ordine.
+
+### Corretto
+- Etichette brevi dei file importati senza l'estensione («Cap. 003», non «Cap. 003.cbz»).
+
 ## [0.17.0] — 2026-12-07
 
 Quarta release del programma di correzioni: scheda della serie, capitoli e trama secondo il mockup

@@ -11,6 +11,21 @@ Data: 07/12/2026 (0.13.0). Screenshot dall'emulatore isolato al 50%, in `ui-audi
 | Scheda serie | `comparisons/lm-serie.png` | Copertina con titolo, azione principale nera e tre azioni grigie a fianco; filtri a capsula |
 | Novità | `comparisons/lm-novita.png` | Stato in grigio sotto il titolo, serie in un gruppo |
 
+## 0.18.0 (`D:\Documents\Tascabile_Overhaul\21_download`, `22_impostazioni`, `23_cronologia`, `24_esplora`)
+
+Confronto con le schermate 03 e 04 del mockup approvato:
+
+| Area | Screenshot | Mockup | Differenze rimaste |
+|---|---|---|---|
+| Download | `d02` | 03 · Download Manager | Stessa struttura: scheda di stato grigia, «CODA» con icone, «SUL DISPOSITIVO» con lo spazio a destra, collegamento arancione. Accanto al titolo resta il cestino tondo («Libera spazio»), oltre a «N elementi». Percentuale e pagine compaiono solo se contate davvero: con la coda del profilo (mai avviata dopo la 0.18) la scheda dice «294 in attesa · 3 non riusciti» senza barra. La percentuale è per difetto (102 di 115 = 88%, il mockup scrive 89%) |
+| Impostazioni | `s00` | 04 · Impostazioni | Uguale nella struttura. I riassunti dicono quello che c'è davvero («Cataloghi, lingue e contenuti per adulti», «Plugin, integrazione e licenze»). Icone di Tascabile nello stesso stile a tratto |
+| Cronologia | `h00`, `h01` | non è nel mockup | Segmenti Serie/Capitoli di LibriMela, gruppi Mela con copertina piccola |
+| Esplora | `e00` | non è nel mockup | Struttura di prima. Le icone delle righe sono di LibriMela (`bookmark`, `library`, `clock`, `explore`, `warning`, `wifi`) |
+| Notte, Paperwhite, senza LibriMela | `d04`, `d05`, `d07`, `s05`–`s07`, `e02`, `h02` | — | Senza LibriMela «Altro» ha in più il gruppo Libreria, quindi due pagine |
+
+I dati del mockup (Berserk 00.02, 102 di 115, 1,2 GB) non sono copiati: tutti i numeri vengono dalla
+coda e dai file del profilo.
+
 ## 0.17.0 (`D:\Documents\Tascabile_Overhaul\18_scheda`, `19_lm47`)
 
 Confronto con le schermate 01 e 02 del mockup approvato:

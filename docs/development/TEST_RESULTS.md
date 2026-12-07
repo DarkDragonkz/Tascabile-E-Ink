@@ -1,5 +1,76 @@
 # Risultati dei test · design «Mela»
 
+## 0.18.0 (07/12/2026) · Download Manager, Impostazioni, Cronologia, Esplora (§22, §27–§29, N-11, N-12, V-01, V-02, V-07…V-09)
+
+### Automatici
+
+| Prova | Risultato |
+|---|---|
+| `luajit scripts/check_syntax.lua .` | 83 file, 0 errori |
+| `luajit tests/run.lua . /tmp/tasc-tests-iso` | 217 superati, 0 falliti |
+
+Test nuovi:
+- «coda §27» (`test_downloads`). Senza file di avanzamento nessun numero. Con il file, `focus`
+  restituisce 102 di 115. La pausa le ricorda sul capitolo, che resta in coda; il capitolo mai avviato
+  non ne ha. Il dato sopravvive al riavvio, e anche un errore ricorda le pagine contate fino allora.
+- «UI §27: l'avanzamento aggiorna solo la scheda di stato». Con 10 di 40 pagine: «25%» e
+  «10 di 40 pagine». Con 20 di 40, al giro del timer la scheda dice «50%», senza ricostruire la
+  schermata (`rebuild` mai chiamato) e ridisegnando una zona. Senza pagine nuove non si ridisegna
+  nulla.
+- «UI: download in coda, pausa e ripresa». Mostra «2 elementi», «Coda in pausa», «2 in attesa» e
+  «Non avviato», senza nessuna percentuale. Con pagine ricordate: «88%» (per difetto),
+  «102 di 115 pagine», «In pausa» e «In coda».
+- «LibriMela 1.3…»: con un contatore il pulsante tondo è di Tascabile e più largo dell'icona; senza,
+  quello di LibriMela.
+- «impostazioni, temi e gestione fonti». La prima pagina ha le categorie e una categoria apre la sua
+  pagina. Il primo tocco su «Barra di stato nei capitoli» non cambia nulla: apre la scelta (N-12).
+- «Altro: gruppi…». Per tre misure dello schermo, con e senza SimpleUI, controlla ogni pagina: la
+  prima e ciascuna categoria. Nessun titolo resta isolato in fondo e nessuna pagina è troppo alta.
+  «Modalità autonoma» compare solo in SimpleUI. Un gruppo diviso ripete il titolo (V-09).
+- «§29, N-11». Le sessioni A, B, A danno una riga per serie e due capitoli, il primo «aperto 2 volte».
+  Le etichette dei giorni sono Oggi, Ieri, «2 dicembre» e «1 marzo 2025». La vista Capitoli mostra
+  «OGGI». Le tre sessioni restano salvate e il tocco sulla serie apre la scheda.
+- «V-01, V-02»: nessun «▾» nella Libreria, l'icona `down.svg` è disegnata, e «Cerca in» ha una sola
+  voce spuntata.
+- «§22». Sorgenti con «Manga · Italiano» e l'icona `explore`. Con lo stato di rete forzato a offline
+  il titolo è «Fonti · sei offline». Le righe di Tascabile hanno le icone.
+- `Resume.short_label` toglie l'estensione dei file importati.
+
+### Emulatore (codice del ramo)
+
+Screenshot in `D:\Documents\Tascabile_Overhaul\21_download`, `22_impostazioni`, `23_cronologia`,
+`24_esplora`. Profili nuovi: `dm18` è una copia di `upd17a` (LibriMela 4.7.0 e una coda di 297
+capitoli in pausa, 3 non riusciti), poi `dm18n` (notte) e `dm18p` (Paperwhite,
+`color_rendering = false`); `sa` è senza LibriMela.
+
+| Prova | Esito | Screenshot |
+|---|---|---|
+| Esplora con 297 elementi in coda | Prima il badge «294» copriva la freccia; ora c'è «99+» nell'angolo | `d00` (prima), `d01` |
+| Download dentro LibriMela 4.7 | «297 elementi»; «Coda in pausa · 294 in attesa · 3 non riusciti»; «Riprendi coda»/«Gestisci coda»; righe con ⚠ ed errore; «Pagina 1 di 99»; «Sul dispositivo · Spazio occupato: 1,9 GB» | `d02` |
+| Gestisci coda | Riprova i non riusciti (3), Togli i non riusciti (3), Svuota la coda (297) | `d03` |
+| Notte, Paperwhite in grigio | Notte corretta; in grigio il collegamento è nero grassetto | `d04`, `d05` |
+| Senza LibriMela, coda vuota | «Nessun download in corso» con il suggerimento una volta sola; «Letture online in cache (34 MB)» invece di «(0)» | `d06`, `d07` |
+| Impostazioni Tascabile (LibriMela 4.7) | Come il mockup 04: Preferenze e Servizi e dati con icone e riassunti | `s00` |
+| Lettura, «Barra di stato nei capitoli» | Il tocco apre la scelta con «✓ Nascosta» | `s01`, `s02` |
+| Aspetto, Informazioni | «Modalità autonoma» con stile e tema; «Integrazione: LibriMela · UI API 1.4» | `s03`, `s04` |
+| Altro senza LibriMela | Libreria (Cronologia, Download) in cima; la pagina 2 ripete «SERVIZI E DATI» | `s05`, `s06` |
+| Cronologia | Serie con «Ultimo: Cap. 300 · 5% · oggi 15:37»; Capitoli per giorno con «aperto 2 volte» | `h00`, `h01` |
+| Esplora | Icone di Novità, Libreria, Cronologia; «Manga · Italiano», «Comics · Inglese»; ⚠ per le fonti limitate | `e00` |
+| Libreria di Tascabile | Chip «Tutti» e «Ultima lettura» con l'icona a freccia | `e01` |
+| Notte | Esplora, Impostazioni e Cronologia leggibili, icone chiare | `e02`, `s07`, `h02` |
+
+Durante la prova un tocco ha cambiato per errore «Torna a Tascabile dopo la lettura» nel profilo
+`dm18`; il valore è stato rimesso come prima nella stessa sessione (`s02`).
+
+### Non provato nell'emulatore
+
+- La scheda di stato durante un download vero (percentuale che sale da sola), per non scaricare
+  capitoli dalle fonti: provata con i test automatici (timer, ridisegno di una zona).
+- Il testo di licenza da Informazioni. Si apre solo quando `LICENSE` è nella cartella del plugin,
+  cioè nel pacchetto della release; nel ramo sincronizzato manca, quindi la riga è senza freccia.
+  Da provare dopo l'aggiornamento.
+- Stili Scaffale e Indice con i pulsanti a freccia: solo test automatici.
+
 ## 0.17.0 (07/12/2026) · scheda della serie, capitoli e trama (§24–§26, V-06, V-12, V-13)
 
 ### Automatici

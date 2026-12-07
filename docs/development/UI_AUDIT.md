@@ -227,3 +227,18 @@ Tutte le voci sono righe di `screens/more.lua:rows`, paginate (`More.paginate`).
 | S25 | Stato del capitolo con icona | screens/series.lua:row_trailing, chapter_status.lua:ICONS | Righe dei capitoli | «Nuovo» nel colore di richiamo; Scaricato, In coda, In pausa, In cache, Non riuscito, File mancante o danneggiato, Solo online con l'icona | Fatto (§25, V-13) |
 | S26 | Trama e dettagli a pagine misurate | screens/details.lua:paginate | «Trama e dettagli» | Trama e dati sulle altezze misurate; un valore lungo continua con «(segue)» | Fatto (§26) |
 | C01 | Colore di richiamo | components.lua:tint, theme.lua:highlight_color | — | Arancione solo con i colori attivi, già invertito di notte; inchiostro in bianco e nero | Fatto |
+
+## Aggiunte della 0.18.0
+
+| ID | Nome | Modulo | Percorso | Funzioni | Stato |
+|---|---|---|---|---|---|
+| D10 | Scheda di stato dei download | screens/downloads.lua:status_card | Esplora › ↓ (o Altro › Download) | Stato della coda, capitolo in corso o interrotto con pagine contate, «N in attesa», Riprendi coda / Metti in pausa (o Riprova i non riusciti), Gestisci coda; aggiornata da sola durante il download | Fatto (§27) |
+| D11 | Righe della coda con icona | screens/downloads.lua:rows | Download › Coda | Tocco: Riprova (non riusciti), Annulla / Togli dalla coda, Apri la serie | Fatto (§27, V-07) |
+| C02 | Contenitore aggiornabile | components.lua:live, app.lua:refresh_region | — | Ricostruisce e ridisegna solo una zona | Fatto |
+| C03 | Badge dei pulsanti tondi | components.lua:round_button, round_badge | Esplora, Libreria | Badge piccolo nell'angolo, al più «99+» | Fatto (V-08) |
+| C04 | Freccia dei pulsanti di scelta | components.lua:with_dropdown, icons/down.svg | Chip della Libreria, pulsanti della scheda (Scaffale, Indice) | Icona al posto di «▾» | Fatto (V-01) |
+| A40 | Impostazioni · categorie | screens/more.lua:root_rows | Esplora › ingranaggio, o Altro | Lettura, Aspetto, Fonti, Download e archiviazione, Network Gateway, Backup e dati, Aggiornamenti, Informazioni; fuori da LibriMela anche Cronologia e Download | Fatto (§28) |
+| A41 | Pagina di una categoria | screens/more.lua:rows | Tocco su una categoria | Le impostazioni di prima, raggruppate; scelte con la spunta (N-12) | Fatto (§28) |
+| A42 | Informazioni | screens/more.lua:info_rows | Impostazioni › Informazioni | Versione, integrazione, licenza e terze parti (testo se nel pacchetto), progetto | Fatto (§28) |
+| L20 | Cronologia a due viste | screens/history.lua | Esplora › Cronologia, Home, Altro | Serie (tocco: scheda), Capitoli per giorno (tocco: lettura; pressione lunga: serie) | Fatto (§29, N-11) |
+| E20 | Fonti in Esplora | screens/explore.lua:source_value, source_icon, sources_caption | Esplora | Tipo e lingua, icona dello stato, «sei offline» | Fatto (§22) |

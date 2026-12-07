@@ -1,19 +1,23 @@
 # Prossimi passi
 
-Aggiornato il 07/12/2026 con la 0.17.0. Il programma completo e lo stato per requisito sono in
+Aggiornato il 07/12/2026 con la 0.18.0. Il programma completo e lo stato per requisito sono in
 `COMPLETION_MATRIX.md`.
 
 ## Revisione definitiva · ancora aperto
 
-1. **LibriMela**: fatto nella 0.16.0 (UI API 1.4, Content API 1.1). Restano le richieste 7–9 in
-   `LIBRIMELA_API_REQUESTS.md`.
-2. **Redesign dal mockup**: scheda serie, elenco dei capitoli e trama fatti nella 0.17.0. Restano
-   Download Manager (§27), Impostazioni a categorie (§28, N-12), Cronologia raggruppata (§29, N-11),
-   Esplora e chip (§22, §23, V-01, V-02).
-3. **Finestre secondarie** (V-03…V-11), prestazioni, modalità notte, Paperwhite e modalità autonoma
-   per ogni schermata nuova.
-4. **Da provare nell'emulatore**: «Scarica di nuovo» da una fonte, sospensione e risveglio.
-5. **Prova sul Kindle** dopo l'aggiornamento dalla Release.
+1. **LibriMela**: fatto nella 0.16.0 (UI API 1.4, Content API 1.1). Restano le richieste 7–12 in
+   `LIBRIMELA_API_REQUESTS.md` (11: badge di `roundButton`; 12: voce scelta nei fogli).
+2. **Cataloghi e ricerca (resto di §23)**: copertine, griglie, elenchi, stati di caricamento, vuoti,
+   errori e offline uniformi; ricerca raggruppata per fonte senza sovrapposizioni.
+3. **Finestre secondarie (§30)**: V-03 (etichetta della riga diversa da quella del foglio), V-04
+   (titolo lungo del foglio sotto «Fine»), V-05 (testi troncati), V-10 (copertine mancanti), V-11
+   («Offline» in Libreria senza spiegazione); conferme, campi, selettori, avvisi, TextViewer e
+   PathChooser con l'aspetto dell'ambiente.
+4. **Stabilità e prestazioni (§31)**: callback di schermate chiuse, timer (anche quello nuovo della
+   scheda dei download), misure con serie da molti capitoli.
+5. **Da provare nell'emulatore**: «Scarica di nuovo» da una fonte, sospensione e risveglio, scheda
+   dei download durante un download vero (solo con contenuti autorizzati).
+6. **Prova sul Kindle** dopo l'aggiornamento dalla Release.
 
 # Storico · design «Mela»
 

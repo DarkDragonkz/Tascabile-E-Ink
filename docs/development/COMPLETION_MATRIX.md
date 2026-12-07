@@ -9,7 +9,7 @@ Legenda stato: **Fatto** (implementato, test automatico, provato nell'emulatore)
 Gli screenshot «dopo» sono in `D:\Documents\Tascabile_Overhaul\<ID>\`; i «prima» sono quelli
 dell'audit (colonna Screenshot di FINDINGS).
 
-Versioni di riferimento: Tascabile 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0 → 0.17.0; LibriMela 4.1.2, 4.4.0 e 4.7.0
+Versioni di riferimento: Tascabile 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0 → 0.17.0 → 0.18.0; LibriMela 4.1.2, 4.4.0 e 4.7.0
 (emulatore; UI API 1.4 e Content API 1.1 invariate dalla 4.4 alla 4.7, documenti confrontati); KOReader
 v2026.07.2-363 emulatore.
 
@@ -26,8 +26,8 @@ v2026.07.2-363 emulatore.
 | N-08 (§13) | P1 | Conferme delle azioni massive, «Svuota coda» | **Fatto** | Conferme generiche senza numero, spazio liberato né conseguenze; «Svuota coda» non spiegava che si perdono le pagine già scaricate | `ui/bulk.lua`: ogni conferma dice quanti elementi, quanto spazio si libera, cosa succede e che letture e progressi restano; «Libera spazio» separa già letti, tutti i download e cache; «Gestisci coda» con riprova e rimozione dei falliti | 469be7b, questa release | `test_downloads` (`clear`, dimensioni), `test_ui_smoke` (testi delle conferme) | `15_stati\11`–`12`, `23`–`26` (Paperwhite) | 0.15.0 | |
 | N-09 (§14) | P2 | Serie scaricate fuori dalla Libreria raggiungibili | **Fatto** | Le serie non salvate con capitoli sul dispositivo comparivano solo come riga nella pagina Download | Schermata «Sul dispositivo» (tutte, in Libreria, scaricate, importate, solo cache) dalla pagina Download e da «Libera spazio»; nessuna aggiunta automatica alla Libreria | 469be7b | `test_ui_smoke` (schermata e filtri) | `15_stati\13` | 0.15.0 | |
 | N-10 | P2 | «+ Libreria» aggiunge senza avviso | **Fatto** | Il pulsante salvava la serie con lo stato predefinito senza dirlo | Il pulsante apre «Aggiungi alla Libreria come…» e conferma con l'avviso «Aggiunta alla Libreria · stato»; «Rimuovi dalla Libreria…» con conferma | 469be7b | `test_ui_smoke` | — | 0.15.0 | |
-| N-11 (§29) | P2 | Cronologia con capitoli ripetuti | Aperto | | | | | | | Nella fase D7 con la nuova Cronologia |
-| N-12 | P2 | Impostazioni che cambiano al primo tocco | Aperto | | | | | | | Nella fase D7 con le Impostazioni a categorie |
+| N-11 (§29) | P2 | Cronologia con capitoli ripetuti | **Fatto** | La cronologia salva ogni sessione (A, B, A sono tre voci) e la schermata le mostrava una per una | Vista «Capitoli»: ogni capitolo una volta, all'ultima apertura, con «aperto N volte», raggruppati per giorno; vista «Serie»: una riga per serie con l'ultimo capitolo letto. Le sessioni salvate non si toccano | e0c7564 | `test_ui_smoke` «§29, N-11» | `23_cronologiah00`–`h02` | 0.18.0 | — |
+| N-12 | P2 | Impostazioni che cambiano al primo tocco | **Fatto** | «Barra di stato» e «Colori» erano interruttori nascosti dietro un valore scritto, le righe vicine aprivano un foglio | Ogni impostazione con più valori apre l'elenco con la scelta attuale spuntata; restano interruttori solo quelli disegnati come tali | 2c4ba57 | `test_ui_smoke` «impostazioni…» (il primo tocco non cambia nulla) | `22_impostazionis02` | 0.18.0 | — |
 | N-13 (§15) | P1 | Stati di lettura coerenti, avanzamento della serie | **Fatto** | L'avanzamento usava il numero dell'ultimo capitolo letto | Avanzamento dai capitoli completati («cap. N · X di Y letti» nella Home, «Letti X di Y» nei dettagli) | 469be7b | `test_storage` (`completed_count`) | — | 0.15.0 | |
 | N-14 (§16) | P1 | Offline in tutta l'applicazione | **Fatto** | Aprire una serie senza rete chiedeva il Wi-Fi; le copertine mancanti venivano segnate come fallite | Probe di rete con 20 s di memoria (`network/status.lua`), ricaricata a connessione, disconnessione e risveglio; apertura della serie in silenzio con «Sei offline · Riprova»; capitoli solo online in grigio («Solo online»); nessuna richiesta di copertine offline | 469be7b | `test_ui_smoke` (righe offline, apertura senza rete) | `15_stati\17`–`20` (emulatore con `OFFLINE=1`) | 0.15.0 | Sospensione e risveglio provati solo nel codice e nei test |
 | N-15 | P3 | «Vai al capitolo» da 1 a 358 con 359 capitoli | **Fatto** | Il suggerimento usava i numeri del primo e dell'ultimo capitolo, non il totale | «Numero da X a Y · N capitoli[, M senza numero]» | 469be7b | `test_ui_smoke` | | 0.15.0 | |
@@ -48,14 +48,14 @@ v2026.07.2-363 emulatore.
 
 | ID | Requisito | Stato |
 |---|---|---|
-| §22 | Esplora: icone, fonti, lingua, tipo, connessione | Aperto |
-| §23, V-01, V-02 | Cataloghi e ricerca; chip con «▾» di testo; scelta attuale segnata sempre allo stesso modo | Aperto |
+| §22 | Esplora: icone, fonti, lingua, tipo, connessione | **Fatto 0.18.0** (e19ece7): icone per Novità, Libreria, Cronologia (presenti in LibriMela e in Tascabile); fonti con «Manga · Italiano»/«Comics · Inglese» e l'icona dello stato (diretta, via gateway, limitata); «Fonti · sei offline» senza rete. Struttura invariata. `24_esplorae00`, `e02` (notte). Test «§22…» |
+| §23, V-01, V-02 | Cataloghi e ricerca; chip con «▾» di testo; scelta attuale segnata sempre allo stesso modo | **Parziale 0.18.0** (e19ece7): V-01 icona a freccia (`down.svg`) al posto di «▾» in chip e pulsanti di scelta (`24_esplorae01`); V-02 «✓» su ogni scelta attuale (Cerca in, filtri del catalogo, File locali, Refresh, Cache, Spazio libero…), resa dal foglio di ciascun ambiente (Mela: segno a destra e grassetto; LibriMela e KOReader: «✓ » nel testo). Restano per la 0.19: uniformità di griglie, elenchi, stati di caricamento ed errori dei cataloghi |
 | §24 | Scheda serie compatta come nel mockup | **Fatto 0.17.0**: copertina, titolo serif, autore, fonte · stato, «N capitoli · N nuovo» nel colore di richiamo, «Riprendi» nero, capsule In Libreria · Scarica… · Trama e dettagli (serie locali: Ricontrolla, o due capsule se il pulsante nero già ricontrolla la cartella); niente trama nella scheda. Screenshot `18_scheda/p08`, `p13_notte`, `p14_paperwhite`, `p21_standalone`, `p25_locale`, `19_lm47/q01` |
 | §25, V-12, V-13 | Elenco capitoli: intestazione persistente «Titolo / Capitoli», filtri a segmenti, indicatori uniformi | **Fatto 0.17.0**: «Capitoli» + «N disponibili»/«N di M» e quattro capsule su ogni pagina, titolo della serie in alto dalla pagina 2 (`p09`); filtro attivo in nero (`q03`); «Nuovo» e pallino nel colore di richiamo, stato del file con icona + parola (`ChapterStatus.ICONS`, `p25_locale`); righe per pagina stabili (test «§25…»). Nello stile Mela e dentro LibriMela; gli stili Scaffale e Indice tengono la riga d'accesso precedente con le stesse icone |
 | §26, V-06 | Trama e dettagli a pagine misurate | **Fatto 0.17.0**: pagine composte sulle altezze misurate, dati divisi riga per riga (anche un valore più alto della pagina, «(segue)»), titolo della serie in alto (`p10`–`p12`). Test «§26…». V-06 per «Altri titoli» risolto qui; «Altre serie scaricate» resta con §27 |
-| §27, V-07, V-08 | Download Manager come nel mockup | Aperto |
-| §28, V-09 | Impostazioni Tascabile a categorie | Aperto |
-| §29 | Cronologia | Aperto |
+| §27, V-07, V-08 | Download Manager come nel mockup | **Fatto 0.18.0** (2695b32): scheda di stato con capitolo in corso o interrotto, percentuale e pagine solo se contate (pausa ed errori ricordano le pagine, `Queue:focus`), «N in attesa», Riprendi/Metti in pausa, Gestisci coda; aggiornamento della sola scheda durante il download (`C.live`, `App:refresh_region`); righe con icona di stato e numero per pagina dallo spazio libero (V-07); «Sul dispositivo» con spazio occupato; badge «99+» fuori dall'icona (V-08). `21_downloadd00`–`d07` (notte `d04`, Paperwhite `d05`, autonoma `d07`). Test «§27…» in `test_downloads` e `test_ui_smoke`. Stato «In download» provato nei test automatici e non nell'emulatore (nessun download reale) |
+| §28, V-09 | Impostazioni Tascabile a categorie | **Fatto 0.18.0** (2c4ba57): prima pagina come il mockup 04 (Preferenze: Lettura, Aspetto, Fonti, Download e archiviazione; Servizi e dati: Network Gateway, Backup e dati, Aggiornamenti, Informazioni), una pagina per categoria; fuori da LibriMela anche Cronologia e Download; tutte le impostazioni di prima conservate; titolo del gruppo ripetuto sulla pagina successiva (V-09). `22_impostazionis00`–`s07` |
+| §29 | Cronologia | **Fatto 0.18.0** (e0c7564): viste «Serie» e «Capitoli» (vedi N-11); tocco su una serie → scheda; su un capitolo → lettura; tocco lungo → serie. `23_cronologiah00`–`h02` |
 | §30, V-03…V-05 | Finestre secondarie uniformi | Aperto |
 | V-10, V-11 | Copertine mancanti, etichetta «Offline» | Aperto |
 
@@ -64,19 +64,19 @@ v2026.07.2-363 emulatore.
 | ID | Requisito | Stato |
 |---|---|---|
 | §31 | Revisione tecnica (callback di schermate chiuse, timer, refresh) | Parziale: `App:restore` riattacca le schermate; `refresh_if_current` già presente |
-| §32 | Preservazione dei dati e migrazioni | Parziale: aggiornamenti 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0 → 0.17.0 con libreria, coda e progressi conservati (RELEASE_STATUS) |
+| §32 | Preservazione dei dati e migrazioni | Parziale: aggiornamenti 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0 → 0.17.0 (→ 0.18.0, vedi RELEASE_STATUS) con libreria, coda e progressi conservati (RELEASE_STATUS) |
 | §33 | Collaudo (LibriMela corrente/precedente/assente, notte, Paperwhite…) | Parziale |
-| §34 | Release intermedie | 0.14.0, 0.15.0, 0.16.0, 0.17.0 pubblicate |
+| §34 | Release intermedie | 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0 pubblicate |
 
 ## Task aperti ereditati (NEXT_TASKS della 0.13.0)
 
 | # | Task | Stato |
 |---|---|---|
 | 1 | Prova sul Kindle | Dell'utente (aggiornamento dall'updater) |
-| 2 | Chip della Libreria con «▾» (L05) | → V-01 |
-| 3 | Segno sulla scelta attuale (E03, E11) | → V-02 |
-| 4 | Riga d'informazione nei download (D03) | → §27 |
+| 2 | Chip della Libreria con «▾» (L05) | **Fatto 0.18.0** (V-01) |
+| 3 | Segno sulla scelta attuale (E03, E11) | **Fatto 0.18.0** (V-02) |
+| 4 | Riga d'informazione nei download (D03) | **Fatto 0.18.0** (§27) |
 | 5 | Avanzamento dell'aggiornamento (A32) | Aperto |
-| 6 | Cronologia raggruppata | → N-11 |
+| 6 | Cronologia raggruppata | **Fatto 0.18.0** (N-11) |
 | 7 | Spazio vuoto in Dettagli | **Fatto 0.17.0** (§26) |
 | 8 | Raggio dei gruppi 12 contro 22 | Aperto |

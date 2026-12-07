@@ -1,6 +1,6 @@
 # Richieste a LibriMela: widget condivisi
 
-Data: 07/12/2026 · Tascabile 0.17.0 · LibriMela UI Integration API 1.4 (LibriMela 4.2.0) e
+Data: 07/12/2026 · Tascabile 0.18.0 · LibriMela UI Integration API 1.4 (LibriMela 4.2.0) e
 Content API 1.1 (LibriMela 4.3.0); provato con LibriMela 4.7.0, 4.4.0 e 4.1.2. Nella v4.7.0 i tre
 documenti (`UI_API.md`, `CONTENT_API.md`, `TASCABILE_INTEGRATION_HANDOFF.md`) hanno lo stesso testo
 della v4.4.0: le versioni 4.5–4.7 non portano contratti nuovi per Tascabile.
@@ -33,6 +33,8 @@ Prove: `tests/test_simpleui_library.lua` («LibriMela 1.1…», «LibriMela 1.4�
 | 8 | Voce «Tascabile E-Ink» in Altro (citata nel documento di consegna) | In LibriMela 4.4.0 la schermata Altro non la mostra; le impostazioni di Tascabile restano in Esplora › ingranaggio | Nessuno: Tascabile non ne dipende |
 | 9 | Statistiche nella Home («min oggi») | Contano le statistiche di KOReader: la prima pagina di un documento non ha tempo finché non si gira, le pagine sotto i 5 secondi sono scartate. Per i capitoli di Tascabile il tempo viene registrato (prova del 07/12: 10 s e 22 s per due pagine) | I-06: non è un difetto di Tascabile; eventualmente LibriMela può spiegarlo nella Home |
 | 10 | Colore di richiamo nei token (per esempio `tokens().colors.highlight`) | `tokens().colors.accent` è nero; l'arancione è `UI.ACCENT`, interno a LibriMela. Tascabile 0.17.0 scrive lo stesso valore (`#E8590C`) nel proprio tema e lo usa solo con i colori attivi | Se LibriMela cambia l'arancione, Tascabile resta con quello vecchio |
+| 11 | Badge di `roundButton`: disco nell'angolo fuori dall'icona e «99+» oltre 99, come dice il documento di consegna | Con LibriMela 4.4 e 4.7 `count = 294` scrive «294» in un disco largo che copre la freccia di download | Tascabile 0.18.0 disegna da sé i pulsanti con un contatore (stesso aspetto, badge piccolo nell'angolo); senza contatore usa ancora `roundButton` di LibriMela |
+| 12 | Voce scelta nei fogli `menu` (per esempio `checked = true`, disegnata come il segno di LibriMela) | La scelta attuale si può segnare solo con «✓ » nel testo; il foglio Mela di Tascabile la disegna invece con il segno a destra e il grassetto | Dentro LibriMela il segno è «✓ » all'inizio della voce, fuori è a destra: uniforme in ciascun ambiente, non tra i due |
 
 ## Stato: API 1.3 adottata (Tascabile 0.13.0)
 

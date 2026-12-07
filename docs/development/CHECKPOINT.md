@@ -10,8 +10,8 @@ requisito in `COMPLETION_MATRIX.md`.
 | Stati dei file e della cache, file mancanti o danneggiati, azioni massive, serie sul dispositivo, offline (N-04/05, N-06, N-08, N-09, N-10, N-13, N-14, N-15) | Fatto | 0.15.0 |
 | Integrazione con LibriMela 4.2–4.4: tendina, scheda accesa, centro aggiornamenti, azioni e stati della Content API 1.1, «Impostazioni Tascabile» (I-01…I-06) | Fatto | 0.16.0 |
 | Redesign dal mockup: scheda serie, elenco dei capitoli, trama e dettagli (§24–§26, V-06, V-12, V-13) | Fatto | 0.17.0 |
-| Redesign dal mockup: Download Manager, Impostazioni a categorie, Cronologia (§27–§29, N-11, N-12) | Prossimo | |
-| Finestre secondarie, prestazioni, stabilizzazione | Da fare | |
+| Redesign dal mockup: Download Manager, Impostazioni a categorie, Cronologia, Esplora e chip (§22, §27–§29, N-11, N-12, V-01, V-02, V-07…V-09) | Fatto | 0.18.0 |
+| Cataloghi e ricerca uniformi (resto di §23), finestre secondarie (§30, V-03…V-05, V-10, V-11), prestazioni e stabilità (§31), matrice finale | Prossimo | |
 
 ## Storico · design «Mela»
 
