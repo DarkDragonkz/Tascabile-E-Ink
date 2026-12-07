@@ -8,7 +8,7 @@ Data: 07/12/2026. Distinguo test **automatici**, **emulatore** (KOReader vero su
 | Prova | Risultato |
 |---|---|
 | `luajit scripts/check_syntax.lua .` | 77 file, 0 errori |
-| `luajit tests/run.lua . /tmp/tasc-tests` | 176 superati, 0 falliti |
+| `luajit tests/run.lua . /tmp/tasc-tests` | 177 superati, 0 falliti (0.12.1: + mattoni di LibriMela 1.2 e alternativa) |
 
 Test nuovi: conversione una tantum al tema Mela (`test_storage`), misure dei componenti Mela e
 maiuscole con le vocali accentate (`test_ui_smoke`). Aggiornate le attese che citavano Paper, il
@@ -19,6 +19,7 @@ pulsante «↓» della scheda e le intestazioni in maiuscolo.
 | Modalità | Dispositivo | Schermate provate | Esito |
 |---|---|---|---|
 | Dentro LibriMela alpha.12 | Colorsoft 1272×1696 | Esplora, fonte, catalogo, ricerca, scheda serie, Novità, Libreria, Download, Altro | OK |
+| Dentro LibriMela **alpha.13** (API 1.2, 0.12.1) | Colorsoft | Esplora con i mattoni di LibriMela, Libreria, scheda serie, menu, Altro | OK (`after/lm-alpha13-*.png`); trovata e corretta l'icona «indietro» (quella di LibriMela è una freccia curva) |
 | Dentro LibriMela **alpha.11** | Colorsoft | Home LM, Esplora, scheda serie | OK, stesso aspetto |
 | Autonoma (LibriMela disattivato) | Colorsoft | Home, Libreria vuota, Altro | OK; tema convertito da Paper a Mela |
 | Autonoma | Paperwhite 1236×1648 | Home, scheda serie | OK |

@@ -444,22 +444,35 @@ end
 -- ------------------------------------------------- design system «Mela» --
 -- The pieces of LibriMela 4's screens (librimela/ui.lua: UI.round, UI.segmented,
 -- UI.group, UI.row), rebuilt here with KOReader widgets: LibriMela's UI Integration
--- API 1 shares tokens and the action sheet, not widgets (requests in
--- docs/development/LIBRIMELA_API_REQUESTS.md). Same sizes and greys, so a Tascabile
--- screen and a LibriMela screen look alike with or without LibriMela.
+-- API 1.0/1.1 shares tokens and the action sheet, not widgets. Same sizes and greys,
+-- so a Tascabile screen and a LibriMela screen look alike with or without LibriMela.
+-- Inside LibriMela 4.0.0-alpha.13 or later (UI API 1.2) the title, segments, search
+-- field and round buttons are LibriMela's own «building blocks» (`C.lm_blocks`); any
+-- block that returns nil falls back to the widget built here.
 
 C.ROUND = 48 -- diameter of a round button (logical px, like LibriMela's)
 
---- Pulsante tondo con icona: anello grigio sottile su bianco; `active` = nero
+--- LibriMela's building blocks (UI API 1.2), only inside LibriMela; nil otherwise.
+function C.lm_blocks()
+    if C.style.id ~= "librimela" then return nil end
+    return require("tascabile/ui/librimela").blocks()
+end
+
+--- Pulsante tondo con icona: fondo grigio chiaro e anello grigio; `active` = nero
 -- (interruttore acceso, come UI.round di LibriMela). `count`: numero in un badge.
 function C.round_button(theme, icon, callback, opts)
     opts = opts or {}
+    local lm = callback and not (opts.active or opts.hold or opts.size or (tonumber(opts.count) or 0) > 0)
+        and require("tascabile/ui/librimela").ICONS[icon] and C.lm_blocks()
+    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND })
+    if own then return own end
     local d = opts.size or C.px(C.ROUND)
     local face = C.icon(theme, opts.active and (icon .. ".active") or icon, opts.icon_size or math.floor(d * 0.52))
     local ring = FrameContainer:new({
         bordersize = math.max(1, C.px(1)), color = theme.border or theme.separator,
         padding = 0, margin = 0, radius = math.floor(d / 2),
-        background = opts.active and theme.text or theme.bg, width = d, height = d,
+        -- grey fill and grey ring, as UI.round of LibriMela (fill #EFEFEF, ring #BDBDBD)
+        background = opts.active and theme.text or (theme.surface or theme.bg), width = d, height = d,
         C.center(d - 2, d - 2, face),
     })
     local widget = ring
@@ -495,6 +508,10 @@ end
 -- items = { { id, label } … }
 function C.segmented(theme, w, items, active, on_select, opts)
     opts = opts or {}
+    local lm = not opts.height and C.lm_blocks()
+    local own = lm and lm.segmented({ width = w, items = items, selected = active,
+        on_select = function(id) if id ~= active then on_select(id) end end })
+    if own then return own end
     local h = opts.height or C.px(46)
     local inset = C.px(4)
     local n = math.max(1, #items)
@@ -563,6 +580,9 @@ end
 --- Campo di ricerca: capsula grigia con la lente (un tocco apre la tastiera).
 function C.search_field(theme, w, placeholder, callback, opts)
     opts = opts or {}
+    local lm = not opts.height and C.lm_blocks()
+    local own = lm and lm.searchField({ width = w, placeholder = placeholder, text = opts.value, on_tap = callback })
+    if own then return own end
     local h = opts.height or C.px(46)
     local icon = C.icon(theme, "search", C.px(22))
     local label = C.text(theme, opts.value or placeholder or "Cerca", 17,
@@ -602,7 +622,12 @@ function C.large_header(theme, w, opts)
     local lead_w = rounds.lead and (rounds.lead:getSize().w + C.px(14)) or 0
     local title_w = math.max(C.px(80), w - pad * 2 - rw - lead_w)
     local size = opts.title_size or (opts.back and 26 or 34)
-    local title = C.title_text(theme, opts.title or "", size, { max_width = title_w })
+    -- root screens inside LibriMela 1.2: its own large title (same font and size as
+    -- «Altro» and «Cerca»); pages with a back button keep the smaller title
+    local lm = not opts.back and (opts.title or "") ~= "" and C.lm_blocks()
+    local title = lm and lm.largeTitle(opts.title, title_w)
+        or C.title_text(theme, opts.title or "", size, { max_width = title_w })
+    h = math.max(h, title:getSize().h)
     local row = { C.hspace(pad) }
     if rounds.lead then
         row[#row + 1] = C.center(rounds.lead:getSize().w, h, rounds.lead)

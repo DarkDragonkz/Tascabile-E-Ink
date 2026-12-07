@@ -12,6 +12,14 @@ Tascabile quindi ricostruisce i pezzi delle schermate di LibriMela con i widget 
 (`tascabile/ui/components.lua`, sezione «design system Mela»): pulsante tondo, controllo segmentato,
 gruppo di righe, campo di ricerca, intestazione grande. Funzionano uguali con e senza LibriMela.
 
+## Aggiornamento: API 1.2 (LibriMela 4.0.0-alpha.13)
+
+La richiesta n. 1 è arrivata in parte: `largeTitle`, `groupCaption`, `searchField`, `group`,
+`segmented`, `roundButton` e le icone nelle voci di `menu`. Dalla 0.12.1 Tascabile li usa dentro
+LibriMela (`C.lm_blocks()` in `ui/components.lua`, `LM.blocks()` in `ui/librimela.lua`), con i
+propri componenti come alternativa. Restano aperte le richieste 2–6 e: righe con sottotitolo in
+`group`, un'icona «indietro» a chevron, `roundButton` con contatore.
+
 ## Richieste
 
 Nessuna è necessaria per la 0.12.0: tutte hanno già un'alternativa in Tascabile. Servono a non

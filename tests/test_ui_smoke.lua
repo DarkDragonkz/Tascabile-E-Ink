@@ -1305,3 +1305,56 @@ T.test("Mela: componenti del design system (misure e tocchi)", function()
     T.eq(C.search_field(theme, w - 36, "Cerca titoli", function() end):getSize().w, w - 36)
     T.eq(C.upper("Modalità autonoma"), "MODALITÀ AUTONOMA")
 end)
+
+T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, quelli di Tascabile", function()
+    local LM = require("tascabile/ui/librimela")
+    local saved = package.loaded[LM.MODULE]
+    local calls, rows_seen = {}, nil
+    local function block(name, label)
+        calls[#calls + 1] = name
+        return C.text(app.theme, "LM:" .. name .. ":" .. tostring(label), 16)
+    end
+    local api = {
+        API_VERSION = 1, MINOR = 2,
+        active = function() return true end,
+        attach = function() return { x = 0, y = 36, w = S.SCREEN_W, h = S.SCREEN_H - 110 } end,
+        update = function() return true end,
+        setTab = function() return true end,
+        tokens = function() return { colors = {}, fonts = {} } end,
+        menu = function() return {} end,
+        largeTitle = function(text) return block("largeTitle", text) end,
+        groupCaption = function(label) return block("groupCaption", label) end,
+        searchField = function(o) return block("searchField", o.placeholder) end,
+        group = function(o) if o.rows[1].label ~= "Cerca in" then rows_seen = o.rows end return block("group", o.rows[1].label) end,
+        segmented = function(o) return block("segmented", o.selected) end,
+        roundButton = function(o) return block("roundButton", o.icon) end,
+    }
+    -- LibriMela alpha.12 (MINOR 1): no blocks
+    package.loaded[LM.MODULE] = setmetatable({ MINOR = 1 }, { __index = api })
+    T.eq(LM.blocks(), nil, "MINOR 1: niente mattoni")
+    package.loaded[LM.MODULE] = api
+    T.ok(LM.blocks() == api, "MINOR 2: mattoni disponibili")
+    local a = App:new({ ctx = ctx })
+    a:show()
+    a:switch("explore")
+    local txt = S.render(a)
+    T.contains(txt, "LM:largeTitle:Esplora", "titolo grande di LibriMela")
+    T.contains(txt, "LM:segmented:explore", "sezioni nel controllo segmentato di LibriMela")
+    T.contains(txt, "LM:searchField:Cerca titoli", "campo di ricerca di LibriMela")
+    T.contains(txt, "LM:groupCaption:Fonti")
+    T.ok(rows_seen and rows_seen[1].label == "MangaWorld", "una riga per fonte")
+    T.eq(rows_seen[1].value, "Italiano")
+    T.eq(txt:find("LM:roundButton:search", 1, true), nil, "niente lente doppia sopra il campo")
+    rows_seen[1].callback()
+    T.eq(a:current().source.id, "mangaworld", "la riga apre la fonte")
+    a:pop()
+    -- a block that fails (nil): Tascabile's own widget, nothing missing
+    api.searchField = function() return nil end
+    api.group = function() return nil end
+    txt = S.render(a)
+    T.contains(txt, "Cerca titoli", "campo di Tascabile al posto del mattone mancante")
+    T.contains(txt, "MangaWorld", "fonti con i gruppi di Tascabile")
+    a:close()
+    package.loaded[LM.MODULE] = saved
+    C.set_style(require("tascabile/ui/style").DEFAULT)
+end)

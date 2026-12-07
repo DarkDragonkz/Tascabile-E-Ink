@@ -13,9 +13,10 @@ smartphone o server sempre acceso.
   luce, refresh), manga da destra a sinistra, ripresa dall'ultima pagina.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache.
 
-> **Stato: v0.12.0** (07/12/2026), prima stabile della serie 0.12, con il nuovo design
+> **Stato: v0.12.1** (07/12/2026), serie 0.12 stabile, con il nuovo design
 > «Mela» in stile LibriMela 4 / Apple Books. Funziona da sola, con **LibriMela 4.0.0-alpha.11
-> e alpha.12** e con SimpleUI. Logica, parser e flussi sono coperti da 176 test automatici.
+> alpha.12 e alpha.13** (con questa usa gli elementi stessi di LibriMela) e con SimpleUI.
+> Logica, parser e flussi sono coperti da 177 test automatici.
 > Il design è stato provato nell'emulatore di KOReader (Colorsoft e Paperwhite, giorno e
 > notte, con e senza LibriMela, con SimpleUI): [`docs/development/TEST_RESULTS.md`](docs/development/TEST_RESULTS.md).
 > Le prove sul Kindle vero risalgono alle versioni 0.1–0.2 e coprono solo una parte del flusso.

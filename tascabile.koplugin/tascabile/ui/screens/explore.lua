@@ -34,10 +34,41 @@ function Explore.global_search(app, scope)
 end
 
 function Explore:top_bar()
+    -- Mela: the search capsule is right below the title, a magnifier as well was doubled
+    if C.style.mela then return { title = "Esplora", actions = {} } end
     return {
         title = "Esplora",
         actions = { { icon = "search", callback = function() Explore.global_search(self.app, self.scope) end } },
     }
+end
+
+--- Valore breve di una fonte nelle righe di LibriMela (una sola riga per fonte).
+function Explore:source_value(source)
+    if select(2, source:notice_text()) then return "⚠ limitata" end
+    if source.gateway and source.gateway_id then return "via gateway" end
+    return source.lang == "it" and "Italiano" or "Inglese"
+end
+
+--- Dentro LibriMela 1.2: didascalia e gruppi costruiti da LibriMela (come «Altro» e
+-- «Cerca»); nil se un mattone manca, e allora si usano quelli di Tascabile.
+function Explore:lm_groups(w, sources)
+    local lm = C.lm_blocks()
+    if not lm or #sources == 0 then return nil end
+    local app = self.app
+    local margin = C.px(16)
+    local gw = w - margin * 2
+    local scope = lm.group({ width = gw, rows = { { label = "Cerca in", value = self:scope_label(),
+        callback = function() self:choose_scope() end } } })
+    local caption = lm.groupCaption("Fonti", gw)
+    local rows = {}
+    for _, source in ipairs(sources) do
+        rows[#rows + 1] = { label = source.name, icon = "explore", value = self:source_value(source),
+            callback = function() Explore.open_source(app, source) end }
+    end
+    local list = lm.group({ width = gw, rows = rows })
+    if not (scope and caption and list) then return nil end
+    local function inset(wd) return C.hgroup({ C.hspace(margin), wd }) end
+    return { inset(scope), C.vspace(C.px(18)), inset(caption), inset(list) }
 end
 
 function Explore:scope_label()
@@ -72,10 +103,15 @@ function Explore:build_mela(w)
         C.hgroup({ C.hspace(pad), C.search_field(theme, w - pad * 2, "Cerca titoli",
             function() Explore.global_search(app, self.scope) end) }),
         C.vspace(C.px(8)),
-        C.group(theme, w, { C.row(theme, inner, { title = "Cerca in", right = self:scope_label(),
-            height = C.px(52), callback = function() self:choose_scope() end }) }),
     }
     local sources = app.ctx:enabled_sources()
+    local lm = self:lm_groups(w, sources)
+    if lm then
+        for _, wd in ipairs(lm) do items[#items + 1] = wd end
+        return C.vgroup(items)
+    end
+    items[#items + 1] = C.group(theme, w, { C.row(theme, inner, { title = "Cerca in", right = self:scope_label(),
+        height = C.px(52), callback = function() self:choose_scope() end }) })
     if #sources == 0 then
         items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
             "Attiva almeno una fonte in Altro → Gestione delle fonti.", "Gestisci fonti",

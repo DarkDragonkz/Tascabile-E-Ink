@@ -36,6 +36,24 @@ function M.available()
     return M.api() ~= nil
 end
 
+--- I «mattoni» delle schermate di LibriMela (UI Integration API 1.2, LibriMela
+-- 4.0.0-alpha.13): largeTitle, groupCaption, searchField, group, segmented,
+-- roundButton. nil con LibriMela più vecchio, spento o assente: allora Tascabile
+-- usa i suoi componenti Mela (stesso aspetto, ricostruito).
+function M.blocks()
+    local api = M.api()
+    if not api or (tonumber(api.MINOR) or 0) < 2 then return nil end
+    for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented", "roundButton" }) do
+        if type(api[f]) ~= "function" then return nil end
+    end
+    return api
+end
+
+--- Icone di LibriMela (`lm-<nome>.svg`) che hanno lo stesso significato di quelle di
+-- Tascabile: solo queste passano a `roundButton`, le altre restano di Tascabile.
+-- (not `back`: LibriMela's is a curved «return» arrow, Tascabile's back is the chevron)
+M.ICONS = { close = true, more = true, search = true, filter = true, menu = true }
+
 --- Scheda di LibriMela da tenere accesa: quella da cui si è arrivati.
 function M.tab_for(origin)
     if origin == "home" or origin == "library" then return origin end

@@ -2,6 +2,20 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.12.1] — 2026-12-07
+
+### Aggiunto
+- **Con LibriMela 4.0.0-alpha.13** (UI Integration API 1.2) Tascabile costruisce titolo grande,
+  sezioni, campo di ricerca, pulsanti tondi e l'Esplora (didascalia «Fonti» e gruppi) con gli
+  elementi di LibriMela stesso: stesso aspetto delle schermate Altro e Cerca di LibriMela.
+  Con LibriMela alpha.11–12, senza LibriMela o se un elemento manca, restano quelli di
+  Tascabile (stesso aspetto).
+
+### Corretto
+- Scheda della serie: i titoli lunghi vanno su due righe invece di essere tagliati.
+- Esplora: tolta la lente in alto, doppia rispetto al campo di ricerca.
+- Pulsanti tondi con il fondo grigio chiaro, come quelli di LibriMela.
+
 ## [0.12.0] — 2026-12-07
 
 Prima versione stabile della serie 0.12: comprende tutto ciò che c'era nelle 0.12.0-alpha.1–4
