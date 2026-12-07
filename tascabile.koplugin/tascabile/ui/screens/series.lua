@@ -953,8 +953,9 @@ function Series:access_bar(w, list, first_page)
     local line_h = C.px(34)
     local more_w = 0
     local more
-    if first_page and not C.style.integrated and self.entry.description and self.entry.description ~= "" then
+    if first_page and not C.style.integrated and not C.style.mela and self.entry.description and self.entry.description ~= "" then
         -- page 1: explicit "Mostra trama" (full text and genres) on the same line
+        -- (Mela: the plot is already in the header, a tap opens it)
         local t = C.text(theme, "Mostra trama ›", 15, { bold = true })
         more_w = t:getSize().w + pad * 2
         more = C.tap(C.center(more_w, line_h, t), function() self:show_description() end, nil, more_w, line_h)
