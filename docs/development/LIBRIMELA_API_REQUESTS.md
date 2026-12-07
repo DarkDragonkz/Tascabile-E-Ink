@@ -28,7 +28,8 @@ LibriMela 4.1.0 e 4.0.1 (vedi `TEST_RESULTS.md`).
 plugin in una tabella chiamabile (`HandlerSandbox` in `frontend/pluginloader.lua`): con il solo metodo
 della classe la riga non compariva (nemmeno quella di ripiego con `onTascabileOpen`). Tascabile mette
 sull'istanza del FileManager una funzione vera con lo stesso nome; segnalato a LibriMela, che può
-accettare anche le tabelle con `__call` o mandare l'evento `TascabileCheckUpdates`.
+accettare anche le tabelle con `__call` o mandare l'evento `TascabileCheckUpdates`. LibriMela **4.1.2** lo fa
+(`Nav.callable`): provato nell'emulatore con il ramo di Tascabile e con la release 0.13.0 (riga di ripiego).
 
 Esito delle richieste qui sotto (risposta di LibriMela, sezione «Risposta alle richieste di Tascabile»):
 **1–5 fatte**, **6 non fatta per scelta** (il TextViewer di KOReader ha scorrimento, ricerca e selezione;

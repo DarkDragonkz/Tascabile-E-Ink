@@ -33,6 +33,7 @@ ripiego sulla 1.2 (interruttore, barra, stati vuoti ed errori, indietro, contato
 | `lm410` | Dentro LibriMela 4.1.0 (API 1.3) | Indietro a chevron, interruttori di LibriMela, conferma, `errorState` (Cloudflare), foglio `api.menu`, contatore «5» sui download, barra di avanzamento, ritorno dalla lettura con ✕ | OK |
 
 | `lm410` con LibriMela **4.1.1** | Altro › Aggiornamenti, Tascabile chiuso | Riga «Tascabile»: «Hai già l'ultima versione (0.13.0)»; con la versione installata finta a 0.12.1: offerta con le note, «Installa», «Tascabile aggiornato alla versione 0.13.0 (SHA-256 verificato)» | OK dopo una correzione: la riga non compariva (gestori `on…` avvolti da KOReader) |
+| `lm410` con LibriMela **4.1.2** (`Nav.callable`) | Altro › Aggiornamenti | Con il ramo di Tascabile: riga «Tascabile», «Hai già l'ultima versione (0.13.0)». Con la release 0.13.0 (solo metodi avvolti da KOReader): riga di ripiego «Tascabile: apri Altro › Aggiornamenti», che apre Tascabile | OK |
 
 Nessun errore Lua nei log dell'emulatore nelle prove finali.
 
