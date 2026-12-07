@@ -776,8 +776,8 @@ T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non
     local NetworkMgr = require("ui/network/manager")
     local UIManager = require("ui/uimanager")
     local original_online = NetworkMgr.runWhenOnline
-    local connect, enqueued, cancelled = nil, 0, 0
-    local job, defer_result
+    local connect, enqueued, cancelled, dropped = nil, 0, 0, 0
+    local job, defer_result, last_opts
     NetworkMgr.runWhenOnline = function(_, callback) connect = callback end
     local test_ctx = {
         library = {
@@ -788,6 +788,7 @@ T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non
             find = function() return job end,
             enqueue = function(_, _, _, opts)
                 enqueued = enqueued + 1
+                last_opts = opts
                 if defer_result then
                     job = job or { temporary = opts.temporary }
                 else
@@ -795,6 +796,9 @@ T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non
                 end
             end,
             cancel = function() cancelled = cancelled + 1 job = nil end,
+            drop_interactive = function() dropped = dropped + 1 end,
+            resume = function() error("la lettura non deve riprendere la coda (N-07)") end,
+            paused = true,
         },
     }
     S.shown = {}
@@ -825,6 +829,8 @@ T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non
     T.contains(error_message, "Download interrotto")
     T.eq(after_existing, permanent_job, "annullare la lettura non cancella un download preesistente")
     T.eq(cancelled, 1, "si annulla solo il download aggiunto dalla lettura")
+    T.eq(last_opts.interactive, true, "lettura come richiesta interattiva (N-07)")
+    T.eq(dropped, 1, "annullata la lettura, il download preesistente torna normale")
 end)
 
 T.test("Lettore: la cache resta leggibile fino alla chiusura, anche oltre il limite", function()

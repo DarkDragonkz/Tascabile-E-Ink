@@ -9,6 +9,17 @@ Coda dei download (processo principale).
   anti-bot) mettono in pausa invece di far fallire un capitolo dopo l'altro;
 - i capitoli "online" (lettura senza download permanente) vanno nella cache
   interna e i più vecchi vengono rimossi oltre il limite impostato.
+
+Macchina a stati (N-07 dell'audit visivo):
+- coda: `attiva` ⇄ `in pausa` (`paused`, salvato su disco: dopo un riavvio la
+  pausa resta). Solo `pause`/`resume` (comandi dell'utente) e gli errori che
+  riguardano tutta la coda (spazio, verifica anti-bot → pausa) la cambiano.
+- capitolo: `queued` → `running` → (rimosso: scaricato) | `failed`; `cancel` lo
+  toglie. Con la coda in pausa nessun capitolo di sottofondo parte.
+- lettura (`interactive`): il capitolo chiesto per leggerlo subito passa davanti
+  e si scarica anche con la coda in pausa, **senza riprendere la coda**; finito
+  lui, la coda in pausa resta ferma. Il segno `interactive` sparisce quando la
+  lettura viene annullata e a ogni riavvio (non è un download di sottofondo).
 ]]
 
 local Async = require("tascabile/network/async")
@@ -45,8 +56,10 @@ function Queue.new(ctx, opts)
         defaults = function() return { jobs = {} } end,
     })
     -- a job "running" when KOReader closed is simply queued again
+    -- a request to read right away does not survive a restart (N-07)
     for _, job in ipairs(self.store.data.jobs) do
         if job.state == "running" then job.state = "queued" end
+        job.interactive = nil
     end
     self.paused = self.store.data.paused or false
     return self
@@ -130,7 +143,9 @@ function Queue:state(key, chapter_id)
 end
 
 --- Aggiunge capitoli alla coda (quelli già scaricati vengono saltati).
--- @param opts { temporary = bool, on_done = function(info, err) solo per l'ultimo }
+-- @param opts { temporary = bool, front = bool, interactive = bool (lettura subito:
+--   si scarica anche con la coda in pausa, senza riprenderla),
+--   on_done = function(info, err) solo per l'ultimo }
 function Queue:enqueue(key, chapter_ids, opts)
     opts = opts or {}
     local last = chapter_ids[#chapter_ids]
@@ -142,6 +157,7 @@ function Queue:enqueue(key, chapter_ids, opts)
         if existing then
             if existing.state == "failed" then existing.state = "queued" existing.error = nil end
             if not opts.temporary then existing.temporary = nil end
+            if opts.interactive then existing.interactive = true end
             downloaded = nil
         elseif downloaded and not opts.temporary and downloaded.temporary then
             -- promote an online-cache copy to a permanent download
@@ -149,7 +165,8 @@ function Queue:enqueue(key, chapter_ids, opts)
             promotion_err = promotion_err or err
         elseif not downloaded then
             table.insert(self.store.data.jobs, opts.front and 1 or #self.store.data.jobs + 1,
-                { key = key, chapter = chapter_id, state = "queued", temporary = opts.temporary or nil, added_at = self.clock() })
+                { key = key, chapter = chapter_id, state = "queued", temporary = opts.temporary or nil,
+                  interactive = opts.interactive or nil, added_at = self.clock() })
             added = added + 1
         end
         if chapter_id == last then ready, last_err = downloaded, err end
@@ -203,11 +220,27 @@ function Queue:_promote(key, chapter_id, info)
     return promoted
 end
 
+--- Prossimo capitolo da scaricare: prima le letture richieste adesso; con la coda
+-- in pausa soltanto quelle.
 function Queue:_next_job()
+    for _, job in ipairs(self.store.data.jobs) do
+        if job.state == "queued" and job.interactive then return job end
+    end
+    if self.paused then return nil end
     for _, job in ipairs(self.store.data.jobs) do
         if job.state == "queued" then return job end
     end
     return nil
+end
+
+--- Toglie il segno di lettura immediata (lettura annullata): il capitolo resta in
+-- coda come download normale, quindi fermo se la coda è in pausa.
+function Queue:drop_interactive(key, chapter_id)
+    local job = self:find(key, chapter_id)
+    if job and job.interactive then
+        job.interactive = nil
+        self:_notify({ type = "change", job = job })
+    end
 end
 
 function Queue:progress()
@@ -218,6 +251,8 @@ end
 
 function Queue:_fail(job, err, cb)
     job.state = "failed"
+    -- the reading request ended (with an error): a later «Riprova» is a normal download
+    job.interactive = nil
     job.error = err and err.message or "Errore sconosciuto"
     job.error_kind = err and err.kind
     if err and PAUSING_ERRORS[err.kind] then
@@ -249,7 +284,8 @@ function Queue:_complete(job, info, cb)
 end
 
 function Queue:start()
-    if self.paused or self.current or self.ctx.update_installing then return end
+    -- paused: _next_job only returns a chapter asked for reading (N-07)
+    if self.current or self.ctx.update_installing then return end
     local job = self:_next_job()
     if not job then return end
     local ctx = self.ctx
@@ -321,7 +357,7 @@ function Queue:start()
 end
 
 function Queue:_continue()
-    if self.paused then return end
+    if not self:_next_job() then return end
     local ok, UIManager = pcall(require, "ui/uimanager")
     if self.schedule then
         self.schedule(function() self:start() end)
@@ -336,7 +372,8 @@ end
 function Queue:pause()
     self.paused = true
     self.store.data.paused = true
-    if self.current then
+    -- a chapter being prepared for reading goes on: only background downloads stop
+    if self.current and not self.current.job.interactive then
         local job = self.current.job
         if self.current.handle then self.current.handle:cancel() end
         os.remove(self.current.progress_path)

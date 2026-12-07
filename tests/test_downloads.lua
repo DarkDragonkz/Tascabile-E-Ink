@@ -517,3 +517,79 @@ T.test("worker: conserva la pagina intera se un ritaglio non può essere install
     T.eq(info.split, nil)
     T.eq(zip.verify(info.path), 2)
 end)
+
+T.test("coda N-07: una coda in pausa resta in pausa mentre si legge un capitolo online", function()
+    local ctx = queue_context()
+    local queue = ctx.queue
+    local chapters = {}
+    for i = 1, 4 do
+        chapters[i] = { id = "cap-" .. i, label = "Capitolo " .. i, number = i, title = "" }
+    end
+    ctx.library:set_chapters(SERIES.key, chapters)
+    local Async = require("tascabile/network/async")
+    local run = Async.run
+    local started = {}
+    Async.run = function(work, callback)
+        started[#started + 1] = { chapter = queue.current and queue.current.job.chapter, work = work, callback = callback }
+        return { cancel = function() end }
+    end
+    -- chapters run one after the other without timers in the test
+    queue.schedule = function(fn) fn() end
+    local function finish(i)
+        local s = started[i]
+        s.callback(s.work())
+    end
+    local ok, err = pcall(function()
+        -- background downloads: 2, 3, 4; the first starts, then the user pauses
+        queue:enqueue(SERIES.key, { "cap-2", "cap-3", "cap-4" })
+        T.eq(#started, 1)
+        T.eq(started[1].chapter, "cap-2")
+        queue:pause()
+        T.eq(queue.paused, true)
+        T.eq(queue.current, nil, "il capitolo di sottofondo si ferma")
+        -- reading chapter 1 online (as Bridge.read does): it downloads, alone
+        local opened
+        queue:enqueue(SERIES.key, { "cap-1" }, { temporary = true, front = true, interactive = true,
+            on_done = function(info) opened = info end })
+        T.eq(#started, 2, "la lettura parte con la coda in pausa")
+        T.eq(started[2].chapter, "cap-1")
+        finish(2)
+        T.ok(opened, "capitolo pronto per il lettore")
+        T.eq(#started, 2, "nessun altro capitolo parte dopo la lettura")
+        T.eq(queue.paused, true, "la coda resta in pausa")
+        T.eq(queue:state(SERIES.key, "cap-2"), "queued")
+        T.eq(queue:state(SERIES.key, "cap-3"), "queued")
+        -- adding chapters to a paused queue does not start them
+        queue:enqueue(SERIES.key, { "cap-1" })
+        T.eq(#started, 2, "nuovi capitoli in coda restano fermi")
+        -- reading a chapter that is already waiting in the paused queue: only that one
+        queue:enqueue(SERIES.key, { "cap-3" }, { temporary = true, front = true, interactive = true })
+        T.eq(#started, 3)
+        T.eq(started[3].chapter, "cap-3")
+        -- pausing again while it is being prepared does not cancel the reading
+        queue:pause()
+        T.ok(queue.current, "la lettura in preparazione continua")
+        finish(3)
+        T.eq(#started, 3, "dopo la lettura la coda in pausa non riparte")
+        T.eq(queue:state(SERIES.key, "cap-4"), "queued")
+        -- a reading cancelled before it starts leaves a normal (paused) download
+        queue:enqueue(SERIES.key, { "cap-4" }, { interactive = true })
+        T.eq(#started, 4)
+        queue:pause() -- no effect on the reading
+        queue:drop_interactive(SERIES.key, "cap-4")
+        -- after a restart nothing reads "interactive" and the pause is kept
+        local Queue = require("tascabile/downloads/queue")
+        queue:save()
+        local again = Queue.new(ctx)
+        T.eq(again.paused, true, "la pausa sopravvive al riavvio")
+        for _, job in ipairs(again:jobs()) do T.eq(job.interactive, nil, "niente letture dopo il riavvio") end
+        T.eq(again:_next_job(), nil, "in pausa nessun capitolo parte dopo il riavvio")
+        -- only «Riprendi» starts the queue again
+        queue.current = nil
+        queue:resume()
+        T.eq(queue.paused, false)
+        T.eq(#started, 5, "Riprendi fa partire la coda")
+    end)
+    Async.run = run
+    T.ok(ok, err)
+end)

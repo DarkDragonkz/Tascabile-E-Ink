@@ -208,6 +208,10 @@ function Bridge.read(ctx, key, chapter_id, opts)
             if requested_job and queue:find(key, chapter_id) == requested_job
                     and (opts.permanent or requested_job.temporary) then
                 queue:cancel(key, chapter_id)
+            elseif queue:find(key, chapter_id) then
+                -- a chapter that was already queued stays there, as a normal download
+                -- (still waiting if the queue is paused: N-07)
+                queue:drop_interactive(key, chapter_id)
             end
         end,
     })
@@ -219,14 +223,15 @@ function Bridge.read(ctx, key, chapter_id, opts)
         local available = ctx.library:download(key, chapter_id)
         if available then return done(available) end
         local existing = queue:find(key, chapter_id)
+        -- interactive: downloaded now even with the queue paused, which stays paused
+        -- (it used to be resumed here, and the whole queue started again: N-07)
         queue:enqueue(key, { chapter_id }, {
             temporary = not opts.permanent,
             front = true,
+            interactive = true,
             on_done = done,
         })
         if not existing then requested_job = queue:find(key, chapter_id) end
-        -- a paused queue would never start: reading is an explicit request
-        if queue.paused then queue:resume() end
     end
     require("tascabile/ui/present").show(message, function()
         if not active() then return close_message() end
