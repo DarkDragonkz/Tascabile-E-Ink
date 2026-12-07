@@ -1,5 +1,37 @@
 # Stato delle release
 
+## 0.16.0 (07/12/2026) · integrazione con LibriMela 4.2–4.4
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.16.0"`, sezione `[0.16.0]` in `CHANGELOG.md` |
+| Tag | `v0.16.0` sul commit d7dafe3 del ramo `feature/librimela-content` |
+| Prove prima del tag | 209 test automatici superati, 83 file Lua senza errori; emulatore con LibriMela 4.4.0 e 4.1.2 (`TEST_RESULTS.md`) |
+| CI «CI e release» | run 47845247816: `check` e `release` riusciti |
+| Release GitHub | `v0.16.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.16.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | LibriMela 4.4.0 / 4.3 (Content API 1.1, UI API 1.4): azioni dichiarate, stati, tendina, stato degli aggiornamenti. LibriMela 4.2: UI API 1.4, righe 1.0 nel menu della serie. LibriMela 4.1.x e precedenti, SimpleUI, nessun LibriMela: come la 0.15.0. Dati: solo l'impostazione `update_status` in più |
+
+### Ordini di aggiornamento (emulatore)
+
+1. **Prima Tascabile, poi LibriMela.** Tascabile 0.16 (codice del tag) con LibriMela 4.1.2
+   (profilo `upd15`): righe 1.0 nel menu della serie, Impostazioni Tascabile, selettore di cartelle
+   senza errori. Poi LibriMela 4.4.0 (pacchetto della release, `sha256sum -c` OK) sul profilo `dev`
+   che aveva i dati della 4.1.2: azioni dichiarate, stati, tendina, centro aggiornamenti
+   (`16_librimela44`).
+2. **Prima LibriMela, poi Tascabile.** Profilo `upd16` copiato da `upd15`; LibriMela 4.4.0 e
+   Tascabile 0.15.0 dalle release (`sha256sum -c` OK): menu della serie con le righe 1.0, riga
+   «Installata 0.15.0». LibriMela › Altro › Aggiornamenti › Tascabile › Controlla: «È disponibile
+   Tascabile E-Ink 0.16.0 (installata: 0.15.0)» → Installa → «Tascabile aggiornato alla versione
+   0.16.0 (SHA-256 verificato)». Plugin installato identico al repository (in più LICENSE e
+   THIRD_PARTY_NOTICES). Riavvio (`NOSYNC=1`): istantanea dei dati (9 serie, stati, letture,
+   24 file dei capitoli, 419 CBZ) identica; riga «Installata 0.16.0 · controllo oggi 15:45»; menu
+   di One Piece con le azioni della 0.16.0 (`17_ordine_lm_prima\o00`–`o06`).
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+
 ## 0.15.0 (07/12/2026) · stati dei file, errori, azioni massive, serie sul dispositivo, offline
 
 | Voce | Stato |
