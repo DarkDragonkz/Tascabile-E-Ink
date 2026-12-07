@@ -20,6 +20,11 @@ Macchina a stati (N-07 dell'audit visivo):
   e si scarica anche con la coda in pausa, **senza riprendere la coda**; finito
   lui, la coda in pausa resta ferma. Il segno `interactive` sparisce quando la
   lettura viene annullata e a ogni riavvio (non è un download di sottofondo).
+- attesa della rete (`waiting`, non salvato): se la rete cade (sospensione, Wi-Fi
+  spento) o il Network Gateway non risponde, il capitolo di sottofondo non diventa
+  «non riuscito» ma torna in coda con le pagine già scaricate, e la coda aspetta:
+  riparte quando la rete torna (risveglio, Wi-Fi) o con un nuovo tentativo dopo
+  1, 2, 5 e poi ogni 10 minuti. Prima si consumava tutta la coda in errori.
 ]]
 
 local Async = require("tascabile/network/async")
@@ -34,6 +39,17 @@ local Queue = {}
 Queue.__index = Queue
 
 local PAUSING_ERRORS = { space = true, cloudflare = true }
+
+-- seconds before a new attempt while waiting for the network or the gateway
+Queue.WAIT_RETRY = { 60, 120, 300, 600 }
+
+--- La rete o il gateway mancano: colpa della connessione, non del capitolo.
+function Queue.waits_for_network(err)
+    if type(err) ~= "table" then return false end
+    if err.kind == "network" or err.kind == "timeout" or err.kind == "offline" then return true end
+    return err.kind == "gateway" and (err.code == "NETWORK" or err.code == "TIMEOUT"
+        or err.status == 502 or err.status == 503 or err.status == 504)
+end
 
 function Queue.new(ctx, opts)
     opts = opts or {}
@@ -226,7 +242,7 @@ function Queue:_next_job()
     for _, job in ipairs(self.store.data.jobs) do
         if job.state == "queued" and job.interactive then return job end
     end
-    if self.paused then return nil end
+    if self.paused or self.waiting then return nil end
     for _, job in ipairs(self.store.data.jobs) do
         if job.state == "queued" then return job end
     end
@@ -298,6 +314,7 @@ function Queue:_complete(job, info, cb)
     end
     local _, index = self:find(job.key, job.chapter)
     if index then table.remove(self.store.data.jobs, index) end
+    self.last_wait = nil
     if cb then self:pin_file(info.path) end
     self:_notify({ type = "done", job = job, info = info })
     if cb then
@@ -381,6 +398,7 @@ function Queue:start()
         local cb = self:_take_callback(job)
         if not info then
             job.partial = partial or job.partial
+            if not cb and not job.interactive and Queue.waits_for_network(err) then return self:_wait(job, err) end
             return self:_fail(job, err, cb)
         end
         info.at, info.temporary = self.clock(), temporary or nil
@@ -388,6 +406,38 @@ function Queue:start()
         if not registered then return self:_fail(job, { kind = "fs", message = register_err }, cb) end
         self:_complete(job, info, cb)
     end)
+end
+
+--- Rete o gateway assenti: il capitolo torna in coda (con le pagine già scaricate)
+-- e la coda aspetta la rete o il prossimo tentativo.
+function Queue:_wait(job, err)
+    job.state = "queued"
+    job.error, job.error_kind = nil, nil
+    local attempts = (self.last_wait and self.last_wait.attempts or 0) + 1
+    local delay = Queue.WAIT_RETRY[math.min(attempts, #Queue.WAIT_RETRY)]
+    self.waiting = {
+        gateway = err.kind == "gateway", message = err.message, attempts = attempts,
+        retry_at = self.clock() + delay,
+    }
+    self.last_wait = self.waiting
+    self:_notify({ type = "waiting", job = job, err = err })
+    local waiting = self.waiting
+    local ok, UIManager = pcall(require, "ui/uimanager")
+    if not self.schedule and ok and UIManager and UIManager.scheduleIn then
+        UIManager:scheduleIn(delay, function()
+            if self.waiting == waiting then self:network_back() end
+        end)
+    end
+end
+
+--- La rete è tornata (risveglio, Wi-Fi), è l'ora del nuovo tentativo o l'utente ha
+-- scelto «Riprova ora»: la coda in attesa riparte. false se non era in attesa.
+function Queue:network_back()
+    if not self.waiting then return false end
+    self.waiting = nil
+    self:_notify({ type = "change" })
+    self:start()
+    return true
 end
 
 function Queue:_continue()
@@ -404,6 +454,7 @@ function Queue:_continue()
 end
 
 function Queue:pause()
+    self.waiting, self.last_wait = nil, nil
     self.paused = true
     self.store.data.paused = true
     -- a chapter being prepared for reading goes on: only background downloads stop
@@ -421,6 +472,7 @@ function Queue:pause()
 end
 
 function Queue:resume()
+    self.waiting, self.last_wait = nil, nil
     self.paused = false
     self.store.data.paused = false
     for _, job in ipairs(self.store.data.jobs) do
@@ -431,6 +483,7 @@ function Queue:resume()
 end
 
 function Queue:retry_failed()
+    self.waiting = nil
     for _, job in ipairs(self.store.data.jobs) do
         if job.state == "failed" then job.state = "queued" job.error = nil end
     end

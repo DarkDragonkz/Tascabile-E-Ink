@@ -2668,3 +2668,72 @@ T.test("LibriMela 4.10.1: icona download di LibriMela (iconFile) nel pulsante Do
     C.set_style(require("tascabile/ui/style").DEFAULT)
     T.ok(ok, err)
 end)
+
+T.test("UI: la pressione lunga nella Libreria autonoma ha le azioni della Libreria unificata", function()
+    local key = "mangaworld:2278/berserk"
+    local lib = ctx.library
+    lib:add(key)
+    lib:create_collection("Da finire")
+    local entry = lib:get(key)
+    local ch = lib:chapter_data(key).chapters[2]
+    lib:set_progress(key, ch.id, 3, 20)
+    local a = App:new({ ctx = ctx })
+    local captured
+    a.menu = function(_, title, items) captured = { title = title, items = items } end
+    local Screen = require("tascabile/ui/screens/library")
+    local screen = Screen.new(a)
+    screen:entry_menu(lib:get(key))
+    T.ok(captured, "menu mostrato")
+    local labels = {}
+    for _, it in ipairs(captured.items) do labels[#labels + 1] = it.text end
+    local all = table.concat(labels, "|")
+    -- first the same resume row as LibriMela's («Riprendi…» / «Leggi il successivo…»)
+    T.eq(labels[1], require("tascabile/ui/resume").for_series(lib, key).text)
+    T.contains(all, "Apri scheda")
+    T.contains(all, "Scarica capitoli…")
+    T.contains(all, "Raccolta: Da finire")
+    T.contains(all, "Rimuovi dalla libreria")
+    -- a collection toggles from the menu, as in LibriMela
+    for _, it in ipairs(captured.items) do
+        if it.text == "Raccolta: Da finire" then it.callback() end
+    end
+    T.ok(lib:get(key).collections and lib:get(key).collections["Da finire"], "serie aggiunta alla raccolta")
+    local _ = entry
+    lib:delete_collection("Da finire")
+end)
+
+T.test("UI: in orizzontale Esplora, Download, Libreria, catalogo e scheda serie entrano nello schermo", function()
+    local Grid = require("tascabile/ui/grid")
+    T.eq(Grid.columns(1264, 3, 1500), 3, "verticale: la scelta dell'utente")
+    local W, H = S.SCREEN_W, S.SCREEN_H
+    S.SCREEN_W, S.SCREEN_H = 1696, 1264
+    local ok, err = pcall(function()
+        T.eq(Grid.columns(1696, 3, 900), 4, "orizzontale (Colorsoft): 3 colonne diventano 4")
+        T.eq(Grid.columns(1696, 2, 900), 3)
+        local a = App:new({ ctx = ctx })
+        a:show()
+        local function fits(label)
+            local content = a[1][1][2]
+            local inner = content[1]:getSize()
+            T.ok(inner.h <= content:getSize().h + 2, label .. ": contenuto " .. inner.h .. " > " .. content:getSize().h)
+            T.ok(inner.w <= S.SCREEN_W + 2, label .. ": largo " .. inner.w)
+        end
+        for _, tab in ipairs({ "home", "library", "explore", "more" }) do
+            a:switch(tab)
+            fits(tab)
+        end
+        a:push(require("tascabile/ui/screens/downloads").new(a))
+        fits("download")
+        a:pop()
+        local key = "mangaworld:2278/berserk"
+        a:open_series(ctx.library:get(key))
+        fits("scheda serie")
+        local screen = a:current()
+        T.ok((screen.first_rows or 0) >= 3, "almeno tre capitoli per pagina: " .. tostring(screen.first_rows))
+        a:pop()
+        a:close()
+    end)
+    S.SCREEN_W, S.SCREEN_H = W, H
+    S.flush()
+    T.ok(ok, err)
+end)

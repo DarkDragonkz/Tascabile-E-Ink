@@ -24,8 +24,18 @@ Grid.referer_for = referer_for
 --- Colonne effettive: quelle scelte dall'utente, ridotte solo se lo spazio non basta
 -- per copertine leggibili (larghezza minima della cella). La scelta salvata non cambia.
 Grid.MIN_CELL = 100 -- dp: 4 columns still fit a 1264 px screen at 300 dpi
-function Grid.columns(w, wanted)
+-- In orizzontale (spazio `w` × `h` più largo che alto) le colonne crescono con il
+-- rapporto tra i lati dello schermo (3 → 4 sul Colorsoft): più serie per pagina,
+-- copertine grandi come in verticale, titoli interi.
+function Grid.columns(w, wanted, h)
     wanted = math.max(1, math.floor(tonumber(wanted) or 3))
+    if h and h > 0 and w > h * 1.15 then
+        local ok, Device = pcall(require, "device")
+        local sw = ok and Device and Device.screen and Device.screen:getWidth() or w
+        local sh = ok and Device and Device.screen and Device.screen:getHeight() or h
+        local ratio = math.max(sw, sh) / math.max(1, math.min(sw, sh))
+        wanted = math.ceil(wanted * ratio - 0.05)
+    end
     local gap, side = C.px(14), C.px(16)
     local fit = math.floor((w - side * 2 + gap) / (C.px(Grid.MIN_CELL) + gap))
     return math.max(1, math.min(wanted, fit))

@@ -60,6 +60,12 @@
   `main` e push automatico, senza chiedere. Tag e Release ordinarie in autonomia (richiesta
   dell'utente del 07/12/2026), con i due ordini di aggiornamento provati. Installazione sul Kindle
   solo dall'utente.
+- **Collaudi con download veri (dalla 0.22.0):** `FAKEGW=1 scripts/emu-iso.sh start …` avvia un
+  Network Gateway di prova (`scripts/fake_gateway.py`, `gateway.prova.test:8443`, sei serie
+  «… di prova» generate) e lo collega all'emulatore con `scripts/provagw.c`; nessuna fonte reale è
+  raggiungibile (`FAKEGW_BLOCK`), `FAKEGW_SLOW=N` rallenta GitHub per vedere l'avanzamento dell'OTA.
+  Per le prove si usa questo, mai il gateway vero dell'utente né contenuti reali. Risultati in
+  `docs/development/TEST_RESULTS.md` (0.22.0).
 
 ## 3. Stato al 07/12/2026 (v0.13.0)
 

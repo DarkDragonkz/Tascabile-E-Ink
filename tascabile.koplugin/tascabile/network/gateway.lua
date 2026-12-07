@@ -50,10 +50,18 @@ local MESSAGES = {
     SOLVER_UNAVAILABLE = "Il servizio di verifica del Network Gateway non è disponibile.",
     SOLVER_COOLDOWN = "Il Network Gateway è in pausa dopo un rinnovo non riuscito.",
     BUSY = "Il Network Gateway è occupato.",
+    UPSTREAM_UNAVAILABLE = "Il Network Gateway non riesce a raggiungere la fonte in questo momento: riprova tra qualche minuto.",
 }
 
+-- 502/503/504 without a known code: the server (or what is in front of it) is down for now
+local TEMPORARY = { [502] = true, [503] = true, [504] = true }
+
 local function gw_error(code, extra)
-    local err = { kind = "gateway", code = code, message = MESSAGES[code] or "Il Network Gateway non ha risposto correttamente." }
+    local message = MESSAGES[code]
+    if not message and extra and TEMPORARY[extra.status] then
+        message = string.format("Il Network Gateway è temporaneamente non disponibile (HTTP %d): riprova tra qualche minuto.", extra.status)
+    end
+    local err = { kind = "gateway", code = code, message = message or "Il Network Gateway non ha risposto correttamente." }
     for k, v in pairs(extra or {}) do err[k] = v end
     if err.retry_after then err.message = err.message .. string.format(" Riprova tra %d s.", err.retry_after) end
     return err

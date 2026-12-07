@@ -1,21 +1,23 @@
 # Prossimi passi
 
-Aggiornato il 07/12/2026 con la 0.21.0. Il programma completo e lo stato per requisito sono in
-`COMPLETION_MATRIX.md`: tutti i punti della revisione definitiva sono fatti, con le eccezioni
-tecniche documentate lì.
+Aggiornato il 07/12/2026 con la 0.22.0. Il programma completo e lo stato per requisito sono in
+`COMPLETION_MATRIX.md`: tutti i punti della revisione definitiva e del collaudo reale (Fase F) sono
+fatti, con le eccezioni tecniche documentate lì.
 
 ## Ancora aperto
 
-1. **Prova sul Kindle** dopo l'aggiornamento dalla Release 0.21.0 (Colorsoft; Paperwhite se
-   possibile). È l'unica verifica che l'emulatore non sostituisce: refresh E-Ink reale, velocità.
-   Con la 0.21.0 l'utente ha confermato (07/12/2026) che le immagini di Read Comics Online
-   arrivano dal gateway.
-2. ~~**LibriMela**: richieste 7–12~~: fatte in LibriMela 4.10.0 (UI API 1.5) e usate dalla 0.20.0
-   (`LIBRIMELA_API_REQUESTS.md`). Nessuna richiesta aperta.
-3. **Mai eseguiti nell'emulatore** (coperti da test automatici): download reali dalle fonti, scheda
-   Download durante un download vero, «Scarica di nuovo», sospensione e risveglio, installazione
-   dell'aggiornamento dalla pagina Aggiornamenti di Tascabile con l'avanzamento (A32), orientamento
-   orizzontale.
+1. **Prova sul Kindle** dopo l'aggiornamento dalla Release 0.22.0 (Colorsoft; Paperwhite se
+   possibile). È la verifica che l'emulatore non sostituisce: refresh E-Ink reale, velocità, Wi-Fi
+   che cade davvero, riposo e risveglio del Kindle con un download in corso (nell'emulatore: gateway
+   di prova fermato e F2), riavvio dopo l'aggiornamento (nell'emulatore KOReader si chiude e va
+   riaperto). Con la 0.21.0 l'utente ha confermato che le immagini di Read Comics Online arrivano dal
+   gateway.
+2. **LibriMela**: segnalazione 13 (Altro esce dallo schermo in orizzontale,
+   `LIBRIMELA_API_REQUESTS.md`). Da sistemare in LibriMela, non da qui.
+3. ~~**Mai eseguiti nell'emulatore**~~: fatti nella 0.22.0 con il Network Gateway di prova (scheda
+   Download durante download veri, coda in pausa e lettura online, «Scarica di nuovo», sospensione e
+   risveglio, backup e ripristino, OTA con l'avanzamento, orientamento orizzontale, gateway non
+   disponibile). Restano fuori solo i download dalle fonti reali, per scelta.
 
 ## Storico della revisione definitiva
 

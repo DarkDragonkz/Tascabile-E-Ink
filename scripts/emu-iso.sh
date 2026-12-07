@@ -25,6 +25,10 @@
 # NIGHT=1 profilo nuovo in modalità notte; LANG_UI=en per l'inglese.
 # NOSYNC=1 avvia senza copiare il plugin del repo (prova di aggiornamento da una release).
 # OFFLINE=1 avvia KOReader senza Internet (scripts/nonet.c in LD_PRELOAD), per gli stati offline.
+# FAKEGW=1 avvia il Network Gateway di prova (scripts/fake_gateway.py: serie generate,
+# nessuna richiesta alla fonte reale) e lo rende raggiungibile come gateway.prova.test.
+# Con FAKEGW=1, FAKEGW_SLOW=N limita a N byte/s le letture da Internet (es. GitHub), per
+# vedere l'avanzamento di un aggiornamento OTA.
 set -u
 KODEV="${KODEV:-$HOME/koreader-dev}"
 SRC_EMU="${SRC_EMU:-$HOME/koreader/koreader-emulator-x86_64-linux-gnu-debug/koreader}"
@@ -105,6 +109,21 @@ case "${1:-}" in
         if [ "${OFFLINE:-}" = 1 ]; then
             PRELOAD="$KODEV/nonet.so"
             gcc -shared -fPIC -o "$PRELOAD" "$REPO/scripts/nonet.c" -ldl || exit 1
+        fi
+        # FAKEGW=1: Network Gateway di prova (scripts/fake_gateway.py, dati in
+        # $KODEV/fakegw) su https://gateway.prova.test:8443; scripts/provagw.c
+        # risolve i nomi e aggiunge la CA di prova solo per questo KOReader
+        if [ "${FAKEGW:-}" = 1 ]; then
+            FGW="$KODEV/fakegw"; mkdir -p "$FGW"
+            if ! pgrep -f "fake_gateway.py $FGW" >/dev/null; then
+                KO_CA_BUNDLE="$ISO/data/ca-bundle.crt" setsid nohup python3 "$REPO/scripts/fake_gateway.py" "$FGW" \
+                    > "$FGW/server.log" 2>&1 < /dev/null &
+                sleep 2
+            fi
+            gcc -shared -fPIC -o "$KODEV/provagw.so" "$REPO/scripts/provagw.c" -ldl || exit 1
+            PRELOAD="$KODEV/provagw.so"
+            export FAKEGW_CA="$FGW/bundle.crt" FAKEGW_PORT=8443 FAKEGW_BLOCK="${FAKEGW_BLOCK:-1}"
+            [ "$FAKEGW_BLOCK" = 1 ] || unset FAKEGW_BLOCK
         fi
         LD_PRELOAD="$PRELOAD" EMULATE_READER_W=$W EMULATE_READER_H=$H EMULATE_READER_DPI=300 \
             setsid ./luajit reader.lua -d "$prof/books" > "$OUT/emulator.log" 2>&1 < /dev/null &

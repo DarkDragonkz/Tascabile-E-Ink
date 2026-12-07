@@ -114,6 +114,7 @@ function Explore:lm_groups(w, sources)
     if not (scope and caption and list) then return nil end
     local function inset(wd) return C.hgroup({ C.hspace(margin), wd }) end
     local out = { inset(scope), C.vspace(C.px(18)) }
+    local src_at
     if app:hub() then
         local hub_caption = lm.groupCaption("Tascabile", gw)
         local hub_rows = {}
@@ -126,9 +127,10 @@ function Explore:lm_groups(w, sources)
         out[#out + 1] = inset(hub)
         out[#out + 1] = C.vspace(C.px(18))
     end
+    src_at = #out + 1
     out[#out + 1] = inset(caption)
     out[#out + 1] = inset(list)
-    return out
+    return out, src_at
 end
 
 function Explore:scope_label()
@@ -156,7 +158,23 @@ function Explore:source_subtitle(source)
 end
 
 --- Mela: search capsule, then «Cerca in» and the sources as rounded groups.
-function Explore:build_mela(w)
+-- In orizzontale, se non ci sta in altezza: ricerca e sezioni a sinistra, fonti a destra.
+function Explore:build_mela(w, h)
+    local items, src_at = self:mela_parts(w)
+    local one = C.vgroup(items)
+    if not h or not src_at or w <= h * 1.15 or one:getSize().h <= h then return one end
+    -- the sources (name and kind on one row) get the wider column
+    local lw = math.floor(w * 0.42)
+    local left = self:mela_parts(lw)
+    local right, r_at = self:mela_parts(w - lw)
+    local top, list = {}, { C.vspace(C.px(4)) }
+    for i = 1, src_at - 1 do top[#top + 1] = left[i] end
+    for i = r_at, #right do list[#list + 1] = right[i] end
+    return C.hgroup({ C.top(lw, h, C.vgroup(top)), C.top(w - lw, h, C.vgroup(list)) }, "top")
+end
+
+--- Le parti di Esplora (Mela) per la larghezza `w`, e dove cominciano le fonti.
+function Explore:mela_parts(w)
     local app, theme = self.app, self.app.theme
     local pad = C.px(18)
     local inner = C.group_inner_w(w)
@@ -167,10 +185,10 @@ function Explore:build_mela(w)
         C.vspace(C.px(8)),
     }
     local sources = app.ctx:enabled_sources()
-    local lm = self:lm_groups(w, sources)
+    local lm, lm_src = self:lm_groups(w, sources)
     if lm then
         for _, wd in ipairs(lm) do items[#items + 1] = wd end
-        return C.vgroup(items)
+        return items, lm_src and (lm_src + 3)
     end
     items[#items + 1] = C.group(theme, w, { C.row(theme, inner, { title = "Cerca in", right = self:scope_label(),
         height = C.px(52), callback = function() self:choose_scope() end }) })
@@ -188,8 +206,9 @@ function Explore:build_mela(w)
         items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
             "Attiva almeno una fonte in " .. app:settings_path("Fonti", "Gestione delle fonti") .. ".", "Gestisci fonti",
             function() app:push(require("tascabile/ui/screens/sources").new(app)) end)
-        return C.vgroup(items)
+        return items
     end
+    local src_at = #items + 1
     items[#items + 1] = C.group_header(theme, w, Explore.sources_caption())
     local rows = {}
     for _, source in ipairs(sources) do
@@ -198,11 +217,11 @@ function Explore:build_mela(w)
             callback = function() Explore.open_source(app, source) end })
     end
     items[#items + 1] = C.group(theme, w, rows)
-    return C.vgroup(items)
+    return items, src_at
 end
 
 function Explore:build(w, h)
-    if C.style.mela then return self:build_mela(w) end
+    if C.style.mela then return self:build_mela(w, h) end
     local app, theme = self.app, self.app.theme
     local pad = C.px(16)
     local field_h = C.px(52)

@@ -125,14 +125,43 @@ function Screen:manage_collections()
     app:menu("Raccolte", items)
 end
 
+--- Pressione lunga su una serie: le stesse azioni della Libreria unificata di
+-- LibriMela (simpleui_library.item_actions), più gli stati di lettura in chiaro.
 function Screen:entry_menu(entry)
     local app, lib = self.app, self.app.ctx.library
-    local items = {
-        { text = "Apri scheda", callback = function() app:open_series(entry) end },
-        { text = entry.favorite and "Togli dai preferiti" or "Aggiungi ai preferiti", callback = function()
-            lib:set_favorite(entry.key, not entry.favorite) lib:save() app:refresh()
-        end },
-    }
+    local items = {}
+    local info = require("tascabile/ui/resume").for_series(lib, entry.key)
+    if info.enabled then
+        items[#items + 1] = { text = info.text, callback = function()
+            local Bridge = require("tascabile/reader/bridge")
+            local ok, err = Bridge.read(app.ctx, entry.key, info.chapter.id, { app = app })
+            if not ok and err then app:alert(err) end
+        end }
+    end
+    items[#items + 1] = { text = "Apri scheda", callback = function() app:open_series(entry) end }
+    if (tonumber(entry.new_chapters) or 0) > 0 then
+        items[#items + 1] = { text = "Mostra le novità (" .. entry.new_chapters .. ")", callback = function()
+            app.chapter_filter = "new"
+            app:open_series(entry)
+        end }
+    end
+    if entry.source and entry.source ~= "local" then
+        items[#items + 1] = { text = "Scarica capitoli…", callback = function()
+            app:open_series(entry)
+            local stack = app:stack()
+            local top = stack[#stack]
+            if top and type(top.download_menu) == "function" then top:download_menu() end
+        end }
+    end
+    items[#items + 1] = { text = entry.favorite and "Togli dai preferiti" or "Aggiungi ai preferiti", callback = function()
+        lib:set_favorite(entry.key, not entry.favorite) lib:save() app:refresh()
+    end }
+    for _, name in ipairs(lib:collections()) do
+        local inside = entry.collections and entry.collections[name]
+        items[#items + 1] = { text = (inside and "✓ " or "") .. "Raccolta: " .. name, callback = function()
+            lib:set_in_collection(entry.key, name, not inside) lib:save() app:refresh()
+        end }
+    end
     for _, status in ipairs(Library.STATUSES) do
         items[#items + 1] = { text = (entry.reading_status == status and "✓ " or "") .. Library.STATUS_LABELS[status], callback = function()
             lib:set_status(entry.key, status) lib:save() app:refresh()
@@ -184,7 +213,7 @@ function Screen:build(w, h)
     }
     -- the user's column choice (with or without SimpleUI), reduced only when the
     -- width cannot fit readable covers; the saved preference is not touched
-    local cols = Grid.columns(w, s:get("library_columns"))
+    local cols = Grid.columns(w, s:get("library_columns"), h)
     self.columns = cols
     local body = C.paged(theme, w, h - bar_h, function(body_h)
         local grid, L

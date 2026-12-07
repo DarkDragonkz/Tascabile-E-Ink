@@ -1,6 +1,6 @@
 # Checkpoint · revisione definitiva (07/12/2026)
 
-Ramo `feature/librimela-content`. Ogni passo è un commit già pubblicato su GitHub. Dettaglio per
+Ramo `main` (prima `feature/librimela-content`, unito con la PR #3). Ogni passo è un commit già pubblicato su GitHub. Dettaglio per
 requisito in `COMPLETION_MATRIX.md`.
 
 | Passo | Stato | Release |
@@ -16,6 +16,7 @@ requisito in `COMPLETION_MATRIX.md`.
 | LibriMela 4.10.0 (UI API 1.5): richieste 7, 8, 10–12 usate; release pubblicata (latest), ordini di aggiornamento provati con LibriMela 4.10.0, dati identici | Fatto | 0.20.0 |
 | Icona download di LibriMela 4.10.1; release pubblicata (latest), ordini di aggiornamento provati con LibriMela 4.10.1, dati identici | Fatto | 0.20.1 |
 | Immagini dal Network Gateway per ogni fonte con `images: true` (Read Comics Online), stato aggiornato a «Verifica» e prima del capitolo | Fatto | 0.21.0 |
+| Collaudo reale con il Network Gateway di prova (Download Manager, coda e lettura online, riposo e risveglio, file da riscaricare, ritorno da LibriMela, Libreria autonoma, orizzontale, backup e OTA, gateway non disponibile); difetti trovati corretti | Fatto | 0.22.0 |
 | Prova sul Kindle dopo l'aggiornamento | Dell'utente | |
 
 ## Storico · design «Mela»

@@ -189,6 +189,8 @@ function Downloads:status_card(w, rows)
     local state
     if #rows == 0 then state = "Nessun download in corso"
     elseif q.paused then state = "Coda in pausa"
+    elseif q.waiting and not q.current then
+        state = q.waiting.gateway and "In attesa del Network Gateway" or "In attesa della rete"
     elseif q.current then state = q.current.job.temporary and "Preparazione per la lettura" or "In download"
     elseif failed == #rows then state = failed == 1 and "Download non riuscito" or "Download non riusciti"
     else state = "In attesa" end
@@ -205,6 +207,14 @@ function Downloads:status_card(w, rows)
         C.vspace(C.px(14)),
         C.hgroup({ C.hspace(pad), C.text(theme, state, 20, { bold = true, max_width = text_w }) }),
     }
+    if q.waiting and not q.current and not q.paused and #rows > 0 then
+        local mins = math.max(1, math.ceil(((q.waiting.retry_at or 0) - os.time()) / 60))
+        local why = q.waiting.gateway and "Il Network Gateway non risponde." or "Connessione assente."
+        lines[#lines + 1] = C.vspace(C.px(4))
+        lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.textbox(theme, why .. " Le pagine già scaricate restano; "
+            .. "nuovo tentativo tra " .. mins .. (mins == 1 and " minuto" or " minuti") .. " o al ritorno della rete.",
+            text_w, 14, { color = theme.text2, bg = theme.surface or theme.bg }) })
+    end
     if focus_row then
         local pct = p and p.total and p.total > 0 and math.floor(p.done * 100 / p.total) or nil
         local pw = pct and C.highlight_text(theme, pct .. "%", 17) or nil
@@ -234,7 +244,11 @@ function Downloads:status_card(w, rows)
         local can_run = #rows > failed
         lines[#lines + 1] = C.vspace(C.px(14))
         lines[#lines + 1] = C.hgroup({ C.hspace(pad),
-            can_run and C.button(theme, q.paused and "Riprendi coda" or "Metti in pausa", bw, function()
+            can_run and q.waiting and not q.current and not q.paused and C.button(theme, "Riprova ora", bw, function()
+                q:network_back()
+                app:refresh()
+            end, { primary = true, height = C.px(42) })
+            or can_run and C.button(theme, q.paused and "Riprendi coda" or "Metti in pausa", bw, function()
                 if q.paused then q:resume() else q:pause() end
                 app:refresh()
             end, { primary = true, height = C.px(42) })
@@ -299,8 +313,9 @@ function Downloads:build_mela(w, h, rows, downloaded)
         if #downloaded == 0 then
             list[1] = C.row(theme, inner, { title = "Nessun capitolo scaricato", chevron = false })
         end
-        local parts = { C.group_header(theme, w, "Sul dispositivo", space.total > 0 and ("Spazio occupato: " .. text.bytes(space.total)) or nil),
-            C.group(theme, w, list) }
+        local parts = { C.group_header(theme, w, "Sul dispositivo", space.total > 0 and ("Spazio occupato: " .. text.bytes(space.total)) or nil) }
+        -- a full queue may leave room for no series: then only the link, not an empty group
+        if #list > 0 then parts[#parts + 1] = C.group(theme, w, list) end
         if #downloaded > shown or space.cache > 0 then
             -- only the online cache on the device: say that, not «(0) series»
             local label = #downloaded > 0 and ("Mostra tutte le serie sul dispositivo (" .. #downloaded .. ")")
@@ -320,7 +335,9 @@ function Downloads:build_mela(w, h, rows, downloaded)
     local fixed = height(top) + C.group_header(theme, w, "Coda"):getSize().h + C.px(4)
     local shown = math.min(#downloaded, #rows == 0 and 5 or 2)
     local bottom = bottom_part(shown)
-    while shown > 0 and #rows > 0 and h - fixed - height(bottom) - pager_h < row_h * 3 do
+    -- room for three queue rows (or the «empty» row), in portrait and landscape alike
+    local need = #rows > 0 and row_h * 3 + pager_h or row_h
+    while shown > 0 and h - fixed - height(bottom) < need do
         shown = shown - 1
         bottom = bottom_part(shown)
     end

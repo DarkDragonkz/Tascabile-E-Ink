@@ -423,9 +423,9 @@ T.test("coda: annullamento scarta la callback e ignora l'esito di un worker obso
     Async.run = run
     T.ok(ok, err)
     T.eq(#callbacks, 2)
-    callbacks[1](nil, { kind = "network", message = "vecchio tentativo" })
+    callbacks[1](nil, { kind = "not_found", message = "vecchio tentativo" })
     T.eq(ctx.queue:state(SERIES.key, CHAPTER.id), "running")
-    callbacks[2](nil, { kind = "network", message = "nuovo tentativo" })
+    callbacks[2](nil, { kind = "not_found", message = "nuovo tentativo" })
     T.eq(ctx.queue:state(SERIES.key, CHAPTER.id), "failed")
     T.eq(ctx.queue:jobs()[1].error, "nuovo tentativo")
     T.eq(called, 0)
@@ -695,4 +695,58 @@ T.test("coda N-05: un file importato si elimina solo con delete_imported, mai co
     T.eq(fs.is_file(imported), false)
     T.eq(ctx.library:file_state("local:imp", CHAPTER.id), "missing", "resta nella serie come file mancante")
     T.eq(ctx.library:progress("local:imp", CHAPTER.id).page, 3, "progressi conservati")
+end)
+
+T.test("coda: senza rete o senza gateway i capitoli non diventano «non riusciti», la coda aspetta e riparte", function()
+    local ctx = queue_context()
+    local queue = ctx.queue
+    local chapters = {}
+    for i = 1, 4 do chapters[i] = { id = "cap-" .. i, label = "Capitolo " .. i, number = i, title = "" } end
+    ctx.library:set_chapters(SERIES.key, chapters)
+    local Async = require("tascabile/network/async")
+    local run = Async.run
+    local started = {}
+    Async.run = function(work, callback)
+        started[#started + 1] = { chapter = queue.current and queue.current.job.chapter, callback = callback }
+        return { cancel = function() end }
+    end
+    queue.schedule = function(fn) fn() end
+    local ok, err = pcall(function()
+        queue:enqueue(SERIES.key, { "cap-1", "cap-2", "cap-3" })
+        T.eq(#started, 1)
+        -- sleep: the network goes away in the middle of chapter 1
+        started[1].callback(nil, { kind = "network", message = "Connessione non riuscita." })
+        T.eq(queue:state(SERIES.key, "cap-1"), "queued", "il capitolo torna in coda")
+        T.eq(queue:failed_count(), 0, "nessun capitolo «non riuscito»")
+        T.eq(#started, 1, "la coda non consuma gli altri capitoli")
+        T.ok(queue.waiting and not queue.waiting.gateway, "in attesa della rete")
+        T.eq(queue.waiting.attempts, 1)
+        -- a chapter asked for reading still tries right away
+        T.eq(queue:_next_job(), nil)
+        -- wake up: the network is back, the same chapter starts again
+        T.eq(queue:network_back(), true)
+        T.eq(#started, 2)
+        T.eq(started[2].chapter, "cap-1")
+        -- the gateway is down (503): waiting again, longer before the next attempt
+        started[2].callback(nil, { kind = "gateway", code = "UPSTREAM_UNAVAILABLE", status = 503, message = "Gateway non disponibile." })
+        T.ok(queue.waiting and queue.waiting.gateway, "in attesa del gateway")
+        T.eq(queue.waiting.attempts, 2)
+        T.eq(queue:failed_count(), 0)
+        -- a source error is still a failure of that chapter
+        queue:network_back()
+        started[3].callback(nil, { kind = "not_found", message = "Capitolo non trovato." })
+        T.eq(queue:state(SERIES.key, "cap-1"), "failed")
+        T.eq(queue.waiting, nil)
+        T.eq(#started, 4, "si passa al capitolo seguente")
+        -- pausing clears the wait; nothing to do when not waiting
+        started[4].callback(nil, { kind = "timeout", message = "Tempo scaduto." })
+        T.ok(queue.waiting)
+        queue:pause()
+        T.eq(queue.waiting, nil)
+        T.eq(queue:network_back(), false)
+        T.eq(#started, 4)
+    end)
+    Async.run = run
+    queue.schedule = nil
+    if not ok then error(err, 0) end
 end)

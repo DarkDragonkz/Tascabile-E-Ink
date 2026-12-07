@@ -155,7 +155,7 @@ end
 function Catalog:build(w, h)
     local app, theme = self.app, self.app.theme
     local pager_h = C.px(48)
-    local cols = Grid.columns(w, app.ctx.settings:get("library_columns"))
+    local cols = Grid.columns(w, app.ctx.settings:get("library_columns"), h)
     local L = Grid.layout(w, h - pager_h, cols)
     self.layout_per_page = L.per_page
     local per = L.per_page

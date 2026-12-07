@@ -1,5 +1,62 @@
 # Risultati dei test · design «Mela»
 
+## 0.22.0 (07/12/2026) · collaudo reale nell'emulatore con un Network Gateway di prova
+
+### Ambiente
+
+- KOReader per PC (emulatore isolato, `scripts/emu-iso.sh`), Colorsoft 1272×1696, LibriMela 4.10.1.
+  Profilo `dl` (copia della libreria di prova) per le prove 1–7 e 9, profilo `upd21a` per l'OTA.
+- **Network Gateway di prova** (`scripts/fake_gateway.py`, `FAKEGW=1`): HTTPS su
+  `gateway.prova.test:8443` con una CA di prova, stesso protocollo del gateway vero (`/v1/status`,
+  `/v1/sources/<fonte>/fetch`, `/v1/sources/<fonte>/image`), sei serie «Alfa … Zeta di prova» da 6
+  numeri di 8 pagine generate al volo, 1,5 s di ritardo per pagina. `cdn.readcomicsonline.ru` e
+  `readcomicsonline.ru` risolvono sul server di prova, che risponde come la verifica anti-bot
+  (403 `cf-mitigated: challenge`); con `FAKEGW_BLOCK` ogni altro host tranne GitHub non si risolve.
+  Nessuna richiesta alle fonti reali, nessun contenuto reale, mai il gateway vero né il suo token.
+- Screenshot in `D:\Documents\Tascabile_Overhaul\40_prove` (`p00`–`p85`, `r00`–`r10`), raccolti in
+  `Tascabile_0.22.0_Visual_Review.zip` con `INDEX.md`.
+
+### Automatici
+
+| Prova | Risultato |
+|---|---|
+| `luajit scripts/check_syntax.lua .` | 86 file, 0 errori |
+| `luajit tests/run.lua . /tmp/tasc-tests-iso` | 239 superati, 0 falliti |
+| `python3 scripts/package.py` | `tascabile-e-ink-v0.22.0.zip`, 106 file |
+
+Test nuovi: coda in attesa della rete o del gateway e ripartenza (`test_downloads`); copertine con
+stato non letto o vecchio (`test_gateway_images`); stato «immagini no» recente ma server aggiornato
+(`test_gateway_images`); 502/503/504 e `UPSTREAM_UNAVAILABLE` (`test_gateway`); backup con riferimenti
+orfani (`test_storage`); pressione lunga della Libreria autonoma, Esplora, Download, Libreria, catalogo
+e scheda serie in orizzontale (`test_ui_smoke`).
+
+### Emulatore
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| 1 | **Download Manager durante download veri** (contenuti di prova dal gateway): «Scarica… › Tutti (6)» di Alfa, scheda «In download» con numero, pagine e percentuale aggiornate dal vivo (4 di 8 pagine 50% → 5 di 8 62%), coda con stati, «Metti in pausa», «Riprendi coda» | **Superata** | `p04`–`p10`, `p18`, `p19` |
+| 2 | **Coda sospesa durante la lettura online** (N-07): coda in pausa con Beta #4 e #6; lettura online di Beta #5: il server riceve solo le pagine del #5, la coda resta in pausa con gli stessi capitoli | **Superata** | `p19`–`p22` |
+| 3 | **Sospensione, risveglio, riconnessione**: Beta #4 in download, gateway fermato, F2 (riposo) e risveglio. **Difetto trovato:** il capitolo diventava «non riuscito». **Corretto:** «In attesa del Network Gateway», 6 di 8 pagine conservate, «Riprova ora»; riacceso il server, il capitolo riprende dalla pagina 7 e parte il #6 | **Superata dopo la correzione** | `p23`–`p26` |
+| 4 | **File mancanti o danneggiati**: Alfa #3 cancellato («File mancante»), Alfa #2 troncato («File danneggiato», con il motivo nel foglio); «Scarica di nuovo» riscarica dal gateway, il capitolo si apre e i progressi restano | **Superata** | `p27`–`p35` |
+| 5 | **Ritorno dalla lettura avviata da LibriMela**: da Tascabile torna alla scheda (`p17`); dalla Home di LibriMela (scheda Beta nella Home → lettura → ritorno alla scheda nella Home, `p40`–`p43`); dalla Libreria di LibriMela (`p44`–`p46`); «Riprendi» dalla pressione lunga della Libreria apre la lettura e il ritorno porta alla scheda, poi indietro alla griglia com'era (design N-03 approvato) | **Superata** | `p17`, `p38`–`p46` |
+| 6 | **Libreria unificata e autonoma**: la Libreria autonoma (Esplora › Libreria di Tascabile) resta; la pressione lunga **ora** ha le stesse azioni della unificata (prima solo stati e rimozione) | **Superata dopo la correzione** | `p47`, `p48` |
+| 7 | **Orientamento orizzontale** (`fm_rotation_mode = 1`): Home, Esplora, Libreria, pagina della fonte, catalogo, scheda serie, Trama e dettagli, Impostazioni, Download. **Difetti trovati:** scheda serie con una sola riga di capitoli (`r04`), Esplora fuori schermo, griglie a 3 colonne, scheda Download sovrapposta. **Corretti** (Esplora a due colonne, scheda serie affiancata, griglie a 4 colonne). La scheda Download in orizzontale entra; il suo screenshot non è incluso perché mostrava una copertina reale del profilo | **Superata dopo le correzioni** | `r00`–`r10` |
+| 8a | **Backup e ripristino**: «Crea un backup» → file in `Tascabile/`; Alfa tolta dalla libreria; «Ripristina un backup» → scelta del file → conferma → «Backup ripristinato.», Alfa di nuovo «In Libreria» e «In lettura», `before-restore.lua` creato. **Difetto trovato:** con riferimenti orfani il backup falliva («indice dei download del backup non valido», `p51` prima della correzione non conservato). **Corretto** | **Superata dopo la correzione** | `p50`–`p57` |
+| 8b | **Aggiornamento OTA con avanzamento**: Tascabile 0.20.1 dalla release con LibriMela 4.10.1 (profilo `upd21a`), «Controlla aggiornamenti» → 0.21.0 da GitHub con le note → «Installa»; scaricamento limitato a 40 kB/s (`FAKEGW_SLOW`) per vederlo: «Scaricamento di 0.21.0 · 160 kB di 821 kB · 19%» → «717 kB di 821 kB · 87%» → «Aggiornamento installato (SHA-256 verificato)» → Riavvia → «Versione installata 0.21.0». Dati del profilo identici prima e dopo (9 serie, 24 file capitoli, 419 CBZ) | **Superata** | `p60`–`p66` |
+| 9 | **Capacità del Network Gateway**: «Verifica il Network Gateway» con `images: true` (`p71`) e `images: false` (`p72`, «il gateway non scarica le immagini»); lettura online di Gamma con `images: false` → messaggio chiaro, una sola richiesta al CDN (`p74`). **Difetto trovato:** riattivate le immagini sul server, Tascabile restava sullo stato vecchio (`p75`). **Corretto:** rilegge `/v1/status` e il capitolo si apre dal gateway (`p76`, `p77`). Server in 503: messaggio chiaro nella verifica (`p78`) e in «Fonti › Verifica connessione» (`p81`, prima: «non ha risposto correttamente»); server spento: «Network Gateway non raggiungibile» (`p82`, `p83`) e catalogo con «Network Gateway non disponibile» e «Riprova» (`p84`); server riacceso: «Riprova» carica il catalogo (`p85`). Pagina Fonti con lo stato delle immagini per fonte (`p80`) | **Superata dopo le correzioni** | `p70`–`p85` |
+
+### Non eseguibili da qui
+
+- **Kindle vero:** refresh E-Ink reale, velocità, Wi-Fi vero che cade, sospensione con lo schermo di
+  KOReader del Kindle. Nell'emulatore la rete «cade» fermando il gateway di prova; il riposo è F2.
+- **Riavvio dopo l'OTA:** nell'emulatore «Riavvia» chiude KOReader (lo script di avvio non lo
+  rilancia); riaperto a mano, la versione è quella nuova. Sul Kindle KOReader si riavvia da solo.
+- **Fonti reali e gateway vero:** non usati nelle prove (nessun download di contenuti reali; indirizzo
+  e token del gateway restano nel profilo dell'utente). Il gateway di prova riproduce il protocollo;
+  il gateway vero l'ha confermato l'utente con la 0.21.0.
+- **LibriMela in orizzontale:** la schermata Altro di LibriMela esce dallo schermo (`r05`). È di
+  LibriMela, che non va modificato da qui: segnalato in `LIBRIMELA_API_REQUESTS.md`.
+
 ## 0.21.0 (07/12/2026) · immagini dal gateway per ogni fonte con `images: true`
 
 | Prova | Risultato |

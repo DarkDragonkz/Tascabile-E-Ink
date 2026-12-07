@@ -29,7 +29,14 @@ LibriMela 4.10.1 aggiunge l'icona `download` (`api.iconFile("download")`, MINOR 
 0.20.1 la usa: il pulsante Download diventa il `roundButton` di LibriMela con il contatore fuori
 dall'icona, e le righe con l'icona download usano lo stesso file. Senza `iconFile` o senza il file
 resta l'icona di Tascabile (test «LibriMela 4.10.1…», emulatore `31_lm4101`).
-Nessuna richiesta aperta.
+
+### Segnalazione (07/12/2026, prove della 0.22.0)
+
+| # | Cosa | Dove si vede |
+|---|---|---|
+| 13 | In orizzontale (`fm_rotation_mode = 1`, Colorsoft 1696×1272) la schermata **Altro** di LibriMela 4.10.1 esce dallo schermo: il gruppo «KOReader» finisce sotto la barra delle schede, senza pagine né scorrimento. Le schermate di Tascabile dentro LibriMela in orizzontale sono state sistemate nella 0.22.0 | `40_prove/r05` |
+
+Non è un contratto per Tascabile: va sistemato in LibriMela.
 
 ## Stato: UI API 1.4 e Content API 1.1 adottate (Tascabile 0.16.0)
 

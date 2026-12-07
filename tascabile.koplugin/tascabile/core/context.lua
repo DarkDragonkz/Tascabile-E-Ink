@@ -17,7 +17,7 @@ local fs = require("tascabile/util/fs")
 local Context = {}
 Context.__index = Context
 
-Context.VERSION = "0.21.0"
+Context.VERSION = "0.22.0"
 
 local function default_download_dir()
     local ok_dev, Device = pcall(require, "device")
@@ -83,9 +83,9 @@ function Context:source(id)
     return self.sources[id]
 end
 
---- Fonte che scarica dal Network Gateway le immagini dell'host di `image_url`
--- (es. le copertine di BatCave), oppure nil: allora l'immagine si scarica direttamente.
-function Context:image_source(image_url)
+--- Fonte del Network Gateway a cui appartiene l'host di `image_url` (copertine e
+-- tavole di BatCave, Read Comics Online…), che le scarichi dal gateway o no.
+function Context:gateway_image_owner(image_url)
     if not self.gateway or type(image_url) ~= "string" then return nil end
     local host = image_url:match("^https://([^/:?#]+)")
     if not host then return nil end
@@ -93,13 +93,18 @@ function Context:image_source(image_url)
     for _, def in ipairs(Registry.definitions()) do
         if def.gateway_id then
             for _, h in ipairs(def.image_hosts or {}) do
-                if h == host then
-                    local source = self:source(def.id)
-                    if source and source:images_via_gateway() then return source end
-                end
+                if h == host then return self:source(def.id) end
             end
         end
     end
+    return nil
+end
+
+--- Fonte che scarica dal Network Gateway le immagini dell'host di `image_url`
+-- (es. le copertine di BatCave), oppure nil: allora l'immagine si scarica direttamente.
+function Context:image_source(image_url)
+    local source = self:gateway_image_owner(image_url)
+    if source and source:images_via_gateway() then return source end
     return nil
 end
 

@@ -145,6 +145,7 @@ function Worker.download(job)
     -- the gateway's image route can change on the server: read /v1/status again
     -- when the remembered state is old (the result goes back to the main process)
     local gateway_status = source.refresh_gateway_images and source:refresh_gateway_images()
+    local rechecked = false
     local function failed(e)
         if gateway_status and type(e) == "table" then e.gateway_status = gateway_status end
         return nil, e
@@ -198,6 +199,21 @@ function Worker.download(job)
                 headers = headers,
                 max_bytes = max_image,
             })
+            if not kind and derr and derr.kind == "cloudflare" and not gateway_status and not rechecked
+                and source.gateway and source.gateway_id and source.gateway.refresh_images
+                and not source:images_via_gateway() then
+                -- the remembered state says "images directly", but the server may have
+                -- been updated since: read /v1/status once and, if the gateway now
+                -- fetches the images, try this page again through it
+                rechecked = true
+                local status = source.gateway:refresh_images()
+                if status then
+                    gateway_status = status
+                    if source:images_via_gateway() then
+                        kind, derr = source:download_image(page_url, part, { headers = headers, max_bytes = max_image })
+                    end
+                end
+            end
             if not kind then
                 if derr and derr.kind == "cloudflare" and source.gateway and not source:images_via_gateway() then
                     -- pages came through the gateway; this source's images are fetched

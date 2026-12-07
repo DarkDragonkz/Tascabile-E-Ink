@@ -97,7 +97,9 @@ T.test("gateway: errori chiari, nessun nuovo tentativo, token mai negli errori",
         { status = 403, error = "HUMAN_VERIFICATION_REQUIRED", expect = "verifica" },
         { status = 503, error = "SOLVER_COOLDOWN", expect = "Riprova tra 60 s", headers = { ["retry-after"] = "60" } },
         { status = 429, error = "RATE_LIMITED", expect = "Troppe richieste" },
-        { status = 502, error = "UPSTREAM_UNAVAILABLE", expect = "Network Gateway" },
+        { status = 502, error = "UPSTREAM_UNAVAILABLE", expect = "non riesce a raggiungere la fonte" },
+        { status = 503, error = "MAINTENANCE", expect = "temporaneamente non disponibile (HTTP 503)" },
+        { status = 500, error = "SOMETHING_ELSE", expect = "non ha risposto correttamente" },
     }
     for _, c in ipairs(cases) do
         local gw, log = gateway_with({ [FETCH] = { status = c.status, headers = c.headers, body = json.encode({ error = c.error }) } })

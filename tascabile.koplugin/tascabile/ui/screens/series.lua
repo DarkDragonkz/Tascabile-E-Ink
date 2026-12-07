@@ -668,7 +668,9 @@ function Series:header_mela(w)
     local entry = d.entry
     local pad = C.px(18)
     local inner = w - pad * 2
-    local cover_w = math.floor(w * 0.18)
+    -- side by side (landscape): a column of its own, larger cover, capsules stacked
+    local column = self.in_column
+    local cover_w = math.floor(w * (column and 0.3 or 0.18))
     local cover_h = math.floor(cover_w * 1.5)
     local gap = C.px(16)
     local info_w = inner - cover_w - gap
@@ -713,6 +715,18 @@ function Series:header_mela(w)
     end
     local n_pills = second and 3 or 2
     local pill_w = math.floor((inner - pill_gap * (n_pills - 1)) / n_pills)
+    if column then
+        local rows = { top, C.vspace(C.px(14)) }
+        local function add(label, cb, opts)
+            rows[#rows + 1] = C.hgroup({ C.hspace(pad), C.button(theme, label, inner, cb, opts) })
+            rows[#rows + 1] = C.vspace(C.px(8))
+        end
+        add(entry.in_library and "In Libreria" or "+ Libreria", d.status, { height = small.height, size = small.size, hold = d.toggle })
+        if second then add(second[1], second[2], small) end
+        add("Trama e dettagli", function() self:show_details() end, small)
+        local group = C.vgroup(rows)
+        return group, group:getSize().h
+    end
     local pills = { C.hspace(pad),
         C.button(theme, entry.in_library and "In Libreria" or "+ Libreria", pill_w, d.status,
             { height = small.height, size = small.size, hold = d.toggle }) }
@@ -1157,7 +1171,7 @@ end
 --- Righe per pagina, misurate sulle intestazioni vere: pagina 1 (scheda) e pagine
 -- successive (solo riga d'accesso). L'altezza dell'intestazione si rimisura quando
 -- cambiano i dati o lo spazio.
-function Series:measure(w, h, list, first_top)
+function Series:measure(w, h, list, first_top, side)
     local row_h = self:row_height() + math.max(1, C.px(C.style.rule_px or 1))
     local bar_h = self:access_bar(w, list, true):getSize().h
     -- everything that changes the height of the page-1 header (a stale height gave
@@ -1174,19 +1188,50 @@ function Series:measure(w, h, list, first_top)
         cache = { sig = sig, h = self:first_page_top(w):getSize().h }
         self.header_cache = cache
     end
-    self.first_rows = math.max(1, math.floor((h - cache.h - bar_h) / row_h))
     self.rest_rows = math.max(1, math.floor((h - bar_h) / row_h))
+    -- side by side (landscape): the header is in its own column, every page alike
+    self.first_rows = side and self.rest_rows or math.max(1, math.floor((h - cache.h - bar_h) / row_h))
+end
+
+--- Orizzontale: intestazione a sinistra e capitoli a destra, se lo schermo è largo
+-- e l'intestazione sopra l'elenco lascerebbe meno di tre capitoli.
+function Series:side_by_side(w, h)
+    if w <= h * 1.15 or w < C.px(800) then return nil end
+    local lw = math.floor(w * 0.42)
+    local row_h = self:row_height() + math.max(1, C.px(C.style.rule_px or 1))
+    local top_h = self:first_page_top(w):getSize().h
+    if h - top_h - C.px(48) - C.px(60) >= row_h * 3 then return nil end
+    return lw
 end
 
 function Series:build(w, h)
-    local theme = self.app.theme
-    local pager_h = C.px(48)
     local list, data, total = self:chapters()
     self._total = total
 
-    local first_top = self.page == 1 and not self.goto_id and self:first_page_top(w) or nil
+    -- landscape: the header becomes a column on the left, the list fills the right
+    local side = self:side_by_side(w, h)
+    if side then
+        local lw = side
+        local rw = w - lw
+        self.in_column = true
+        local ok, header = pcall(self.header, self, lw)
+        self.in_column = nil
+        if not ok then error(header, 0) end
+        local left = C.top(lw, h, C.vgroup({ C.vspace(C.px(C.style.mela and 4 or 12)), header }))
+        local right = self:build_list(rw, h, list, data, nil, true)
+        return C.hgroup({ left, C.top(rw, h, right) }, "top")
+    end
+    return self:build_list(w, h, list, data, self.page == 1 and not self.goto_id and self:first_page_top(w) or nil)
+end
+
+--- Elenco dei capitoli (con l'intestazione sopra a pagina 1, se `first_top`; `side`:
+-- l'intestazione è in un'altra colonna e ogni pagina ha i filtri).
+function Series:build_list(w, h, list, data, first_top, side)
+    local theme = self.app.theme
+    local pager_h = C.px(48)
+    local total = self._total or #list
     if #list == 0 then
-        first_top = first_top or self:first_page_top(w)
+        if not side then first_top = first_top or self:first_page_top(w) end
         local empty
         if total > 0 and self.filter ~= "all" then
             -- nothing in this filter: say so and offer all chapters
@@ -1196,7 +1241,7 @@ function Series:build(w, h)
             })
         elseif self.error and not self.loading then
             -- no chapters and the source failed: reason, «Riprova», downloaded chapters
-            local used = first_top:getSize().h + self:access_bar(w, list, true):getSize().h
+            local used = (first_top and first_top:getSize().h or 0) + self:access_bar(w, list, true):getSize().h
             empty = C.error_state(theme, w, math.max(C.px(300), h - used - C.px(8)), self.error, {
                 retry = function() self:fetch() end,
                 library = function() self.app:open_section("library") end,
@@ -1205,11 +1250,15 @@ function Series:build(w, h)
             empty = C.center(w, C.px(120), C.text(theme,
                 self.loading and "Caricamento dei capitoli…" or "Nessun capitolo disponibile", 17, { color = theme.text2 }))
         end
-        return C.vgroup({ first_top, self:access_bar(w, list, true), empty })
+        local parts = {}
+        if first_top then parts[#parts + 1] = first_top end
+        parts[#parts + 1] = self:access_bar(w, list, true)
+        parts[#parts + 1] = empty
+        return C.vgroup(parts)
     end
 
     -- rows per page with the pager; without it (a single page) the list just has more room
-    self:measure(w, h - pager_h, list, first_top)
+    self:measure(w, h - pager_h, list, first_top, side)
     -- where to be: a requested chapter, else the chapter that was first on screen
     -- (so new data, a new order or a new size never skip or repeat chapters)
     -- The anchor changes only when the user changes page (on_page clears it) or asks
@@ -1225,7 +1274,7 @@ function Series:build(w, h)
     end
     local pages = self:page_count()
     self.page = math.max(1, math.min(self.page, pages))
-    if self.page == 1 and not first_top then first_top = self:first_page_top(w) end
+    if self.page == 1 and not first_top and not side then first_top = self:first_page_top(w) end
     local s, e = self:page_range(self.page, #list)
     if found then
         self.anchor_id = target_id
@@ -1234,8 +1283,8 @@ function Series:build(w, h)
     end
 
     local items = {}
-    if self.page == 1 then items[#items + 1] = first_top end
-    items[#items + 1] = self:access_bar(w, list, self.page == 1)
+    if self.page == 1 and first_top then items[#items + 1] = first_top end
+    items[#items + 1] = self:access_bar(w, list, side or self.page == 1)
     for i = s, e do
         items[#items + 1] = self:chapter_row(list[i], data, w)
         items[#items + 1] = self:rule(w)

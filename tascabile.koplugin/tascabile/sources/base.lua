@@ -100,6 +100,10 @@ function Base:notice_text()
         return "Pagine e immagini tramite il tuo Network Gateway.", false
     end
     if self.gateway and self.gateway_id then
+        if self.gateway.images_for and self.gateway:images_for(self.gateway_id) == nil then
+            -- not known yet: read from /v1/status before the first cover or chapter
+            return "Pagine e immagini tramite il tuo Network Gateway, se lo permette.", false
+        end
         return "Pagine tramite il tuo Network Gateway; immagini scaricate direttamente.", false
     end
     return self.notice, self.notice ~= nil

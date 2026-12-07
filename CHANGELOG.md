@@ -4,6 +4,47 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.22.0] — 2026-12-07
+
+Collaudo reale nell'emulatore con un Network Gateway di prova (`scripts/fake_gateway.py`: sei serie
+generate, nessun contenuto reale). Le correzioni vengono dai difetti trovati durante le prove.
+
+### Corretto
+- **Coda senza rete o senza gateway:** se la rete cade, il Kindle va a riposo o il Network Gateway
+  non risponde (rete, timeout, 502/503/504), i capitoli in coda non diventano più «non riusciti».
+  La scheda Download mostra «In attesa della rete» o «In attesa del Network Gateway», le pagine già
+  scaricate restano e la coda riparte da sola al risveglio, al ritorno della rete o dopo 1, 2, 5,
+  10 minuti; «Riprova ora» la fa ripartire subito.
+- **Backup con riferimenti orfani:** se il dispositivo si spegne tra il salvataggio dell'indice dei
+  file e quello dei capitoli, «Crea un backup» falliva con «indice dei download del backup non
+  valido». Ora il backup tralascia quei riferimenti (per la libreria sono già file mancanti) e
+  riesce; anche la copia `before-restore.lua` del ripristino.
+- **Server del gateway aggiornato:** se il gateway aveva detto «immagini no» per una fonte e poi
+  sul server le immagini vengono attivate, alla verifica anti-bot del CDN Tascabile rilegge
+  `/v1/status` una volta e scarica le tavole dal gateway, senza dover rifare «Verifica il Network
+  Gateway». Lo stesso per le copertine (stato mai letto o vecchio, al più ogni 5 minuti se il
+  gateway non risponde).
+- **Gateway temporaneamente non disponibile:** 502, 503 e 504 senza un codice noto danno «Il Network
+  Gateway è temporaneamente non disponibile (HTTP 503): riprova tra qualche minuto.»;
+  `UPSTREAM_UNAVAILABLE` dice che il gateway non raggiunge la fonte. Prima: «non ha risposto
+  correttamente».
+- **Fonte con stato del gateway non ancora letto:** l'avviso dice «Pagine e immagini tramite il tuo
+  Network Gateway, se lo permette.» invece di «immagini scaricate direttamente».
+
+### Cambiato
+- **Orientamento orizzontale:** Esplora su due colonne (ricerca e Tascabile a sinistra, fonti a
+  destra), scheda della serie con copertina e pulsanti a sinistra e capitoli a destra, griglie con
+  una colonna in più (cataloghi, Libreria, Home), scheda Download senza sovrapposizioni.
+- **Libreria autonoma come quella unificata:** la pressione lunga su una serie ha «Riprendi», «Apri
+  scheda», «Mostra le novità», «Scarica capitoli…», preferiti, raccolte, stati di lettura e
+  «Rimuovi dalla libreria».
+
+### Strumenti di sviluppo
+- `scripts/fake_gateway.py` e `scripts/provagw.c`: Network Gateway di prova raggiungibile come
+  `gateway.prova.test` nell'emulatore (`FAKEGW=1` in `scripts/emu-iso.sh`), con file di controllo
+  per ritardo, `images: false`, 503 e pagine rovinate; con `FAKEGW_BLOCK` nessuna fonte reale è
+  raggiungibile, con `FAKEGW_SLOW` le letture da Internet sono rallentate (avanzamento dell'OTA).
+
 ## [0.21.0] — 2026-12-07
 
 ### Cambiato

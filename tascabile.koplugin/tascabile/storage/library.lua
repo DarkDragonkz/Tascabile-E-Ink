@@ -732,13 +732,44 @@ function Library:save()
     return ok, message
 end
 
+--- Copia per il backup. L'indice dei file (`paths`) e i download dei capitoli stanno
+-- in file diversi: se il dispositivo si spegne tra un salvataggio e l'altro restano
+-- riferimenti senza download, o download senza riferimento. Per la libreria valgono
+-- già come file mancanti; nel backup si tralasciano, così il backup non fallisce.
 function Library:_snapshot()
-    local bundle = { kind = "tascabile-backup", version = 1, created_at = self.clock(), library = self.data, chapters = {} }
-    local series = type(self.data.series) == "table" and self.data.series or {}
+    local data = self.data
+    local library = {}
+    for k, v in pairs(data) do library[k] = v end
+    local bundle = { kind = "tascabile-backup", version = 1, created_at = self.clock(), library = library, chapters = {} }
+    local series = type(data.series) == "table" and data.series or {}
+    local paths = type(data.paths) == "table" and data.paths or {}
+    local kept, dropped = {}, 0
     for key in pairs(series) do
         local store = self.chapter_stores[key] or self:_open_chapter_store(key, true)
-        bundle.chapters[key] = store.data
+        local cdata = store.data
+        if type(cdata) == "table" and type(cdata.downloads) == "table" then
+            local copy, downloads = {}, {}
+            for k, v in pairs(cdata) do copy[k] = v end
+            for chapter, info in pairs(cdata.downloads) do
+                local ref = type(info) == "table" and info.path and paths[info.path]
+                if ref and ref.key == key and ref.chapter == chapter then
+                    downloads[chapter] = info
+                    kept[info.path] = ref
+                else
+                    dropped = dropped + 1
+                end
+            end
+            copy.downloads = downloads
+            cdata = copy
+        end
+        bundle.chapters[key] = cdata
     end
+    for path in pairs(paths) do
+        if not kept[path] then dropped = dropped + 1 end
+    end
+    library.paths = kept
+    local has_logger, logger = pcall(require, "logger")
+    if dropped > 0 and has_logger then logger.warn("Tascabile: backup senza", dropped, "riferimenti a file non coerenti") end
     return bundle
 end
 

@@ -262,7 +262,7 @@ function Home:build_shelf(w, h)
         end,
         on_hold = function(item) app:open_series(item.entry) end,
     }
-    local cols = Grid.columns(w, 4)
+    local cols = Grid.columns(w, 4, body_h)
     local body = C.paged(theme, w, body_h, function(bh)
         local grid, L = Grid.build(app, self, list, self.page, w, bh, cols, opts)
         self.pages = math.max(1, math.ceil(#list / L.per_page))

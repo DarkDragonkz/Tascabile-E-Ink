@@ -99,6 +99,27 @@ T.test("gateway immagini: con images:false resta il download diretto e l'errore 
     T.ok(err.gateway_status, "lo stato letto torna anche con l'errore")
 end)
 
+T.test("gateway immagini: stato recente «no», server aggiornato nel frattempo → riletto alla verifica anti-bot", function()
+    local gw, http, log = setup(true)
+    gw:set_images({ readcomicsonline = false }, os.time())
+    local info, err = require("tascabile/downloads/worker").download(job(http, gw, "rco-gw-updated"))
+    T.ok(info, err and err.message)
+    T.eq(log.direct, 1, "una sola tavola chiesta al CDN")
+    T.eq(log.status, 1, "stato riletto una volta")
+    T.same(log.image, PAGES, "tutte le tavole dalla rotta immagini, anche la prima")
+    T.ok(info.gateway_status, "stato nuovo restituito al processo principale")
+    T.eq(gw:images_for("readcomicsonline"), true)
+    -- server still without images: one status read, the clear error
+    local gw2, http2, log2 = setup(false)
+    gw2:set_images({ readcomicsonline = false }, os.time())
+    local info2, err2 = require("tascabile/downloads/worker").download(job(http2, gw2, "rco-gw-still-no"))
+    T.eq(info2, nil)
+    T.eq(log2.status, 1)
+    T.eq(log2.direct, 1)
+    T.contains(err2.message, "il gateway non scarica le immagini")
+    T.ok(err2.gateway_status)
+end)
+
 T.test("gateway immagini: stato vecchio riletto, stato illeggibile lascia il valore della fonte", function()
     local gw, http, log = setup(true)
     local src = Registry.instance("readcomicsonline", http, gw)
@@ -162,4 +183,44 @@ T.test("gateway immagini: stato ricordato nelle impostazioni e copertine RCO dal
     T.ok(ctx.settings:set("gateway_url", "https://altro.example.test"))
     ctx:reload_gateway()
     T.eq(ctx.gateway:images_for("readcomicsonline"), nil)
+end)
+
+T.test("gateway immagini: copertine con stato non letto o vecchio rileggono /v1/status una volta", function()
+    local Context = require("tascabile/core/context")
+    local dir = T.tmpdir("rco-gw-covers")
+    local c1 = "https://cdn.readcomicsonline.ru/uploads/manga/a/cover/cover_250x350.jpg"
+    local c2 = "https://cdn.readcomicsonline.ru/uploads/manga/b/cover/cover_250x350.jpg"
+    local status_calls, seen, direct, down = 0, {}, 0, false
+    local challenge = function() direct = direct + 1; return { status = 403, headers = { ["cf-mitigated"] = "challenge" }, body = "" } end
+    local transport = T.fake_transport({
+        [STATUS] = function()
+            status_calls = status_calls + 1
+            if down then return { status = 503, body = '{"error":"UPSTREAM_UNAVAILABLE"}' } end
+            return { status = 200, body = status_body(true) }
+        end,
+        [IMAGE] = function(req) seen[#seen + 1] = json.decode(req.body).url; return { status = 200, body = T.PNG } end,
+        [c1] = challenge, [c2] = challenge,
+    })
+    local ctx = Context.new({ data_dir = dir .. "/data", download_dir = dir .. "/dl", transport = transport })
+    T.ok(ctx.settings:set("gateway_url", ORIGIN))
+    T.ok(ctx.settings:set("gateway_token", TOKEN))
+    ctx:reload_gateway()
+    local ready = {}
+    ctx.covers:request(c1, nil, function(p) ready[#ready + 1] = p end)
+    ctx.covers:request(c2, nil, function(p) ready[#ready + 1] = p end)
+    T.eq(#ready, 2, "entrambe le copertine arrivano")
+    T.eq(status_calls, 1, "stato letto una sola volta")
+    T.same(seen, { c1, c2 })
+    T.eq(direct, 0, "nessuna richiesta diretta alla fonte")
+    T.eq(ctx.settings:get("gateway_images").sources.readcomicsonline, true, "stato ricordato")
+    -- gateway down with an old state: one attempt, then the remembered state for 5 minutes
+    ctx.gateway.images_checked = 1
+    down = true
+    local c3 = "https://cdn.readcomicsonline.ru/uploads/manga/c/cover/cover_250x350.jpg"
+    local c4 = "https://cdn.readcomicsonline.ru/uploads/manga/d/cover/cover_250x350.jpg"
+    ctx.covers:request(c3, nil, function(p) ready[#ready + 1] = p end)
+    ctx.covers:request(c4, nil, function(p) ready[#ready + 1] = p end)
+    T.eq(status_calls, 2, "gateway giù: un solo tentativo")
+    T.eq(#ready, 4, "le copertine usano lo stato ricordato (images:true)")
+    T.eq(direct, 0)
 end)

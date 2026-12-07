@@ -19,6 +19,7 @@ local Covers = {}
 Covers.__index = Covers
 
 local MAX_COVER = 2 * 1024 * 1024
+Covers.STATUS_RETRY = 300
 local EXTS = { "jpg", "png", "webp", "gif" }
 
 function Covers.new(ctx)
@@ -29,6 +30,7 @@ function Covers.new(ctx)
         queued = {},
         failed = {},
         running = false,
+        status_tried = {}, -- source id -> when /v1/status was last asked for its covers
     }, Covers)
 end
 
@@ -77,12 +79,27 @@ function Covers:_pump()
     local entry = table.remove(self.queue, 1)
     self.running = true
     local http = self.ctx.http
-    -- covers of a source whose images need the Network Gateway (BatCave) go through it
-    local via = self.ctx.image_source and self.ctx:image_source(entry.url)
+    -- covers of a source whose images go through the Network Gateway (images:true in
+    -- /v1/status) are downloaded by it; an unknown or old state is read first, once
+    -- (again after 5 minutes if the gateway did not answer)
+    local owner = self.ctx.gateway_image_owner and self.ctx:gateway_image_owner(entry.url)
+    local now = os.time()
+    local refresh = owner and owner.gateway and owner.gateway.images_stale and owner.gateway:images_stale(now)
+        and now - (self.status_tried[owner.id] or 0) >= Covers.STATUS_RETRY
+    if refresh then self.status_tried[owner.id] = now end
     local base = self.dir .. "/" .. hash.key(entry.url)
     Async.run(function()
         local part = base .. ".part"
         local kind, err
+        local status = refresh and owner:refresh_gateway_images(now) or nil
+        local via = owner and owner:images_via_gateway() and owner or nil
+        local function done(result, e)
+            if status then
+                if type(e) == "table" then e.gateway_status = status end
+                return result and { path = result, gateway_status = status } or nil, e
+            end
+            return result, e
+        end
         if via then
             kind, err = via:download_image(entry.url, part, { max_bytes = MAX_COVER })
         else
@@ -92,12 +109,19 @@ function Covers:_pump()
                 retries = 1,
             })
         end
-        if not kind then return nil, err end
+        if not kind then return done(nil, err) end
         local final = base .. "." .. kind
         os.remove(final)
         os.rename(part, final)
-        return final
+        return done(final)
     end, function(path, err)
+        local gateway_status = (type(path) == "table" and path.gateway_status) or (type(err) == "table" and err.gateway_status)
+        if type(path) == "table" then path = path.path end
+        if gateway_status and self.ctx.remember_gateway_status then
+            -- read: the 5-minute pause applies only after a gateway that did not answer
+            self.status_tried = {}
+            pcall(self.ctx.remember_gateway_status, self.ctx, gateway_status)
+        end
         self.running = false
         self.queued[entry.url] = nil
         if path then

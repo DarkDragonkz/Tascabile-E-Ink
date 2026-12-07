@@ -516,7 +516,13 @@ end
 --- N-14: the network changed (Wi-Fi on or off, back from sleep): the screens ask
 -- again whether the device is offline and redraw the chapters that depend on it.
 local function network_changed()
-    require("tascabile/network/status").reset()
+    local status = require("tascabile/network/status")
+    status.reset()
+    -- a queue waiting for the network tries again (once per event; then its timer)
+    local ok, ctx = pcall(context)
+    if ok and ctx and ctx.queue and ctx.queue.waiting and not status.offline() then
+        pcall(function() ctx.queue:network_back() end)
+    end
     local app = shared.app
     if app and not app.closed and app.refresh then pcall(function() app:refresh() end) end
 end

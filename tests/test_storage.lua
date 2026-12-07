@@ -219,6 +219,28 @@ T.test("library: backup, ripristino ed esportazione JSON", function()
     T.eq(lib:restore_from(bad), nil, "backup non valido rifiutato")
 end)
 
+T.test("library: un riferimento a file orfano (spegnimento tra due salvataggi) non blocca il backup", function()
+    local dir = T.tmpdir("lib-backup-orphans")
+    local lib = new_library(dir)
+    local key = lib:upsert({ source = "mangaworld", id = "1/y", title = "Y" }).key
+    lib:add(key)
+    lib:set_chapters(key, sample_chapters())
+    local good = dir .. "/c1.cbz"
+    T.ok(fs.write_atomic(good, "zip"))
+    T.ok(lib:set_download(key, "c1", { path = good, pages = 3 }))
+    -- index saved, chapters not: a reference without its download...
+    lib.data.paths[dir .. "/c2.cbz"] = { key = key, chapter = "c2" }
+    -- ...and a download whose reference was lost
+    lib:chapter_data(key).downloads.c3 = { path = dir .. "/c3.cbz", pages = 2 }
+    T.ok(lib:backup_to(dir .. "/backup.lua"), "backup riuscito")
+    T.ok(lib.data.paths[dir .. "/c2.cbz"], "la libreria in uso non cambia")
+    T.ok(lib:chapter_data(key).downloads.c3, "i download in uso non cambiano")
+    T.ok(lib:restore_from(dir .. "/backup.lua"), "il backup si ripristina")
+    T.eq(lib:download(key, "c1").path, good, "il download coerente resta")
+    T.eq(lib.data.paths[dir .. "/c2.cbz"], nil)
+    T.eq(lib:chapter_data(key).downloads.c3, nil)
+end)
+
 T.test("importer: cartelle → serie locali, file → capitoli già scaricati", function()
     local Importer = require("tascabile/storage/importer")
     local dir = T.tmpdir("import")
