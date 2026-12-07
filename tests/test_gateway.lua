@@ -351,3 +351,16 @@ T.test("gateway: protocollo facoltativo, stato di un'altra configurazione ignora
     T.eq(ctx.gateway:images_for("batcave"), true)
 
 end)
+
+T.test("gateway: certificato non valido o assente, messaggio chiaro e nessun token (SEC-T1)", function()
+    for detail, code in pairs({ ["certificate verify failed"] = "TLS_INVALID", tls_ca_missing = "TLS_CA_MISSING" }) do
+        local gw = gateway_with({
+            [ORIGIN .. "/v1/status"] = function() return { error = detail } end,
+        })
+        local st, err = gw:status()
+        T.eq(st, nil)
+        T.eq(err.code, code, detail)
+        T.contains(err.message, "token")
+        T.eq(serialize.encode(err):find(TOKEN, 1, true), nil)
+    end
+end)

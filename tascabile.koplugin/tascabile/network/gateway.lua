@@ -167,13 +167,13 @@ function Gateway:_call(method, path, body, authorized)
     if body then headers["Content-Type"] = "application/json" end
     local resp, err = self.http:raw(self.origin .. path, {
         method = method, headers = headers, body = body,
-        allowed_hosts = { self.host }, port = self.port,
+        allowed_hosts = { self.host }, port = self.port, verified = true,
         block_timeout = Gateway.BLOCK_TIMEOUT, total_timeout = Gateway.TOTAL_TIMEOUT,
         max_bytes = Gateway.MAX_BODY,
     })
     if not resp then
         -- network errors describe the gateway, never the request headers
-        return nil, gw_error(err.kind == "timeout" and "TIMEOUT" or "NETWORK")
+        return nil, gw_error(Gateway.network_code(err))
     end
     local data = json.decode(resp.body or "")
     if resp.status ~= 200 then return nil, status_error(resp, data) end
@@ -181,6 +181,16 @@ function Gateway:_call(method, path, body, authorized)
     return data
 end
 
+--- Codice di un errore di rete verso il gateway (mai il dettaglio della richiesta).
+function Gateway.network_code(err)
+    local tls = Http.tls_problem(err)
+    if tls == "ca_missing" then return "TLS_CA_MISSING" end
+    if tls == "invalid" then return "TLS_INVALID" end
+    return type(err) == "table" and err.kind == "timeout" and "TIMEOUT" or "NETWORK"
+end
+
+MESSAGES.TLS_CA_MISSING = "Certificati di sistema non trovati: Tascabile non può verificare il Network Gateway e non gli invia il token."
+MESSAGES.TLS_INVALID = "Il certificato del Network Gateway non è valido per questo indirizzo: il token non è stato inviato."
 MESSAGES.TIMEOUT = "Il Network Gateway non ha risposto entro 60 secondi."
 MESSAGES.NETWORK = "Network Gateway non raggiungibile: controlla la connessione e l'indirizzo."
 MESSAGES.INVALID_RESPONSE = "Risposta non valida dal Network Gateway."
@@ -270,7 +280,7 @@ function Gateway:image(source_id, target, path, opts)
             ["Content-Type"] = "application/json",
         },
         body = envelope,
-        allowed_hosts = { self.host }, port = self.port,
+        allowed_hosts = { self.host }, port = self.port, verified = true,
         block_timeout = Gateway.BLOCK_TIMEOUT, total_timeout = Gateway.TOTAL_TIMEOUT,
         max_bytes = opts.max_bytes or Http.IMAGE_LIMIT,
         sink_path = path,
@@ -278,7 +288,7 @@ function Gateway:image(source_id, target, path, opts)
     if not resp then
         os.remove(path)
         if err.kind == "too_large" then return nil, Http.error("too_large", { url = target }) end
-        return nil, gw_error(err.kind == "timeout" and "TIMEOUT" or "NETWORK")
+        return nil, gw_error(Gateway.network_code(err))
     end
     local f = io.open(path, "rb")
     local head = f and f:read(resp.status == 200 and 16 or 4096) or ""

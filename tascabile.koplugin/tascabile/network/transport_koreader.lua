@@ -1,9 +1,14 @@
 --[[--
 Trasporto HTTP basato sulle librerie incluse in KOReader.
 
-- `ssl.https` di KOReader verifica certificato e hostname per impostazione
-  predefinita (patch `default_verify` e `check_hostname` di koreader-base,
-  bundle CA incluso): qui NON si imposta mai `verify = "none"`.
+- HTTPS con verifica del certificato: come fa `ssl.https` delle build di KOReader
+  più recenti, qui si chiede sempre `verify = "peer"` con i certificati di
+  sistema (`ssl.get_system_ca`) o il bundle di KOReader (`data/ca-bundle.crt`).
+  Le build fino alla v2026.07 non lo chiedono da sole (SEC-T1). Se non si trova
+  nessun bundle, le richieste con `verified` (Network Gateway, aggiornamenti) non
+  partono; le altre restano come in KOReader. Il controllo del nome host dipende
+  dal LuaSec della build (quello delle build recenti lo fa).
+- Mai `verify = "none"`.
 - I redirect non vengono seguiti automaticamente: li gestisce
   `tascabile/network/http`, che valida ogni salto.
 - Il sink conta i byte e interrompe il trasferimento oltre `max_bytes`.
@@ -17,7 +22,30 @@ local socketutil = require("socketutil")
 local BLOCK_TIMEOUT = 15
 local TOTAL_TIMEOUT = 90
 
+-- certificates to check HTTPS peers against: KOReader's own bundle (what its ssl.https
+-- uses, and what the test gateway hooks), else the system one; false when none
+local ca_file
+local function find_ca()
+    if ca_file ~= nil then return ca_file end
+    local f = io.open("data/ca-bundle.crt", "rb")
+    if f then
+        f:close()
+        ca_file = "data/ca-bundle.crt"
+        return ca_file
+    end
+    local okssl, ssl = pcall(require, "ssl")
+    if okssl and type(ssl) == "table" and type(ssl.get_system_ca) == "function" then
+        local ok, ca = pcall(ssl.get_system_ca)
+        if ok and type(ca) == "string" and ca ~= "" then ca_file = ca return ca_file end
+    end
+    ca_file = false
+    return ca_file
+end
+
 return function(req)
+    local secure = req.url:match("^https://") ~= nil
+    local cafile = secure and find_ca()
+    if secure and not cafile and req.verified then return { error = "tls_ca_missing" } end
     local chunks, size = {}, 0
     local total_timeout = req.total_timeout or TOTAL_TIMEOUT
     local started = os.time()
@@ -57,6 +85,8 @@ return function(req)
             source = req.body and require("ltn12").source.string(req.body) or nil,
             sink = limited_sink,
             redirect = false,
+            verify = cafile and "peer" or nil,
+            cafile = cafile or nil,
         })
         return r, c, h
     end)

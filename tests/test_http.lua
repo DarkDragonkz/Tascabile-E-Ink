@@ -143,6 +143,47 @@ T.test("trasporto KOReader: un errore alla chiusura del download rimuove il file
     T.eq(require("tascabile/util/fs").is_file(path), false)
 end)
 
+T.test("trasporto KOReader: HTTPS sempre con verifica del certificato; senza certificati gateway e aggiornamenti non partono (SEC-T1)", function()
+    local name = "tascabile/network/transport_koreader"
+    local function run(system_ca, req)
+        local seen
+        local function request(r) seen = r return 1, 200, {} end
+        local stubs = {
+            ["socket.http"] = { request = request },
+            ["ssl.https"] = { request = request },
+            ssl = { get_system_ca = function() return system_ca end },
+            socketutil = { set_timeout = function() end, reset_timeout = function() end,
+                           table_sink = function(t) return function(c) if c then t[#t + 1] = c end return 1 end end },
+        }
+        local original = {}
+        for module, stub in pairs(stubs) do original[module], package.loaded[module] = package.loaded[module], stub end
+        local loaded = package.loaded[name]
+        package.loaded[name] = nil
+        local ok, resp = pcall(function() return require(name)(req) end)
+        for module in pairs(stubs) do package.loaded[module] = original[module] end
+        package.loaded[name] = loaded
+        T.ok(ok, resp)
+        return resp, seen
+    end
+    T.eq(io.open("data/ca-bundle.crt", "rb"), nil, "nessun bundle di KOReader nella cartella dei test")
+    local resp, seen = run("/etc/ssl/ca.pem", { url = "https://example.test/a" })
+    T.eq(resp.status, 200)
+    T.eq(seen.verify, "peer")
+    T.eq(seen.cafile, "/etc/ssl/ca.pem")
+    resp, seen = run(nil, { url = "https://gateway.example.test/v1/status", verified = true })
+    T.eq(resp.error, "tls_ca_missing")
+    T.eq(seen, nil, "nessuna connessione senza certificati")
+    resp, seen = run(nil, { url = "https://example.test/a" })
+    T.eq(resp.status, 200, "le fonti restano come in KOReader")
+    T.eq(seen.verify, nil)
+    local Http2 = require("tascabile/network/http")
+    T.eq(Http2.tls_problem({ detail = "tls_ca_missing" }), "ca_missing")
+    T.eq(Http2.tls_problem({ detail = "certificate verify failed" }), "invalid")
+    T.eq(Http2.tls_problem({ detail = "hostname does not match certificate" }), "invalid")
+    T.eq(Http2.tls_problem({ detail = "timeout" }), nil)
+    T.eq(Http2.tls_problem(nil), nil)
+end)
+
 T.test("http: intervallo minimo tra richieste allo stesso host", function()
     local now, waits = 100, {}
     local transport = T.fake_transport({ ["https://weebcentral.com/a"] = "a" })

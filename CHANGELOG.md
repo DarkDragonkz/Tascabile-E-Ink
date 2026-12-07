@@ -4,6 +4,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.25.0] — 2026-12-07
+
+Verifica dei certificati HTTPS, diagnostica del Network Gateway e pulizia del codice. Nessuna
+funzione nuova.
+
+### Sicurezza
+- **Certificati HTTPS sempre verificati:** ogni richiesta HTTPS chiede `verify = "peer"` con il
+  bundle di KOReader (`data/ca-bundle.crt`) o quello di sistema. Le build di KOReader fino alla
+  v2026.07 non lo facevano da sole. Senza nessun bundle, Network Gateway e aggiornamenti non
+  partono (il token non viene inviato); le fonti restano come in KOReader. Provato nel runtime
+  di KOReader: GitHub risponde, certificati autofirmati, scaduti o di un altro host sono rifiutati.
+- Messaggi distinti per certificato non valido e certificati mancanti, per gateway e aggiornamenti.
+
+### Corretto
+- **Risposte di una configurazione superata:** una verifica del gateway o un controllo della fonte
+  partiti prima di cambiare indirizzo o token non aggiornano più lo stato delle immagini.
+
+### Migliorato
+- **Verifica il Network Gateway:** se non riesce dice quale passo (server o token), cosa ha
+  risposto e il codice (`UNAUTHORIZED`, `HTTP 502`…), mai il token. Mostra la versione del
+  protocollo se il server la dichiara (campo facoltativo proposto in `docs/GATEWAY.md`).
+- `docs/GATEWAY.md`: immagini di Read Comics Online descritte come funzionano davvero; sezione su
+  verifica, capacità e risposte malformate.
+
+### Sviluppo
+- Tolte 8 funzioni mai chiamate (verificate con grep su codice, test e script).
+- 4 test nuovi: 254 in tutto; luacheck senza avvisi.
+
 ## [0.24.0] — 2026-12-07
 
 Release di sicurezza della finalizzazione, dopo una revisione dei punti in cui Tascabile legge dati

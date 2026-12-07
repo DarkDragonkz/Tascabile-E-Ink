@@ -110,9 +110,13 @@ function Updater.check(http, current)
         headers = { Accept = "application/vnd.github+json", ["X-GitHub-Api-Version"] = "2022-11-28" },
         max_bytes = 1024 * 1024,
         retries = 0,
+        verified = true,
     })
     if not text then
         if err and err.kind == "not_found" then return nil, fail("Nessuna versione pubblicata su GitHub.") end
+        local tls = require("tascabile/network/http").tls_problem(err)
+        if tls == "ca_missing" then return nil, fail("Certificati di sistema non trovati: impossibile verificare GitHub.") end
+        if tls == "invalid" then return nil, fail("Certificato di GitHub non valido: controllo annullato.") end
         return nil, fail("GitHub non raggiungibile: " .. tostring(err and err.message or err and err.kind or "errore di rete"))
     end
     local rel, perr = Updater.parse_release(text)
@@ -123,7 +127,8 @@ end
 --- Scarica lo ZIP della release in `dir` e ne verifica lo SHA-256.
 -- @return percorso dello ZIP oppure nil, errore
 function Updater.download(http, rel, dir)
-    local text, err = http:get_text(rel.sha_url, { allowed_hosts = Updater.HOSTS, headers = { Accept = "*/*" }, max_bytes = 4096 })
+    local text, err = http:get_text(rel.sha_url, { allowed_hosts = Updater.HOSTS, headers = { Accept = "*/*" }, max_bytes = 4096,
+        verified = true })
     if not text then return nil, fail("Impossibile scaricare il file .sha256: " .. tostring(err and err.kind)) end
     local expected, name = text:match("^%s*(%x+)%s+%*?(%S+)")
     if not expected or #expected ~= 64 or name ~= rel.zip_name then return nil, fail("File .sha256 della release non valido.") end
@@ -135,6 +140,7 @@ function Updater.download(http, rel, dir)
         headers = { Accept = "application/octet-stream" },
         sink_path = path,
         max_bytes = Updater.MAX_ZIP,
+        verified = true,
     })
     if not resp then
         os.remove(path)

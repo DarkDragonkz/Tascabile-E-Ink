@@ -48,6 +48,15 @@ local function make_error(kind, extra)
     return err
 end
 Http.error = make_error
+
+--- Problema di certificato in un errore di rete: "ca_missing" (nessun bundle per
+-- verificare), "invalid" (certificato o nome host rifiutati da LuaSec) oppure nil.
+function Http.tls_problem(err)
+    local detail = type(err) == "table" and type(err.detail) == "string" and err.detail or ""
+    if detail == "tls_ca_missing" then return "ca_missing" end
+    if detail:find("certificate", 1, true) or detail:find("hostname does not match", 1, true) then return "invalid" end
+    return nil
+end
 Http.make_error = make_error
 
 --- Vero se la risposta è una pagina di verifica Cloudflare.
@@ -180,6 +189,7 @@ function Http:_attempt(target, opts, max_bytes)
             body = opts.body,
             sink_path = opts.sink_path,
             max_bytes = max_bytes,
+            verified = opts.verified,
         })
         if self.log then self.log(target, resp and resp.status, resp and resp.error) end
         if resp.error == "too_large" then
@@ -228,6 +238,7 @@ function Http:raw(target, opts)
         max_bytes = opts.max_bytes or Http.HTML_LIMIT,
         block_timeout = opts.block_timeout,
         total_timeout = opts.total_timeout,
+        verified = opts.verified,
     })
     if self.log then self.log(target, resp and resp.status, resp and resp.error) end
     if resp.error and opts.sink_path then os.remove(opts.sink_path) end
