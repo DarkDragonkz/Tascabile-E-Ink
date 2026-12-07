@@ -31,7 +31,8 @@ local ReadComicsOnline = Base.extend({
     kind = model.KIND_COMIC,
     base_url = BASE,
     hosts = { "readcomicsonline.ru", "www.readcomicsonline.ru" },
-    image_hosts = { "cdn.readcomicsonline.ru" },
+    -- pages and covers on the CDN; some covers on the site itself (/uploads/manga/…/cover/)
+    image_hosts = { "cdn.readcomicsonline.ru", "readcomicsonline.ru" },
     reading_direction = "ltr",
     chapter_order = "desc",
     min_interval = 1,
@@ -44,7 +45,8 @@ local ReadComicsOnline = Base.extend({
     notice = "Dal 28/11/2026 il sito risponde a ogni client non browser con una verifica Cloudflare "
         .. "che KOReader non può completare da solo. Si può usare con un tuo Network Gateway che abbia "
         .. "questa fonte nel registro (impostazioni di Tascabile › Network Gateway).",
-    -- id of this source in the user's Tascabile Network Gateway registry
+    -- id of this source in the user's Tascabile Network Gateway registry; images too
+    -- when the gateway says so (`images: true` in /v1/status)
     gateway_id = "readcomicsonline",
 })
 

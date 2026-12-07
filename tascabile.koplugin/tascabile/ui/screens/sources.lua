@@ -20,12 +20,18 @@ function Sources:on_page(delta)
     end
 end
 
+--- Da dove arrivano le immagini di una fonte del gateway (dopo la verifica).
+function Sources.images_note(source)
+    if not (source.gateway and source.gateway_id) then return "" end
+    return source:images_via_gateway() and " · immagini dal gateway" or " · immagini scaricate direttamente"
+end
+
 --- Stato della verifica: testo breve a destra e dettaglio sotto.
 function Sources:check_status(source)
     local check = self.checks[source.id]
     if not check then return nil, "Una richiesta alla prima pagina del catalogo" end
     if check.running then return "In corso…", "Una richiesta alla prima pagina del catalogo" end
-    if check.ok then return "Raggiungibile", check.count .. " titoli nella prima pagina" end
+    if check.ok then return "Raggiungibile", check.count .. " titoli nella prima pagina" .. Sources.images_note(source) end
     return "Non raggiungibile", (check.err and check.err.message) or "Errore"
 end
 
@@ -89,10 +95,17 @@ function Sources:check(source)
     app:online(function()
         app:task(self, function()
             local listing = source.listings[1]
+            -- with the gateway: its image route for this source, read again every time
+            local gateway_status = source.gateway and source.gateway_id and (source.gateway:status())
             local res, err = source:catalog(listing.id, 1, {}, { show_adult = false })
-            if not res then return nil, err end
-            return { count = #res.items }
+            if not res then
+                if type(err) == "table" then err.gateway_status = gateway_status end
+                return nil, err
+            end
+            return { count = #res.items, gateway_status = gateway_status }
         end, function(result, err)
+            local gateway_status = (result and result.gateway_status) or (type(err) == "table" and err.gateway_status)
+            if gateway_status then app.ctx:remember_gateway_status(gateway_status) end
             self.checks[source.id] = result and { ok = true, count = result.count } or { ok = false, err = err }
             app:refresh_if_current(self)
         end)
@@ -111,7 +124,7 @@ function Sources:build(w, h)
         local check = self.checks[source.id]
         local status
         if check and check.running then status = "Verifica in corso…"
-        elseif check and check.ok then status = "Raggiungibile · " .. check.count .. " titoli nella prima pagina"
+        elseif check and check.ok then status = "Raggiungibile · " .. check.count .. " titoli nella prima pagina" .. Sources.images_note(source)
         elseif check then status = "Non raggiungibile: " .. ((check.err and check.err.message) or "errore")
         end
         items[#items + 1] = C.section_title(theme, w, source.name)

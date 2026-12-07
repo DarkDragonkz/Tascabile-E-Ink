@@ -7,8 +7,9 @@ Contratto (docs/NETWORK_GATEWAY.md del progetto Tascabile, PR #28):
 - `POST /v1/sources/{id}/fetch` con `{"method","url","headers","body"}` →
   `{"status","url","headers","body"}`: solo testo (HTML), fino a 4 MiB;
 - `POST /v1/sources/{id}/image` con `{"url"}` → i byte dell'immagine (fino a
-  12 MiB), oppure `{"error"}` in JSON. Solo per le fonti che lo dichiarano
-  (`gateway_images`) e per gli indirizzi del registro del server.
+  12 MiB), oppure `{"error"}` in JSON. Per le fonti con `images: true` in
+  `/v1/status` (stato ricordato nelle impostazioni, `gateway_images`) e per gli
+  indirizzi del registro del server; senza stato noto vale `gateway_images` della fonte.
 
 Regole (decise dall'utente il 30/11/2026):
 - facoltativo: senza indirizzo e token salvati nelle impostazioni non si contatta
@@ -27,6 +28,9 @@ local Gateway = {}
 Gateway.__index = Gateway
 
 Gateway.BLOCK_TIMEOUT = 60
+-- the image route state read from /v1/status is checked again before a chapter
+-- when older than this
+Gateway.IMAGES_MAX_AGE = 6 * 3600
 Gateway.TOTAL_TIMEOUT = 80
 Gateway.MAX_BODY = 4 * 1024 * 1024 + 64 * 1024 -- 4 MiB of page + JSON envelope
 -- headers the gateway forwards; the others would be dropped anyway
@@ -88,7 +92,53 @@ function Gateway.from_settings(settings, http)
     local origin = settings:get("gateway_url")
     local token = settings:get("gateway_token")
     if not Gateway.valid_token(token) or not Gateway.parse_origin(origin) then return nil end
-    return Gateway.new({ origin = origin, token = token, http = http })
+    local gw = Gateway.new({ origin = origin, token = token, http = http })
+    -- image route per source, as /v1/status said at the last check
+    local saved = settings:get("gateway_images")
+    if type(saved) == "table" and saved.origin == gw.origin then
+        gw:set_images(saved.sources, saved.checked)
+    end
+    return gw
+end
+
+--- Ricorda quali fonti hanno la rotta immagini (`sources`: elenco di /v1/status
+-- oppure tabella id → booleano) e quando è stato controllato.
+function Gateway:set_images(sources, checked)
+    local map = {}
+    for k, v in pairs(type(sources) == "table" and sources or {}) do
+        if type(k) == "string" and type(v) == "boolean" then
+            map[k] = v
+        elseif type(v) == "table" and type(v.id) == "string" then
+            map[v.id] = v.enabled ~= false and v.images == true
+        end
+    end
+    self.images = map
+    self.images_checked = tonumber(checked)
+    return map
+end
+
+--- true / false se /v1/status ha detto se la fonte `id` ha la rotta immagini,
+-- nil se non lo si sa (mai controllato o fonte assente dal registro).
+function Gateway:images_for(id)
+    if type(self.images) ~= "table" then return nil end
+    return self.images[id]
+end
+
+--- Lo stato delle immagini è da rileggere (mai letto o più vecchio di IMAGES_MAX_AGE)?
+function Gateway:images_stale(now)
+    local checked = self.images_checked
+    if not checked then return true end
+    now = now or os.time()
+    return now < checked or now - checked > Gateway.IMAGES_MAX_AGE
+end
+
+--- Rilegge /v1/status e aggiorna lo stato delle immagini. Restituisce lo stato
+-- (come `status()`) oppure nil, errore; in caso di errore lo stato di prima resta.
+function Gateway:refresh_images(now)
+    local status, err = self:status()
+    if not status then return nil, err end
+    self:set_images(status.sources, now or os.time())
+    return status
 end
 
 function Gateway.new(opts)

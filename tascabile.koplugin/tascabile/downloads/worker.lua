@@ -142,8 +142,16 @@ function Worker.download(job)
             "Spazio insufficiente: liberi %d MB, ne servono almeno %d.", math.floor(free / MB), math.floor(min_free / MB)) }
     end
 
+    -- the gateway's image route can change on the server: read /v1/status again
+    -- when the remembered state is old (the result goes back to the main process)
+    local gateway_status = source.refresh_gateway_images and source:refresh_gateway_images()
+    local function failed(e)
+        if gateway_status and type(e) == "table" then e.gateway_status = gateway_status end
+        return nil, e
+    end
+
     local pages, err = source:pages(series.id, chapter.id)
-    if not pages then return nil, err end
+    if not pages then return failed(err) end
     if #pages == 0 then return nil, { kind = "integrity", message = "Il capitolo non contiene pagine." } end
     if #pages > 2000 then return nil, { kind = "limit", message = "Troppe pagine nel capitolo." } end
 
@@ -194,11 +202,13 @@ function Worker.download(job)
                 if derr and derr.kind == "cloudflare" and source.gateway and not source:images_via_gateway() then
                     -- pages came through the gateway; this source's images are fetched
                     -- directly and the image host answered with its anti-bot check
+                    local said_no = source.gateway.images_for and source.gateway:images_for(source.gateway_id) == false
                     derr.message = "Il Network Gateway ha fornito le pagine del capitolo, ma il server delle immagini ("
                         .. (page_url:match("^https://([^/]+)") or "?") .. ") risponde al Kindle con una verifica anti-bot. "
-                        .. "Per questa fonte il gateway non scarica le immagini."
+                        .. (said_no and "Per questa fonte il gateway non scarica le immagini: aggiornalo sul server."
+                            or "Non è stato possibile sapere dal gateway se scarica le immagini: prova Verifica il Network Gateway.")
                 end
-                return nil, derr
+                return failed(derr)
             end
             fingerprint = page_fingerprint(part, max_image)
             if not fingerprint or fingerprint.kind ~= kind then
@@ -266,7 +276,7 @@ function Worker.download(job)
     local strip = Worker.is_strip(files)
     fs.remove_tree(work, job.work_root)
     return { path = dest, size = fs.size(dest), pages = #files, split = split_count > 0 and split_count or nil,
-             strip = strip or nil }
+             strip = strip or nil, gateway_status = gateway_status or nil }
 end
 
 --- true se la maggior parte delle pagine è una striscia verticale (webtoon:

@@ -4,6 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.21.0] — 2026-12-07
+
+### Cambiato
+- **Immagini dal Network Gateway per ogni fonte che lo permette:** Tascabile usa la rotta immagini
+  del gateway (`POST /v1/sources/<fonte>/image`) per ogni fonte che in `/v1/status` ha
+  `images: true`, non più solo BatCave. Read Comics Online scarica così tavole e copertine (anche
+  quelle su `readcomicsonline.ru/uploads/manga/…/cover/`) senza che il Kindle riceva la verifica
+  anti-bot del CDN.
+- **Stato del gateway sempre aggiornato:** lo stato delle immagini si rilegge a ogni «Verifica il
+  Network Gateway» e «Verifica connessione» di una fonte, e prima di scaricare o aprire un capitolo
+  quando ha più di 6 ore. Resta salvato tra un avvio e l'altro, legato all'indirizzo del gateway.
+- **Errore chiaro solo quando serve:** «il gateway non scarica le immagini» compare solo se il
+  gateway risponde `images: false` per quella fonte; se lo stato non si può leggere, il messaggio
+  suggerisce di verificare il gateway. In «Fonti» la verifica dice da dove arrivano le immagini.
+
 ## [0.20.1] — 2026-12-07
 
 ### Cambiato

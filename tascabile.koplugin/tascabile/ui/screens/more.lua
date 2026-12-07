@@ -96,6 +96,8 @@ function More:gateway_rows(row)
             return gateway:status()
         end, function(status, err)
             if not status then return app:alert(err and err.message or "Network Gateway: errore") end
+            -- which sources get their images from the gateway, until the next check
+            ctx:remember_gateway_status(status)
             local lines, rco, no_images = {}, false, {}
             for _, src in ipairs(type(status.sources) == "table" and status.sources or {}) do
                 if type(src) == "table" and type(src.id) == "string" then
@@ -105,7 +107,7 @@ function More:gateway_rows(row)
                     if src.id == "readcomicsonline" and src.enabled == true then rco = true end
                     -- sources whose images need the gateway, on a server without the image route
                     for _, own in ipairs(ctx:all_sources()) do
-                        if own.gateway_id == src.id and own.gateway_images and src.enabled == true and src.images ~= true then
+                        if own.gateway_id == src.id and src.enabled == true and src.images ~= true then
                             no_images[#no_images + 1] = own.name
                         end
                     end
@@ -114,7 +116,7 @@ function More:gateway_rows(row)
             app:alert("Network Gateway raggiungibile e token accettato.\n\nFonti del registro:\n"
                 .. (#lines > 0 and table.concat(lines, "\n") or "(nessuna)")
                 .. (#no_images > 0 and ("\n\n" .. table.concat(no_images, ", ")
-                    .. ": il gateway non scarica ancora le immagini. Aggiornalo e ricostruiscilo sul server.") or "")
+                    .. ": il gateway non scarica le immagini, che arrivano direttamente dalla fonte.") or "")
                 .. (rco and "\n\nRead Comics Online passerà dal gateway."
                     or "\n\nRead Comics Online non è ancora attiva sul gateway: va aggiunta sul server."))
         end)

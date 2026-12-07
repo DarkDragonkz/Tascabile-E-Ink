@@ -1,5 +1,29 @@
 # Risultati dei test · design «Mela»
 
+## 0.21.0 (07/12/2026) · immagini dal gateway per ogni fonte con `images: true`
+
+| Prova | Risultato |
+|---|---|
+| `luajit scripts/check_syntax.lua .` | 86 file, 0 errori |
+| `luajit tests/run.lua . /tmp/tasc-tests-iso` | 233 superati, 0 falliti |
+
+Test nuovi (`tests/test_gateway_images.lua`, gateway e fonte finti, nessuna rete):
+- `images: true` per Read Comics Online: il worker legge `/v1/status` una volta e scarica ogni
+  tavola con `POST /v1/sources/readcomicsonline/image`, mai direttamente dal CDN; con uno stato
+  recente non lo rilegge.
+- `images: false`: download diretto e, se arriva la verifica anti-bot, il messaggio «il gateway non
+  scarica le immagini» con l'host del CDN; lo stato letto torna alla coda e viene salvato.
+- Stato vecchio (oltre 6 ore): riletto prima del capitolo; se il gateway non risponde resta quello
+  salvato. Senza stato: Read Comics Online diretto, BatCave dal gateway; fonte disattivata sul
+  gateway: diretto.
+- `Context`: «Verifica» salva `gateway_images` con indirizzo e ora, mai il token; le copertine su
+  `cdn.readcomicsonline.ru` e `readcomicsonline.ru` passano dal gateway; lo stato si ricarica dopo
+  `reload_gateway` e si ignora se l'indirizzo del gateway è cambiato.
+
+Non provato: il gateway reale dall'emulatore (l'indirizzo e il token non escono dal profilo
+dell'utente; nessun download reale dalle fonti). La rotta è stata provata dal server, come riporta
+la richiesta.
+
 ## 0.20.1 (07/12/2026) · icona download di LibriMela 4.10.1
 
 | Prova | Risultato |

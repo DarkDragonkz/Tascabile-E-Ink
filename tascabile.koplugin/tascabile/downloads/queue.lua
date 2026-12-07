@@ -369,6 +369,11 @@ function Queue:start()
     current.handle = Async.run(function()
         return Worker.download(worker_job)
     end, function(info, err)
+        -- /v1/status read again by the worker: remembered here, not in the chapter data
+        local gateway_status = (type(info) == "table" and info.gateway_status) or (type(err) == "table" and err.gateway_status)
+        if type(info) == "table" then info.gateway_status = nil end
+        if type(err) == "table" then err.gateway_status = nil end
+        if gateway_status and ctx.remember_gateway_status then pcall(ctx.remember_gateway_status, ctx, gateway_status) end
         if self.current ~= current then return end
         local partial = not info and self:_partial(progress_path)
         os.remove(progress_path)

@@ -17,7 +17,7 @@ local fs = require("tascabile/util/fs")
 local Context = {}
 Context.__index = Context
 
-Context.VERSION = "0.20.1"
+Context.VERSION = "0.21.0"
 
 local function default_download_dir()
     local ok_dev, Device = pcall(require, "device")
@@ -91,13 +91,25 @@ function Context:image_source(image_url)
     if not host then return nil end
     host = host:lower()
     for _, def in ipairs(Registry.definitions()) do
-        if def.gateway_id and def.gateway_images then
+        if def.gateway_id then
             for _, h in ipairs(def.image_hosts or {}) do
-                if h == host then return self:source(def.id) end
+                if h == host then
+                    local source = self:source(def.id)
+                    if source and source:images_via_gateway() then return source end
+                end
             end
         end
     end
     return nil
+end
+
+--- Ricorda lo stato di /v1/status (rotta immagini per fonte) nel client del gateway
+-- e nelle impostazioni, per i prossimi avvii.
+function Context:remember_gateway_status(status, now)
+    if not self.gateway or type(status) ~= "table" then return end
+    local map = self.gateway:set_images(status.sources, now or os.time())
+    self.settings:set("gateway_images", { origin = self.gateway.origin, checked = self.gateway.images_checked, sources = map })
+    self.settings:save()
 end
 
 --- Importazione una tantum di indirizzo e token del Network Gateway da un file

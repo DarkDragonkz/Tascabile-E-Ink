@@ -60,9 +60,22 @@ function Base:fetch(target, opts)
     return self.http:get_text(target, opts)
 end
 
---- Le immagini di questa fonte passano dal Network Gateway?
+--- Le immagini di questa fonte passano dal Network Gateway? Decide il gateway
+-- (`images` in /v1/status, ricordato); se non lo si sa, il valore della fonte
+-- (`gateway_images`: BatCave sì, le altre no).
 function Base:images_via_gateway()
-    return (self.gateway and self.gateway_id and self.gateway_images) and true or false
+    if not (self.gateway and self.gateway_id) then return false end
+    local known = self.gateway.images_for and self.gateway:images_for(self.gateway_id)
+    if known ~= nil then return known end
+    return self.gateway_images == true
+end
+
+--- Rilegge dal gateway lo stato delle immagini se è vecchio (prima di un capitolo).
+-- Restituisce lo stato nuovo di /v1/status, oppure nil (non serviva o non riuscito).
+function Base:refresh_gateway_images(now)
+    local gw = self.gateway
+    if not (gw and self.gateway_id and gw.images_stale and gw:images_stale(now)) then return nil end
+    return (gw:refresh_images(now))
 end
 
 --- Scarica un'immagine della fonte (pagina o copertina) nel file `path`.
