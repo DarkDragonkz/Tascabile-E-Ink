@@ -23,6 +23,13 @@ Ogni chiamata è in `pcall`: se la funzione manca, restituisce `nil` o va in err
 ripiego. Prove automatiche in `tests/test_ui_smoke.lua` («LibriMela 1.3»); prova in emulatore con
 LibriMela 4.1.0 e 4.0.1 (vedi `TEST_RESULTS.md`).
 
+**LibriMela 4.1.1 · Altro › Aggiornamenti.** La riga «Tascabile» chiama `onTascabileCheckUpdates()` se
+`type(fm.tascabile.onTascabileCheckUpdates) == "function"`. KOReader però avvolge ogni gestore `on…` dei
+plugin in una tabella chiamabile (`HandlerSandbox` in `frontend/pluginloader.lua`): con il solo metodo
+della classe la riga non compariva (nemmeno quella di ripiego con `onTascabileOpen`). Tascabile mette
+sull'istanza del FileManager una funzione vera con lo stesso nome; segnalato a LibriMela, che può
+accettare anche le tabelle con `__call` o mandare l'evento `TascabileCheckUpdates`.
+
 Esito delle richieste qui sotto (risposta di LibriMela, sezione «Risposta alle richieste di Tascabile»):
 **1–5 fatte**, **6 non fatta per scelta** (il TextViewer di KOReader ha scorrimento, ricerca e selezione;
 con LibriMela attivo è già ridisegnato): Tascabile ha comunque spostato trama e dettagli in una pagina

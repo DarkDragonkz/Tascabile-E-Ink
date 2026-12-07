@@ -12,7 +12,7 @@ non sono stati toccati.
 | Prova | Risultato |
 |---|---|
 | `luajit scripts/check_syntax.lua .` | 79 file, 0 errori |
-| `luajit tests/run.lua . /tmp/tasc-tests` | 186 superati, 0 falliti |
+| `luajit tests/run.lua . /tmp/tasc-tests` | 186 superati, 0 falliti (dopo la 0.13.0: 187, con gli aggiornamenti dal foglio di LibriMela) |
 
 Test nuovi: offline di catalogo, ricerca e scheda; schermata che va in errore; fogli (Mela, nativo,
 LibriMela 1.2 e guasto); segni di stato e interruttori; trama a pagine; Cronologia con LibriMela 1.1;
@@ -31,6 +31,8 @@ ripiego sulla 1.2 (interruttore, barra, stati vuoti ed errori, indietro, contato
 | `c13`, Wi-Fi finto spento | Offline con richiesta di KOReader | «Cancel» lascia la pagina offline, «Turn on» la tiene | OK |
 | `lm401` | Dentro LibriMela 4.0.1 (API 1.2) | Esplora come radice, gruppo «Tascabile», niente schede doppie, scheda serie | OK |
 | `lm410` | Dentro LibriMela 4.1.0 (API 1.3) | Indietro a chevron, interruttori di LibriMela, conferma, `errorState` (Cloudflare), foglio `api.menu`, contatore «5» sui download, barra di avanzamento, ritorno dalla lettura con ✕ | OK |
+
+| `lm410` con LibriMela **4.1.1** | Altro › Aggiornamenti, Tascabile chiuso | Riga «Tascabile»: «Hai già l'ultima versione (0.13.0)»; con la versione installata finta a 0.12.1: offerta con le note, «Installa», «Tascabile aggiornato alla versione 0.13.0 (SHA-256 verificato)» | OK dopo una correzione: la riga non compariva (gestori `on…` avvolti da KOReader) |
 
 Nessun errore Lua nei log dell'emulatore nelle prove finali.
 

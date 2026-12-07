@@ -188,6 +188,7 @@ Tutte le voci sono righe di `screens/more.lua:rows`, paginate (`More.paginate`).
 | I11 | Menu come fogli d'azioni | app.lua:menu | Ogni menu (M04) | Solo LM | Foglio d'azioni di LibriMela | Conferme, campi, TextViewer, QR e PathChooser restano nativi | nessuno | Conferme, campi e avvisi nativi | LibriMela 1.3: confirm, alert, toast, input; TextViewer, QR e PathChooser restano nativi (scelta di LibriMela) | Media | [v013-lm410-conferma.png](ui-audit/after/v013-lm410-conferma.png) | Auto (LibriMela 1.3 e ripiego 1.2); emulatore 4.1.0 | Fatto |
 | I12 | Didascalia nel lettore di LibriMela | simpleui_library.lua:describe | Lettore aperto in LibriMela | Solo LM | Serie, capitolo, fonte, copertina | Solo dati: disegna LibriMela | nessuno | — | — | — | nessuno | Auto | Invariato |
 | I13 | Icona per SimpleUI | main.lua:offer_simpleui_icon | Avvio del file manager | Solo SUI | Copia tascabile.svg tra le icone di SimpleUI | Nessuna interfaccia | nessuno | — | — | — | nessuno | Auto | Invariato |
+| I14 | Aggiornamenti dal foglio di LibriMela | main.lua:check_updates, onTascabileCheckUpdates | LibriMela 4.1.1: Altro › Aggiornamenti › Tascabile | Solo LM | Controllo, offerta, download e installazione anche con Tascabile chiuso | Senza finestra: avvisi e conferme da ui/sheet.lua con il tema delle impostazioni; l'istanza del FileManager espone una funzione perché KOReader avvolge i gestori on* in tabelle (HandlerSandbox) | nessuno | Riga assente: LibriMela 4.1.1 cerca una funzione | Metodo `onTascabileCheckUpdates` come funzione sull'istanza | Media | nessuno | Auto (con sandbox simulato); emulatore LibriMela 4.1.1: già aggiornato, offerta, installazione con SHA-256 | Fatto dopo la 0.13.0 |
 
 ## Riepilogo (0.13.0)
 
@@ -197,7 +198,7 @@ Tutte le voci sono righe di `screens/more.lua:rows`, paginate (`More.paginate`).
 | Fatto in LM 1.3 | 1 | Cambia solo dentro LibriMela con UI API 1.3 |
 | Verificato | 11 | Nessun intervento necessario, controllato nell'emulatore |
 | Invariato | 28 | Widget nativo o stile alternativo, lasciato com'è di proposito |
-| Fatto dopo la 0.13.0 | 1 | A30 (interruttore del controllo automatico), sul ramo |
+| Fatto dopo la 0.13.0 | 2 | A30 (interruttore del controllo automatico) e I14 (aggiornamenti dal foglio di LibriMela 4.1.1), sul ramo |
 | Aperto | 5 | L05 (chip con «▾»), E03 ed E11 (segno sulla scelta attuale), D03 (voce disattivata usata come testo), A32 (avanzamento dell'aggiornamento) |
 
 **Legenda delle colonne di revisione**

@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- **Con LibriMela 4.1.1** la riga «Tascabile» di Altro › Aggiornamenti controlla gli aggiornamenti
+  di Tascabile anche con Tascabile chiuso (stessi passi di Altro › Controlla aggiornamenti, SHA-256
+  verificato); anche come evento `TascabileCheckUpdates`.
+
 ### Cambiato
 - Altro: «Controllo automatico» degli aggiornamenti ha un interruttore come le altre opzioni sì/no.
 

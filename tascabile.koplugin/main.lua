@@ -75,6 +75,15 @@ function Tascabile:init()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
     if not self.ui.document then
+        -- KOReader's PluginLoader wraps a plugin's on* handlers in callable tables
+        -- (HandlerSandbox), while LibriMela 4.1.1 offers its «Tascabile» row in Altro ›
+        -- Aggiornamenti only if `onTascabileCheckUpdates` is a function: this instance
+        -- gets a plain one, protected like the sandbox
+        self.onTascabileCheckUpdates = function(this)
+            local ok, err = pcall(Tascabile.check_updates, this or self)
+            if not ok then logger.err("Tascabile: controllo degli aggiornamenti non riuscito:", err) end
+            return true
+        end
         pcall(offer_simpleui_icon)
         -- inside SimpleUI: its bars around Tascabile and Tascabile's modules on
         -- its Home (ui/simpleui.lua); nothing happens without SimpleUI
@@ -194,6 +203,42 @@ end
 function Tascabile:onTascabileOpen()
     self:open()
     return true
+end
+
+--- What the updater needs from the app (ctx, notice, alert, confirm) when Tascabile's
+-- window is closed: the same sheets, with the theme taken from the settings.
+local function headless_app(ctx)
+    local Sheet = require("tascabile/ui/sheet")
+    local function with_settings(opts)
+        opts = opts or {}
+        opts.settings = ctx.settings
+        return opts
+    end
+    local app = { ctx = ctx }
+    function app:notice(text, seconds) Sheet.message(text, seconds or 2, with_settings()) end
+    function app:alert(text, title) Sheet.message(text, nil, with_settings({ title = title })) end
+    function app:confirm(text, ok_text, on_ok, opts) Sheet.confirm(text, ok_text, on_ok, with_settings(opts)) end
+    return app
+end
+
+--- Altro › Controlla aggiornamenti, also with Tascabile closed. LibriMela (4.1.1+) calls
+-- `onTascabileCheckUpdates` from the «Tascabile» row of its Altro › Aggiornamenti sheet
+-- (`Nav.updateItems`); the same check is the event TascabileCheckUpdates.
+function Tascabile:check_updates()
+    local app = shared.app
+    if not app or app.closed then
+        local ctx = context()
+        if not require("tascabile/ui/librimela").api() then
+            require("tascabile/ui/components").set_style(ctx.settings:get("style"))
+        end
+        app = headless_app(ctx)
+    end
+    require("tascabile/core/updater").check_now(app)
+    return true
+end
+
+function Tascabile:onTascabileCheckUpdates()
+    return self:check_updates()
 end
 
 -- --------------------------------------------------------------- lettore --

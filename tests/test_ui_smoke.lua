@@ -1668,3 +1668,52 @@ T.test("LibriMela 1.3 (4.1.0): mattoni nuovi usati se presenti; con la 1.2 i com
     C.set_style(require("tascabile/ui/style").DEFAULT)
     S.flush()
 end)
+
+T.test("Aggiornamenti dal foglio di LibriMela: controllo anche con Tascabile chiuso", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    Plugin._shared.app = nil
+    local Updater = require("tascabile/core/updater")
+    local Async = require("tascabile/network/async")
+    local run, installed = Async.run, Updater.installed
+    local pending
+    Async.run = function(_, on_done) pending = on_done end
+    Updater.installed = nil
+    -- KOReader's PluginLoader (HandlerSandbox) turns the module's on* functions into
+    -- callable tables before creating the instances
+    local sandbox_mt = { __call = function(h, module, ...) return h.f(module, ...) end }
+    for key, value in pairs(Plugin) do
+        if key:sub(1, 2) == "on" and type(value) == "function" then
+            Plugin[key] = setmetatable({ f = value }, sandbox_mt)
+        end
+    end
+    local plugin = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+    local ok, err = pcall(function()
+        -- LibriMela 4.1.1 (Nav.updateItems) offers the row only for a function, and calls it
+        -- with no arguments
+        T.eq(type(Plugin.onTascabileCheckUpdates), "table", "metodo della classe nel sandbox")
+        T.eq(type(plugin.onTascabileCheckUpdates), "function", "l'istanza del FileManager espone una funzione")
+        T.eq(plugin:onTascabileCheckUpdates(), true)
+        T.eq(type(pending), "function", "il controllo parte senza aprire Tascabile")
+        pending({ available = true, release = { version = "9.9.0", notes = "## [9.9.0]\n\n- Novità" } })
+        local offer = S.last("confirm")
+        T.ok(offer, "offerta d'installazione")
+        T.contains(offer.text, "9.9.0")
+        T.eq(offer.ok_text, "Installa")
+        pending(nil, { message = "GitHub non risponde" })
+        T.contains(S.last("info").text, "GitHub non risponde")
+        pending({ available = false })
+        T.contains(S.last("info").text, "Hai già l'ultima versione")
+        -- with Tascabile's window open, its own dialogs
+        local got
+        Plugin._shared.app = { ctx = ctx, notice = function() end,
+            alert = function(_, text) got = text end, confirm = function() end }
+        plugin:onTascabileCheckUpdates()
+        pending({ available = false })
+        T.contains(got, "Hai già l'ultima versione")
+    end)
+    Async.run, Updater.installed = run, installed
+    Plugin._shared.app = nil
+    S.flush()
+    T.ok(ok, err)
+end)
