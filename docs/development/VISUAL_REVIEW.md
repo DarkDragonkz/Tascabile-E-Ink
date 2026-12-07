@@ -11,6 +11,18 @@ Data: 07/12/2026 (0.13.0). Screenshot dall'emulatore isolato al 50%, in `ui-audi
 | Scheda serie | `comparisons/lm-serie.png` | Copertina con titolo, azione principale nera e tre azioni grigie a fianco; filtri a capsula |
 | Novità | `comparisons/lm-novita.png` | Stato in grigio sotto il titolo, serie in un gruppo |
 
+## 0.15.0 (`D:\Documents\Tascabile_Overhaul\15_stati`)
+
+| Area | Screenshot | Cosa si vede |
+|---|---|---|
+| Stati dei capitoli | `01_serie_lunga`, `02_ultima_pagina` | «File mancante» e «File danneggiato» con il segno d'errore; capitoli importati senza etichetta |
+| File con problemi | `03_avviso_mancante`, `06_avviso_danneggiato`, `08_conferma_dimentica` | Avviso di LibriMela con le scelte in colonna e «Annulla»; conferma prima di dimenticare il file |
+| Download | `11_download`, `12_download_nuovo` | Scheda di stato con «Riprendi coda» e «Gestisci coda»; gruppo «Sul dispositivo · Spazio occupato» |
+| Sul dispositivo | `13_sul_dispositivo` | Serie raggruppate per tipo (Libreria, scaricate, importate, solo cache) con sottotitolo |
+| Serie locale vuota | `14_fumetto_vuoto`, `15_fumetto_pulsante`, `16_fumetto_ricontrollato` | Pulsante principale «Ricontrolla la cartella» al posto di un pulsante inerte |
+| Offline | `17_offline_onepiece`…`20_offline_onepiece_quieto` | Capitoli «Solo online» in grigio, «Sei offline · Riprova», nessuna richiesta di Wi-Fi |
+| Paperwhite | `21_pw_home`…`26_pw_libera_spazio` | Download, «Gestisci coda», conferma di «Svuota coda», «Libera spazio» con numero e spazio |
+
 ## 0.13.0 (`after/v013-*`)
 
 | Area | Screenshot | Cosa si vede |

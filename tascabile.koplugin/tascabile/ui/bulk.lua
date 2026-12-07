@@ -55,7 +55,8 @@ function Bulk.clear_queue(app)
     local n = #q:jobs()
     if n == 0 then return app:notice("La coda è vuota") end
     app:confirm("Togliere dalla coda " .. plural(n, "capitolo", "capitoli") .. "?\n"
-        .. "Il download in corso si ferma e le pagine già scaricate di quei capitoli vengono cancellate. "
+        .. (q.current and "Il download in corso si ferma. " or "")
+        .. "Le pagine già scaricate di quei capitoli vengono cancellate. "
         .. "I capitoli già scaricati restano. " .. KEEP,
         "Svuota la coda", function()
             local removed = q:clear()

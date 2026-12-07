@@ -4,6 +4,56 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.15.0] — 2026-12-07
+
+Seconda release del programma di correzioni: file sul dispositivo, errori, azioni massive, offline.
+
+### Corretto
+- **Stati dei capitoli distinti (N-04/N-05):** online, in cache, scaricato, importato, in coda, in
+  download, in pausa, non riuscito, file mancante, file danneggiato. Una copia temporanea della
+  lettura online non è più presentata come «scaricata», e un capitolo risulta leggibile offline solo
+  se il file c'è davvero (un CBZ troncato viene riconosciuto). I conteggi delle serie contano i file
+  per tipo e solo quelli presenti; vengono ricontrollati sul disco a ogni apertura di Tascabile e
+  della schermata Download.
+- **File mancanti, danneggiati o rifiutati dal lettore (N-06):** invece di un errore generico (o di
+  un nuovo download silenzioso) compare un avviso che dice cosa è successo, con le strade possibili:
+  Riprova, Scarica di nuovo, Ricontrolla la cartella (serie importate), Apri comunque, Dimentica il
+  file. Se il lettore non riesce ad aprire un file, Tascabile torna alla stessa pagina della serie
+  con il messaggio, invece di lasciare il gestore dei file. Nessun file importato o dato di lettura
+  viene cancellato da solo.
+- **Azioni massive con conferme chiare (N-08):** eliminare download, svuotare la cache, svuotare la
+  coda, togliere i non riusciti: la conferma dice quanti capitoli, quanto spazio si libera e cosa
+  resta (letture e progressi restano sempre). «Riprova» su un capitolo della coda non riprende più
+  tutta la coda in pausa.
+- **Serie scaricate fuori dalla Libreria raggiungibili (N-09):** nuova schermata «Sul dispositivo»
+  (da Download) con tutte le serie che hanno file: in Libreria, non in Libreria, importate, solo in
+  cache. Un download non aggiunge la serie alla Libreria né ai preferiti.
+- **«+ Libreria» (N-10)** apre la scelta dello stato di lettura e conferma con un avviso.
+- **Avanzamento della serie (N-13)** dai capitoli completati («12 di 1.203 letti»), non dal numero
+  dell'ultimo capitolo aperto.
+- **Offline in tutta l'app (N-14):** senza rete i capitoli solo online sono in grigio con «Solo
+  online», quelli sul dispositivo restano normali; aprire una serie salvata non chiede più di
+  attivare il Wi-Fi; nessuna copertina viene richiesta senza rete (e una copertina non arrivata per
+  mancanza di rete si riprova quando la rete torna). Wi-Fi acceso o spento e ripresa dalla
+  sospensione aggiornano lo stato.
+- **«Vai al capitolo» (N-15)** dice intervallo e numero dei capitoli («Numero da 1 a 358 · 359
+  capitoli»), così un numero ripetuto o un extra non sembrano un capitolo mancante.
+- Il pulsante principale di una serie senza capitoli non è più un «Nessun capitolo» che non fa
+  nulla: «Ricontrolla la cartella» (serie importate) o «Carica i capitoli».
+
+### Aggiunto
+- **Download:** scheda di stato con «Riprendi coda»/«Metti in pausa» e «Gestisci coda» (riprova o
+  togli i non riusciti, svuota la coda), avanzamento in pagine, spazio occupato dai file di
+  Tascabile, «Mostra tutte le serie sul dispositivo»; il cestino apre «Libera spazio» (già letti,
+  tutti i download, cache) con numero e spazio di ciascuna voce.
+- **Menu del capitolo per stato:** Conserva sul dispositivo e Togli dalla cache (copia in cache),
+  Riprova il download e Togli dalla coda (non riuscito), Scarica di nuovo e Dimentica il file (file
+  mancante o danneggiato), Elimina il file importato (conferma specifica con nome e cartella del
+  file originale).
+- **Ricontrolla la cartella** (menu ⋯ di una serie importata): ricollega i file spostati, rinominati
+  o dimenticati senza toccarli e senza perdere letture e progressi.
+- Trama e dettagli: capitoli letti, scaricati, importati, in cache e file mancanti.
+
 ## [0.14.0] — 2026-12-07
 
 Prima release del programma di correzioni dopo la revisione visiva della 0.13.0.

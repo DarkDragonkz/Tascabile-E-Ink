@@ -205,3 +205,15 @@ Tutte le voci sono righe di `screens/more.lua:rows`, paginate (`More.paginate`).
 - **Screenshot prima / dopo**: file in `ui-audit/`; «nessuno» quando la schermata non è stata catturata. Le pagine dei manga nel lettore non sono pubblicate (diritti).
 - **Test**: *Auto* = prove automatiche `tests/run.lua` (186 superate); *emulatore* = KOReader nell'emulatore isolato il 07/12/2026 (profili c13 autonomo, lm401 dentro LibriMela 4.0.1, lm410 dentro LibriMela 4.1.0; offline con `OFFLINE=1`). Nessuna prova sul Kindle fisico per la 0.13.0.
 - **Stato**: vedi la tabella sopra.
+
+## Aggiunte della 0.15.0
+
+| ID | Nome | Modulo | Percorso | Funzioni | Stato |
+|---|---|---|---|---|---|
+| D10 | Sul dispositivo | screens/device.lua | Download → «Mostra tutte le serie sul dispositivo», o «Libera spazio» → «Serie sul dispositivo…» | Serie per tipo (tutte, Libreria, scaricate, importate, solo cache); pressione lunga: Apri, Aggiungi alla Libreria, Elimina i capitoli scaricati | Fatto (N-09) |
+| D11 | Gestisci coda | screens/downloads.lua:queue_menu | Download → «Gestisci coda» | Riprova i non riusciti, togli i non riusciti, svuota la coda (con conferma) | Fatto (N-08) |
+| D12 | Libera spazio | screens/downloads.lua:delete_read | Download → cestino | Già letti, tutti i download, cache, serie sul dispositivo, ognuno con numero e spazio | Fatto (N-08) |
+| S20 | Avviso file con problemi | reader/bridge.lua:file_problem | Tocco su un capitolo mancante o danneggiato, o lettore che fallisce | Riprova, Scarica di nuovo, Ricontrolla la cartella, Apri comunque, Dimentica il file | Fatto (N-06) |
+| S21 | Menu del capitolo per stato | screens/series.lua:chapter_menu | Pressione lunga su un capitolo | Voci secondo lo stato (online, cache, scaricato, importato, in coda, fallito, mancante) | Fatto (N-04/05) |
+| S22 | Aggiungi alla Libreria come… | screens/series.lua:status_menu | «+ Libreria» nella scheda | Scelta dello stato e avviso dell'aggiunta; «Rimuovi dalla Libreria…» | Fatto (N-10) |
+| M10 | Scelta con più pulsanti | sheet.lua:choice | — | Avviso di LibriMela con pulsanti in colonna; ButtonDialog fuori da LibriMela | Fatto |

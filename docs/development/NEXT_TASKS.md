@@ -1,4 +1,23 @@
-# Prossimi passi · design «Mela»
+# Prossimi passi
+
+Aggiornato il 07/12/2026 con la 0.15.0. Il programma completo e lo stato per requisito sono in
+`COMPLETION_MATRIX.md`.
+
+## Revisione definitiva · ancora aperto
+
+1. **LibriMela 4.2.0** (UI API 1.4): tendina dall'alto sulle finestre a tutto schermo
+   (`enableTopDrawer`), `currentTab`, `librimelaUpdateStatus()` per il centro aggiornamenti,
+   `actions(key, ctx)` completa, «Altro» → «Impostazioni Tascabile»; prove con 4.1.2, 4.2.0, senza
+   LibriMela e nei due ordini di aggiornamento.
+2. **Redesign dal mockup**: scheda serie compatta, elenco capitoli con segmenti e intestazione
+   «Titolo / Capitoli», trama e dettagli, Download Manager, Impostazioni a categorie (N-12),
+   Cronologia raggruppata (N-11), Esplora.
+3. **Finestre secondarie** (V-03…V-11), prestazioni, modalità notte, Paperwhite e modalità autonoma
+   per ogni schermata nuova.
+4. **Da provare nell'emulatore**: «Scarica di nuovo» da una fonte, sospensione e risveglio.
+5. **Prova sul Kindle** dopo l'aggiornamento dalla Release.
+
+# Storico · design «Mela»
 
 Aggiornato il 07/12/2026 con la 0.13.0. Riferimenti alle voci di `UI_AUDIT.md` tra parentesi.
 

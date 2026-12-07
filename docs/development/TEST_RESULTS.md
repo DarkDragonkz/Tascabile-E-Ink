@@ -1,5 +1,45 @@
 # Risultati dei test · design «Mela»
 
+## 0.15.0 (07/12/2026) · N-04/05, N-06, N-08, N-09, N-10, N-13, N-14, N-15
+
+### Automatici
+
+| Prova | Risultato |
+|---|---|
+| `luajit scripts/check_syntax.lua .` | 83 file, 0 errori |
+| `luajit tests/run.lua . /tmp/tasc-tests-iso` | 203 superati, 0 falliti |
+
+Test nuovi: stati dei file (online, cache, scaricato, importato, mancante, danneggiato, riferimento
+diverso), contatori e `verify_files`, migrazione dei dati della 0.14 senza perdite, `forget_file` che
+non cancella il file, `text.bytes`, `Importer.rescan`; coda: `clear` che non cambia la pausa,
+dimensioni di download e cache, `delete_imported` solo su richiesta; interfaccia: avviso N-06 con le
+scelte per stato, righe dei capitoli per stato e offline, testi delle conferme N-08, schermata
+«Sul dispositivo», suggerimento di «Vai al capitolo» con il totale.
+
+### Emulatore (profilo `ko_home_iso_dev`, LibriMela 4.1.2 integrata, codice del ramo)
+
+Fixture: «Serie lunga di prova» (300 CBZ generati) con il capitolo 002 tolto e il 003 troncato
+(`n06prep.sh`, ripristino con `n06undo.sh`); «Fumetto di prova» locale.
+
+| Prova | Esito | Screenshot (`D:\Documents\Tascabile_Overhaul\15_stati`) |
+|---|---|---|
+| Righe dei capitoli | 002 «File mancante», 003 «File danneggiato» con il segno d'errore | 00–02 |
+| Tocco su 002 | Avviso con Riprova, Ricontrolla la cartella, Dimentica il file; dopo aver rimesso il file «Riprova» apre il capitolo | 03–04 |
+| Ritorno dalla lettura | Stessa pagina (38) con ✓ su 002 | 05 |
+| Tocco su 003 | Avviso «(fine archivio non trovata)»; «Apri comunque» fa fallire il lettore e Tascabile si riapre a pagina 38 con «Il lettore non è riuscito…» | 06–07 |
+| «Dimentica il file» | Conferma di LibriMela; il file resta sul disco | 08–10 |
+| Pagina Download (Colorsoft) | Scheda di stato, coda e «Sul dispositivo · Spazio occupato» dentro lo schermo | 11–12 |
+| «Sul dispositivo» | Berserk, One Piece (5 scaricati · 3 in cache), Manga di prova, Serie lunga (299 file), Blue Lock e Capes «Solo in cache» | 13 |
+| Serie locale senza capitoli | Pulsante «Ricontrolla la cartella» che ritrova i 3 numeri | 14–16 |
+| `OFFLINE=1` | Libreria funzionante; One Piece con capitoli «Solo online» in grigio, «Sei offline · Riprova», nessuna richiesta di Wi-Fi | 17–20 |
+| Paperwhite 1236×1648 | Home, Esplora, Download, «Gestisci coda» (foglio di LibriMela), conferma di «Svuota coda» (annullata), «Libera spazio» con numero e spazio per voce | 21–26 |
+
+### Non provato nell'emulatore
+
+- «Scarica di nuovo» su un capitolo scaricato da una fonte (solo test automatici).
+- Modalità notte e modalità autonoma senza LibriMela con le schermate nuove.
+- Sospensione e risveglio (gestore collegato a `onResume`, verificato solo nel codice).
+
 ## 0.14.0 (07/12/2026) · N-01, N-02, N-03, N-07
 
 ### Automatici
