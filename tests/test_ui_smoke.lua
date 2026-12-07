@@ -644,11 +644,36 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
     until screen.page == before
     screen.page = 1
     local txt = table.concat(pages, " | ")
-    for _, group in ipairs({ "Libreria e download", "Lettura", "Aspetto", "Fonti e manutenzione" }) do
+    -- §28: the first page lists the categories (mockup 04)
+    for _, group in ipairs({ "Libreria", "Preferenze", "Servizi e dati" }) do
         T.ok(txt:find(group, 1, true) or txt:find(C.upper(group), 1, true), group) -- Mela: heading in capitals
     end
+    for _, cat in ipairs({ "Cronologia", "Lettura", "Aspetto", "Fonti", "Download e archiviazione", "Network Gateway",
+        "Backup e dati", "Aggiornamenti", "Informazioni" }) do
+        T.contains(txt, cat)
+    end
+    app:refresh()
+    S.tap(app, "Aspetto")
+    T.eq(app:current().category, "aspetto", "una categoria apre la sua pagina")
+    txt = screen_text()
     T.contains(txt, "Tema")
     T.contains(txt, "Mela")
+    app:pop()
+    -- N-12: a setting with choices opens them; the first tap changes nothing
+    app:push(require("tascabile/ui/screens/more").new(app, "lettura"))
+    local before = ctx.settings:get("reader_footer")
+    S.shown = {}
+    S.tap(app, "Barra di stato nei capitoli")
+    T.eq(ctx.settings:get("reader_footer"), before, "il primo tocco non cambia l'impostazione")
+    local chosen
+    for _, r in ipairs(S.last("buttons").buttons) do
+        if r[1].text:find("Come KOReader", 1, true) then chosen = r[1] end
+        if r[1].text:find("Nascosta", 1, true) and before == "hide" then T.ok(r[1].text:find("✓", 1, true), "scelta attuale spuntata") end
+    end
+    chosen.callback()
+    T.eq(ctx.settings:get("reader_footer"), "show")
+    ctx.settings:set("reader_footer", before)
+    app:pop()
     for _, theme in ipairs({ "bianco", "contrast", "dark", "paper", "mela" }) do
         app:set_theme(theme)
         T.eq(app.theme.id, theme)
@@ -1238,6 +1263,11 @@ T.test("Altro: gruppi e nessun titolo di sezione isolato in fondo a una pagina",
     local pages = More.paginate({ 10, 50, 50, 10, 50 }, { true, false, false, true, false }, 115)
     T.eq(#pages, 2)
     T.eq(pages[2][1], 4, "il titolo va nella pagina della sua prima riga")
+    -- V-09: a group split across pages repeats its heading on the next one
+    pages = More.paginate({ 10, 50, 50, 50 }, { true, false, false, false }, 115)
+    T.eq(#pages, 2)
+    T.eq(pages[2].continued, 1, "titolo del gruppo ripetuto")
+    T.eq(pages[1].continued, nil)
     local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
     local test_ctx = new_context(T.tmpdir("ui-more"))
     for _, size in ipairs({ { 1264, 1680 }, { 1072, 1448 }, { 1264, 900 } }) do
@@ -1247,24 +1277,38 @@ T.test("Altro: gruppi e nessun titolo di sezione isolato in fondo a una pagina",
             a:show()
             if integrated then a:on_simpleui_inject() end
             a:switch("more")
-            local sc = a:current()
-            local rows = sc:rows()
-            local label = size[1] .. "x" .. size[2] .. (integrated and " SimpleUI" or "")
-            S.render(a)
-            for p, list in ipairs(sc.page_rows) do
-                T.eq(rows[list[#list]].section, nil, label .. ": titolo isolato in fondo alla pagina " .. p)
-            end
+            local root = a:current()
+            local label0 = size[1] .. "x" .. size[2] .. (integrated and " SimpleUI" or "")
             local titles = {}
-            for _, r in ipairs(rows) do if r.section then titles[#titles + 1] = r.section end end
-            local expected = integrated
-                and { "Libreria e download", "Lettura", "Aspetto", "Modalità autonoma", "Fonti e manutenzione" }
-                or { "Libreria e download", "Lettura", "Aspetto", "Fonti e manutenzione" }
-            T.eq(table.concat(titles, ","), table.concat(expected, ","), label)
-            for p = 1, sc.pages do
-                sc.page = p
-                local content = a[1][1][2]
-                a:rebuild()
-                T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. ": pagina " .. p .. " troppo alta")
+            for _, r in ipairs(root:rows()) do if r.section then titles[#titles + 1] = r.section end end
+            T.eq(table.concat(titles, ","), "Libreria,Preferenze,Servizi e dati", label0)
+            -- every page (the first and each category): no heading alone at the bottom, nothing too tall
+            local ids = { false }
+            for _, c in ipairs(More.CATEGORIES) do ids[#ids + 1] = c.id end
+            for _, id in ipairs(ids) do
+                if id then a:push(More.new(a, id)) end
+                local sc = a:current()
+                local rows = sc:rows()
+                local label = label0 .. " " .. (id or "prima pagina")
+                S.render(a)
+                for p, list in ipairs(sc.page_rows) do
+                    T.eq(rows[list[#list]].section, nil, label .. ": titolo isolato in fondo alla pagina " .. p)
+                end
+                for p = 1, sc.pages do
+                    sc.page = p
+                    a:rebuild()
+                    local content = a[1][1][2]
+                    T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. ": pagina " .. p .. " troppo alta")
+                end
+                if id then
+                    T.ok(#rows > 1, label .. ": pagina vuota")
+                    if id == "aspetto" then
+                        local found = false
+                        for _, r in ipairs(rows) do if r.section == "Modalità autonoma" then found = true end end
+                        T.eq(found, integrated, label .. ": «Modalità autonoma» solo dentro SimpleUI")
+                    end
+                    a:pop()
+                end
             end
             a:close()
         end
@@ -1511,10 +1555,10 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     -- Altro: style rows name LibriMela
     a:switch("more")
     local found = false
-    for _, r in ipairs(a:current():rows()) do
+    for _, r in ipairs(require("tascabile/ui/screens/more").new(a, "aspetto"):rows()) do
         if r.title == "Stile senza LibriMela" then found = true end
     end
-    T.ok(found, "Altro: «Stile senza LibriMela»")
+    T.ok(found, "Impostazioni › Aspetto: «Stile senza LibriMela»")
     -- night mode switched by LibriMela (API MINOR 1): the theme follows the screen
     local screen = require("device").screen
     local saved_night = screen.night_mode
