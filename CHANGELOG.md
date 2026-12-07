@@ -4,6 +4,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.14.0] — 2026-12-07
+
+Prima release del programma di correzioni dopo la revisione visiva della 0.13.0.
+
+### Corretto
+- **Capitolo sbagliato dopo «Vai a…» (N-01):** la barra del titolo della scheda era più bassa sulla
+  pagina 1, e un nuovo disegno (per esempio un aggiornamento della coda) cambiava le righe per pagina
+  sotto il dito: il tocco su «Capitolo 182» poteva aprire il 185. Ora ogni pagina ha lo stesso spazio,
+  il titolo segue la pagina raggiunta e il tocco apre il capitolo della riga (per identificativo).
+- **Totale delle pagine dei capitoli stabile (N-02):** prima «1 di 41» e poi «2 di 46» (One Piece
+  «1 di 135» e «129 di 151»). Nessun capitolo saltato o ripetuto, anche cambiando filtro o ordine.
+- **Ritorno dalla lettura nello stesso punto (N-03):** chiudendo un capitolo la scheda torna alla
+  pagina, al filtro e al capitolo evidenziato di prima, e «indietro» porta alla schermata da cui la
+  serie era stata aperta (catalogo, ricerca, Download…), invece di ripartire dalla pagina 1.
+- **La coda dei download in pausa non riparte più da sola (N-07):** leggere un capitolo online la
+  riprendeva tutta. Ora il capitolo da leggere si scarica da solo, anche con la coda in pausa, e la
+  coda resta in pausa (anche dopo il ritorno dalla lettura e dopo un riavvio). Mettere in pausa non
+  interrompe più un capitolo in preparazione per il lettore.
+
 ### Aggiunto
 - **Con LibriMela 4.1.1** la riga «Tascabile» di Altro › Aggiornamenti controlla gli aggiornamenti
   di Tascabile anche con Tascabile chiuso (stessi passi di Altro › Controlla aggiornamenti, SHA-256
