@@ -306,6 +306,7 @@ local modules = {
     ["ui/widget/pathchooser"] = PathChooser,
     ["ui/widget/textviewer"] = TextViewer,
     ["ui/widget/qrmessage"] = QRMessage,
+    ["ui/widget/qrwidget"] = Widget:extend({ getSize = function(self) return { w = self.width or 0, h = self.height or 0 } end }),
     ["ui/network/manager"] = { runWhenOnline = function(_, fn) fn() end },
     ["dispatcher"] = { registerAction = function() end },
     ["logger"] = { info = function() end, warn = function() end, err = function(...) print("logger.err", ...) end, dbg = function() end },

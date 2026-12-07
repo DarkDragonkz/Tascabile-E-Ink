@@ -493,8 +493,7 @@ function Series:more_menu()
         { text = "Elimina capitoli scaricati…", enabled = self.source ~= nil, callback = function() self:delete_menu() end },
         { text = "Seleziona capitoli…", callback = function() self.selecting = true app:refresh() end },
         { text = "Riferimento alla fonte (QR)", enabled = entry.url ~= nil, callback = function()
-            local QRMessage = require("ui/widget/qrmessage")
-            require("tascabile/ui/present").show(QRMessage:new({ text = entry.url, width = math.floor(app.dimen.w * 0.7), height = math.floor(app.dimen.w * 0.7) }))
+            require("tascabile/ui/sheet").qr("Pagina della serie sulla fonte", entry.url, { app = app })
         end },
         { text = entry.in_library and "Rimuovi dalla libreria" or "Aggiungi alla libreria", callback = function() self:toggle_library() end },
     })

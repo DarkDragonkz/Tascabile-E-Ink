@@ -51,14 +51,9 @@ end
 local function on_off(v) return v and "Attivo" or "Disattivo" end
 
 function More:choose_folder(title, current, on_choose)
-    local PathChooser = require("ui/widget/pathchooser")
-    require("tascabile/ui/present").show(PathChooser:new({
-        title = title,
-        path = current,
-        select_directory = true,
-        covers_fullscreen = true, -- LibriMela's top drawer (ui/present.lua)
-        select_file = false,
-        onConfirm = function(path) on_choose(path) end,
+    -- §30: a Tascabile screen, not KOReader's PathChooser
+    self.app:push(require("tascabile/ui/screens/files").new(self.app, {
+        title = title, path = current, select = "dir", on_choose = on_choose,
     }))
 end
 
@@ -332,16 +327,14 @@ function More:rows()
         app:alert(ok and ("Backup salvato in:\n" .. path) or ("Backup non riuscito: " .. tostring(err)))
     end })
     row({ title = "Ripristina un backup", subtitle = "Lo stato attuale viene salvato prima", callback = function()
-        local PathChooser = require("ui/widget/pathchooser")
-        require("tascabile/ui/present").show(PathChooser:new({
+        app:push(require("tascabile/ui/screens/files").new(app, {
             title = "Scegli il file di backup",
             path = ctx:download_dir(),
-            select_directory = false, select_file = true,
-            covers_fullscreen = true,
-            file_filter = function(name)
+            select = "file",
+            filter = function(name)
                 return name == "before-restore.lua" or name:match("^Tascabile%-backup.*%.lua$") ~= nil
             end,
-            onConfirm = function(file)
+            on_choose = function(file)
                 app:confirm("Sostituire libreria e progressi con il backup?\nLo stato attuale viene salvato in before-restore.lua.", "Ripristina", function()
                     local ok, err = ctx.library:restore_from(file)
                     app:alert(ok and "Backup ripristinato." or ("Ripristino non riuscito: " .. tostring(err)))
@@ -399,9 +392,8 @@ function More:info_rows(section, row)
         local path = dir and (dir .. "/" .. file)
         if not (path and fs.is_file(path)) then return nil end
         return function()
-            local ok, TextViewer = pcall(require, "ui/widget/textviewer")
-            if not ok then return end
-            require("tascabile/ui/present").show(TextViewer:new({ title = title, text = fs.read(path) or "" }))
+            -- §30: a Tascabile page, not KOReader's TextViewer
+            self.app:push(require("tascabile/ui/screens/textpage").new(self.app, title, fs.read(path) or ""))
         end
     end
     local license = viewer("Licenza", "LICENSE")

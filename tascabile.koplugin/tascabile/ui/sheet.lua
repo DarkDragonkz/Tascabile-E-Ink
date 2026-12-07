@@ -256,6 +256,11 @@ local function mela_alert(theme, title, text, buttons, opts)
         local box = C.textbox(theme, text, inner_w - C.px(48), 17, { align = "center", color = title and theme.text2 or theme.text })
         lines[#lines + 1] = C.center(inner_w, box:getSize().h, box)
     end
+    if opts.widget then
+        -- an image under the text (the QR code of a series)
+        lines[#lines + 1] = C.vspace(C.px(14))
+        lines[#lines + 1] = C.center(inner_w, opts.widget:getSize().h, opts.widget)
+    end
     lines[#lines + 1] = C.vspace(C.px(20))
     local bh = C.px(54)
     if #buttons > 0 then
@@ -376,6 +381,26 @@ function Sheet.message(text, timeout, opts)
     local InfoMessage = require("ui/widget/infomessage")
     return require("tascabile/ui/present").show(InfoMessage:new({
         text = opts.title and (opts.title .. "\n\n" .. text) or text, timeout = timeout }))
+end
+
+--- Codice QR di un indirizzo (§30): nella finestra di Tascabile o di LibriMela
+-- (titolo, indirizzo, codice, «Chiudi»); senza stile Mela il QRMessage di KOReader.
+function Sheet.qr(title, text, opts)
+    opts = opts or {}
+    local mode = Sheet.mode()
+    if mode == "mela" or mode == "librimela" then
+        local ok, QRWidget = pcall(require, "ui/widget/qrwidget")
+        if ok and QRWidget then
+            local size = math.min(C.px(320), math.floor(Screen:getWidth() * 0.5))
+            local qr = QRWidget:new({ text = text, width = size, height = size })
+            local alert = mela_alert(theme_for(opts), title, text, { { text = "Chiudi", bold = true } }, { widget = qr })
+            alert.kind, alert.text = "qr", text
+            return require("tascabile/ui/present").show(alert)
+        end
+    end
+    local QRMessage = require("ui/widget/qrmessage")
+    local size = math.floor(Screen:getWidth() * 0.7)
+    return require("tascabile/ui/present").show(QRMessage:new({ text = text, width = size, height = size }))
 end
 
 --- Campo di testo (InputDialog di KOReader, ridisegnato da LibriMela quando è attivo).
