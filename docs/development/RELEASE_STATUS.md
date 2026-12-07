@@ -1,5 +1,37 @@
 # Stato delle release
 
+## 0.17.0 (07/12/2026) · scheda della serie, capitoli, trama e dettagli (§24–§26)
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.17.0"`, sezione `[0.17.0]` in `CHANGELOG.md` |
+| Tag | `v0.17.0` sul commit 6d612b3 del ramo `feature/librimela-content` |
+| Prove prima del tag | 212 test automatici superati, 83 file Lua senza errori; emulatore con LibriMela 4.4.0 e 4.7.0, notte, Paperwhite in grigio, senza LibriMela (`TEST_RESULTS.md`, `VISUAL_REVIEW.md`) |
+| CI «CI e release» | run 47852880695: `check` e `release` riusciti |
+| Release GitHub | `v0.17.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.17.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | LibriMela 4.7.0 / 4.5–4.6 / 4.4 / 4.3 (Content API 1.1, UI API 1.4, invariate dalla 4.4): come la 0.16.0. Versioni precedenti, SimpleUI, nessun LibriMela: come la 0.16.0. Dati: nessun formato nuovo |
+
+### Ordini di aggiornamento (emulatore)
+
+1. **Prima LibriMela, poi Tascabile.** Profilo `upd17a` copiato da `upd15`; LibriMela 4.7.0 e
+   Tascabile 0.16.0 dalle release (`sha256sum -c` OK). LibriMela › Altro › Aggiornamenti ›
+   Tascabile › Controlla: «È disponibile Tascabile E-Ink 0.17.0 (installata: 0.16.0)» → Installa →
+   «Tascabile aggiornato alla versione 0.17.0 (SHA-256 verificato)». Plugin installato identico al
+   repository (in più LICENSE e THIRD_PARTY_NOTICES). Riavvio (`NOSYNC=1`): istantanea dei dati
+   (9 serie, stati, letture, 24 file dei capitoli, 419 CBZ) identica; riga «Installata 0.17.0 ·
+   Aggiornato»; scheda di One Piece nuova (`20_aggiornamento\r00`–`r07`).
+2. **Prima Tascabile, poi LibriMela.** Profilo `upd17b` copiato da `upd15`; Tascabile 0.17.0 e
+   LibriMela 4.4.0 dalle release (`sha256sum -c` OK): scheda nuova (`r10`). Poi LibriMela 4.7.0
+   (pacchetto della release, `sha256sum -c` OK) sullo stesso profilo, Tascabile tenuto: serie,
+   stati, letture e 419 CBZ identici; 4 file di elenco capitoli in più, scritti all'avvio dalla
+   Home di LibriMela 4.7 tramite la Content API (cache, nessun file tolto); Home e scheda della
+   serie corrette (`r11`, `r12`).
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+
 ## 0.16.0 (07/12/2026) · integrazione con LibriMela 4.2–4.4
 
 | Voce | Stato |
