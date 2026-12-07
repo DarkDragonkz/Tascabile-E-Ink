@@ -569,6 +569,80 @@ T.test("LibriMela 1.1: azioni della serie e loro esecuzione", function()
     T.eq(r.ok, false)
 end)
 
+-- Riconciliazione con LibriMela 4.10.9 (KNOWN_LIMITATIONS di LibriMela, §5, T-02…T-06).
+T.test("LibriMela 1.1: describe come owns, «Da leggere», azioni con conferma, data, fonte locale", function()
+    local ctx, root = new_context("lm11-t0x")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 4)
+    local op_path = download(ctx, root, op, "c1")
+    download(ctx, root, op, "c2")
+    local outside = ctx.library:upsert({ source = "mangaworld", id = "2/blue-lock", title = "Blue Lock" }).key
+    ctx.library:set_chapters(outside, chapters(3))
+    local outside_path = download(ctx, root, outside, "c1")
+    local imported = ctx.library:upsert({ source = "local", id = "berserk", title = "Berserk", kind = "manga" }).key
+    ctx.library:add(imported)
+    local SUILibrary = require("tascabile/ui/simpleui_library")
+    SUILibrary._reset()
+    local saved_core = package.loaded["infra/sui_core"]
+    package.loaded["infra/sui_core"] = nil
+    local lm = fake_librimela11()
+    package.loaded["librimela/content/registry"] = lm
+    local ok, err = pcall(function()
+        T.eq(SUILibrary.register(function() return ctx end, function() end), true)
+        local p = lm.providers.tascabile
+        -- T-02: a file it owns is also described (series downloaded outside the library)
+        T.eq(p.owns(outside_path), true)
+        local d = p.describe(outside_path)
+        T.ok(d and d.series == "Blue Lock", "describe della serie fuori libreria")
+        T.eq(d.source, "MangaWorld")
+        T.eq(SUILibrary.describe(ctx, outside_path), nil, "senza device (SimpleUI): come owns, niente")
+        T.eq(p.describe(op_path).series, "One Piece")
+        local by = {}
+        for _, it in ipairs(p.items()) do by[it.key] = it end
+        -- T-03: «Da leggere» (plan) without chapters read = status unread
+        T.eq(ctx.library:get(op).reading_status, "plan")
+        T.eq(by[op].status, "unread", "Da leggere")
+        -- T-05: last chapter date
+        T.eq(by[op].updated_time, 4, "data dell'ultimo capitolo")
+        -- T-06: the imported folders have a source name
+        T.eq(by[imported].source, SUILibrary.LOCAL_SOURCE_NAME)
+        T.eq(by[op].source, "MangaWorld")
+        -- T-04: declared actions with confirmation
+        local function ids(list)
+            local out = {}
+            for _, a in ipairs(list) do out[a.id] = a end
+            return out
+        end
+        local a = ids(p.item_actions(op))
+        T.ok(a.mark_read and a.mark_read.confirm, "Segna tutto come letto, con conferma")
+        T.eq(a.mark_unread, nil, "nessun capitolo letto: niente «non letto»")
+        T.ok(a.x_delete and a.x_delete.destructive and a.x_delete.confirm, "Elimina capitoli, distruttiva")
+        T.contains(a.x_delete.text, "(2)")
+        T.contains(a.x_delete.confirm.text, "2 capitoli scaricati")
+        T.contains(a.x_delete.confirm.text, "progressi restano")
+        T.eq(ids(p.item_actions(imported)).x_delete, nil, "cartella importata: mai Elimina")
+        local r = p.run(op, "mark_read", { origin = "library" })
+        T.ok(r.ok and r.changed)
+        T.eq(ctx.library:get(op).completed_count, 4)
+        a = ids(p.item_actions(op))
+        T.ok(a.mark_unread and a.mark_unread.confirm and not a.mark_read, "tutto letto: solo «non letto»")
+        r = p.run(op, "mark_unread", { origin = "library" })
+        T.ok(r.ok and r.changed)
+        T.eq(ctx.library:get(op).completed_count or 0, 0)
+        r = p.run(op, "x_delete", { origin = "library" })
+        T.ok(r.ok and r.changed, "eliminati")
+        T.contains(r.message, "2 capitoli eliminati")
+        T.eq(fs.is_file(op_path), false, "file cancellato")
+        T.eq(ctx.library:get(op).in_library, true, "la serie resta in libreria")
+        T.eq(ids(p.item_actions(op)).x_delete, nil, "niente più da eliminare")
+        r = p.run(op, "x_delete", { origin = "library" })
+        T.eq(r.ok, false)
+    end)
+    package.loaded["librimela/content/registry"] = nil
+    package.loaded["infra/sui_core"] = saved_core
+    SUILibrary._reset()
+    if not ok then error(err, 0) end
+end)
+
 -- P0 della 0.22.0 (FIN-001): «Riprendi» da LibriMela apre il contenuto della serie
 -- indicata, non una con lo stesso id di capitolo. Tre serie con gli stessi id di
 -- capitolo: due della stessa fonte e una di un'altra fonte con lo stesso id di serie.

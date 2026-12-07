@@ -4,6 +4,33 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.28.0] — 2026-12-07
+
+Riconciliazione finale con LibriMela 4.10.9: le voci T-01…T-06 che LibriMela attribuiva a Tascabile
+(`KNOWN_LIMITATIONS.md` di LibriMela, §5). Nessuna funzione nuova fuori dalla Libreria unificata.
+
+### Libreria di LibriMela
+- **Segna tutto come letto / non letto** nel menu di una serie, con una conferma, come nella scheda
+  della serie (T-04). «Non letto» toglie i segni di lettura e lascia il punto in cui si è arrivati.
+- **Elimina capitoli scaricati (N)…** in fondo al menu, con la conferma che dice quanti capitoli e
+  quanto spazio si libera (T-04). I file importati non vengono mai toccati; letture e progressi
+  restano.
+- **Nome della fonte per le cartelle importate:** «File locali» nel filtro «Fonte» invece di
+  «Tascabile» (T-06).
+- **Data dell'ultimo capitolo** (`updated_time`) per ogni serie, per un ordine «Aggiornati» (T-05).
+- **Capitoli delle serie scaricate fuori dalla Libreria:** la tendina del lettore e le statistiche di
+  LibriMela li riconoscono come i capitoli delle altre serie (`describe` come `owns`, T-02).
+
+### Interfaccia
+- **Titoli lunghi interi nei fogli d'azioni di LibriMela** (T-01, LM-020): non più accorciati con
+  «…»; il foglio di LibriMela li manda a capo nella sua scheda.
+
+### Verificato
+- Con LibriMela 4.10.9 nell'emulatore (`Tascabile_Final/final28`): azioni e conferme, filtro «File
+  locali», «Da leggere» (T-03, già esportato come `unread`), titolo lungo, ritorno dalla lettura di
+  Alfa avviata con «Riprendi» dalla Libreria (T-07, INV-061), due copie di Tascabile caricate senza
+  doppia «Esplora» (INV-060 non riprodotta).
+
 ### Documentazione
 - Prove della 0.27.0 nell'emulatore: OTA dall'app nei due ordini con LibriMela 4.10.8, pulizia dei
   resti di un aggiornamento, «capitolo N di M» (`RELEASE_STATUS.md`, `FINAL_TEST_REPORT.md`).

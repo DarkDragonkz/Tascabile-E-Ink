@@ -1773,6 +1773,11 @@ T.test("Fogli: Mela, nativo e LibriMela 1.2 con gli stessi campi (menu, conferme
     Sheet.menu("Ordina", { { text = "Titolo", callback = function() end } }, { app = app })
     S.flush()
     T.ok(got and got.title == "Ordina" and got.items[1].text == "Titolo", "menu passato a api.menu")
+    -- T-01 (LM-020): the whole title; LibriMela's sheet wraps a long one in its card
+    local long_title = "Stile dell'interfaccia (cambia anche tema e vista della libreria)"
+    Sheet.menu(long_title, { { text = "Mela", callback = function() end } }, { app = app })
+    S.flush()
+    T.eq(got.title, long_title, "titolo lungo intero, senza «…»")
     -- api.menu that fails: Tascabile's own sheet, nothing lost
     api.menu = function() error("rotto") end
     local fallback = Sheet.menu("Ordina", { { text = "Titolo", callback = function() end } }, { app = app })
@@ -2311,12 +2316,6 @@ T.test("V-03, V-04: il foglio di una scelta ha il titolo della riga e le stesse 
         end
         app:pop()
     end
-    local Sheet = require("tascabile/ui/sheet")
-    T.eq(Sheet.clip_title("Stile"), "Stile")
-    local long = Sheet.clip_title("Stile dell'interfaccia (cambia anche tema e vista della libreria)")
-    T.ok(long:find("…$"), "titolo lungo accorciato")
-    T.ok(#long < 60)
-    T.eq(Sheet.clip_title(("è"):rep(50), 42), ("è"):rep(42) .. "…", "conta i caratteri, non i byte")
 end)
 
 T.test("V-10, V-11: segnaposto con il font dei titoli; in elenco i capitoli scaricati, non «Offline»", function()

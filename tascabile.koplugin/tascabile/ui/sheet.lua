@@ -114,14 +114,6 @@ end
 
 --- Foglio d'azioni Mela: titolo grigio, voci centrate separate da un filo,
 -- «Annulla» in una scheda a parte. nil se le voci non entrano nello schermo.
---- V-04: il titolo di un foglio sta su una riga. Oltre `max` caratteri lo
--- accorcia con «…» (per il foglio di LibriMela, che lo andrebbe a capo
--- sotto «Fine»); conta i caratteri UTF-8, non i byte.
-function Sheet.clip_title(title, max)
-    if type(title) ~= "string" then return title end
-    return require("tascabile/util/text").truncate(title, max or 42)
-end
-
 local function mela_sheet(theme, title, items, opts)
     local W, H = Screen:getWidth(), Screen:getHeight()
     local margin = C.px(12)
@@ -213,7 +205,9 @@ function Sheet.menu(title, items, opts)
     local api = LM.api()
     if api and type(api.menu) == "function" and (mode == "librimela" or (opts.app and opts.app.host == "librimela")) then
         UIManager:nextTick(function()
-            local ok, sheet = pcall(api.menu, { title = Sheet.clip_title(title), items = Sheet.lm_items(items, LM.v15()), on_close = opts.on_close })
+            -- T-01 (LM-020): the whole title. LibriMela's sheet keeps a short one in
+            -- its title row and wraps a longer one in the card (Actions.splitTitle)
+            local ok, sheet = pcall(api.menu, { title = title, items = Sheet.lm_items(items, LM.v15()), on_close = opts.on_close })
             if not (ok and sheet) then Sheet.native_menu(title, items, opts, true) end
         end)
         return true

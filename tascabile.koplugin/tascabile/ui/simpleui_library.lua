@@ -91,8 +91,13 @@ local function offline_keys(library)
     return out
 end
 
+--- Nome delle serie importate da cartelle (fonte "local"), come nella Libreria di Tascabile.
+M.LOCAL_SOURCE_NAME = "File locali"
+
 --- Nome leggibile della fonte ("MangaWorld"), o nil se la fonte non è nota.
+-- T-06: le cartelle importate hanno un nome anche loro (filtro «Fonte» di LibriMela).
 local function source_name(id)
+    if id == "local" then return M.LOCAL_SOURCE_NAME end
     local okR, Sources = pcall(require, "tascabile/sources/registry")
     local def = okR and id and Sources.definition(id)
     return def and def.name or nil
@@ -198,6 +203,8 @@ function M.items(ctx, opts)
             item.progress = M.progress(entry)
             item.storage = M.storage(entry)
             item.favorite = entry.favorite == true
+            -- T-05: last chapter published (seconds), for an order «Aggiornati»
+            item.updated_time = tonumber(entry.updated_at)
         end
         items[#items + 1] = item
     end
@@ -245,6 +252,40 @@ function M.item_actions(tctx, key)
         out[#out + 1] = { id = "download", text = "Scarica capitoli…" }
     end
     out[#out + 1] = { id = entry.favorite and "unfavorite" or "favorite" }
+    -- T-04: the same «Segna tutto come…» and «Elimina capitoli scaricati» of the
+    -- series page, each with a confirmation (they touch every chapter)
+    local title = entry.title or key
+    local total, done = tonumber(entry.chapter_count) or 0, tonumber(entry.completed_count) or 0
+    if total > 0 and done < total then
+        out[#out + 1] = { id = "mark_read", text = "Segna tutto come letto", confirm = {
+            title = "Segna come letto",
+            text = "Segnare come letti tutti i capitoli di «" .. title .. "»?\n"
+                .. "I capitoli scaricati restano sul dispositivo.",
+            ok_label = "Segna",
+        } }
+    end
+    if done > 0 then
+        out[#out + 1] = { id = "mark_unread", text = "Segna tutto come non letto", confirm = {
+            title = "Segna come non letto",
+            text = "Togliere il segno di lettura da tutti i capitoli di «" .. title .. "»?\n"
+                .. "Il punto in cui sei arrivato resta salvato.",
+            ok_label = "Togli",
+        } }
+    end
+    local queue = tctx.queue
+    local n, bytes = 0, 0
+    if queue and entry.source ~= "local" then n, bytes = queue:downloads_size(key) end
+    if n > 0 then
+        out[#out + 1] = { id = "x_delete", destructive = true,
+            text = "Elimina capitoli scaricati (" .. n .. ")…", confirm = {
+                title = "Elimina download",
+                text = "Eliminare " .. n .. (n == 1 and " capitolo scaricato" or " capitoli scaricati")
+                    .. " di «" .. title .. "»?\nSi liberano " .. require("tascabile/util/text").bytes(bytes)
+                    .. ". Per rileggerli offline andranno scaricati di nuovo. I file importati non vengono "
+                    .. "toccati. Letture e progressi restano salvati.",
+                ok_label = "Elimina",
+            } }
+    end
     if entry.in_library then
         local Library = require("tascabile/storage/library")
         local current = Library.STATUS_LABELS[entry.reading_status or ""]
@@ -319,6 +360,16 @@ function M.run(tctx, open, key, id, sctx, done)
     elseif id == "library_remove" then
         library:remove(key)
         return saved("Tolta dalla Libreria · progressi e capitoli restano")
+    elseif id == "mark_read" or id == "mark_unread" then
+        library:set_read_upto(key, nil, id == "mark_read")
+        return saved(id == "mark_read" and "Tutti i capitoli segnati come letti"
+            or "Tutti i capitoli segnati come non letti")
+    elseif id == "x_delete" then
+        if not tctx.queue then return { ok = false, error = "Download non disponibili." } end
+        local removed, err = tctx.queue:delete_downloads(key, nil)
+        if removed == 0 then return { ok = false, error = err or "Nessun capitolo da eliminare." } end
+        return { ok = true, changed = true, message = removed .. (removed == 1 and " capitolo eliminato"
+            or " capitoli eliminati") .. (err and ("\n" .. err) or "") }
     elseif id == "library_add" or id == "x_status" then
         local rows = {}
         for _, status in ipairs(Library.STATUSES) do
@@ -352,8 +403,10 @@ end
 -- { series, chapter, source, cover_file } (stringhe, ognuna facoltativa) o nil.
 -- Solo dati locali: libreria, capitolo in lettura (file online), copertina in cache.
 -- Mai una percentuale: l'avanzamento che LibriMela mostra è quello del capitolo.
-function M.describe(ctx, path)
-    if not M.owns(ctx, path) then return nil end
+-- `opts` come per `owns` (T-02: con `device`, anche le serie scaricate fuori dalla
+-- libreria, che il fornitore di LibriMela 1.1 dichiara sue).
+function M.describe(ctx, path, opts)
+    if not M.owns(ctx, path, opts) then return nil end
     local library = ctx.library
     local key, chapter_id
     local ref = library.data.paths and library.data.paths[path]
@@ -370,9 +423,7 @@ function M.describe(ctx, path)
     if ch and (ch.label or ch.number) then
         out.chapter = ch.label and tostring(ch.label) or ("Capitolo " .. tostring(ch.number))
     end
-    local okR, Sources = pcall(require, "tascabile/sources/registry")
-    local def = okR and entry.source and Sources.definition(entry.source)
-    if def and def.name then out.source = def.name end
+    out.source = source_name(entry.source)
     if entry.cover_url and ctx.covers then
         local okC, cover = pcall(ctx.covers.path, ctx.covers, entry.cover_url)
         if okC and type(cover) == "string" then out.cover_file = cover end
@@ -480,6 +531,7 @@ function M.register(get_ctx, open)
         p.capabilities = M.CAPABILITIES
         p.items = function() return M.items(get_ctx(), { v11 = true }) end
         p.owns = function(path) return M.owns(get_ctx(), path, { device = true }) end
+        p.describe = function(path) return M.describe(get_ctx(), path, { device = true }) end
         p.item_actions = function(key) return M.item_actions(get_ctx(), key) end
         p.run = function(key, id, sctx, done) return M.run(get_ctx(), open, key, id, sctx, done) end
         return p
