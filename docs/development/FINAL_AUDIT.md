@@ -26,7 +26,7 @@ Data: 07/12/2026. Release finale: **0.26.0**.
 | 0.23.0 | Coda per ambito, interfaccia, prestazioni, luacheck nella CI | run 47907799661 |
 | 0.24.0 | SEC-001, SEC-002, SEC-003, T4 | run 47908876959 |
 | 0.25.0 | Verifica dei certificati HTTPS (T1), diagnostica del gateway, codice morto | run 47910439870 |
-| 0.26.0 | Correzioni delle prove di compatibilità e della revisione indipendente, report finali | vedi `RELEASE_STATUS.md` |
+| 0.26.0 | Correzioni delle prove di compatibilità e della revisione indipendente, report finali | run 47916773113 |
 
 Ogni release: non bozza, ZIP e `.sha256` costruiti dalla CI sul tag, `Context.VERSION` uguale al tag.
 

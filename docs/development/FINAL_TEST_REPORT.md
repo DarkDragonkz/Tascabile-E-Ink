@@ -6,7 +6,7 @@ con quale esito. Le verifiche che richiedono il Kindle sono elencate a parte in
 
 ## Test automatici
 
-**259 test, 0 falliti** (LuaJIT in WSL e in CI su Ubuntu). Alla 0.22.1 erano 240.
+**259 test, 0 falliti** (LuaJIT in WSL e in CI su Ubuntu; CI della 0.26.0: run 47916773113). Alla 0.22.1 erano 240.
 
 | File | Test | Cosa copre |
 |---|---|---|

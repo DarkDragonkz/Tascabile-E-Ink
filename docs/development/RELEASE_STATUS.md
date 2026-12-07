@@ -1,7 +1,19 @@
 # Stato delle release
 
-Versione attuale: **0.25.0** (latest). Nessuna release dalla 0.12.0 alla 0.25.0 è stata provata
+Versione attuale: **0.26.0** (latest). Nessuna release dalla 0.12.0 alla 0.26.0 è stata provata
 sul Kindle: le prove da fare sono in `NEXT_TASKS.md`.
+
+## 0.26.0 (07/12/2026) · correzioni della revisione indipendente, audit finale
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.26.0"`, sezione `[0.26.0]` in `CHANGELOG.md` |
+| Tag | `v0.26.0` sul commit fcd2eed di `main` |
+| Prove prima del tag | 259 test automatici, luacheck 0 avvisi; backup con percorso relativo e coda con `UPSTREAM_*` provati con script a parte (`FINAL_AUDIT.md`) |
+| CI «CI e release» | run 47916773113 sul tag: `check` e `release` riusciti |
+| Release GitHub | `v0.26.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.26.0.zip` e `.zip.sha256`, costruiti dalla CI. Sha256 `dd725c1a…8c0d48`, uguale alla build locale; `Context.VERSION` nello ZIP = 0.26.0 |
+| Kindle | Non provata (K1–K13 in `KNOWN_LIMITATIONS.md`) |
 
 ## 0.25.0 (07/12/2026) · certificati HTTPS, diagnostica del gateway, codice morto
 
@@ -11,7 +23,7 @@ sul Kindle: le prove da fare sono in `NEXT_TASKS.md`.
 | Tag | `v0.25.0` sul commit d3600f7 di `main` |
 | Prove prima del tag | 254 test automatici, luacheck 0 avvisi; verifica dei certificati provata nel runtime di KOReader (CHANGELOG) |
 | CI «CI e release» | run 47910439870 sul tag: `check` e `release` riusciti |
-| Release GitHub | `v0.25.0`, non bozza, non prerelease, latest |
+| Release GitHub | `v0.25.0`, non bozza, non prerelease (latest fino alla 0.26.0) |
 | File | `tascabile-e-ink-v0.25.0.zip` e `.zip.sha256`, costruiti dalla CI |
 | Ordini di aggiornamento (emulatore) | Non registrati in questo documento |
 | Kindle | Non provata |
