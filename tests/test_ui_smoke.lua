@@ -390,7 +390,7 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
     screen.page = 1
     local txt = table.concat(pages, " | ")
     for _, group in ipairs({ "Libreria e download", "Lettura", "Aspetto", "Fonti e manutenzione" }) do
-        T.contains(txt, group)
+        T.ok(txt:find(group, 1, true) or txt:find(C.upper(group), 1, true), group) -- Mela: heading in capitals
     end
     T.contains(txt, "Tema")
     T.contains(txt, "Mela")
@@ -1303,4 +1303,5 @@ T.test("Mela: componenti del design system (misure e tocchi)", function()
         C.row(theme, inner, { title = "Stile", right = "Libreria" }) })
     T.ok(group:getSize().w <= w, "gruppo entro lo schermo")
     T.eq(C.search_field(theme, w - 36, "Cerca titoli", function() end):getSize().w, w - 36)
+    T.eq(C.upper("Modalità autonoma"), "MODALITÀ AUTONOMA")
 end)

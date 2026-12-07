@@ -342,7 +342,57 @@ function More.paginate(heights, sections, avail)
     return pages
 end
 
+--- Mela: each section as an iOS-style group (grey heading, rounded card whose
+-- rows are split by inset rules), paginated like the plain list.
+function More:build_mela(w, h)
+    local theme = self.app.theme
+    local rows = self:rows()
+    local inner = C.group_inner_w(w)
+    local widgets, heights, sections = {}, {}, {}
+    local border = 2 * math.max(1, C.px(1))
+    for i, r in ipairs(rows) do
+        if r.section then
+            widgets[i] = C.group_header(theme, w, r.section)
+            -- the card's border travels with its heading
+            heights[i] = widgets[i]:getSize().h + border
+            sections[i] = true
+        else
+            widgets[i] = C.row(theme, inner, r)
+            heights[i] = widgets[i]:getSize().h + 1 -- + the inset rule
+        end
+    end
+    local pages = More.paginate(heights, sections, h)
+    local pager_h = 0
+    if #pages > 1 then
+        pager_h = C.px(48)
+        pages = More.paginate(heights, sections, h - pager_h)
+    end
+    self.pages = #pages
+    self.page_rows = pages
+    if self.page > #pages then self.page = #pages end
+    local items, run = {}, {}
+    local function close_run()
+        if #run > 0 then items[#items + 1] = C.group(theme, w, run) end
+        run = {}
+    end
+    for _, idx in ipairs(pages[self.page]) do
+        if sections[idx] then
+            close_run()
+            items[#items + 1] = widgets[idx]
+        else
+            run[#run + 1] = widgets[idx]
+        end
+    end
+    close_run()
+    if #pages <= 1 then return C.top(w, h, C.vgroup(items)) end
+    return C.vgroup({
+        C.top(w, h - pager_h, C.vgroup(items)),
+        C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end),
+    })
+end
+
 function More:build(w, h)
+    if C.style.mela then return self:build_mela(w, h) end
     local theme = self.app.theme
     local rows = self:rows()
     local widgets, heights, sections = {}, {}, {}

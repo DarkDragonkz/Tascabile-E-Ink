@@ -55,7 +55,45 @@ function Explore:choose_scope()
     app:menu("Cerca in", items)
 end
 
+function Explore:source_subtitle(source)
+    local lang = source.lang == "it" and "Italiano" or "Inglese"
+    local kind = source.kind == "comic" and "Comics" or "Manga, manhwa, manhua"
+    return lang .. " · " .. kind .. (select(2, source:notice_text()) and " · ⚠ accesso limitato"
+        or (source.gateway and source.gateway_id and " · via gateway" or ""))
+end
+
+--- Mela: search capsule, then «Cerca in» and the sources as rounded groups.
+function Explore:build_mela(w)
+    local app, theme = self.app, self.app.theme
+    local pad = C.px(18)
+    local inner = C.group_inner_w(w)
+    local items = {
+        C.vspace(C.px(4)),
+        C.hgroup({ C.hspace(pad), C.search_field(theme, w - pad * 2, "Cerca titoli",
+            function() Explore.global_search(app, self.scope) end) }),
+        C.vspace(C.px(8)),
+        C.group(theme, w, { C.row(theme, inner, { title = "Cerca in", right = self:scope_label(),
+            height = C.px(52), callback = function() self:choose_scope() end }) }),
+    }
+    local sources = app.ctx:enabled_sources()
+    if #sources == 0 then
+        items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
+            "Attiva almeno una fonte in Altro → Gestione delle fonti.", "Gestisci fonti",
+            function() app:push(require("tascabile/ui/screens/sources").new(app)) end)
+        return C.vgroup(items)
+    end
+    items[#items + 1] = C.group_header(theme, w, "Fonti")
+    local rows = {}
+    for _, source in ipairs(sources) do
+        rows[#rows + 1] = C.row(theme, inner, { title = source.name, subtitle = self:source_subtitle(source),
+            callback = function() Explore.open_source(app, source) end })
+    end
+    items[#items + 1] = C.group(theme, w, rows)
+    return C.vgroup(items)
+end
+
 function Explore:build(w, h)
+    if C.style.mela then return self:build_mela(w) end
     local app, theme = self.app, self.app.theme
     local pad = C.px(16)
     local field_h = C.px(52)
@@ -78,12 +116,9 @@ function Explore:build(w, h)
 
     local sources = app.ctx:enabled_sources()
     for _, source in ipairs(sources) do
-        local lang = source.lang == "it" and "Italiano" or "Inglese"
-        local kind = source.kind == "comic" and "Comics" or "Manga, manhwa, manhua"
         items[#items + 1] = C.row(theme, w, {
             title = source.name,
-            subtitle = lang .. " · " .. kind .. (select(2, source:notice_text()) and " · ⚠ accesso limitato"
-                or (source.gateway and source.gateway_id and " · via gateway" or "")),
+            subtitle = self:source_subtitle(source),
             callback = function() Explore.open_source(app, source) end,
         })
         items[#items + 1] = C.separator(theme, w)

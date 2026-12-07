@@ -517,12 +517,19 @@ function C.segmented(theme, w, items, active, on_select, opts)
     })
 end
 
+local ACCENT_UPPER = { ["à"] = "À", ["è"] = "È", ["é"] = "É", ["ì"] = "Ì", ["ò"] = "Ò", ["ù"] = "Ù" }
+
+--- Maiuscolo che tiene conto delle vocali accentate italiane (string.upper no).
+function C.upper(s)
+    return ((s or ""):upper():gsub("\195[\160-\191]", function(ch) return ACCENT_UPPER[ch] end))
+end
+
 --- Intestazione di un gruppo di impostazioni: maiuscolo piccolo e grigio, come iOS.
 function C.group_header(theme, w, label)
     local pad = C.px(20)
     return C.vgroup({
         C.vspace(C.px(14)),
-        C.hgroup({ C.hspace(pad), C.text(theme, (label or ""):upper(), 13, { bold = true, color = theme.text2, max_width = w - pad * 2 }) }),
+        C.hgroup({ C.hspace(pad), C.text(theme, C.upper(label), 13, { bold = true, color = theme.text2, max_width = w - pad * 2 }) }),
         C.vspace(C.px(6)),
     })
 end
