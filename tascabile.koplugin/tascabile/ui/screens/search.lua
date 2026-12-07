@@ -32,7 +32,29 @@ end
 function Search:on_enter()
     self.app:online(function()
         for _, group in ipairs(self.groups) do self:run(group) end
-    end)
+    end, function(err) self:set_offline(err) end)
+end
+
+--- Il dispositivo è offline: nessuna fonte viene interrogata finché non torna la rete.
+function Search:set_offline(err)
+    for _, group in ipairs(self.groups) do group.loading, group.error = false, err end
+end
+
+--- Errore comune a tutte le fonti (offline): una pagina sola invece di N righe uguali.
+function Search:common_offline_error()
+    local first = self.groups[1]
+    if not first or not C.is_offline_error(first.error) then return nil end
+    for _, group in ipairs(self.groups) do
+        if not (group.error and group.error.kind == first.error.kind) then return nil end
+    end
+    return first.error
+end
+
+function Search:retry_all()
+    self.app:online(function()
+        for _, group in ipairs(self.groups) do self:run(group) end
+        self.app:refresh()
+    end, function(err) self:set_offline(err) self.app:refresh() end)
 end
 
 --- Cerca in una fonte (anche di nuovo, con «Riprova» dopo un errore).
@@ -55,7 +77,7 @@ function Search:retry(group)
     self.app:online(function()
         self:run(group)
         self.app:refresh()
-    end)
+    end, function(err) group.loading, group.error = false, err self.app:refresh() end)
 end
 
 --- Risultati per fonte che entrano in `h`: 3 con poche fonti, meno con quattro o più
@@ -107,7 +129,7 @@ function Search:build_mela(w, h)
         if group.loading then
             rows[1] = C.row(theme, inner, { title = "Ricerca in corso…", chevron = false, height = C.px(52) })
         elseif group.error then
-            rows[1] = C.row(theme, inner, { title = "Ricerca non riuscita", subtitle = group.error.message or "Errore",
+            rows[1] = C.row(theme, inner, { title = C.error_title(group.error, "Ricerca non riuscita"), subtitle = group.error.message or "Errore",
                 right = "Riprova", height = C.px(64), callback = function() self:retry(group) end })
         elseif count == 0 then
             rows[1] = C.row(theme, inner, { title = "Nessun risultato", chevron = false, height = C.px(52) })
@@ -132,8 +154,15 @@ function Search:build_mela(w, h)
 end
 
 function Search:build(w, h)
-    if C.style.mela and #self.groups > 0 then return self:build_mela(w, h) end
     local app, theme = self.app, self.app.theme
+    local offline = self:common_offline_error()
+    if offline then
+        return C.error_state(theme, w, h, offline, {
+            retry = function() self:retry_all() end,
+            library = function() app:open_section("library") end,
+        })
+    end
+    if C.style.mela and #self.groups > 0 then return self:build_mela(w, h) end
     local items = {}
     local per_group = self:per_group(h)
     for _, group in ipairs(self.groups) do

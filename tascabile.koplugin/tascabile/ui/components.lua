@@ -946,14 +946,20 @@ function C.offline_badge(theme)
 end
 
 --- Messaggio centrato per stati vuoti o di errore, con azione facoltativa.
-function C.empty_state(theme, w, h, title, message, action_label, action_cb)
+-- `opts`: icon (nome in icons/), secondary_label/secondary_cb (seconda azione,
+-- come pulsante semplice sotto la principale).
+function C.empty_state(theme, w, h, title, message, action_label, action_cb, opts)
+    opts = opts or {}
     local heading = C.style.mela and C.title_text(theme, title, 24, { max_width = w - C.px(32) })
         or C.text(theme, title, 22, { bold = true, max_width = w - C.px(32) })
-    local items = {
-        C.center(w, C.px(40), heading),
-        C.vspace(C.px(8)),
-        C.center(w, C.px(10), C.hspace(1)),
-    }
+    local items = {}
+    if opts.icon and h >= C.px(360) then
+        items[#items + 1] = C.center(w, C.px(64), C.icon(theme, opts.icon, C.px(52)))
+        items[#items + 1] = C.vspace(C.px(12))
+    end
+    items[#items + 1] = C.center(w, C.px(40), heading)
+    items[#items + 1] = C.vspace(C.px(8))
+    items[#items + 1] = C.center(w, C.px(10), C.hspace(1))
     if message and message ~= "" then
         items[#items + 1] = C.center(w, C.px(110), C.textbox(theme, message, math.min(w - C.px(48), C.px(520)), 17, { align = "center", color = theme.text2 }))
     end
@@ -961,7 +967,54 @@ function C.empty_state(theme, w, h, title, message, action_label, action_cb)
         items[#items + 1] = C.vspace(C.px(16))
         items[#items + 1] = C.center(w, C.px(48), C.button(theme, action_label, C.px(240), action_cb, { primary = true }))
     end
+    if opts.secondary_label then
+        items[#items + 1] = C.vspace(C.px(12))
+        items[#items + 1] = C.center(w, C.px(48), C.button(theme, opts.secondary_label, C.px(240), opts.secondary_cb))
+    end
     return C.center(w, h, C.vgroup(items, "center"))
+end
+
+-- Titoli brevi per tipo di errore (rete, fonte, gateway, interno): gli stessi
+-- in tutte le schermate, al posto del messaggio tecnico.
+local ERROR_TITLES = {
+    offline = "Sei offline",
+    network = "Connessione non riuscita",
+    timeout = "La fonte non risponde",
+    cloudflare = "Verifica anti-bot richiesta",
+    rate_limited = "Troppe richieste",
+    not_found = "Contenuto non trovato",
+    server = "Fonte non disponibile",
+    gateway = "Network Gateway non disponibile",
+    local_io = "Spazio non disponibile",
+    crash = "Errore interno",
+}
+
+--- Titolo breve di un errore (`{ kind, message }` o testo).
+function C.error_title(err, fallback)
+    return type(err) == "table" and ERROR_TITLES[err.kind] or fallback or "Impossibile caricare"
+end
+
+--- Vero se l'errore dipende dalla connessione del dispositivo.
+function C.is_offline_error(err)
+    return type(err) == "table" and (err.kind == "offline" or err.kind == "network")
+end
+
+--- Stato di errore a tutta pagina: titolo per tipo, messaggio, «Riprova» e,
+-- per gli errori di rete, un rimando ai capitoli già scaricati.
+-- `opts`: retry (funzione), library (funzione per «Apri la Libreria»), title.
+function C.error_state(theme, w, h, err, opts)
+    opts = opts or {}
+    local message = type(err) == "table" and err.message or (err and tostring(err)) or nil
+    local offline = C.is_offline_error(err)
+    if offline and opts.library then
+        message = (message and (message .. " ") or "") .. "I capitoli scaricati restano leggibili."
+    end
+    return C.empty_state(theme, w, h, opts.title or C.error_title(err), message,
+        opts.retry and "Riprova" or nil, opts.retry, {
+            icon = offline and "offline" or "warning",
+            secondary_label = offline and opts.library and "Apri la Libreria" or nil,
+            secondary_cb = opts.library,
+        })
 end
 
 return C

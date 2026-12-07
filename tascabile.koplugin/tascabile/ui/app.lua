@@ -343,9 +343,14 @@ function App:rebuild()
     local top = C.top_bar(theme, w, bar)
     local nav = not self.integrated and C.bottom_nav(theme, w, self.tab, function(id) self:switch(id) end) or nil
     local content_h = h - top:getSize().h - (nav and nav:getSize().h or 0)
-    local ok, content = pcall(screen.build, screen, w, content_h)
+    local ok, content = xpcall(screen.build, debug.traceback, screen, w, content_h)
     if not ok then
-        content = C.empty_state(theme, w, content_h, "Si è verificato un errore", tostring(content))
+        -- the technical detail goes to the log, not on screen
+        logger.err("Tascabile: schermata non disegnata:", content)
+        content = C.error_state(theme, w, content_h, { kind = "crash",
+            message = "Questa schermata non si è aperta per un errore interno. Il dettaglio è nel registro di KOReader (crash.log)." }, {
+            retry = function() self:refresh("full") end,
+        })
     end
     local root = self.root
     root.background = theme.bg
@@ -465,13 +470,20 @@ function App:cancel_tasks(owner)
 end
 
 --- Esegue `fn` quando la rete è disponibile (KOReader chiede di attivare il Wi-Fi).
-function App:online(fn)
+-- Se il dispositivo non è connesso, `on_offline(err)` viene chiamata subito, così
+-- la schermata mostra lo stato offline con «Riprova» invece di restare in
+-- caricamento se il Wi-Fi non viene attivato; `fn` resta comunque in attesa
+-- della connessione che KOReader propone.
+function App:online(fn, on_offline)
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok and NetworkMgr and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(fn)
-    else
-        fn()
+    if not (ok and NetworkMgr and NetworkMgr.runWhenOnline) then return fn() end
+    if on_offline and type(NetworkMgr.isConnected) == "function" then
+        local ok_c, connected = pcall(NetworkMgr.isConnected, NetworkMgr)
+        if ok_c and not connected then
+            on_offline(require("tascabile/network/http").error("offline"))
+        end
     end
+    NetworkMgr:runWhenOnline(fn)
 end
 
 function App:notice(text, seconds)

@@ -95,6 +95,8 @@ function Sources:check(source)
             self.checks[source.id] = result and { ok = true, count = result.count } or { ok = false, err = err }
             app:refresh_if_current(self)
         end)
+    end, function(err)
+        self.checks[source.id] = { ok = false, err = err }
     end)
 end
 

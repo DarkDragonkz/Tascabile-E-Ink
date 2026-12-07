@@ -74,8 +74,11 @@ function Series:fetch()
     local app, source, id = self.app, self.source, self.entry.id
     self.loading = true
     self.error = nil
+    local gen = (self.net_gen or 0) + 1
+    self.net_gen = gen
     app:online(function()
-        if self.left then self.loading = false return end
+        if self.left or self.net_gen ~= gen then self.loading = false return end
+        self.loading, self.error = true, nil
         app:task(self, function() return source:series(id) end, function(result, err)
             self.loading = false
             if not result then
@@ -93,6 +96,9 @@ function Series:fetch()
             self.header_cache = nil
             app:refresh_if_current(self)
         end)
+    end, function(err)
+        -- offline: the library's data stays on screen, with a way to retry
+        self.loading, self.error = false, err
     end)
 end
 
@@ -925,7 +931,8 @@ function Series:access_bar(w, list, first_page)
     if self.loading then
         info[#info + 1] = "aggiornamento dalla fonte…"
     elseif self.error then
-        info[#info + 1] = tostring(self.error.message or self.error)
+        -- a short reason, tappable to retry: the full message is on the empty list
+        info[#info + 1] = C.error_title(self.error) .. " · Riprova"
     end
     local line_h = C.px(34)
     local more_w = 0
@@ -937,8 +944,12 @@ function Series:access_bar(w, list, first_page)
         more_w = t:getSize().w + pad * 2
         more = C.tap(C.center(more_w, line_h, t), function() self:show_description() end, nil, more_w, line_h)
     end
-    local line = C.hgroup({ C.left(w - more_w, line_h, C.hgroup({ C.hspace(pad),
-        C.text(theme, table.concat(info, " · "), 14, { color = theme.text2, max_width = w - more_w - pad * 2 }) })), more })
+    local info_w = C.left(w - more_w, line_h, C.hgroup({ C.hspace(pad),
+        C.text(theme, table.concat(info, " · "), 14, { color = theme.text2, max_width = w - more_w - pad * 2 }) }))
+    if self.error and not self.loading then
+        info_w = C.tap(info_w, function() self:fetch() end, nil, w - more_w, line_h)
+    end
+    local line = C.hgroup({ info_w, more })
     if C.style.mela then return C.vgroup({ C.vspace(C.px(10)), buttons, C.vspace(C.px(2)), line }) end
     return C.vgroup({ C.vspace(C.px(4)), buttons, line })
 end
@@ -994,6 +1005,13 @@ function Series:build(w, h)
             empty = C.vgroup({
                 C.center(w, C.px(70), C.text(theme, "Nessun capitolo: " .. Series.FILTER_LABELS[self.filter]:lower(), 17, { color = theme.text2 })),
                 C.center(w, C.px(56), C.button(theme, "Mostra tutti", math.floor(w / 2), function() self:set_filter("all") end, { height = C.px(44), size = 16 })),
+            })
+        elseif self.error and not self.loading then
+            -- no chapters and the source failed: reason, «Riprova», downloaded chapters
+            local used = first_top:getSize().h + self:access_bar(w, list, true):getSize().h
+            empty = C.error_state(theme, w, math.max(C.px(300), h - used - C.px(8)), self.error, {
+                retry = function() self:fetch() end,
+                library = function() self.app:open_section("library") end,
             })
         else
             empty = C.center(w, C.px(120), C.text(theme,

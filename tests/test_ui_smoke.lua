@@ -122,9 +122,63 @@ T.test("UI: ricerca globale raggruppata per fonte, errore esplicito per RCO", fu
     T.contains(txt, "Berserk")
     T.ok(txt:lower():find("weebcentral", 1, true), "fonte WeebCentral")
     T.contains(txt, "verifica anti-bot")
-    T.contains(txt, "Ricerca non riuscita", "errore come riga del gruppo")
+    T.contains(txt, "Verifica anti-bot richiesta", "errore come riga del gruppo, con titolo per tipo")
     T.contains(txt, "Riprova", "con «Riprova»")
     assert_fits("ricerca")
+end)
+
+T.test("UI: offline — catalogo, ricerca e serie mostrano «Sei offline» con Riprova, poi caricano", function()
+    local NetworkMgr = require("ui/network/manager")
+    local orig_run, orig_conn = NetworkMgr.runWhenOnline, NetworkMgr.isConnected
+    local pending
+    NetworkMgr.isConnected = function() return false end
+    NetworkMgr.runWhenOnline = function(_, cb) pending = cb end
+    local ok, err = pcall(function()
+        -- catalog: offline state instead of an endless «Caricamento…»
+        local Catalog = require("tascabile/ui/screens/catalog")
+        local source = ctx:source("mangaworld")
+        app:push(Catalog.new(app, { source = source, listing = source.listings[1] }))
+        local txt = screen_text()
+        T.contains(txt, "Sei offline", "catalogo offline")
+        T.contains(txt, "Riprova")
+        T.contains(txt, "Apri la Libreria", "rimando ai capitoli scaricati")
+        T.ok(not txt:find("Caricamento", 1, true), "niente caricamento infinito")
+        assert_fits("catalogo offline")
+        -- the Wi-Fi comes up: the queued request runs and the grid appears
+        NetworkMgr.isConnected = orig_conn
+        pending()
+        S.flush()
+        T.ok(#app:current().items > 0, "catalogo caricato dopo la connessione")
+        app:pop()
+        -- search: one offline page, not one error row per source
+        NetworkMgr.isConnected = function() return false end
+        S.next_input = "berserk"
+        require("tascabile/ui/screens/explore").global_search(app)
+        S.last("input").buttons[1][2].callback()
+        txt = screen_text()
+        T.contains(txt, "Sei offline", "ricerca offline")
+        local _, rows = txt:gsub("Sei offline", "")
+        T.eq(rows, 1, "un solo stato offline per tutte le fonti")
+        app:pop()
+        -- series not yet in the library: reason and retry instead of «Nessun capitolo»
+        app:open_series({ source = "mangaworld", id = "9999/offline", key = "mangaworld:9999/offline", title = "Serie offline", kind = "manga" })
+        txt = screen_text()
+        T.contains(txt, "Sei offline", "scheda offline")
+        T.contains(txt, "Riprova")
+        assert_fits("scheda offline")
+        app:pop()
+    end)
+    NetworkMgr.runWhenOnline, NetworkMgr.isConnected = orig_run, orig_conn
+    if not ok then error(err, 0) end
+end)
+
+T.test("UI: una schermata che va in errore mostra un messaggio chiaro, non l'errore Lua", function()
+    app:push({ title = "Prova", build = function() error("boom interno") end })
+    local txt = screen_text()
+    T.contains(txt, "Errore interno")
+    T.contains(txt, "Riprova")
+    T.ok(not txt:find("boom interno", 1, true), "il dettaglio tecnico va nel registro")
+    app:pop()
 end)
 
 T.test("UI: il widget di Tascabile non usa campi riservati di UIManager (toast, modal)", function()

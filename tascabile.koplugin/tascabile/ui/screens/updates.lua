@@ -19,17 +19,20 @@ function Updates:top_bar()
         actions = { { icon = "refresh", callback = function() self:start() end } } }
 end
 
-function Updates:start()
+--- Controlla le serie della libreria; `only` (insieme di chiavi) limita il
+-- controllo alle serie indicate, per «Riprova» su quelle non riuscite.
+function Updates:start(only)
     if self.running then return end
     local app = self.app
     local lib = app.ctx.library
     local queue = {}
     for _, entry in ipairs(lib:list("all", "title")) do
-        if entry.source ~= "local" and app.ctx:source(entry.source) and entry.reading_status ~= "dropped" then
+        if entry.source ~= "local" and app.ctx:source(entry.source) and entry.reading_status ~= "dropped"
+            and (not only or only[entry.key]) then
             queue[#queue + 1] = entry
         end
     end
-    self.running, self.done, self.total, self.errors = true, 0, #queue, {}
+    self.running, self.done, self.total, self.errors, self.offline = true, 0, #queue, {}, nil
     local function next_one()
         local entry = table.remove(queue, 1)
         if not entry or app.closed then
@@ -44,14 +47,51 @@ function Updates:start()
             if chapters then
                 lib:set_chapters(entry.key, chapters)
             else
-                self.errors[#self.errors + 1] = entry.title .. ": " .. ((err and err.message) or "errore")
+                self.errors[#self.errors + 1] = { key = entry.key, title = entry.title or entry.key,
+                    err = err or { message = "errore" } }
             end
             app:refresh_soon(self)
             next_one()
         end)
     end
-    app:online(next_one)
+    app:online(function()
+        self.offline = nil
+        next_one()
+    end, function(err)
+        -- offline: nothing is checked until KOReader brings the Wi-Fi up
+        self.running, self.offline = false, err
+    end)
     app:refresh()
+end
+
+--- Di nuovo, solo le serie non riuscite nell'ultimo controllo.
+function Updates:retry_failed()
+    local only = {}
+    for _, e in ipairs(self.errors) do only[e.key] = true end
+    self:start(only)
+end
+
+--- Righe sugli errori: offline (tutta la riga riprova) oppure serie non riuscite.
+function Updates:error_rows(w)
+    local theme = self.app.theme
+    local mela = C.style.mela
+    local row_w = mela and C.group_inner_w(w) or w
+    local rows = {}
+    if self.offline then
+        rows[1] = C.row(theme, row_w, { title = C.error_title(self.offline), subtitle = self.offline.message,
+            right = "Riprova", height = C.px(72), callback = function() self:start() end })
+    elseif not self.running and #self.errors > 0 then
+        local first = self.errors[1]
+        local n = #self.errors
+        rows[1] = C.row(theme, row_w, {
+            title = n == 1 and "1 serie non controllata" or (n .. " serie non controllate"),
+            subtitle = first.title .. ": " .. C.error_title(first.err, first.err.message or "errore")
+                .. (n > 1 and string.format(" (e altre %d)", n - 1) or ""),
+            right = "Riprova", height = C.px(72), callback = function() self:retry_failed() end })
+    end
+    if #rows == 0 then return nil end
+    if mela then return C.vgroup({ C.group(theme, w, rows), C.vspace(C.px(12)) }) end
+    return C.vgroup({ rows[1], C.separator(theme, w) })
 end
 
 function Updates:on_page(delta)
@@ -63,7 +103,8 @@ function Updates:build(w, h)
     local app, theme = self.app, self.app.theme
     local items = {}
     local status
-    if self.running then status = string.format("Controllo in corso: %d di %d serie", self.done, self.total)
+    if self.offline then status = "Controllo non avviato: il dispositivo è offline."
+    elseif self.running then status = string.format("Controllo in corso: %d di %d serie", self.done, self.total)
     elseif self.total > 0 then status = string.format("Controllate %d serie", self.done) .. (#self.errors > 0 and (" · " .. #self.errors .. " errori") or "")
     else status = "Tocca ↻ per cercare nuovi capitoli nelle serie della libreria." end
     if C.style.mela then
@@ -73,9 +114,8 @@ function Updates:build(w, h)
     else
         items[#items + 1] = C.row(theme, w, { title = status, chevron = false, height = C.px(56) })
     end
-    for i = 1, math.min(3, #self.errors) do
-        items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.text(theme, self.errors[i], 13, { color = theme.text2, max_width = w - C.px(32) }) })
-    end
+    local err_rows = self:error_rows(w)
+    if err_rows then items[#items + 1] = err_rows end
     local list = {}
     for _, entry in ipairs(app.ctx.library:list("all", "updated")) do
         if (entry.new_chapters or 0) > 0 then list[#list + 1] = entry end
@@ -84,7 +124,8 @@ function Updates:build(w, h)
         items[#items + 1] = C.empty_state(theme, w, C.px(260), "Nessun nuovo capitolo", self.total > 0 and "La libreria è aggiornata." or nil)
         return C.vgroup(items)
     end
-    local avail = h - C.px(56) - C.px(20) * math.min(3, #self.errors)
+    local avail = h
+    for _, it in ipairs(items) do avail = avail - it:getSize().h end
     items[#items + 1] = C.paged(theme, w, avail, function(body_h)
         local rows, pages = self:rows(list, w, body_h)
         return rows, pages

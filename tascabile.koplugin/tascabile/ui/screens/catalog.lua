@@ -74,7 +74,12 @@ function Catalog:load_more()
     local source, listing, query, filters = self.source, self.listing, self.query, self.filters
     local site_page = self.site_page + 1
     local show_adult = app.ctx.settings:get("show_adult")
+    local gen = (self.net_gen or 0) + 1
+    self.net_gen = gen
     app:online(function()
+        -- a newer «Riprova» (or leaving the screen) supersedes this request
+        if self.net_gen ~= gen or self.left then return end
+        self.loading, self.error = true, nil
         app:task(self, function()
             if query then return source:search(query, site_page, filters, { show_adult = show_adult }) end
             return source:catalog(listing.id, site_page, filters, { show_adult = show_adult })
@@ -94,6 +99,8 @@ function Catalog:load_more()
             end
             app:refresh_if_current(self)
         end)
+    end, function(err)
+        self.loading, self.error = false, err
     end)
     app:refresh_if_current(self)
 end
@@ -154,10 +161,13 @@ function Catalog:build(w, h)
 
     if #self.items < first then
         if self.error then
-            return C.empty_state(theme, w, h, "Impossibile caricare", self.error.message, "Riprova", function()
-                self.has_more = true
-                self:load_more()
-            end)
+            return C.error_state(theme, w, h, self.error, {
+                retry = function()
+                    self.has_more = true
+                    self:load_more()
+                end,
+                library = function() app:open_section("library") end,
+            })
         end
         if self.loading or self.has_more then
             return C.empty_state(theme, w, h, "Caricamento…", self.source.name)
