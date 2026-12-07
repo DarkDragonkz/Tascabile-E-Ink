@@ -169,6 +169,8 @@ function App:_load_theme()
         self.theme = Theme.new("librimela", color, Blitbuffer, false)
         -- light palette, but the screen inverts it: icons follow the screen (no light squares)
         self.theme.screen_inverted = Screen.night_mode and true or false
+        -- inherited task 8: the groups as round as LibriMela's (its radius_card token)
+        self.theme.card_radius = LM.card_radius(tokens)
         -- LibriMela's orange (colour rendering only), pre-inverted under the night mode
         self.theme.highlight = Theme.highlight_color("librimela", color, Blitbuffer, self.theme.screen_inverted)
         local Style = require("tascabile/ui/style")

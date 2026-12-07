@@ -120,6 +120,14 @@ function M.palette(tokens, fallback)
     }
 end
 
+--- Raggio dei gruppi di LibriMela (`lengths.radius_card`, px già scalati), oppure nil.
+function M.card_radius(tokens)
+    local l = type(tokens) == "table" and type(tokens.lengths) == "table" and tokens.lengths or {}
+    local r = tonumber(l.radius_card)
+    if r and r > 0 and r < 200 then return math.floor(r) end
+    return nil
+end
+
 --- Carattere dei titoli di LibriMela (serif in grassetto), oppure nil.
 function M.title_font(tokens)
     local f = type(tokens) == "table" and type(tokens.fonts) == "table" and tokens.fonts.serif_bold

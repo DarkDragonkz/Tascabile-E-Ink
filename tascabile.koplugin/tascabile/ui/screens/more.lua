@@ -354,6 +354,15 @@ function More:rows()
     elseif cat == "aggiornamenti" then
     section("Tascabile E-Ink")
     row({ title = "Versione installata", right = ctx.VERSION, chevron = false })
+    local Updater = require("tascabile/core/updater")
+    local progress = Updater.progress()
+    if progress then
+        -- A32: how far the download is (refreshed every 2 s while this page is open)
+        local pct = progress.total and progress.total > 0 and math.min(100, math.floor(progress.done * 100 / progress.total))
+        row({ title = (progress.phase == "verify" and "Verifica e installazione di " or "Scaricamento di ") .. progress.version,
+            subtitle = Updater.format_size(progress.done) .. (progress.total and (" di " .. Updater.format_size(progress.total)) or ""),
+            right = pct and (pct .. "%") or nil, chevron = false })
+    end
     row({ title = "Controlla aggiornamenti", subtitle = "Da GitHub Releases, con verifica SHA-256",
         callback = function() require("tascabile/core/updater").check_now(app) end })
     row({ title = "Controllo automatico", subtitle = "All'apertura, una volta al giorno, solo con il Wi-Fi acceso",

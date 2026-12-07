@@ -251,6 +251,24 @@ local function restart()
     end
 end
 
+--- A32: avanzamento dell'installazione in corso, letto dalla dimensione del file
+-- che il sottoprocesso sta scrivendo: { version, done, total (byte, o nil),
+-- phase = "download" | "verify" } oppure nil.
+function Updater.progress()
+    local job = Updater.busy and Updater.job
+    if not job then return nil end
+    local done = fs.size(job.path) or 0
+    local phase = (job.total and done >= job.total) and "verify" or "download"
+    return { version = job.version, done = done, total = job.total, phase = phase }
+end
+
+--- «1,2 MB», «850 kB».
+function Updater.format_size(bytes)
+    bytes = tonumber(bytes) or 0
+    if bytes < 1000 * 1000 then return string.format("%d kB", math.floor(bytes / 1000 + 0.5)) end
+    return (string.format("%.1f MB", bytes / (1000 * 1000)):gsub("%.", ","))
+end
+
 function Updater.install_flow(app, rel)
     if app.closed then return end
     local ctx = app.ctx
@@ -262,6 +280,19 @@ function Updater.install_flow(app, rel)
     ctx.update_installing = true
     app:notice("Scarico e verifico Tascabile " .. rel.version .. "…", 3)
     local dir = ctx.data_dir .. "/update"
+    Updater.job = { path = dir .. "/" .. tostring(rel.zip_name), total = rel.size, version = rel.version }
+    -- A32: the Aggiornamenti page shows how far the download is, while it is open
+    local ok_ui, UIManager = pcall(require, "ui/uimanager")
+    local function refresh_page()
+        local screen = not app.closed and app.current and app:current()
+        if screen and screen.category == "aggiornamenti" then app:refresh_if_current(screen) end
+    end
+    local function tick()
+        if not Updater.busy or app.closed then return end
+        refresh_page()
+        UIManager:scheduleIn(2, tick)
+    end
+    if ok_ui and UIManager.scheduleIn then UIManager:scheduleIn(2, tick) end
     require("tascabile/network/async").run(function()
         local path, err = Updater.download(ctx.http, rel, dir)
         if not path then return nil, err end
@@ -271,6 +302,8 @@ function Updater.install_flow(app, rel)
         return rel.version
     end, function(version, err)
         Updater.busy = false
+        Updater.job = nil
+        refresh_page()
         if not version then
             if fs.is_dir(ctx.plugin_dir) then
                 ctx.update_installing = nil

@@ -798,7 +798,7 @@ function C.group(theme, w, rows, opts)
     end
     local frame = FrameContainer:new({
         bordersize = math.max(1, C.px(1)), color = theme.separator,
-        padding = 0, margin = 0, radius = C.px(12), background = theme.card or theme.bg,
+        padding = 0, margin = 0, radius = theme.card_radius or C.px(12), background = theme.card or theme.bg,
         C.vgroup(items),
     })
     return C.hgroup({ C.hspace(margin), frame })
