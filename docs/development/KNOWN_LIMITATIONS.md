@@ -10,8 +10,8 @@ registrata su un Kindle vero.
 
 | # | Verifica | Su quale dispositivo | Cosa guardare |
 |---|---|---|---|
-| K1 | Aggiornamento dall'app (OTA) alla 0.26.0 e riavvio automatico di KOReader | Colorsoft | La release si scarica, lo sha256 torna, KOReader si riavvia e Tascabile riparte |
-| K2 | HTTPS con la verifica dei certificati (0.25.0) | Colorsoft e Paperwhite | Le fonti si aprono; «Verifica il Network Gateway» riesce; «Controlla aggiornamenti» riesce. Se compare «Certificati di sistema non trovati», la build di KOReader non ha `data/ca-bundle.crt` |
+| K1 | Aggiornamento dall'app (OTA) alla release più recente (0.27.0) e riavvio automatico di KOReader (nell'emulatore riuscito nei due ordini con LibriMela 4.10.8) | Colorsoft | La release si scarica, lo sha256 torna, KOReader si riavvia e Tascabile riparte |
+| K2 | HTTPS con la verifica dei certificati (0.25.0; dalla 0.27.0 nessuna richiesta senza bundle) | Colorsoft e Paperwhite | Le fonti si aprono; «Verifica il Network Gateway» riesce; «Controlla aggiornamenti» riesce. Se compare «Certificati di sistema non trovati», la build di KOReader non ha `data/ca-bundle.crt` |
 | K3 | Download dalle fonti reali (MangaWorld, WeebCentral, BatCave e Read Comics Online tramite gateway) | Colorsoft | Un capitolo per fonte, tempi e memoria |
 | K4 | Wi-Fi che cade e riposo/risveglio durante un download | Colorsoft | La coda aspetta («In attesa della rete»), al risveglio riparte, nessun capitolo «non riuscito» |
 | K5 | Fonte irraggiungibile con il Wi-Fi acceso | Colorsoft | Gli altri capitoli continuano; la riga «X non risponde: riprova tra N minuti» |

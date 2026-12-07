@@ -1,7 +1,20 @@
 # Stato delle release
 
-Versione attuale: **0.26.0** (latest). Nessuna release dalla 0.12.0 alla 0.26.0 è stata provata
+Versione attuale: **0.27.0** (latest). Nessuna release dalla 0.12.0 alla 0.27.0 è stata provata
 sul Kindle: le prove da fare sono in `NEXT_TASKS.md`.
+
+## 0.27.0 (07/12/2026) · ultime verifiche dopo la revisione esterna
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.27.0"`, sezione `[0.27.0]` in `CHANGELOG.md` |
+| Tag | `v0.27.0` sul commit e245c64 di `main` |
+| Prove prima del tag | 264 test automatici, luacheck 0 avvisi; risolutore DNS provato nel runtime di KOReader; «Trama e dettagli» in orizzontale nell'emulatore |
+| CI «CI e release» | run 47924295744 sul tag: `check` e `release` riusciti |
+| Release GitHub | `v0.27.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.27.0.zip` e `.zip.sha256`, costruiti dalla CI. Sha256 `8bc0cc13…5b3eda`, uguale alla build locale; `Context.VERSION` nello ZIP = 0.27.0 |
+| Ordini di aggiornamento (emulatore) | Prima LibriMela: LM 4.10.8 + Tascabile 0.26.0 → OTA dall'app alla 0.27.0. Prima Tascabile: 0.26.0 + LM 4.10.7 → OTA alla 0.27.0, poi LM 4.10.8 dal suo aggiornamento. Entrambi riusciti, SHA-256 verificato, dati identici prima e dopo (`Tascabile_Final/final27`, `evidenze/ota-*`) |
+| Kindle | Non provata (K1–K13 in `KNOWN_LIMITATIONS.md`) |
 
 ## 0.26.0 (07/12/2026) · correzioni della revisione indipendente, audit finale
 
@@ -11,7 +24,7 @@ sul Kindle: le prove da fare sono in `NEXT_TASKS.md`.
 | Tag | `v0.26.0` sul commit fcd2eed di `main` |
 | Prove prima del tag | 259 test automatici, luacheck 0 avvisi; backup con percorso relativo e coda con `UPSTREAM_*` provati con script a parte (`FINAL_AUDIT.md`) |
 | CI «CI e release» | run 47916773113 sul tag: `check` e `release` riusciti |
-| Release GitHub | `v0.26.0`, non bozza, non prerelease, latest |
+| Release GitHub | `v0.26.0`, non bozza, non prerelease (latest fino alla 0.27.0) |
 | File | `tascabile-e-ink-v0.26.0.zip` e `.zip.sha256`, costruiti dalla CI. Sha256 `dd725c1a…8c0d48`, uguale alla build locale; `Context.VERSION` nello ZIP = 0.26.0 |
 | Kindle | Non provata (K1–K13 in `KNOWN_LIMITATIONS.md`) |
 

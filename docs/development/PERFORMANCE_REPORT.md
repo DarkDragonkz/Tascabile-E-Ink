@@ -29,6 +29,17 @@ Interfaccia con gli stub di KOReader, serie da 3000 capitoli: apertura della sch
 5 ms. Nell'emulatore (0.19.0, One Piece con 1203 capitoli) la scheda si apriva in circa 0,45 s
 compreso il disegno.
 
+## Costi aggiunti nella 0.27.0
+
+- **Controllo DNS:** una risoluzione in più per host, ricordata 5 minuti (`Http.DNS_TTL`), prima
+  delle richieste a fonti, immagini e GitHub. La risoluzione del sistema è di solito in cache;
+  sul Kindle è da misurare con le fonti reali (K12).
+- **Copertine:** lettura dell'intestazione (al massimo 2 MB, di solito i primi KB) prima di
+  rinominare il file; nessuna decodifica in più.
+- Benchmark della 0.27.0 nello stesso intervallo della 0.25.0 o sotto: `Library:list` per titolo
+  0,18 ms, `Library:save` 39,6 ms, `serialize.decode` 12,6 ms, `Queue:enqueue` di 500 capitoli
+  3,3 ms (`Tascabile_Final/evidenze/benchmark-0.27.0.txt`). Il codice misurato non è cambiato.
+
 ## Cosa resta da misurare sul Kindle
 
 - Tempi di apertura della Libreria, della scheda e di un capitolo sul Colorsoft e sul Paperwhite.

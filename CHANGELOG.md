@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Documentazione
+- Prove della 0.27.0 nell'emulatore: OTA dall'app nei due ordini con LibriMela 4.10.8, pulizia dei
+  resti di un aggiornamento, «capitolo N di M» (`RELEASE_STATUS.md`, `FINAL_TEST_REPORT.md`).
+- Matrice di finalizzazione con il test nominato per ogni voce e le verifiche finali FV-01…FV-10;
+  `NEXT_TASKS.md` ridotto a ciò che resta aperto.
+
 ## [0.27.0] — 2026-12-07
 
 Chiusura delle ultime verifiche dopo la revisione esterna della 0.26.0. Nessuna funzione nuova.
