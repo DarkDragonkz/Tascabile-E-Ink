@@ -110,6 +110,36 @@ function Search:per_group(h)
     return math.max(1, math.min(PER_GROUP, per))
 end
 
+--- §23: righe di risultati per fonte che entrano in `free` righe. Ognuna ne ha
+-- almeno una; le altre vanno a turno alle fonti che hanno ancora risultati da
+-- mostrare (al massimo `cap`), così lo spazio libero non resta vuoto quando
+-- una fonte ha un risultato solo o un errore.
+function Search.share_rows(groups, free, cap)
+    local per, want = {}, {}
+    local list = {}
+    for _, group in ipairs(groups) do
+        local count = group.result and #group.result.items or 0
+        if count > 0 then
+            per[group] = 1
+            want[group] = math.min(cap, count)
+            list[#list + 1] = group
+        end
+    end
+    free = (free or 0) - #list
+    local given = true
+    while free > 0 and given do
+        given = false
+        for _, group in ipairs(list) do
+            if free > 0 and per[group] < want[group] then
+                per[group] = per[group] + 1
+                free = free - 1
+                given = true
+            end
+        end
+    end
+    return per
+end
+
 --- Mela: una didascalia per fonte (nome e numero di risultati) e un gruppo
 -- arrotondato con i risultati; in fondo al gruppo «Mostra tutti».
 function Search:build_mela(w, h)
@@ -124,11 +154,13 @@ function Search:build_mela(w, h)
         if group.result and #group.result.items > 0 then
             with_results = with_results + 1
             if #group.result.items > 1 or group.result.has_more then fixed = fixed + C.px(52) end
+        elseif group.error then
+            fixed = fixed + C.px(96) -- title and a message on two lines
         else
             fixed = fixed + C.px(64)
         end
     end
-    local per = with_results > 0 and math.max(1, math.min(PER_GROUP, math.floor((h - fixed) / (with_results * row_h)))) or PER_GROUP
+    local per_of = Search.share_rows(self.groups, math.floor((h - fixed) / row_h), PER_GROUP)
     local items = {}
     for _, group in ipairs(self.groups) do
         local source = group.source
@@ -143,10 +175,11 @@ function Search:build_mela(w, h)
             rows[1] = C.row(theme, inner, { title = "Ricerca in corso…", chevron = false, height = C.px(52) })
         elseif group.error then
             rows[1] = C.row(theme, inner, { title = C.error_title(group.error, "Ricerca non riuscita"), subtitle = group.error.message or "Errore",
-                right = "Riprova", height = C.px(64), callback = function() self:retry(group) end })
+                subtitle_lines = 2, right = "Riprova", callback = function() self:retry(group) end })
         elseif count == 0 then
             rows[1] = C.row(theme, inner, { title = "Nessun risultato", chevron = false, height = C.px(52) })
         else
+            local per = per_of[group] or 1
             for i = 1, math.min(per, count) do
                 local item = group.result.items[i]
                 local path = app:cover_path(self, item.cover_url, Grid.referer_for(item.source or source.id))

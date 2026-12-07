@@ -37,7 +37,8 @@ function Catalog:top_bar()
         actions[#actions + 1] = { icon = "filter", callback = function() self:edit_filters() end }
     end
     actions[#actions + 1] = { icon = "search", callback = function() self:search_here() end }
-    return { title = self.title, actions = actions }
+    -- TE-031/032: a search inside one source says which source it is
+    return { title = self.title, trailing = self.query and self.source.name or nil, actions = actions }
 end
 
 function Catalog:on_enter()

@@ -263,8 +263,10 @@ function C.cover(theme, path, w, h, title)
             file_do_cache = false,
         })
     else
+        -- V-10: the title in the style's title font (serif like LibriMela's
+        -- placeholders in the Mela and Libro styles)
         inner = C.center(w, h, C.textbox(theme, textutil.truncate(title or "", 40), w - C.px(16), 14,
-            { align = "center", color = theme.text2, bg = theme.surface }))
+            { align = "center", color = theme.text2, bg = theme.surface, font = C.style.title_font }))
     end
     if C.style.cover_shadow then
         -- SimpleUI: thin black frame and a grey shadow offset to the bottom right,
@@ -556,7 +558,24 @@ function C.row(theme, w, opts)
     local lines = { C.text(theme, opts.title, opts.size or (mela and 18 or 19), { bold = opts.bold, color = opts.title_color, max_width = text_w }) }
     if opts.subtitle then
         lines[#lines + 1] = C.vspace(C.px(mela and 3 or 2))
-        lines[#lines + 1] = C.text(theme, opts.subtitle, mela and 14 or 15, { color = theme.text2, max_width = text_w })
+        local size = mela and 14 or 15
+        if (opts.subtitle_lines or 1) > 1 then
+            -- V-05: messages (errors, checks) on up to N lines instead of cut on one
+            local line_h = C.text(theme, "Ag", size):getSize().h
+            local box = C.textbox(theme, opts.subtitle, text_w, size, { color = theme.text2, line_height = 0.1 })
+            if box:getSize().h > line_h * opts.subtitle_lines * 1.25 then
+                box = C.textbox(theme, opts.subtitle, text_w, size,
+                    { color = theme.text2, line_height = 0.1, height = math.floor(line_h * opts.subtitle_lines * 1.15) })
+            end
+            lines[#lines + 1] = box
+            if not opts.height then
+                local need = C.px(20)
+                for _, l in ipairs(lines) do need = need + l:getSize().h end
+                h = math.max(h, need)
+            end
+        else
+            lines[#lines + 1] = C.text(theme, opts.subtitle, size, { color = theme.text2, max_width = text_w })
+        end
     end
     local right
     if opts.trailing then

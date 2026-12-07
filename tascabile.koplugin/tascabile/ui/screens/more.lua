@@ -228,13 +228,13 @@ function More:rows()
             end }
         end
         items[#items + 1] = { text = "Svuota ora…", callback = function() require("tascabile/ui/bulk").clear_cache(app) end }
-        app:menu("Cache online", items)
+        app:menu("Cache per la lettura online", items)
     end })
     row({ title = "Spazio libero minimo", subtitle = "I download si fermano sotto questa soglia",
         right = s:get("min_free_mb") .. " MB", callback = function()
         local choices = {}
         for _, mb in ipairs({ 100, 200, 500, 1000 }) do choices[#choices + 1] = { mb, mb .. " MB" } end
-        pick("Spazio libero da lasciare", s:get("min_free_mb"), choices, function(mb) s:set("min_free_mb", mb) s:save() app:refresh() end)
+        pick("Spazio libero minimo", s:get("min_free_mb"), choices, function(mb) s:set("min_free_mb", mb) s:save() app:refresh() end)
     end })
     row({ title = "Importa una cartella di file", subtitle = "CBZ, CBR e PDF già presenti sul dispositivo", callback = function()
         self:choose_folder("Cartella da importare", ctx:download_dir(), function(path)
@@ -249,22 +249,22 @@ function More:rows()
     section("Capitoli")
     row({ title = "Manga da destra a sinistra", subtitle = "Si applica ai capitoli aperti per la prima volta",
         right = on_off(s:get("manga_rtl")), switch = s:get("manga_rtl") and true or false, callback = function() s:set("manga_rtl", not s:get("manga_rtl")) s:save() app:refresh() end })
-    row({ title = "Doppie pagine", subtitle = "Immagini larghe divise in due pagine al download",
-        right = s:get("spreads") == "split" and "Dividi" or "Lascia intere", callback = function()
-        pick("Doppie pagine", s:get("spreads"), { { "split", "Dividi in due pagine (manga: prima la destra)" }, { "keep", "Lascia intere" } },
+    row({ title = "Doppie pagine", subtitle = "Immagini larghe al download; nei manga prima la destra",
+        right = s:get("spreads") == "split" and "Dividi in due" or "Lascia intere", callback = function()
+        pick("Doppie pagine", s:get("spreads"), { { "split", "Dividi in due" }, { "keep", "Lascia intere" } },
             function(v) s:set("spreads", v) s:save() app:refresh() end)
     end })
     row({ title = "Fine del capitolo", subtitle = "Cosa mostrare all'ultima pagina",
         right = s:get("chapter_end") == "ask" and "Capitolo successivo" or "Come KOReader", callback = function()
-        pick("Fine del capitolo", s:get("chapter_end"), { { "ask", "Proponi il capitolo successivo" },
-            { "koreader", "Usa l'azione di fine documento di KOReader" } },
+        pick("Fine del capitolo", s:get("chapter_end"), { { "ask", "Capitolo successivo" },
+            { "koreader", "Come KOReader" } },
             function(v) s:set("chapter_end", v) s:save() app:refresh() end)
     end })
     row({ title = "Barra di stato nei capitoli", subtitle = s:get("reader_footer") == "hide" and "Nascosta: la tavola usa tutto lo schermo"
         or "Quella di KOReader, come negli altri documenti",
         right = s:get("reader_footer") == "hide" and "Nascosta" or "Come KOReader", callback = function()
         pick("Barra di stato nei capitoli", s:get("reader_footer") == "hide" and "hide" or "show",
-            { { "hide", "Nascosta (la tavola usa tutto lo schermo)" }, { "show", "Come KOReader" } },
+            { { "hide", "Nascosta" }, { "show", "Come KOReader" } },
             function(v) s:set("reader_footer", v) s:save() app:refresh() end)
     end })
     section("Dopo la lettura")
@@ -280,14 +280,14 @@ function More:rows()
     if screen_color then
         row({ title = "Colori", subtitle = desc, right = value, callback = function()
             pick("Colori", s:get("color_mode") == "gray" and "gray" or "auto",
-                { { "auto", "A colori (copertine e accento)" }, { "gray", "Bianco e nero" } },
+                { { "auto", "A colori" }, { "gray", "Bianco e nero" } },
                 function(v) if v ~= (s:get("color_mode") == "gray" and "gray" or "auto") then app:set_color_mode(v) end end)
         end })
     else
         row({ title = "Colori", subtitle = desc, right = value, chevron = false })
     end
     row({ title = "Refresh completo", subtitle = "Ogni quanti cambi di pagina pulire lo schermo",
-        right = s:get("full_refresh_every") == 0 and "Mai" or ("ogni " .. s:get("full_refresh_every")), callback = function()
+        right = s:get("full_refresh_every") == 0 and "Mai" or ("Ogni " .. s:get("full_refresh_every")), callback = function()
         local choices = {}
         for _, n in ipairs({ 1, 3, 6, 10, 0 }) do choices[#choices + 1] = { n, n == 0 and "Mai" or ("Ogni " .. n) } end
         pick("Refresh completo", s:get("full_refresh_every"), choices, function(n) s:set("full_refresh_every", n) s:save() app:refresh() end)
@@ -308,7 +308,7 @@ function More:rows()
     section("Contenuti")
     row({ title = "Contenuti per adulti", subtitle = "Titoli segnalati 18+ dalle fonti",
         right = s:get("show_adult") and "Mostra" or "Nascondi", callback = function()
-        pick("Contenuti per adulti", s:get("show_adult") and "show" or "hide", { { "hide", "Nascondi" }, { "show", "Mostra…" } }, function(v)
+        pick("Contenuti per adulti", s:get("show_adult") and "show" or "hide", { { "hide", "Nascondi" }, { "show", "Mostra" } }, function(v)
             if v == "hide" then
                 s:set("show_adult", false) s:save() app:refresh()
             elseif not s:get("show_adult") then
@@ -423,17 +423,17 @@ function More:style_rows(row, standalone_only)
         local items = {}
         for _, id in ipairs(Style.ORDER) do
             local def = Style.DEFS[id]
-            items[#items + 1] = { text = (s:get("style") == id and "✓ " or "") .. def.letter .. " · " .. def.name .. " — " .. def.hint,
+            items[#items + 1] = { text = (s:get("style") == id and "✓ " or "") .. def.letter .. " · " .. def.name,
                 callback = function() app:set_style(id) end }
         end
-        app:menu("Stile dell'interfaccia (cambia anche tema e vista della libreria)", items)
+        app:menu(standalone_only and ("Stile senza " .. host) or "Stile", items)
     end })
     row({ title = standalone_only and ("Tema senza " .. host) or "Tema", right = Theme.PALETTES[s:get("theme")].name, callback = function()
         local items = {}
         for _, id in ipairs(Theme.ORDER) do
             items[#items + 1] = { text = (s:get("theme") == id and "✓ " or "") .. Theme.PALETTES[id].name, callback = function() app:set_theme(id) end }
         end
-        app:menu("Tema dell'interfaccia", items)
+        app:menu(standalone_only and ("Tema senza " .. host) or "Tema", items)
     end })
 end
 

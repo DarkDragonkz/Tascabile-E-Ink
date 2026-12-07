@@ -114,6 +114,14 @@ end
 
 --- Foglio d'azioni Mela: titolo grigio, voci centrate separate da un filo,
 -- «Annulla» in una scheda a parte. nil se le voci non entrano nello schermo.
+--- V-04: il titolo di un foglio sta su una riga. Oltre `max` caratteri lo
+-- accorcia con «…» (per il foglio di LibriMela, che lo andrebbe a capo
+-- sotto «Fine»); conta i caratteri UTF-8, non i byte.
+function Sheet.clip_title(title, max)
+    if type(title) ~= "string" then return title end
+    return require("tascabile/util/text").truncate(title, max or 42)
+end
+
 local function mela_sheet(theme, title, items, opts)
     local W, H = Screen:getWidth(), Screen:getHeight()
     local margin = C.px(12)
@@ -131,7 +139,7 @@ local function mela_sheet(theme, title, items, opts)
     local lines = {}
     if title_h > 0 then
         lines[#lines + 1] = C.center(inner_w, title_h,
-            C.textbox(theme, title, inner_w - C.px(40), 15, { align = "center", color = theme.text2 }))
+            C.text(theme, title, 15, { color = theme.text2, max_width = inner_w - C.px(40) }))
     end
     local buttons = {}
     for _, item in ipairs(items) do
@@ -185,7 +193,7 @@ function Sheet.menu(title, items, opts)
     local api = LM.api()
     if api and type(api.menu) == "function" and (mode == "librimela" or (opts.app and opts.app.host == "librimela")) then
         UIManager:nextTick(function()
-            local ok, sheet = pcall(api.menu, { title = title, items = items, on_close = opts.on_close })
+            local ok, sheet = pcall(api.menu, { title = Sheet.clip_title(title), items = items, on_close = opts.on_close })
             if not (ok and sheet) then Sheet.native_menu(title, items, opts, true) end
         end)
         return true

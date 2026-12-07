@@ -2268,3 +2268,76 @@ T.test("§22: Esplora con tipo e lingua delle fonti, stato come icona e connessi
     NetStatus.set(nil)
     for _, r in ipairs(e:hub_rows()) do T.ok(r.icon, "icona per " .. r.label) end
 end)
+
+T.test("V-03, V-04: il foglio di una scelta ha il titolo della riga e le stesse parole del valore", function()
+    local More = require("tascabile/ui/screens/more")
+    for _, case in ipairs({
+        { "lettura", { "Doppie pagine", "Fine del capitolo", "Barra di stato nei capitoli" } },
+        { "aspetto", { "Refresh completo", "Stile", "Tema" } },
+        { "archivio", { "Spazio libero minimo" } },
+        { "fonti", { "Contenuti per adulti" } },
+    }) do
+        app:push(More.new(app, case[1]))
+        for _, title in ipairs(case[2]) do
+            app:refresh()
+            local txt = screen_text()
+            S.shown = {}
+            S.tap(app, title)
+            local sheet = S.last("buttons")
+            T.eq(sheet.title, title, "titolo del foglio = titolo della riga")
+            local ticked
+            for _, r in ipairs(sheet.buttons) do
+                if r[1].text:find("✓", 1, true) then ticked = r[1].text:gsub("^✓%s*", "") end
+            end
+            T.ok(ticked, title .. ": scelta attuale spuntata")
+            T.ok(txt:find(ticked, 1, true), title .. ": «" .. ticked .. "» è anche il valore della riga")
+        end
+        app:pop()
+    end
+    local Sheet = require("tascabile/ui/sheet")
+    T.eq(Sheet.clip_title("Stile"), "Stile")
+    local long = Sheet.clip_title("Stile dell'interfaccia (cambia anche tema e vista della libreria)")
+    T.ok(long:find("…$"), "titolo lungo accorciato")
+    T.ok(#long < 60)
+    T.eq(Sheet.clip_title(("è"):rep(50), 42), ("è"):rep(42) .. "…", "conta i caratteri, non i byte")
+end)
+
+T.test("V-10, V-11: segnaposto con il font dei titoli; in elenco i capitoli scaricati, non «Offline»", function()
+    local Grid = require("tascabile/ui/grid")
+    T.eq(Grid.offline_label({ offline_count = 12 }), "12 scaricati")
+    T.eq(Grid.offline_label({ offline_count = 1 }), "1 scaricato")
+    T.eq(Grid.offline_label({ offline_count = 3, kind = "comic" }), "3 issue scaricati")
+    local item = Grid.from_entry({ key = "k", title = "Serie", downloaded_count = 5 })
+    T.eq(item.offline_count, 5)
+    T.ok(item.offline)
+    local w = C.cover(app.theme, nil, 200, 300, "Titolo senza copertina")
+    T.ok(w, "segnaposto")
+    local font_used
+    local Font = require("ui/font")
+    local orig = Font.getFace
+    Font.getFace = function(self, name, size) font_used = name return orig(self, name, size) end
+    C.cover(app.theme, nil, 200, 300, "Titolo")
+    Font.getFace = orig
+    T.eq(font_used, C.style.title_font, "font dei titoli dello stile")
+end)
+
+T.test("§23: la ricerca per fonte divide le righe libere; errori su due righe; la ricerca in una fonte la nomina", function()
+    local Search = require("tascabile/ui/screens/search")
+    local function g(n) local items = {} for i = 1, n do items[i] = { title = "t" .. i } end return { result = { items = items } } end
+    local a, b, c, e = g(3), g(1), g(5), { error = { kind = "gateway" } }
+    local per = Search.share_rows({ a, b, e, c }, 5, 3)
+    T.eq(per[a], 2) T.eq(per[b], 1) T.eq(per[c], 2)
+    T.eq(per[e], nil, "una fonte in errore non ha righe di risultati")
+    per = Search.share_rows({ a, b, c }, 20, 3)
+    T.eq(per[a], 3) T.eq(per[b], 1) T.eq(per[c], 3)
+    per = Search.share_rows({ a, c }, 1, 3)
+    T.eq(per[a], 1) T.eq(per[c], 1, "almeno una riga ciascuna")
+    local long = "Network Gateway non raggiungibile: controlla la connessione e l'indirizzo del gateway nelle impostazioni"
+    local one = C.row(app.theme, 600, { title = "Errore", subtitle = long })
+    local two = C.row(app.theme, 600, { title = "Errore", subtitle = long, subtitle_lines = 2 })
+    T.ok(two:getSize().h > one:getSize().h, "il messaggio va su due righe")
+    local Catalog = require("tascabile/ui/screens/catalog")
+    local cat = Catalog.new(app, { source = ctx:source("mangaworld"), query = "berserk" })
+    T.eq(cat:top_bar().trailing, "MangaWorld")
+    T.eq(Catalog.new(app, { source = ctx:source("mangaworld") }):top_bar().trailing, nil)
+end)
