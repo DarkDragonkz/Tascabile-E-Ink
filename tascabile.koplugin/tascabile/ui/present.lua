@@ -19,6 +19,8 @@ local Present = {}
 function Present.show(widget, after)
     local UIManager = require("ui/uimanager")
     UIManager:nextTick(function()
+        -- full-screen windows (folders, QR): LibriMela's top drawer works there too
+        if widget.covers_fullscreen then require("tascabile/ui/librimela").enable_top_drawer(widget) end
         UIManager:show(widget)
         if after then after(widget) end
     end)

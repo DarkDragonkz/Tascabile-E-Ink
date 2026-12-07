@@ -293,3 +293,38 @@ T.test("aggiornamenti: novità senza markdown, solo la prima versione", function
     T.ok(text:find("…$"))
     T.eq(Updater.excerpt(""), "")
 end)
+
+T.test("aggiornamenti: stato per LibriMela (librimelaUpdateStatus, UI API 1.4)", function()
+    local store = {}
+    local settings = {
+        get = function(_, k) return store[k] end,
+        set = function(_, k, v) store[k] = v end,
+    }
+    local ctx = { VERSION = "0.15.0", settings = settings }
+    local s = Updater.status(ctx)
+    T.eq(s.installed, "0.15.0")
+    T.eq(s.state, "unknown", "mai controllato")
+    T.eq(Updater.status(ctx, true).state, "offline", "mai controllato e senza rete")
+    Updater.remember(settings, { available = true, release = { version = "0.16.0" } }, nil, 100)
+    s = Updater.status(ctx, true)
+    T.eq(s.state, "available", "l'ultimo controllo resta valido anche offline")
+    T.eq(s.latest, "0.16.0")
+    T.eq(s.checked, 100)
+    T.eq(store.update_last_check, 100, "il controllo automatico usa la stessa data")
+    Updater.remember(settings, { available = false, release = { version = "0.15.0" } }, nil, 200)
+    T.eq(Updater.status(ctx).state, "current")
+    -- dopo l'aggiornamento, la versione ricordata non è più nuova
+    Updater.remember(settings, { available = true, release = { version = "0.16.0" } }, nil, 300)
+    T.eq(Updater.status({ VERSION = "0.16.0", settings = settings }).state, "current")
+    Updater.remember(settings, nil, { message = "GitHub non raggiungibile: timeout" }, 400)
+    s = Updater.status(ctx)
+    T.eq(s.state, "error")
+    T.contains(s.error, "GitHub")
+    T.eq(s.latest, "0.16.0", "l'errore non cancella l'ultima versione vista")
+    T.eq(Updater.status(ctx, true).state, "offline", "errore senza rete: offline")
+    Updater.installed = "0.16.0"
+    s = Updater.status(ctx)
+    Updater.installed = nil
+    T.eq(s.state, "available")
+    T.contains(s.note, "riavvia")
+end)

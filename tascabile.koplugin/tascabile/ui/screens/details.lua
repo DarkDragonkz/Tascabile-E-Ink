@@ -2,9 +2,16 @@
 Trama e dettagli di una serie, in una pagina di Tascabile (prima era la finestra di
 testo di KOReader): titolo con «indietro», la trama a pagine (scorrimento o frecce,
 niente scorrimento inerziale) e sotto i dati della serie in un gruppo.
+
+§26 (TE-061, TE-062): le pagine si compongono sulle altezze misurate dei pezzi.
+Una trama breve lascia il resto della pagina ai dati; una lunga continua nelle
+pagine seguenti; i dati si dividono riga per riga (mai un blocco intero spostato
+alla pagina dopo, che lasciava mezza pagina vuota, né un blocco più alto della
+pagina, che finiva sotto la barra). Il carattere resta quello normale.
 ]]
 
 local C = require("tascabile/ui/components")
+local text = require("tascabile/util/text")
 
 local Details = {}
 Details.__index = Details
@@ -13,8 +20,10 @@ function Details.new(app, entry, source)
     return setmetatable({ app = app, entry = entry, source = source, title = "Trama e dettagli", page = 1 }, Details)
 end
 
+--- Il titolo della serie resta riconoscibile: in alto, con «Trama e dettagli»
+-- sotto nello stile Mela (negli altri stili solo il titolo della serie).
 function Details:top_bar()
-    return { title = self.title }
+    return { title = self.entry.title or self.title, subtitle = self.title }
 end
 
 function Details:on_page(delta)
@@ -37,8 +46,12 @@ function Details:facts()
     add("Stato", e.status)
     add("Fonte", self.source and self.source.name or "File locali")
     add("Lingua", e.lang == "it" and "Italiano" or (e.lang == "en" and "Inglese" or e.lang))
-    add(e.kind == "comic" and "Issue" or "Capitoli", e.chapter_count)
-    if (e.downloaded_count or 0) > 0 then add("Sul dispositivo", e.downloaded_count) end
+    add(e.kind == "comic" and "Issue" or "Capitoli", e.chapter_count and text.thousands(e.chapter_count))
+    if e.completed_count and e.chapter_count then add("Letti", text.thousands(e.completed_count) .. " di " .. text.thousands(e.chapter_count)) end
+    if (e.downloaded_count or 0) > 0 then add("Scaricati", e.downloaded_count) end
+    if (e.imported_count or 0) > 0 then add("Importati", e.imported_count) end
+    if (e.cached_count or 0) > 0 then add("In cache", e.cached_count) end
+    if (e.missing_count or 0) > 0 then add("File mancanti", e.missing_count) end
     if type(e.genres) == "table" and #e.genres > 0 then add("Generi", table.concat(e.genres, ", ")) end
     if type(e.alt_titles) == "table" and #e.alt_titles > 0 then
         -- the first few are enough: some sources list dozens, in every script
@@ -51,24 +64,25 @@ function Details:facts()
     return out
 end
 
---- Gruppo dei dati: etichetta grigia sopra, valore sotto (anche su più righe).
-function Details:facts_widget(w)
+--- Riga dei dati: etichetta grigia sopra, valore sotto (anche su più righe).
+-- `value` può essere un widget già misurato (un pezzo di un valore lungo).
+function Details:fact_row(w, label, value)
     local theme = self.app.theme
-    local inner = C.group_inner_w(w)
     local pad = C.px(16)
+    if type(value) == "string" then value = C.textbox(theme, value, C.group_inner_w(w) - pad * 2, 17) end
+    return C.vgroup({
+        C.vspace(C.px(10)),
+        C.hgroup({ C.hspace(pad), C.text(theme, label, 14, { color = theme.text2 }) }),
+        C.vspace(C.px(2)),
+        C.hgroup({ C.hspace(pad), value }),
+        C.vspace(C.px(10)),
+    })
+end
+
+function Details:fact_rows(w)
     local rows = {}
-    for _, f in ipairs(self:facts()) do
-        local value = C.textbox(theme, f.value, inner - pad * 2, 17)
-        rows[#rows + 1] = C.vgroup({
-            C.vspace(C.px(10)),
-            C.hgroup({ C.hspace(pad), C.text(theme, f.label, 14, { color = theme.text2 }) }),
-            C.vspace(C.px(2)),
-            C.hgroup({ C.hspace(pad), value }),
-            C.vspace(C.px(10)),
-        })
-    end
-    if #rows == 0 then return nil end
-    return C.vgroup({ C.group_header(theme, w, "Dettagli"), C.group(theme, w, rows) })
+    for _, f in ipairs(self:facts()) do rows[#rows + 1] = self:fact_row(w, f.label, f.value) end
+    return rows
 end
 
 --- Parole della trama che entrano in `h` a partire dalla parola `first`
@@ -87,7 +101,8 @@ local function fit_words(theme, words, first, width, h, size)
     return box(lo), lo + 1
 end
 
---- Pagine: la trama a pezzi, poi il gruppo dei dati (sulla stessa pagina se c'è posto).
+--- Pagine: la trama a pezzi, poi i dati, divisi tra le pagine riga per riga
+-- (ogni pagina ha il suo gruppo con l'intestazione «Dettagli»).
 function Details:paginate(w, h)
     local theme = self.app.theme
     local pad = C.px(20)
@@ -119,11 +134,60 @@ function Details:paginate(w, h)
         end
         push(C.vspace(C.px(8)))
     end
-    local facts = self:facts_widget(w)
-    if facts then
-        if #page > 0 and used + facts:getSize().h > h then new_page() end
-        push(facts)
+    -- the details: whole rows while they fit; a value taller than the space left
+    -- (some sources list long alternative titles) goes on word by word, «(segue)»
+    local facts = self:facts()
+    local caption = C.group_header(theme, w, "Dettagli")
+    local cap_h = caption:getSize().h
+    local value_w = C.group_inner_w(w) - C.px(32)
+    local i = 1
+    local taken, group = {}, nil
+    local function close_group()
+        if group then push(C.vgroup({ caption, group })) end
+        taken, group = {}, nil
     end
+    while i <= #facts do
+        local f = facts[i]
+        local row = self:fact_row(w, f.label, f.value)
+        taken[#taken + 1] = row
+        local try = C.group(theme, w, taken)
+        if used + cap_h + try:getSize().h <= h then
+            group = try
+            i = i + 1
+        else
+            taken[#taken] = nil
+            -- room left for a piece of this value: the group without it, the label and margins
+            local probe = {}
+            for k, r in ipairs(taken) do probe[k] = r end
+            probe[#probe + 1] = self:fact_row(w, f.label, "x")
+            local base = C.group(theme, w, probe):getSize().h - C.textbox(theme, "x", value_w, 17):getSize().h
+            local room = h - used - cap_h - base
+            local words = {}
+            for word in f.value:gmatch("%S+") do words[#words + 1] = word end
+            local box, nxt
+            if room > C.px(60) then box, nxt = fit_words(theme, words, 1, value_w, room, 17) end
+            if box and nxt > 1 then
+                taken[#taken + 1] = self:fact_row(w, f.label, box)
+                group = C.group(theme, w, taken)
+                close_group()
+                facts[i] = { label = f.label:gsub(" %(segue%)$", "") .. " (segue)",
+                    value = table.concat(words, " ", nxt) }
+                if nxt > #words then i = i + 1 end
+                new_page()
+            elseif #page > 0 or group then
+                close_group()
+                new_page()
+            else
+                -- nothing fits even on an empty page (never seen): the row alone
+                taken[#taken + 1] = row
+                group = C.group(theme, w, taken)
+                i = i + 1
+                close_group()
+                new_page()
+            end
+        end
+    end
+    close_group()
     if #page > 0 then new_page() end
     return pages
 end

@@ -49,6 +49,15 @@ function M.number_label(n)
     return (string.format("%.4f", n):gsub("0+$", ""):gsub("%.$", ""))
 end
 
+--- Intero con il separatore delle migliaia italiano: 1203 → "1.203".
+function M.thousands(n)
+    n = math.floor(tonumber(n) or 0)
+    local s = tostring(math.abs(n))
+    local out = s:reverse():gsub("(%d%d%d)", "%1."):reverse()
+    if out:sub(1, 1) == "." then out = out:sub(2) end
+    return (n < 0 and "-" or "") .. out
+end
+
 local IT_MONTHS = {
     gennaio = 1, febbraio = 2, marzo = 3, aprile = 4, maggio = 5, giugno = 6, luglio = 7,
     agosto = 8, settembre = 9, ottobre = 10, novembre = 11, dicembre = 12,
@@ -173,6 +182,17 @@ end
 
 function M.trim(s)
     return ((s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+--- Dimensione leggibile, con la virgola decimale: "820 KB", "35 MB", "1,2 GB".
+function M.bytes(n)
+    n = tonumber(n) or 0
+    if n < 1024 * 1024 then return math.max(n > 0 and 1 or 0, math.floor(n / 1024 + 0.5)) .. " KB" end
+    if n < 1024 * 1024 * 1024 then
+        local mb = n / (1024 * 1024)
+        return (mb < 10 and string.format("%.1f", mb):gsub("%.", ",") or tostring(math.floor(mb + 0.5))) .. " MB"
+    end
+    return (string.format("%.1f", n / (1024 * 1024 * 1024)):gsub("%.", ",")) .. " GB"
 end
 
 return M

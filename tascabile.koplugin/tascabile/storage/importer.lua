@@ -46,6 +46,32 @@ local function add_series(library, id, title, dir, files, kind)
     return key
 end
 
+--- Ricontrolla la cartella di una serie importata (N-06): i file aggiunti, tolti o
+-- rinominati fuori da Tascabile tornano allineati, un file «dimenticato» torna
+-- collegato. Nessun file viene toccato; letture e progressi restano (per nome del
+-- file). Restituisce il numero di file trovati, oppure nil e il motivo.
+function Importer.rescan(library, key)
+    local entry = library:get(key)
+    if not (entry and entry.source == "local" and entry.id) then return nil, "Non è una serie importata." end
+    local id = entry.id
+    if fs.is_dir(id) then
+        local files = {}
+        for _, child in ipairs(fs.list(id)) do
+            if child:sub(1, 1) ~= "." and is_supported(child) and fs.is_file(id .. "/" .. child) then files[#files + 1] = child end
+        end
+        if #files == 0 then return nil, "La cartella non contiene più file leggibili." end
+        add_series(library, id, entry.title, id, files, entry.kind)
+        library:save()
+        return #files
+    elseif fs.is_file(id) then
+        local root, name = id:match("^(.*)/([^/]+)$")
+        add_series(library, id, entry.title, root, { name }, entry.kind)
+        library:save()
+        return 1
+    end
+    return nil, "La cartella o il file importato non c'è più:\n" .. id
+end
+
 --- Importa una cartella. Restituisce il numero di serie e di file importati.
 function Importer.import_folder(library, root, opts)
     opts = opts or {}

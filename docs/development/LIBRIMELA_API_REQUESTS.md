@@ -1,6 +1,44 @@
 # Richieste a LibriMela: widget condivisi
 
-Data: 07/12/2026 · Tascabile 0.13.0 · LibriMela UI Integration API 1.3 (LibriMela 4.1.0).
+Data: 07/12/2026 · Tascabile 0.19.0 · LibriMela UI Integration API 1.4 (LibriMela 4.2.0) e
+Content API 1.1 (LibriMela 4.3.0); provato con LibriMela 4.9.2, 4.7.0, 4.4.0 e 4.1.2. Le versioni
+4.5–4.9.2 non portano contratti nuovi per Tascabile (CHANGELOG di LibriMela).
+
+Nella 0.19.0 Tascabile usa anche `tokens().lengths.radius_card` per il raggio dei gruppi e sostituisce
+con finestre proprie quelle native che LibriMela non ristila (TextViewer, PathChooser, QRMessage).
+Le richieste 7–12 qui sotto restano aperte. Per testo lungo, scelta di cartelle e QR LibriMela non
+offre widget: Tascabile li disegna con i token di LibriMela e li sostituirà se l'API li aggiungerà.
+
+## Stato: UI API 1.4 e Content API 1.1 adottate (Tascabile 0.16.0)
+
+Fonti, lette in sola lettura dalla release v4.4.0 di LibriMela: `TASCABILE_INTEGRATION_HANDOFF.md`,
+`UI_API.md` (MINOR 4), `CONTENT_API.md` (versione 1.1).
+
+| Contratto di LibriMela | Dove lo usa Tascabile | Ripiego |
+|---|---|---|
+| `enableTopDrawer(window)` (1.4) | `Present.show` per ogni finestra con `covers_fullscreen`: selettori di cartelle di Impostazioni (cartella dei download, ripristino di un backup). La finestra principale ha già la tendina con `attach` | LibriMela 4.1 o assente: niente (`LM.enable_top_drawer` restituisce `false`) |
+| `currentTab()` (1.4) | «Cerca nelle fonti di Tascabile» da Cerca: la scheda accesa resta Cerca (`LM.tab_for("search")`) | senza: la scheda è quella di prima (Libreria) |
+| Scheda «Altro» (1.4) | la sezione «Altro» di Tascabile dentro LibriMela si chiama **«Impostazioni Tascabile»** (I-05) | da sola e in SimpleUI resta «Altro» |
+| `librimelaUpdateStatus()` (contratto «Aggiornamenti» 4.2) | funzione sull'istanza del FileManager: `{ installed, latest, state, checked, error, note }` dall'ultimo controllo salvato (`update_status` nelle impostazioni); `offline` senza rete; dopo un'installazione `available` con «riavvia KOReader». Nessuna richiesta di rete | `onTascabileCheckUpdates` resta (4.1.1+) |
+| Content API 1.1: `capabilities`, `item_actions`, `run` (4.3) | Riprendi, Apri la scheda, Mostra le novità, Scarica capitoli… (apre la scheda con il foglio di download), Aggiungi ai / Togli dai preferiti, Stato di lettura… (foglio con i 4 stati), Raccolte… (solo se ce ne sono), Aggiungi alla Libreria… (serie fuori libreria), Togli dalla Libreria (con il testo di conferma di Tascabile). Le scelte con un foglio rispondono con `done` | registro 1.0 (LibriMela ≤ 4.2) e SimpleUI: le righe `actions()` di prima, con un fornitore distinto per ospite |
+| Content API 1.1: `status`, `progress`, `storage`, `favorite` della voce | stato da quello scelto in Tascabile (Da leggere → `unread`, In lettura, Completati → `finished`, Abbandonati → `abandoned`), altrimenti dai capitoli completati; `progress` = completati / capitoli (N-13), assente se nessuno è completato; `storage` come «Sul dispositivo» (importata, scaricata, in libreria, solo cache, online) | campi ignorati da chi non li conosce |
+| Serie scaricate fuori dalla libreria (proposta LM-055/LM-014) | solo per LibriMela 1.1: compaiono come voci `storage = "downloaded"` e i loro file sono di Tascabile (`owns`); **non** vengono aggiunte alla libreria di Tascabile | SimpleUI: solo la libreria, come prima |
+| `kind = "comic"` | anche dalla fonte, quando la serie non ha il tipo | |
+
+Prove: `tests/test_simpleui_library.lua` («LibriMela 1.1…», «LibriMela 1.4…», «I-05…»),
+`tests/test_update.lua` («stato per LibriMela»); emulatore con LibriMela 4.4.0 e 4.1.2
+(`TEST_RESULTS.md`, 0.16.0).
+
+### Richieste nuove (07/12/2026, dopo le prove con LibriMela 4.4.0)
+
+| # | Richiesta | Osservato | Effetto oggi |
+|---|---|---|---|
+| 7 | Rileggere `librimelaUpdateStatus()` quando si chiude il messaggio di «Controlla» (o passare a `onTascabileCheckUpdates` una funzione `done`) | Dopo «Controlla» la riga resta «Mai controllato» finché non si esce e si rientra in Aggiornamenti | Stato giusto solo alla riapertura |
+| 8 | Voce «Tascabile E-Ink» in Altro (citata nel documento di consegna) | In LibriMela 4.4.0 la schermata Altro non la mostra; le impostazioni di Tascabile restano in Esplora › ingranaggio | Nessuno: Tascabile non ne dipende |
+| 9 | Statistiche nella Home («min oggi») | Contano le statistiche di KOReader: la prima pagina di un documento non ha tempo finché non si gira, le pagine sotto i 5 secondi sono scartate. Per i capitoli di Tascabile il tempo viene registrato (prova del 07/12: 10 s e 22 s per due pagine) | I-06: non è un difetto di Tascabile; eventualmente LibriMela può spiegarlo nella Home |
+| 10 | Colore di richiamo nei token (per esempio `tokens().colors.highlight`) | `tokens().colors.accent` è nero; l'arancione è `UI.ACCENT`, interno a LibriMela. Tascabile 0.17.0 scrive lo stesso valore (`#E8590C`) nel proprio tema e lo usa solo con i colori attivi | Se LibriMela cambia l'arancione, Tascabile resta con quello vecchio |
+| 11 | Badge di `roundButton`: disco nell'angolo fuori dall'icona e «99+» oltre 99, come dice il documento di consegna | Con LibriMela 4.4 e 4.7 `count = 294` scrive «294» in un disco largo che copre la freccia di download | Tascabile 0.18.0 disegna da sé i pulsanti con un contatore (stesso aspetto, badge piccolo nell'angolo); senza contatore usa ancora `roundButton` di LibriMela |
+| 12 | Voce scelta nei fogli `menu` (per esempio `checked = true`, disegnata come il segno di LibriMela) | La scelta attuale si può segnare solo con «✓ » nel testo; il foglio Mela di Tascabile la disegna invece con il segno a destra e il grassetto | Dentro LibriMela il segno è «✓ » all'inizio della voce, fuori è a destra: uniforme in ciascun ambiente, non tra i due |
 
 ## Stato: API 1.3 adottata (Tascabile 0.13.0)
 
@@ -22,6 +60,14 @@ di LibriMela, letta in sola lettura). Tascabile la usa dentro LibriMela tramite 
 Ogni chiamata è in `pcall`: se la funzione manca, restituisce `nil` o va in errore, Tascabile usa il
 ripiego. Prove automatiche in `tests/test_ui_smoke.lua` («LibriMela 1.3»); prova in emulatore con
 LibriMela 4.1.0 e 4.0.1 (vedi `TEST_RESULTS.md`).
+
+**LibriMela 4.1.1 · Altro › Aggiornamenti.** La riga «Tascabile» chiama `onTascabileCheckUpdates()` se
+`type(fm.tascabile.onTascabileCheckUpdates) == "function"`. KOReader però avvolge ogni gestore `on…` dei
+plugin in una tabella chiamabile (`HandlerSandbox` in `frontend/pluginloader.lua`): con il solo metodo
+della classe la riga non compariva (nemmeno quella di ripiego con `onTascabileOpen`). Tascabile mette
+sull'istanza del FileManager una funzione vera con lo stesso nome; segnalato a LibriMela, che può
+accettare anche le tabelle con `__call` o mandare l'evento `TascabileCheckUpdates`. LibriMela **4.1.2** lo fa
+(`Nav.callable`): provato nell'emulatore con il ramo di Tascabile e con la release 0.13.0 (riga di ripiego).
 
 Esito delle richieste qui sotto (risposta di LibriMela, sezione «Risposta alle richieste di Tascabile»):
 **1–5 fatte**, **6 non fatta per scelta** (il TextViewer di KOReader ha scorrimento, ricerca e selezione;

@@ -104,7 +104,9 @@ function C.box(w, h, color, radius)
         bordersize = 0, padding = 0, margin = 0,
         background = color, radius = radius,
         width = w, height = h,
-        HorizontalSpan:new({ width = w }),
+        -- full size: FrameContainer measures its content (a bare span was 0 px
+        -- high, so separators and bars took no room in the measured layouts)
+        CenterContainer:new({ dimen = Geom:new({ w = w, h = h }), HorizontalSpan:new({ width = 1 }) }),
     })
 end
 
@@ -261,8 +263,10 @@ function C.cover(theme, path, w, h, title)
             file_do_cache = false,
         })
     else
+        -- V-10: the title in the style's title font (serif like LibriMela's
+        -- placeholders in the Mela and Libro styles)
         inner = C.center(w, h, C.textbox(theme, textutil.truncate(title or "", 40), w - C.px(16), 14,
-            { align = "center", color = theme.text2, bg = theme.surface }))
+            { align = "center", color = theme.text2, bg = theme.surface, font = C.style.title_font }))
     end
     if C.style.cover_shadow then
         -- SimpleUI: thin black frame and a grey shadow offset to the bottom right,
@@ -290,13 +294,14 @@ function C.cover(theme, path, w, h, title)
 end
 
 --- Badge rotondo nero con un numero (capitoli nuovi), come nella libreria di SimpleUI.
-function C.round_badge(theme, label)
-    local t = C.text(theme, label, 14, { bold = true, color = theme.bg })
-    local d = math.max(C.px(26), t:getSize().w + C.px(10))
+function C.round_badge(theme, label, size)
+    local t = C.text(theme, label, size or 14, { bold = true, color = theme.bg })
+    local h = math.max(C.px(size and 22 or 26), t:getSize().h + C.px(4))
+    local w = math.max(h, t:getSize().w + C.px(size and 8 or 10))
     return FrameContainer:new({
-        bordersize = 0, padding = 0, margin = 0, radius = math.floor(d / 2),
-        background = theme.text, width = d, height = d,
-        C.center(d, d, t),
+        bordersize = 0, padding = 0, margin = 0, radius = math.floor(h / 2),
+        background = theme.text, width = w, height = h,
+        C.center(w, h, t),
     })
 end
 
@@ -312,6 +317,46 @@ function C.flag(theme, label)
     })
 end
 
+--- Colore di richiamo (mockup Colorsoft: nuovi capitoli, percentuali, link) su
+-- un widget disegnato in inchiostro: il widget fa da maschera e si dipinge con
+-- colorblitFromRGB32, come UI.Tint di LibriMela (paintRect e gli sfondi dei
+-- FrameContainer riducono ogni colore al suo grigio). Senza colori (Paperwhite,
+-- «bianco e nero», High Contrast) il widget resta com'è, in inchiostro.
+local Tint = WidgetContainer:extend({})
+
+function Tint:getSize()
+    return self[1]:getSize()
+end
+
+function Tint:paintTo(bb, x, y)
+    local child = self[1]
+    local s = child:getSize()
+    self.dimen = Geom:new({ x = x, y = y, w = s.w, h = s.h })
+    if not bb or type(bb.colorblitFromRGB32) ~= "function" or s.w <= 0 or s.h <= 0 then
+        return child:paintTo(bb, x, y)
+    end
+    local Blitbuffer = require("ffi/blitbuffer")
+    local mask = Blitbuffer.new(s.w, s.h, Blitbuffer.TYPE_BB8)
+    -- the mask is the ink: dark ink on white (inverted to alpha), or light ink on
+    -- black in the dark theme without night mode
+    mask:fill(self.light_ink and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE)
+    child:paintTo(mask, 0, 0)
+    if not self.light_ink then mask:invertRect(0, 0, s.w, s.h) end
+    bb:colorblitFromRGB32(mask, x, y, 0, 0, s.w, s.h, self.color)
+    mask:free()
+end
+
+function C.tint(theme, child)
+    if not (theme and theme.highlight) then return child end
+    return Tint:new({ child, color = theme.highlight, light_ink = theme.dark and not theme.night })
+end
+
+--- Testo nel colore di richiamo; in bianco e nero in grassetto (l'enfasi resta).
+function C.highlight_text(theme, s, size, opts)
+    opts = opts or {}
+    return C.tint(theme, C.text(theme, s, size, { bold = true, max_width = opts.max_width }))
+end
+
 --- Barra di avanzamento.
 function C.progress(theme, w, h, fraction)
     fraction = math.max(0, math.min(1, fraction or 0))
@@ -324,11 +369,16 @@ function C.progress(theme, w, h, fraction)
         local filled = math.floor(w * fraction + 0.5)
         local track = C.box(w, h, theme.progress_track, r)
         if filled <= 0 then return track end
-        return C.overlap(w, h, { track, C.box(math.max(h, filled), h, theme.progress_fill, r) })
+        -- the fill in the highlight colour (orange on the Colorsoft, as LibriMela's bars)
+        local fill = theme.highlight and C.tint(theme, C.box(math.max(h, filled), h, theme.text, r))
+            or C.box(math.max(h, filled), h, theme.progress_fill, r)
+        return C.overlap(w, h, { track, fill })
     end
     local filled = math.floor(w * fraction + 0.5)
     local items = {}
-    if filled > 0 then items[#items + 1] = C.box(filled, h, theme.progress_fill) end
+    if filled > 0 then
+        items[#items + 1] = theme.highlight and C.tint(theme, C.box(filled, h, theme.text)) or C.box(filled, h, theme.progress_fill)
+    end
     if w - filled > 0 then items[#items + 1] = C.box(w - filled, h, theme.progress_track) end
     return C.hgroup(items)
 end
@@ -342,11 +392,15 @@ end
 function C.state_mark(theme, kind, size)
     local d = size or C.px(18)
     local line = math.max(1, C.px(1.5))
+    -- the content has the full size: FrameContainer:getSize ignores width/height,
+    -- and an empty circle measured 0 px high (drawn below the row's centre, and
+    -- C.tint skipped it)
     local function circle(fill, border, inner)
+        local b = border and line or 0
         return FrameContainer:new({
-            bordersize = border and line or 0, color = theme.text, padding = 0, margin = 0,
+            bordersize = b, color = theme.text, padding = 0, margin = 0,
             radius = math.floor(d / 2), background = fill or theme.bg, width = d, height = d,
-            inner and C.center(d - line * 2, d - line * 2, inner) or C.hspace(1),
+            C.center(d - b * 2, d - b * 2, inner or C.hspace(1)),
         })
     end
     if kind == "read" then
@@ -376,6 +430,14 @@ function C.state_mark(theme, kind, size)
     return circle(nil, true)
 end
 
+-- `dropdown`: apre una scelta; un'icona a freccia dopo il testo (V-01: prima «▾»
+-- scritto nel testo). Solo sulle capsule non attive, dove l'icona è scura.
+local function with_dropdown(theme, t, opts, size)
+    if not opts.dropdown or opts.active then return t end
+    local ih = math.floor(C.px(size) * 1.0)
+    return C.hgroup({ t, C.hspace(C.px(4)), C.icon(theme, "down", ih) }, "center")
+end
+
 --- Pulsante: `primary` pieno (colore del testo, come nei mockup), altrimenti
 -- contornato. Forma degli angoli secondo lo stile.
 function C.button(theme, label, w, callback, opts)
@@ -389,8 +451,15 @@ function C.button(theme, label, w, callback, opts)
         if not opts.primary then bg = theme.surface end
         border = 0
     end
-    local content = C.center(w - border * 2, h - border * 2,
-        C.text(theme, label, opts.size or 17, { bold = true, color = fg, max_width = w - C.px(16) }))
+    local label_w = w - C.px(16) - ((opts.dropdown and not opts.primary) and C.px((opts.size or 17) + 4) or 0)
+    local t
+    if opts.icon and not opts.primary then
+        -- §23: an icon of the design system instead of a text symbol («↓», «✓»)
+        t = C.icon(theme, opts.icon, math.floor(math.min(h, w) * 0.5))
+    else
+        t = C.text(theme, label, opts.size or 17, { bold = true, color = fg, max_width = label_w })
+    end
+    local content = C.center(w - border * 2, h - border * 2, with_dropdown(theme, t, { dropdown = opts.dropdown, active = opts.primary }, opts.size or 17))
     local frame = FrameContainer:new({
         bordersize = border, color = theme.text,
         padding = 0, margin = 0, radius = C.radius_for(h),
@@ -407,6 +476,7 @@ function C.chip(theme, label, opts)
     if C.style.mela then
         -- LibriMela: grey capsule, black when chosen
         local t = C.text(theme, label, opts.size or 15, { bold = true, color = opts.active and theme.on_accent or theme.text })
+        t = with_dropdown(theme, t, opts, opts.size or 15)
         local frame = FrameContainer:new({
             bordersize = 0, padding = 0, padding_left = C.px(14), padding_right = C.px(14),
             padding_top = C.px(6), padding_bottom = C.px(6),
@@ -418,6 +488,7 @@ function C.chip(theme, label, opts)
     end
     local outline = C.style.id ~= "libreria"
     local t = C.text(theme, label, opts.size or 14, { color = opts.active and theme.bg or (outline and theme.text or theme.text2), bold = opts.active or outline })
+    t = with_dropdown(theme, t, opts, opts.size or 14)
     local frame = FrameContainer:new({
         bordersize = math.max(1, C.px(outline and 1.5 or 1)), color = (opts.active or outline) and theme.text or theme.separator,
         padding = 0, padding_left = C.px(10), padding_right = C.px(10),
@@ -490,10 +561,27 @@ function C.row(theme, w, opts)
     end
     local text_w = w - pad * 2 - right_w - (opts.leading and (opts.leading_w or C.px(36)) or 0)
     local mela = C.style.mela
-    local lines = { C.text(theme, opts.title, opts.size or (mela and 18 or 19), { bold = opts.bold, max_width = text_w }) }
+    local lines = { C.text(theme, opts.title, opts.size or (mela and 18 or 19), { bold = opts.bold, color = opts.title_color, max_width = text_w }) }
     if opts.subtitle then
         lines[#lines + 1] = C.vspace(C.px(mela and 3 or 2))
-        lines[#lines + 1] = C.text(theme, opts.subtitle, mela and 14 or 15, { color = theme.text2, max_width = text_w })
+        local size = mela and 14 or 15
+        if (opts.subtitle_lines or 1) > 1 then
+            -- V-05: messages (errors, checks) on up to N lines instead of cut on one
+            local line_h = C.text(theme, "Ag", size):getSize().h
+            local box = C.textbox(theme, opts.subtitle, text_w, size, { color = theme.text2, line_height = 0.1 })
+            if box:getSize().h > line_h * opts.subtitle_lines * 1.25 then
+                box = C.textbox(theme, opts.subtitle, text_w, size,
+                    { color = theme.text2, line_height = 0.1, height = math.floor(line_h * opts.subtitle_lines * 1.15) })
+            end
+            lines[#lines + 1] = box
+            if not opts.height then
+                local need = C.px(20)
+                for _, l in ipairs(lines) do need = need + l:getSize().h end
+                h = math.max(h, need)
+            end
+        else
+            lines[#lines + 1] = C.text(theme, opts.subtitle, size, { color = theme.text2, max_width = text_w })
+        end
     end
     local right
     if opts.trailing then
@@ -563,30 +651,35 @@ end
 -- (interruttore acceso, come UI.round di LibriMela). `count`: numero in un badge.
 function C.round_button(theme, icon, callback, opts)
     opts = opts or {}
-    -- a badge needs LibriMela 1.3 (`count`); with 1.2 Tascabile draws its own button
+    -- with a count Tascabile draws its own button: LibriMela's badge (UI API 1.3)
+    -- wrote «294» over the download icon (V-08, seen with 4.4 and 4.7)
     local counted = (tonumber(opts.count) or 0) > 0
-    local lm = callback and not (opts.active or opts.hold or opts.size)
-        and require("tascabile/ui/librimela").ICONS[icon]
-        and (counted and C.lm13("roundButton") or (not counted and C.lm_blocks()))
-    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND, count = counted and opts.count or nil })
+    local lm = callback and not counted and not (opts.active or opts.hold or opts.size)
+        and require("tascabile/ui/librimela").ICONS[icon] and C.lm_blocks()
+    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND })
     if own then return own end
     local d = opts.size or C.px(C.ROUND)
     local face = C.icon(theme, opts.active and (icon .. ".active") or icon, opts.icon_size or math.floor(d * 0.52))
+    local rb = math.max(1, C.px(1))
     local ring = FrameContainer:new({
-        bordersize = math.max(1, C.px(1)), color = theme.border or theme.separator,
+        bordersize = rb, color = theme.border or theme.separator,
         padding = 0, margin = 0, radius = math.floor(d / 2),
         -- grey fill and grey ring, as UI.round of LibriMela (fill #EFEFEF, ring #BDBDBD)
         background = opts.active and theme.text or (theme.surface or theme.bg), width = d, height = d,
-        C.center(d - 2, d - 2, face),
+        C.center(d - rb * 2, d - rb * 2, face), -- the frame measures its content: d in all
     })
     local widget = ring
-    if (tonumber(opts.count) or 0) > 0 then
-        local b = C.round_badge(theme, tostring(opts.count))
-        local bw = b:getSize().w
-        local tw = d + math.floor(bw / 3)
-        widget = C.overlap(tw, d + math.floor(bw / 3), {
-            C.vgroup({ C.vspace(math.floor(bw / 3)), ring }),
-            C.hgroup({ C.hspace(tw - bw), b }),
+    if counted then
+        -- small badge on the top-right edge, clear of the icon (V-08): its left side
+        -- starts where the icon ends, at most «99+»
+        local n = math.floor(tonumber(opts.count))
+        local b = C.round_badge(theme, n > 99 and "99+" or tostring(n), 12)
+        local bs = b:getSize()
+        local tw = math.max(d, math.floor(d * 0.74) + bs.w)
+        local lift = math.floor(bs.h / 2)
+        widget = C.overlap(tw, d + lift, {
+            C.vgroup({ C.vspace(lift), ring }),
+            C.hgroup({ C.hspace(tw - bs.w), b }),
         })
     end
     if not callback then return widget end
@@ -646,13 +739,48 @@ function C.upper(s)
 end
 
 --- Intestazione di un gruppo di impostazioni: maiuscolo piccolo e grigio, come iOS.
-function C.group_header(theme, w, label)
+-- `right`: testo facoltativo allineato a destra (es. «Spazio occupato: 1,2 GB»).
+function C.group_header(theme, w, label, right)
     local pad = C.px(20)
-    return C.vgroup({
-        C.vspace(C.px(14)),
-        C.hgroup({ C.hspace(pad), C.text(theme, C.upper(label), 13, { bold = true, color = theme.text2, max_width = w - pad * 2 }) }),
-        C.vspace(C.px(6)),
-    })
+    local line
+    if right and right ~= "" then
+        local r = C.text(theme, right, 13, { color = theme.text2, max_width = math.floor((w - pad * 2) * 0.55) })
+        local lw = w - pad * 2 - r:getSize().w - C.px(8)
+        local l = C.text(theme, C.upper(label), 13, { bold = true, color = theme.text2, max_width = lw })
+        line = C.hgroup({ C.hspace(pad), C.left(lw + C.px(8), l:getSize().h, l), r })
+    else
+        line = C.hgroup({ C.hspace(pad), C.text(theme, C.upper(label), 13, { bold = true, color = theme.text2, max_width = w - pad * 2 }) })
+    end
+    return C.vgroup({ C.vspace(C.px(14)), line, C.vspace(C.px(6)) })
+end
+
+--- Contenitore aggiornabile da solo: `build()` restituisce il contenuto; `update()`
+-- lo ricostruisce senza ridisegnare il resto della schermata (App:refresh_region),
+-- per l'avanzamento dei download (§27). Altezza fissa: il primo contenuto la decide.
+local Live = WidgetContainer:extend({})
+
+function Live:getSize()
+    return Geom:new({ w = self.w, h = self.h })
+end
+
+function Live:paintTo(bb, x, y)
+    self.dimen = Geom:new({ x = x, y = y, w = self.w, h = self.h })
+    if self[1] then self[1]:paintTo(bb, x, y) end
+end
+
+--- Ricostruisce il contenuto; false se la nuova altezza non coincide (serve allora
+-- un ridisegno completo).
+function Live:update()
+    local child = self.build()
+    if child:getSize().h ~= self.h then return false end
+    if self[1] and self[1].free then pcall(self[1].free, self[1]) end
+    self[1] = child
+    return true
+end
+
+function C.live(w, build)
+    local child = build()
+    return Live:new({ w = w, h = child:getSize().h, build = build, child })
 end
 
 --- Gruppo di righe: scheda bianca dagli angoli arrotondati, filo grigio, righe
@@ -670,7 +798,7 @@ function C.group(theme, w, rows, opts)
     end
     local frame = FrameContainer:new({
         bordersize = math.max(1, C.px(1)), color = theme.separator,
-        padding = 0, margin = 0, radius = C.px(12), background = theme.card or theme.bg,
+        padding = 0, margin = 0, radius = theme.card_radius or C.px(12), background = theme.card or theme.bg,
         C.vgroup(items),
     })
     return C.hgroup({ C.hspace(margin), frame })
@@ -679,6 +807,17 @@ end
 --- Larghezza interna di una riga dentro `C.group`.
 function C.group_inner_w(w, margin)
     return w - (margin or C.px(16)) * 2 - 2 * math.max(1, C.px(1))
+end
+
+--- Avviso di una fonte: testo a capo, con l'icona di avvertimento davanti se
+-- l'accesso è limitato (§23: l'icona del design system, non «⚠» nel testo).
+function C.notice(theme, w, text, limited, size, color)
+    if not limited then
+        return C.textbox(theme, text, w, size or 14, { color = color })
+    end
+    local ic = C.px(18)
+    return C.hgroup({ C.icon(theme, "warning", ic), C.hspace(C.px(8)),
+        C.textbox(theme, text, w - ic - C.px(8), size or 14, { color = color }) }, "top")
 end
 
 --- Campo di ricerca: capsula grigia con la lente (un tocco apre la tastiera).
@@ -705,7 +844,10 @@ end
 function C.large_header(theme, w, opts)
     local pad = C.px(18)
     -- no title (a series page: its title is in the page): just the round buttons
-    local h = C.px((opts.title or "") == "" and 58 or 68)
+    -- `keep_height`: the same height with and without a title (series page: the
+    -- title appears from page 2, and a different height changed the rows per page,
+    -- N-01/N-02 of the visual audit)
+    local h = C.px(((opts.title or "") == "" and not opts.keep_height) and 58 or 68)
     local gap = C.px(10)
     local rounds = {}
     local rw = 0
@@ -731,6 +873,9 @@ function C.large_header(theme, w, opts)
     -- root screens inside LibriMela 1.2: its own large title (same font and size as
     -- «Altro» and «Cerca»); pages with a back button keep the smaller title
     local lm = not opts.back and (opts.title or "") ~= "" and C.lm_blocks()
+    -- `trailing`: grey text after the title (Download: «3 elementi»)
+    local trailing = opts.trailing and C.text(theme, opts.trailing, 15, { color = theme.text2, max_width = math.floor(title_w * 0.4) })
+    if trailing then title_w = title_w - trailing:getSize().w - C.px(10) end
     local title = lm and lm.largeTitle(opts.title, title_w)
         or C.title_text(theme, opts.title or "", size, { max_width = title_w })
     h = math.max(h, title:getSize().h)
@@ -740,6 +885,10 @@ function C.large_header(theme, w, opts)
         row[#row + 1] = C.hspace(C.px(14))
     end
     row[#row + 1] = C.left(title_w, h, title)
+    if trailing then
+        row[#row + 1] = C.right(trailing:getSize().w + C.px(10), h, trailing)
+        if #actions > 0 then row[#row + 1] = C.hspace(gap) end
+    end
     for i, b in ipairs(actions) do
         row[#row + 1] = C.center(b:getSize().w, h, b)
         if i < #actions then row[#row + 1] = C.hspace(gap) end
@@ -764,7 +913,8 @@ end
 local function action_slot(theme, a, slot, h, icon)
     local inner = C.center(slot, h, C.icon(theme, a.icon, icon))
     if (tonumber(a.count) or 0) > 0 then
-        local b = C.round_badge(theme, tostring(a.count))
+        local n = math.floor(tonumber(a.count))
+        local b = C.round_badge(theme, n > 99 and "99+" or tostring(n), 12)
         inner = C.overlap(slot, h, { inner,
             C.hgroup({ C.hspace(math.max(0, slot - b:getSize().w)), C.vgroup({ C.vspace(C.px(4)), b }) }) })
     end
@@ -943,7 +1093,8 @@ function C.pager(theme, w, page, pages, on_change)
             hold_target and function() on_change(hold_target) end or nil, side, h)
     end
     local mid = w - side * (sui and 4 or 2)
-    local label_text = sui and string.format("Pagina %d di %d", page, math.max(1, pages))
+    -- in words as in the mockup (Mela and SimpleUI); the other styles keep «1 / 151»
+    local label_text = (sui or C.style.mela) and string.format("Pagina %d di %d", page, math.max(1, pages))
         or string.format("%d / %d", page, pages)
     local label = C.tap(C.center(mid, h, C.text(theme, label_text, 16,
         { color = (sui and pages > 1) and theme.text or theme.text2 })), function()

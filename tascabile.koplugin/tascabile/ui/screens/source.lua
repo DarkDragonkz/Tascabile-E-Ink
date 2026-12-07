@@ -39,7 +39,7 @@ function SourceScreen:build(w, h)
     local notice, limited = source:notice_text()
     if notice then
         items[#items + 1] = C.vspace(C.px(8))
-        items[#items + 1] = C.hgroup({ C.hspace(pad), C.textbox(theme, (limited and "⚠ " or "") .. notice, w - pad * 2, 15) })
+        items[#items + 1] = C.hgroup({ C.hspace(pad), C.notice(theme, w - pad * 2, notice, limited, 15) })
     end
     local Explore = require("tascabile/ui/screens/explore")
     if C.style.mela then

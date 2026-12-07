@@ -50,7 +50,8 @@ local entry_fields = {
     author = "string", artist = "string", status = "string", adult = "boolean", in_library = "boolean",
     favorite = "boolean", reading_status = "string", chapter_count = "number", created_at = "number",
     updated_at = "number", added_at = "number", last_read_at = "number", new_chapters = "number",
-    unread_count = "number", downloaded_count = "number",
+    unread_count = "number", downloaded_count = "number", completed_count = "number", imported_count = "number",
+    cached_count = "number", missing_count = "number", offline_count = "number",
 }
 local chapter_fields = {
     label = "string", title = "string", path = "string", url = "string",

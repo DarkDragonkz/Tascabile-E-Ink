@@ -35,7 +35,7 @@ Elenca ogni schermata, finestra, menu e messaggio che il codice può mostrare, p
 | L02 | Home stile B (Scaffale) | home.lua:build_shelf/segments | Avvio | Solo Aut. | Segmenti In lettura / Novità · N / Tutte; griglia 4 colonne paginata con numero di nuovi | Segmenti raggio 8 fisso, bordo 1.5, altezza 44 | nessuno | Segmenti con raggio fisso | Nessuno (stile alternativo) | Bassa | nessuno | Auto (stili) | Invariato |
 | L03 | Home stile C (Indice) | home.lua:build_index/index_row | Avvio | Solo Aut. | "Riprendi" (titolo 36, barra, pulsante), elenchi numerati In lettura, Usciti da poco, Esplora | Numeri mono "01", righe 56 | nessuno | Numeri mono fissi | Nessuno (stile alternativo) | Bassa | nessuno | Auto (stili) | Invariato |
 | L04 | Home vuota | home.lua (tre stili) | Avvio senza letture | Solo Aut. | Testi guida "Qui compariranno…", "Nessun nuovo capitolo…" | Testo 16-17 grigio in riquadri fissi 160/200 | nessuno | Testi in riquadri fissi | Nessuno | Bassa | nessuno | Auto (Home vuota) | Invariato |
-| L05 | Libreria | screens/library.lua:build | Barra in basso → Libreria (SUI/LM: avvio) | Tutte | Chip filtro "▾" e ordine "▾", numero di serie; griglia 2-4 colonne o elenco, paginata; barra: 🔍, ↓ con numero in coda, griglia/elenco | Barra filtri 56; chip con "▾" di testo | [lm-alpha13-libreria.png](ui-audit/after/lm-alpha13-libreria.png) | Chip con «▾» di testo | Nessuno in questo giro | Bassa | nessuno | Auto (Libreria) | Aperto |
+| L05 | Libreria | screens/library.lua:build | Barra in basso → Libreria (SUI/LM: avvio) | Tutte | Chip filtro "▾" e ordine "▾", numero di serie; griglia 2-4 colonne o elenco, paginata; barra: 🔍, ↓ con numero in coda, griglia/elenco | Barra filtri 56; chip con "▾" di testo | [lm-alpha13-libreria.png](ui-audit/after/lm-alpha13-libreria.png) | Chip con «▾» di testo | Nessuno in questo giro | Bassa | nessuno | Auto (Libreria) | Fatto 0.18.0 (V-01: icona al posto di «▾») |
 | L06 | Libreria vuota / filtro vuoto | library.lua:build | Libreria senza serie o con filtro vuoto | Tutte | "La libreria è vuota" + Esplora; "Nessuna serie con questo filtro" + Mostra tutti | empty_state, pulsante largo 240 fisso | nessuno | Pulsante largo fisso | Nessuno; dentro LibriMela 1.3 lo stato vuoto è `emptyState` | Bassa | nessuno | Auto (libreria vuota) | Fatto in LM 1.3 |
 | L07 | Menu Mostra (filtri) | library.lua:choose_filter | L05 → chip filtro | Menu | 9 filtri, raccolte, fonti, File locali, "Gestisci raccolte…" | Scelta attuale segnata con "✓ " nel testo | nessuno | Scelta segnata con «✓ » nel testo | Foglio Mela: la spunta diventa un'icona; in LibriMela il suo foglio | Media | [v013-foglio-scarica.png](ui-audit/after/v013-foglio-scarica.png) | Auto (fogli) | Fatto |
 | L08 | Menu Ordina per | library.lua:choose_sort | L05 → chip ordine | Menu | 6 ordinamenti + "Colonne: N (tocca per M)" | Colonne a ciclo 2 → 3 → 4 → 2 | nessuno | Come L07 | Come L07 | Media | nessuno | Auto (fogli) | Fatto |
@@ -58,7 +58,7 @@ Elenca ogni schermata, finestra, menu e messaggio che il codice può mostrare, p
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | E01 | Esplora | screens/explore.lua:build | Barra in basso / scheda → Esplora | Tutte; in LM anche la scheda Esplora di LibriMela | Campo "Cerca titoli" (→ E04), riga "Cerca in" (→ E03), fonti attive con lingua, tipo, "⚠ accesso limitato" / "via gateway" | Campo: riquadro raggio 8 fisso, bordo grigio, testo 18 | [lm-esplora.png](ui-audit/before/lm-esplora.png) | Schede doppie dentro LibriMela | Radice di Esplora con Download (contatore) e Impostazioni; gruppo «Tascabile» | Alta | [v013-lm410-esplora.png](ui-audit/after/v013-lm410-esplora.png) | Auto (LibriMela 1.2/1.3); emulatore 4.0.1 e 4.1.0 | Fatto |
 | E02 | Esplora senza fonti | explore.lua:build | Tutte le fonti spente | Tutte | "Nessuna fonte attiva" + Gestisci fonti | empty_state 300 | nessuno | Nessuno | Nessuno | — | nessuno | Auto | Invariato |
-| E03 | Menu Cerca in | explore.lua:choose_scope | E01 → Cerca in | Menu | Tutte le fonti / una fonte | Nessun segno sulla scelta attuale | nessuno | Nessun segno sulla scelta attuale | Nessuno in questo giro | Bassa | nessuno | Auto | Aperto |
+| E03 | Menu Cerca in | explore.lua:choose_scope | E01 → Cerca in | Menu | Tutte le fonti / una fonte | Nessun segno sulla scelta attuale | nessuno | Nessun segno sulla scelta attuale | Nessuno in questo giro | Bassa | nessuno | Auto | Fatto 0.18.0 (V-02: una sola voce spuntata) |
 | E04 | Ricerca globale (dialogo) | explore.lua:global_search → app.prompt | 🔍 in Home, Libreria, Esplora, risultati; campo di E01 | Tutte | "Cerca manga e comics", Cerca; porta in Esplora | InputDialog nativo | nessuno | InputDialog nativo | Sheet.input; LibriMela 1.3 `input` | Bassa | nessuno | Auto (ricerca) | Fatto |
 | E05 | Risultati della ricerca | screens/search.lua:build | E04 → Cerca | Tutte | Gruppi per fonte: "Ricerca in corso…", errore, "Nessun risultato", fino a 3 risultati, "Tutti ›" → E08 | Altezze stimate fisse 66/90/97 | [lm-ricerca.png](ui-audit/after/lm-ricerca.png) | Errori di una fonte come testo grezzo | Gruppi per fonte «Fonte · N risultati», copertine, «Mostra tutti»; errore con titolo per tipo e «Riprova»; offline una sola pagina | Alta | [v013-offline-ricerca.png](ui-audit/after/v013-offline-ricerca.png) | Auto (ricerca raggruppata, offline); emulatore senza Internet | Fatto |
 | E06 | Pagina della fonte | screens/source.lua:build | E01 → una fonte | Tutte | Lingua · tipo · dominio, avviso ⚠, Cataloghi, "Cerca in <fonte>", 🔍 | Avviso solo testo | [lm-fonte.png](ui-audit/after/lm-fonte.png) | Nessuno | Nessuno | — | nessuno | Emulatore 4.1.0 (Read Comics Online) | Verificato |
@@ -66,7 +66,7 @@ Elenca ogni schermata, finestra, menu e messaggio che il codice può mostrare, p
 | E08 | Catalogo / ricerca di una fonte | screens/catalog.lua:build | E06 → catalogo; L01/L03 → link fonte; E05 → Tutti › | Tutte | Griglia paginata, carica le pagine del sito sfogliando; barra: filtro (se la fonte ne ha) e 🔍 | Colonne da `library_columns` | [lm-catalogo.png](ui-audit/after/lm-catalogo.png) | Nessuno | Nessuno | — | nessuno | Auto (catalogo); emulatore | Verificato |
 | E09 | Catalogo: caricamento, errore, vuoto | catalog.lua:build | E08 | Tutte | "Caricamento…" + fonte; "Impossibile caricare" + Riprova; "Nessun risultato" / "Questa lista è vuota." | Caricamento solo testo, nessun indicatore | nessuno | Offline restava «Caricamento…» se il Wi-Fi non si attivava; errore senza tipo | Pagina «Sei offline» con «Riprova» e «Apri la Libreria»; titoli per tipo (Cloudflare, 429, 404…); in LibriMela 1.3 `errorState` | Alta | [v013-offline-catalogo.png](ui-audit/after/v013-offline-catalogo.png) | Auto (offline); emulatore senza Internet (OFFLINE=1) e 4.1.0 | Fatto |
 | E10 | Filtri del catalogo | catalog.lua:edit_filters | E08 → icona filtro | Menu | Una riga per filtro "Nome: valore", Azzera filtri | Due livelli di menu | nessuno | Due livelli di menu | Fogli coerenti (Mela/LibriMela) | Bassa | nessuno | Auto | Fatto |
-| E11 | Valore di un filtro | catalog.lua:edit_filters (choices) | E10 → filtro | Menu | "Qualsiasi" + opzioni della fonte | Nessun segno sul valore attuale | nessuno | Nessun segno sul valore attuale | Nessuno in questo giro | Bassa | nessuno | Auto | Aperto |
+| E11 | Valore di un filtro | catalog.lua:edit_filters (choices) | E10 → filtro | Menu | "Qualsiasi" + opzioni della fonte | Nessun segno sul valore attuale | nessuno | Nessun segno sul valore attuale | Nessuno in questo giro | Bassa | nessuno | Auto | Fatto 0.18.0 (V-02: spunta sul valore attuale, icona nel foglio) |
 | E12 | Gestione delle fonti | screens/sources.lua:build | Altro → Gestione delle fonti; L01/L03; E02 | Tutte | Per fonte: dati, avviso, "Attiva ✓"/"Disattivata", "Verifica connessione"; nota legale in fondo | Pulsanti a metà larghezza; "✓" nel testo | nessuno | Pulsanti a metà larghezza, «✓» nel testo | Un gruppo per fonte: «Attiva» con interruttore, lingua e dominio, avviso, «Verifica connessione»; a pagine | Media | [v013-fonti-verifica.png](ui-audit/after/v013-fonti-verifica.png) | Auto (fonti a pagine); emulatore | Fatto |
 | E13 | Verifica della fonte | sources.lua:check | E12 → Verifica connessione | Tutte | "Verifica in corso…", "Raggiungibile · N titoli…", "Non raggiungibile: …" | Esito come testo nella pagina | nessuno | Esito come testo | Esito a destra della riga («Raggiungibile», «16 titoli nella prima pagina»); offline subito «Non raggiungibile» | Media | [v013-fonti-verifica.png](ui-audit/after/v013-fonti-verifica.png) | Emulatore (MangaWorld reale) | Fatto |
 
@@ -114,7 +114,7 @@ Elenca ogni schermata, finestra, menu e messaggio che il codice può mostrare, p
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | D01 | Download | screens/downloads.lua:build | L05 → ↓; L01/L03 → Download; Altro → Coda dei download; modulo SUI | Tutte | "Metti in pausa/Riprendi", "Riprova errori"; "In coda (N)" + "Svuota errori ›"; righe con stato; "Scaricati" + "Libreria ›", riepilogo e prima serie | Righe stimate con 65 e 200 fissi; mostra solo la prima serie scaricata; barra pagine sempre (in SUI/LM anche "Pagina 1 di 1") | nessuno | Solo la prima serie; righe stimate | Scheda di stato in cima (stato, conteggi, avanzamento); coda con segni; «Sul dispositivo» con serie anche fuori libreria; aggiornamento dal vivo | Alta | [v013-download.png](ui-audit/after/v013-download.png) | Auto (download, serie fuori libreria, ridisegno raggruppato); emulatore | Fatto |
 | D02 | Menu di un download | downloads.lua:rows | D01 → tocco su una riga | Menu | Riprova (se errore), Annulla, Apri la serie | — | nessuno | Menu nativo | Foglio coerente | Bassa | nessuno | Auto | Fatto |
-| D03 | Elimina capitoli scaricati | downloads.lua:delete_read | D01 → 🗑; Altro → Elimina capitoli già letti | Menu + conferma + avviso | Già letti in tutte le serie (N), Svuota la cache online, riga informativa | Voce disattivata usata come testo | nessuno | Voce disattivata usata come testo | Nessuno in questo giro | Bassa | nessuno | Auto | Aperto |
+| D03 | Elimina capitoli scaricati | downloads.lua:delete_read | D01 → 🗑; Altro → Elimina capitoli già letti | Menu + conferma + avviso | Già letti in tutte le serie (N), Svuota la cache online, riga informativa | Voce disattivata usata come testo | nessuno | Voce disattivata usata come testo | Nessuno in questo giro | Bassa | nessuno | Auto | Fatto 0.18.0 (§27, N-08: «Libera spazio» con tre azioni vere, numero e spazio) |
 | D04 | Coda vuota | downloads.lua:build | D01 senza lavori | Tutte | "Nessun download in corso", "Nessun capitolo scaricato" | Righe semplici, non empty_state | nessuno | Righe semplici | Gruppo «Coda» con «La coda è vuota»; fino a 5 serie sul dispositivo | Media | [v013-download-coda-vuota.png](ui-audit/after/v013-download-coda-vuota.png) | Emulatore | Fatto |
 | D05 | Pausa dalla barra | downloads.lua:top_bar | D01 → ⏸ / ▶ | Tutte | Pausa/ripresa della coda | Doppione del pulsante in pagina | nessuno | Pulsante doppio in pagina | Solo il pulsante tondo; in pausa riga «Riprendi i download» | Media | [v013-download-pausa.png](ui-audit/after/v013-download-pausa.png) | Emulatore (pausa e ripresa) | Fatto |
 
@@ -155,7 +155,7 @@ Tutte le voci sono righe di `screens/more.lua:rows`, paginate (`More.paginate`).
 | A29 | Controlla aggiornamenti | core/updater.lua:check_now | Altro → Controlla aggiornamenti | Tutte | Avviso "Controllo…", poi "Hai già l'ultima versione", errore o A31 | InfoMessage nativo | nessuno | Errore senza titolo | Titolo «Controllo non riuscito» | Bassa | nessuno | Auto (updater) | Fatto |
 | A30 | Controllo automatico | more.lua:rows; updater.lua:auto_check | Altro → riga; all'apertura (1 volta al giorno, Wi-Fi acceso) | Tutte | Attivo / Spento; in silenzio se non c'è niente | Valore come testo | nessuno | Valore «Spento/Attivo» come testo | Interruttore (dopo la 0.13.0, sul ramo) | Bassa | nessuno | Emulatore (profilo upd13) | Fatto dopo la 0.13.0 |
 | A31 | Offerta di aggiornamento | updater.lua:offer | A29 o A30 | Tutte | Versione nuova e installata, estratto delle note, "Installa" | ConfirmBox nativo con testo lungo | nessuno | Testo lungo senza titolo | Titolo «Aggiornamento disponibile» | Media | nessuno | Auto (updater); prova dall'updater della 0.12.1 | Fatto |
-| A32 | Installazione | updater.lua:install_flow | A31 → Installa | Tutte | "Scarico e verifico…"; errori: cartella sconosciuta, download in corso, non riuscito | InfoMessage nativo, nessun avanzamento | nessuno | Nessun avanzamento | Titolo «Aggiornamento non riuscito» sugli errori; avanzamento ancora assente | Bassa | nessuno | Auto (updater) | Aperto |
+| A32 | Installazione | updater.lua:install_flow | A31 → Installa | Tutte | "Scarico e verifico…"; errori: cartella sconosciuta, download in corso, non riuscito | InfoMessage nativo, nessun avanzamento | nessuno | Nessun avanzamento | Titolo «Aggiornamento non riuscito» sugli errori; avanzamento ancora assente | Bassa | nessuno | Auto (updater) | Fatto 0.19.0 (avanzamento nella pagina Aggiornamenti) |
 | A33 | Riavvio | updater.lua:install_flow/restart | Dopo A32 riuscita | Tutte | "Tascabile aggiornato… (SHA-256 verificato)", "Riavvia" → riavvio di KOReader | ConfirmBox nativo | nessuno | ConfirmBox nativo | Titolo «Aggiornamento installato» | Bassa | nessuno | Auto (updater) | Fatto |
 
 ## 9. Dialoghi e messaggi (funzioni comuni)
@@ -188,6 +188,7 @@ Tutte le voci sono righe di `screens/more.lua:rows`, paginate (`More.paginate`).
 | I11 | Menu come fogli d'azioni | app.lua:menu | Ogni menu (M04) | Solo LM | Foglio d'azioni di LibriMela | Conferme, campi, TextViewer, QR e PathChooser restano nativi | nessuno | Conferme, campi e avvisi nativi | LibriMela 1.3: confirm, alert, toast, input; TextViewer, QR e PathChooser restano nativi (scelta di LibriMela) | Media | [v013-lm410-conferma.png](ui-audit/after/v013-lm410-conferma.png) | Auto (LibriMela 1.3 e ripiego 1.2); emulatore 4.1.0 | Fatto |
 | I12 | Didascalia nel lettore di LibriMela | simpleui_library.lua:describe | Lettore aperto in LibriMela | Solo LM | Serie, capitolo, fonte, copertina | Solo dati: disegna LibriMela | nessuno | — | — | — | nessuno | Auto | Invariato |
 | I13 | Icona per SimpleUI | main.lua:offer_simpleui_icon | Avvio del file manager | Solo SUI | Copia tascabile.svg tra le icone di SimpleUI | Nessuna interfaccia | nessuno | — | — | — | nessuno | Auto | Invariato |
+| I14 | Aggiornamenti dal foglio di LibriMela | main.lua:check_updates, onTascabileCheckUpdates | LibriMela 4.1.1: Altro › Aggiornamenti › Tascabile | Solo LM | Controllo, offerta, download e installazione anche con Tascabile chiuso | Senza finestra: avvisi e conferme da ui/sheet.lua con il tema delle impostazioni; l'istanza del FileManager espone una funzione perché KOReader avvolge i gestori on* in tabelle (HandlerSandbox) | nessuno | Riga assente: LibriMela 4.1.1 cerca una funzione | Metodo `onTascabileCheckUpdates` come funzione sull'istanza | Media | nessuno | Auto (con sandbox simulato); emulatore LibriMela 4.1.1: già aggiornato, offerta, installazione con SHA-256 | Fatto dopo la 0.13.0 |
 
 ## Riepilogo (0.13.0)
 
@@ -197,10 +198,60 @@ Tutte le voci sono righe di `screens/more.lua:rows`, paginate (`More.paginate`).
 | Fatto in LM 1.3 | 1 | Cambia solo dentro LibriMela con UI API 1.3 |
 | Verificato | 11 | Nessun intervento necessario, controllato nell'emulatore |
 | Invariato | 28 | Widget nativo o stile alternativo, lasciato com'è di proposito |
-| Fatto dopo la 0.13.0 | 1 | A30 (interruttore del controllo automatico), sul ramo |
-| Aperto | 5 | L05 (chip con «▾»), E03 ed E11 (segno sulla scelta attuale), D03 (voce disattivata usata come testo), A32 (avanzamento dell'aggiornamento) |
+| Fatto dopo la 0.13.0 | 2 | A30 (interruttore del controllo automatico) e I14 (aggiornamenti dal foglio di LibriMela 4.1.1), sul ramo |
+| Aperto | 0 | L05, E03, E11, D03 (0.18.0) e A32 (0.19.0) chiusi; vedi le righe |
 
 **Legenda delle colonne di revisione**
 - **Screenshot prima / dopo**: file in `ui-audit/`; «nessuno» quando la schermata non è stata catturata. Le pagine dei manga nel lettore non sono pubblicate (diritti).
 - **Test**: *Auto* = prove automatiche `tests/run.lua` (186 superate); *emulatore* = KOReader nell'emulatore isolato il 07/12/2026 (profili c13 autonomo, lm401 dentro LibriMela 4.0.1, lm410 dentro LibriMela 4.1.0; offline con `OFFLINE=1`). Nessuna prova sul Kindle fisico per la 0.13.0.
 - **Stato**: vedi la tabella sopra.
+
+## Aggiunte della 0.15.0
+
+| ID | Nome | Modulo | Percorso | Funzioni | Stato |
+|---|---|---|---|---|---|
+| D10 | Sul dispositivo | screens/device.lua | Download → «Mostra tutte le serie sul dispositivo», o «Libera spazio» → «Serie sul dispositivo…» | Serie per tipo (tutte, Libreria, scaricate, importate, solo cache); pressione lunga: Apri, Aggiungi alla Libreria, Elimina i capitoli scaricati | Fatto (N-09) |
+| D11 | Gestisci coda | screens/downloads.lua:queue_menu | Download → «Gestisci coda» | Riprova i non riusciti, togli i non riusciti, svuota la coda (con conferma) | Fatto (N-08) |
+| D12 | Libera spazio | screens/downloads.lua:delete_read | Download → cestino | Già letti, tutti i download, cache, serie sul dispositivo, ognuno con numero e spazio | Fatto (N-08) |
+| S20 | Avviso file con problemi | reader/bridge.lua:file_problem | Tocco su un capitolo mancante o danneggiato, o lettore che fallisce | Riprova, Scarica di nuovo, Ricontrolla la cartella, Apri comunque, Dimentica il file | Fatto (N-06) |
+| S21 | Menu del capitolo per stato | screens/series.lua:chapter_menu | Pressione lunga su un capitolo | Voci secondo lo stato (online, cache, scaricato, importato, in coda, fallito, mancante) | Fatto (N-04/05) |
+| S22 | Aggiungi alla Libreria come… | screens/series.lua:status_menu | «+ Libreria» nella scheda | Scelta dello stato e avviso dell'aggiunta; «Rimuovi dalla Libreria…» | Fatto (N-10) |
+| M10 | Scelta con più pulsanti | sheet.lua:choice | — | Avviso di LibriMela con pulsanti in colonna; ButtonDialog fuori da LibriMela | Fatto |
+
+## Aggiunte della 0.17.0
+
+| ID | Nome | Modulo | Percorso | Funzioni | Stato |
+|---|---|---|---|---|---|
+| S23 | Intestazione della scheda (Mela) | screens/series.lua:header_mela | Tocco su una serie | Riprendi; In Libreria (tocco: stato di lettura, pressione lunga: aggiungi o togli); Scarica… (serie online) o Ricontrolla (cartella importata); Trama e dettagli | Fatto (§24) |
+| S24 | Intestazione «Capitoli» | screens/series.lua:chapters_head | Ogni pagina dei capitoli | Filtro (Tutti, Non letti, Scaricati, Nuovi), Recenti o Dal primo, In lettura, Vai al capitolo; «Riprova» dopo un errore della fonte | Fatto (§25) |
+| S25 | Stato del capitolo con icona | screens/series.lua:row_trailing, chapter_status.lua:ICONS | Righe dei capitoli | «Nuovo» nel colore di richiamo; Scaricato, In coda, In pausa, In cache, Non riuscito, File mancante o danneggiato, Solo online con l'icona | Fatto (§25, V-13) |
+| S26 | Trama e dettagli a pagine misurate | screens/details.lua:paginate | «Trama e dettagli» | Trama e dati sulle altezze misurate; un valore lungo continua con «(segue)» | Fatto (§26) |
+| C01 | Colore di richiamo | components.lua:tint, theme.lua:highlight_color | — | Arancione solo con i colori attivi, già invertito di notte; inchiostro in bianco e nero | Fatto |
+
+## Aggiunte della 0.18.0
+
+| ID | Nome | Modulo | Percorso | Funzioni | Stato |
+|---|---|---|---|---|---|
+| D10 | Scheda di stato dei download | screens/downloads.lua:status_card | Esplora › ↓ (o Altro › Download) | Stato della coda, capitolo in corso o interrotto con pagine contate, «N in attesa», Riprendi coda / Metti in pausa (o Riprova i non riusciti), Gestisci coda; aggiornata da sola durante il download | Fatto (§27) |
+| D11 | Righe della coda con icona | screens/downloads.lua:rows | Download › Coda | Tocco: Riprova (non riusciti), Annulla / Togli dalla coda, Apri la serie | Fatto (§27, V-07) |
+| C02 | Contenitore aggiornabile | components.lua:live, app.lua:refresh_region | — | Ricostruisce e ridisegna solo una zona | Fatto |
+| C03 | Badge dei pulsanti tondi | components.lua:round_button, round_badge | Esplora, Libreria | Badge piccolo nell'angolo, al più «99+» | Fatto (V-08) |
+| C04 | Freccia dei pulsanti di scelta | components.lua:with_dropdown, icons/down.svg | Chip della Libreria, pulsanti della scheda (Scaffale, Indice) | Icona al posto di «▾» | Fatto (V-01) |
+| A40 | Impostazioni · categorie | screens/more.lua:root_rows | Esplora › ingranaggio, o Altro | Lettura, Aspetto, Fonti, Download e archiviazione, Network Gateway, Backup e dati, Aggiornamenti, Informazioni; fuori da LibriMela anche Cronologia e Download | Fatto (§28) |
+| A41 | Pagina di una categoria | screens/more.lua:rows | Tocco su una categoria | Le impostazioni di prima, raggruppate; scelte con la spunta (N-12) | Fatto (§28) |
+| A42 | Informazioni | screens/more.lua:info_rows | Impostazioni › Informazioni | Versione, integrazione, licenza e terze parti (testo se nel pacchetto), progetto | Fatto (§28) |
+| L20 | Cronologia a due viste | screens/history.lua | Esplora › Cronologia, Home, Altro | Serie (tocco: scheda), Capitoli per giorno (tocco: lettura; pressione lunga: serie) | Fatto (§29, N-11) |
+| E20 | Fonti in Esplora | screens/explore.lua:source_value, source_icon, sources_caption | Esplora | Tipo e lingua, icona dello stato, «sei offline» | Fatto (§22) |
+
+## Aggiunte della 0.19.0
+
+| ID | Nome | Modulo | Percorso | Funzioni | Stato |
+|---|---|---|---|---|---|
+| F01 | Scelta di cartelle e file | screens/files.lua | Download e archiviazione › Cartella dei download; Backup e dati › Ripristina | Posizione attuale, Cartella superiore, file filtrati (solo nel ripristino), cartelle, «Usa questa cartella»; a pagine | Fatto (§30, al posto del PathChooser nativo) |
+| F02 | Testo lungo a pagine | screens/textpage.lua | Informazioni › Licenza, Terze parti | Testo a pagine con il pager di Tascabile | Fatto (§30, al posto del TextViewer nativo) |
+| F03 | QR della serie | sheet.lua:qr | Scheda › «…» › Pagina della serie sulla fonte | Codice in una finestra di Tascabile o di LibriMela con «Chiudi»; senza design Mela il QRMessage nativo | Fatto (§30) |
+| C05 | Avviso con icona | components.lua:notice | Fonti, scheda di una fonte | Icona di avvertimento al posto di «⚠» nel testo | Fatto (§23, V-05) |
+| C06 | Icone dei pulsanti quadrati | components.lua:button (opts.icon) | Scheda della serie | «Scarica» e «In Libreria» con l'icona | Fatto (§23) |
+| C07 | Sottotitoli su più righe | components.lua:row (subtitle_lines) | Impostazioni, Fonti, ricerca | Sottotitolo fino a N righe, riga più alta | Fatto (V-03) |
+| A43 | Avanzamento dell'aggiornamento | updater.lua:progress, more.lua (aggiornamenti) | Impostazioni › Aggiornamenti durante l'installazione | «Scaricamento di X», «1,2 MB di 3,4 MB», percentuale, poi «Verifica e installazione» | Fatto (A32) |
+| C08 | Raggio dei gruppi | librimela.lua:card_radius, components.lua:group | Tutte le schermate con gruppi | Raggio delle schede di LibriMela (`lengths.radius_card`) quando c'è | Fatto (task 8) |

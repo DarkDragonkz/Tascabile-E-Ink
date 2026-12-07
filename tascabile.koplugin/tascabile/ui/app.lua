@@ -169,6 +169,10 @@ function App:_load_theme()
         self.theme = Theme.new("librimela", color, Blitbuffer, false)
         -- light palette, but the screen inverts it: icons follow the screen (no light squares)
         self.theme.screen_inverted = Screen.night_mode and true or false
+        -- inherited task 8: the groups as round as LibriMela's (its radius_card token)
+        self.theme.card_radius = LM.card_radius(tokens)
+        -- LibriMela's orange (colour rendering only), pre-inverted under the night mode
+        self.theme.highlight = Theme.highlight_color("librimela", color, Blitbuffer, self.theme.screen_inverted)
         local Style = require("tascabile/ui/style")
         Style.DEFS.librimela.title_font = LM.title_font(tokens) or Style.FONTS.serif_bold
         C.set_style("librimela")
@@ -291,6 +295,15 @@ function App:hub()
     return self.integrated and self.host == "librimela"
 end
 
+--- Percorso delle impostazioni da citare nei messaggi: la pagina si chiama
+-- «Impostazioni Tascabile» dentro LibriMela (rotella in Esplora), «Altro»
+-- altrove. `...`: le pagine successive («Fonti», «Gestione delle fonti»).
+function App:settings_path(...)
+    local parts = { self:hub() and "Impostazioni Tascabile" or "Altro" }
+    for _, p in ipairs({ ... }) do parts[#parts + 1] = p end
+    return table.concat(parts, " › ")
+end
+
 --- Apre una sezione: come scheda in modalità autonoma e in SimpleUI, come pagina
 -- dentro LibriMela (vedi App:hub).
 function App:open_section(id)
@@ -322,28 +335,37 @@ function App:rebuild()
     local theme = self.theme
     local stack = self:stack()
     local screen = stack[#stack]
-    local bar = screen.top_bar and screen:top_bar() or {}
-    bar.title = bar.title or screen.title or ""
-    if #stack > 1 or self:is_entry_screen() then
-        bar.back = function() self:pop() end
-    elseif self:hub() then
-        -- inside LibriMela its bottom bar is the navigation: no section tabs here.
-        -- Esplora is the root (LibriMela's lit tab); another section opened as a
-        -- root (from LibriMela's Libreria) goes back to where it came from
-        if self.tab ~= "explore" then bar.back = function() self:close() end end
-    elseif self.integrated then
-        -- SimpleUI's tab bar is the way out: the sections become title-bar tabs
-        bar.tabs = App.INTEGRATED_TABS
-        bar.active = self.tab
-        bar.on_tab = function(id) self:switch(id) end
-    else
-        -- the Kindle has no Back key: the root screens need a visible way out
-        bar.close = function() self:close() end
+    local function make_bar()
+        local bar = screen.top_bar and screen:top_bar() or {}
+        bar.title = bar.title or screen.title or ""
+        if #stack > 1 or self:is_entry_screen() then
+            bar.back = function() self:pop() end
+        elseif self:hub() then
+            -- inside LibriMela its bottom bar is the navigation: no section tabs here.
+            -- Esplora is the root (LibriMela's lit tab); another section opened as a
+            -- root (from LibriMela's Libreria) goes back to where it came from
+            if self.tab ~= "explore" then bar.back = function() self:close() end end
+        elseif self.integrated then
+            -- SimpleUI's tab bar is the way out: the sections become title-bar tabs
+            bar.tabs = App.INTEGRATED_TABS
+            bar.active = self.tab
+            bar.on_tab = function(id) self:switch(id) end
+        else
+            -- the Kindle has no Back key: the root screens need a visible way out
+            bar.close = function() self:close() end
+        end
+        return C.top_bar(theme, w, bar)
     end
-    local top = C.top_bar(theme, w, bar)
+    local top = make_bar()
     local nav = not self.integrated and C.bottom_nav(theme, w, self.tab, function(id) self:switch(id) end) or nil
     local content_h = h - top:getSize().h - (nav and nav:getSize().h or 0)
     local ok, content = xpcall(screen.build, debug.traceback, screen, w, content_h)
+    if ok and screen.top_bar then
+        -- build() may change the screen's state (a series page: «Vai a…» picks the
+        -- page while building): the bar follows it, at the same height (N-01)
+        local again = make_bar()
+        if again:getSize().h == top:getSize().h then top = again end
+    end
     if not ok then
         -- the technical detail goes to the log, not on screen
         logger.err("Tascabile: schermata non disegnata:", content)
@@ -388,6 +410,15 @@ function App:refresh(mode)
     -- (Tascabile's pager) is never redrawn (seen in the emulator on 05/12/2026)
     local region = self.integrated and Geom:new({ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }) or self.dimen
     UIManager:setDirty(self, function() return refresh, region end)
+end
+
+--- Ridisegna sullo schermo solo la zona di `widget` (già disposto: C.live), senza
+-- ricostruire la schermata. Dentro SimpleUI, dove l'origine non coincide, tutto.
+function App:refresh_region(widget)
+    if self.closed or not self.shown then return end
+    local d = widget and widget.dimen
+    if self.integrated or not d then return self:refresh() end
+    UIManager:setDirty(self, function() return "ui", Geom:new({ x = d.x, y = d.y, w = d.w, h = d.h }) end)
 end
 
 --- Ridisegna solo se `screen` è ancora quella visibile (per callback asincroni).
@@ -483,7 +514,9 @@ end
 -- caricamento, sia con il Wi-Fi spento sia con il Wi-Fi connesso ma senza
 -- Internet (lì KOReader non richiama mai `fn`). `fn` resta comunque in attesa
 -- della connessione che KOReader propone.
-function App:online(fn, on_offline)
+-- `opts.quiet` (N-14): an update nobody asked for (a series page refreshing its
+-- chapters on opening) does not ask to turn the Wi-Fi on; offline it just stops.
+function App:online(fn, on_offline, opts)
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
     if not (ok and NetworkMgr and NetworkMgr.runWhenOnline) then return fn() end
     if on_offline then
@@ -491,7 +524,10 @@ function App:online(fn, on_offline)
         if type(probe) == "function" then
             local ok_p, online = pcall(probe, NetworkMgr)
             if ok_p and online then return fn() end
-            if ok_p then on_offline(require("tascabile/network/http").error("offline")) end
+            if ok_p then
+                on_offline(require("tascabile/network/http").error("offline"))
+                if opts and opts.quiet then return end
+            end
         end
     end
     NetworkMgr:runWhenOnline(fn)
@@ -528,6 +564,41 @@ function App:show()
     self.shown = true
     if not self.integrated then self:_attach_librimela() end
     UIManager:show(self, "full")
+end
+
+--- Stato della navigazione da ritrovare dopo la lettura (N-03): le pile di
+-- schermate così come sono (serie, pagina, filtro, selezione, provenienza).
+-- La finestra si chiude per il lettore; le schermate sopravvivono e
+-- App:restore le riattacca alla finestra nuova.
+function App:snapshot()
+    return { tab = self.tab, stacks = self.stacks, entry = self.entry }
+end
+
+--- Riprende uno stato salvato da App:snapshot invece di partire dalla radice.
+-- Ogni schermata torna a questa finestra; `on_restore` (facoltativo) riattiva
+-- listener e lavori annullati alla chiusura, senza ricaricare ciò che c'è già.
+function App:restore(saved)
+    if not (saved and saved.stacks and saved.stacks[saved.tab]) then return false end
+    for _, stack in pairs(self.stacks) do
+        for i = #stack, 1, -1 do self:_leave(stack[i]) end
+    end
+    self.tab, self.entry, self.stacks = saved.tab, saved.entry, saved.stacks
+    for _, stack in pairs(self.stacks) do
+        for _, screen in ipairs(stack) do
+            screen.app = self
+            screen.left = nil
+            if screen.on_restore then
+                screen:on_restore()
+            elseif screen.loading then
+                -- its network work was cancelled when the window closed
+                screen.loading = false
+            end
+        end
+    end
+    local screen = self:current()
+    if screen and screen.on_show then screen:on_show() end
+    self:rebuild()
+    return true
 end
 
 --- Chiude ogni schermata una volta sola (dalla cima di ogni pila): toglie i listener,

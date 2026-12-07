@@ -323,20 +323,119 @@ function Library:adjacent_chapter(key, chapter_id, step)
     return data.chapters[index + (step or 1)]
 end
 
+--- Conteggi della serie (N-04/N-05/N-13): non letti, completati e, per i file sul
+-- dispositivo, una cifra per tipo, contando solo i file che ci sono davvero:
+-- - `downloaded_count`: scaricati esplicitamente (gestiti dal downloader);
+-- - `imported_count`: file importati da una cartella (mai cancellati da Tascabile);
+-- - `cached_count`: copie temporanee della lettura online;
+-- - `missing_count`: riferimenti a file spariti;
+-- - `offline_count`: capitoli leggibili senza rete (le tre cifre insieme).
 function Library:_refresh_counts(key)
     local entry = self.data.series[key]
     if not entry then return end
     local data = self:chapter_data(key)
-    local unread, downloaded = 0, 0
+    local unread, completed = 0, 0
+    local downloaded, imported, cached, missing = 0, 0, 0, 0
     for _, ch in ipairs(data.chapters) do
-        if not data.read[ch.id] then unread = unread + 1 end
+        if data.read[ch.id] then completed = completed + 1 else unread = unread + 1 end
         local info = data.downloads[ch.id]
         local ref = info and info.path and self.data.paths[info.path]
-        if ref and ref.key == key and ref.chapter == ch.id then downloaded = downloaded + 1 end
+        if ref and ref.key == key and ref.chapter == ch.id then
+            if not fs.is_file(info.path) then missing = missing + 1
+            elseif info.local_file or entry.source == "local" then imported = imported + 1
+            elseif info.temporary then cached = cached + 1
+            else downloaded = downloaded + 1 end
+        end
     end
     entry.unread_count = unread
+    entry.completed_count = completed
     entry.downloaded_count = downloaded
+    entry.imported_count = imported > 0 and imported or nil
+    entry.cached_count = cached > 0 and cached or nil
+    entry.missing_count = missing > 0 and missing or nil
+    entry.offline_count = downloaded + imported + cached
     self.store:mark_dirty()
+end
+
+--- Ricontrolla sul disco i file di tutte le serie che ne hanno (un file cancellato
+-- fuori da Tascabile, una scheda SD tolta): i conteggi tornano veri. Restituisce
+-- il numero di serie i cui conteggi sono cambiati.
+function Library:verify_files()
+    local keys = {}
+    for _, ref in pairs(self.data.paths) do keys[ref.key] = true end
+    local changed = 0
+    for key in pairs(keys) do
+        local entry = self.data.series[key]
+        if entry then
+            local before = table.concat({ entry.downloaded_count or 0, entry.imported_count or 0,
+                entry.cached_count or 0, entry.missing_count or 0 }, ",")
+            self:_refresh_counts(key)
+            local after = table.concat({ entry.downloaded_count or 0, entry.imported_count or 0,
+                entry.cached_count or 0, entry.missing_count or 0 }, ",")
+            if before ~= after then changed = changed + 1 end
+        end
+    end
+    return changed
+end
+
+-- --------------------------------------------------------- stato dei file --
+
+--- Stati del file di un capitolo (N-04/N-05/N-06). La coda aggiunge i suoi
+-- (in coda, in download, in pausa, non riuscito): vedi ui/chapter_status.lua.
+Library.FILE_STATES = { "online", "cached", "downloaded", "imported", "missing", "damaged" }
+
+local ZIP_FORMATS = { cbz = true, zip = true, epub = true }
+local file_checks = {} -- path -> { sig, result, reason }
+
+--- Il file si può aprire? "ok", "missing" oppure "damaged" (+ il motivo).
+-- Un archivio ZIP (CBZ) troncato o non valido non ha la directory centrale:
+-- la si legge (dalla fine del file, poche decine di KB) e il risultato resta in
+-- memoria finché dimensione e data del file non cambiano.
+function Library.check_file(path)
+    if not path or not fs.is_file(path) then return "missing" end
+    local size = fs.size(path) or 0
+    if size == 0 then return "damaged", "file vuoto" end
+    local ext = (path:match("%.([%w]+)$") or ""):lower()
+    if not ZIP_FORMATS[ext] then return "ok" end
+    local sig = size .. ":" .. tostring(fs.mtime(path))
+    local memo = file_checks[path]
+    if memo and memo.sig == sig then return memo.result, memo.reason end
+    local entries, err = require("tascabile/downloads/zip").list(path)
+    local result, reason = "ok", nil
+    if not entries then result, reason = "damaged", err
+    elseif #entries == 0 then result, reason = "damaged", "archivio vuoto" end
+    file_checks[path] = { sig = sig, result = result, reason = reason }
+    return result, reason
+end
+
+--- Stato del file di un capitolo: "online" (nessun file), "cached", "downloaded",
+-- "imported", "missing", "damaged"; poi le informazioni del download e, per un
+-- file danneggiato, il motivo.
+function Library:file_state(key, chapter_id, opts)
+    local data = self:chapter_data(key)
+    local info = data.downloads[chapter_id]
+    if not (info and info.path) then return "online" end
+    local ref = self.data.paths[info.path]
+    if not (ref and ref.key == key and ref.chapter == chapter_id) then return "missing", info end
+    local entry = self.data.series[key]
+    local check, reason
+    if opts and opts.quick then
+        check = fs.is_file(info.path) and "ok" or "missing"
+    else
+        check, reason = Library.check_file(info.path)
+    end
+    if check ~= "ok" then return check, info, reason end
+    if info.local_file or (entry and entry.source == "local") then return "imported", info end
+    if info.temporary then return "cached", info end
+    return "downloaded", info
+end
+
+--- Dimenticare il file di un capitolo (riferimento non valido): il file, se c'è,
+-- non viene toccato; letture e progressi restano.
+function Library:forget_file(key, chapter_id)
+    local ok, err = self:set_download(key, chapter_id, nil)
+    if not ok then return nil, err end
+    return self:save()
 end
 
 function Library:is_read(key, chapter_id)
@@ -567,7 +666,7 @@ function Library:list(filter, sort)
             elseif filter == "favorites" then ok = entry.favorite
             elseif Library.STATUS_LABELS[filter] then ok = entry.reading_status == filter
             elseif filter == "manga" or filter == "comic" then ok = entry.kind == filter
-            elseif filter == "downloaded" then ok = (entry.downloaded_count or 0) > 0
+            elseif filter == "downloaded" then ok = Library.on_device(entry) > 0
             elseif filter:match("^collection:") then ok = entry.collections and entry.collections[filter:sub(12)]
             elseif filter:match("^source:") then ok = entry.source == filter:sub(8)
             end
@@ -578,12 +677,36 @@ function Library:list(filter, sort)
     return list
 end
 
---- Serie con capitoli scaricati, anche se non sono in libreria (un download dalla
--- scheda di una serie non la aggiunge): per la schermata Download.
-function Library:with_downloads(sort)
+--- Capitoli della serie conservati sul dispositivo (scaricati o importati; la
+-- cache della lettura online no: si svuota da sola).
+function Library.on_device(entry)
+    return (entry.downloaded_count or 0) + (entry.imported_count or 0)
+end
+
+--- Capitoli leggibili senza rete (anche quelli nella cache). Prima della 0.15.0
+-- `offline_count` non c'era: vale `downloaded_count`.
+function Library.offline_chapters(entry)
+    return entry.offline_count or entry.downloaded_count or 0
+end
+
+--- Tipo di presenza di una serie sul dispositivo (N-09): "library" (salvata in
+-- Libreria), "imported" (cartella importata), "downloaded" (capitoli scaricati
+-- ma non in Libreria), "cached" (solo copie temporanee), nil (niente).
+function Library.device_kind(entry)
+    if entry.source == "local" and (entry.imported_count or entry.downloaded_count or 0) > 0 then return "imported" end
+    if Library.on_device(entry) > 0 then return entry.in_library and "library" or "downloaded" end
+    if (entry.cached_count or 0) > 0 then return "cached" end
+    return nil
+end
+
+--- Serie con capitoli sul dispositivo, anche se non sono in libreria (un download
+-- dalla scheda di una serie non la aggiunge): per la schermata Download.
+-- `opts.cached`: anche le serie che hanno soltanto copie nella cache.
+function Library:with_downloads(sort, opts)
     local list = {}
     for _, entry in pairs(self.data.series) do
-        if (entry.downloaded_count or 0) > 0 then list[#list + 1] = entry end
+        local kind = Library.device_kind(entry)
+        if kind and (kind ~= "cached" or (opts and opts.cached)) then list[#list + 1] = entry end
     end
     table.sort(list, SORTERS[sort] or SORTERS.title)
     return list

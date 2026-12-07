@@ -517,3 +517,182 @@ T.test("worker: conserva la pagina intera se un ritaglio non può essere install
     T.eq(info.split, nil)
     T.eq(zip.verify(info.path), 2)
 end)
+
+T.test("coda N-07: una coda in pausa resta in pausa mentre si legge un capitolo online", function()
+    local ctx = queue_context()
+    local queue = ctx.queue
+    local chapters = {}
+    for i = 1, 4 do
+        chapters[i] = { id = "cap-" .. i, label = "Capitolo " .. i, number = i, title = "" }
+    end
+    ctx.library:set_chapters(SERIES.key, chapters)
+    local Async = require("tascabile/network/async")
+    local run = Async.run
+    local started = {}
+    Async.run = function(work, callback)
+        started[#started + 1] = { chapter = queue.current and queue.current.job.chapter, work = work, callback = callback }
+        return { cancel = function() end }
+    end
+    -- chapters run one after the other without timers in the test
+    queue.schedule = function(fn) fn() end
+    local function finish(i)
+        local s = started[i]
+        s.callback(s.work())
+    end
+    local ok, err = pcall(function()
+        -- background downloads: 2, 3, 4; the first starts, then the user pauses
+        queue:enqueue(SERIES.key, { "cap-2", "cap-3", "cap-4" })
+        T.eq(#started, 1)
+        T.eq(started[1].chapter, "cap-2")
+        queue:pause()
+        T.eq(queue.paused, true)
+        T.eq(queue.current, nil, "il capitolo di sottofondo si ferma")
+        -- reading chapter 1 online (as Bridge.read does): it downloads, alone
+        local opened
+        queue:enqueue(SERIES.key, { "cap-1" }, { temporary = true, front = true, interactive = true,
+            on_done = function(info) opened = info end })
+        T.eq(#started, 2, "la lettura parte con la coda in pausa")
+        T.eq(started[2].chapter, "cap-1")
+        finish(2)
+        T.ok(opened, "capitolo pronto per il lettore")
+        T.eq(#started, 2, "nessun altro capitolo parte dopo la lettura")
+        T.eq(queue.paused, true, "la coda resta in pausa")
+        T.eq(queue:state(SERIES.key, "cap-2"), "queued")
+        T.eq(queue:state(SERIES.key, "cap-3"), "queued")
+        -- adding chapters to a paused queue does not start them
+        queue:enqueue(SERIES.key, { "cap-1" })
+        T.eq(#started, 2, "nuovi capitoli in coda restano fermi")
+        -- reading a chapter that is already waiting in the paused queue: only that one
+        queue:enqueue(SERIES.key, { "cap-3" }, { temporary = true, front = true, interactive = true })
+        T.eq(#started, 3)
+        T.eq(started[3].chapter, "cap-3")
+        -- pausing again while it is being prepared does not cancel the reading
+        queue:pause()
+        T.ok(queue.current, "la lettura in preparazione continua")
+        finish(3)
+        T.eq(#started, 3, "dopo la lettura la coda in pausa non riparte")
+        T.eq(queue:state(SERIES.key, "cap-4"), "queued")
+        -- a reading cancelled before it starts leaves a normal (paused) download
+        queue:enqueue(SERIES.key, { "cap-4" }, { interactive = true })
+        T.eq(#started, 4)
+        queue:pause() -- no effect on the reading
+        queue:drop_interactive(SERIES.key, "cap-4")
+        -- after a restart nothing reads "interactive" and the pause is kept
+        local Queue = require("tascabile/downloads/queue")
+        queue:save()
+        local again = Queue.new(ctx)
+        T.eq(again.paused, true, "la pausa sopravvive al riavvio")
+        for _, job in ipairs(again:jobs()) do T.eq(job.interactive, nil, "niente letture dopo il riavvio") end
+        T.eq(again:_next_job(), nil, "in pausa nessun capitolo parte dopo il riavvio")
+        -- only «Riprendi» starts the queue again
+        queue.current = nil
+        queue:resume()
+        T.eq(queue.paused, false)
+        T.eq(#started, 5, "Riprendi fa partire la coda")
+    end)
+    Async.run = run
+    T.ok(ok, err)
+end)
+
+T.test("coda §27: la pausa ricorda le pagine già scaricate, senza inventarle", function()
+    local ctx = queue_context()
+    local queue = ctx.queue
+    local chapters = {}
+    for i = 1, 3 do chapters[i] = { id = "cap-" .. i, label = "Capitolo " .. i, number = i, title = "" } end
+    ctx.library:set_chapters(SERIES.key, chapters)
+    local Async = require("tascabile/network/async")
+    local fs = require("tascabile/util/fs")
+    local serialize = require("tascabile/util/serialize")
+    local run = Async.run
+    local started = {}
+    Async.run = function(work, callback)
+        started[#started + 1] = { work = work, callback = callback }
+        return { cancel = function() end }
+    end
+    queue.schedule = function(fn) fn() end
+    local ok, err = pcall(function()
+        queue:enqueue(SERIES.key, { "cap-1", "cap-2" })
+        T.eq(#started, 1)
+        -- nothing counted yet: no pages to show
+        local job, p = queue:focus()
+        T.eq(job.chapter, "cap-1")
+        T.eq(p, nil, "senza file di avanzamento nessun numero")
+        -- the worker has counted 102 of 115 pages
+        fs.mkdirp(queue.current.progress_path:match("^(.*)/[^/]+$"))
+        fs.write_atomic(queue.current.progress_path, serialize.encode({ done = 102, total = 115 }))
+        job, p = queue:focus()
+        T.eq(p.done, 102)
+        T.eq(p.total, 115)
+        queue:pause()
+        T.eq(queue.current, nil)
+        local paused = queue:find(SERIES.key, "cap-1")
+        T.eq(paused.state, "queued")
+        T.same(paused.partial, { done = 102, total = 115 }, "pagine ricordate alla pausa")
+        T.eq(queue:find(SERIES.key, "cap-2").partial, nil, "il capitolo mai avviato non ha pagine")
+        job, p = queue:focus()
+        T.eq(job, paused, "in cima il capitolo interrotto")
+        T.eq(p.done, 102)
+        -- kept across a restart
+        queue:save()
+        local again = require("tascabile/downloads/queue").new(ctx)
+        T.same(again:find(SERIES.key, "cap-1").partial, { done = 102, total = 115 })
+        -- a failure keeps the pages counted until then
+        queue:resume()
+        T.eq(#started, 2)
+        fs.write_atomic(queue.current.progress_path, serialize.encode({ done = 110, total = 115 }))
+        started[2].callback(nil, { kind = "network", message = "Rete assente" })
+        T.same(queue:find(SERIES.key, "cap-1").partial, { done = 110, total = 115 })
+    end)
+    Async.run = run
+    T.ok(ok, err)
+end)
+
+T.test("coda N-08: svuotare la coda toglie attesa e non riusciti, i download restano", function()
+    local ctx = queue_context()
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+    local info = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    local CH2 = { id = "c-2", label = "Capitolo 2", number = 2, order = 2, url = CHAPTER.url }
+    local CH3 = { id = "c-3", label = "Capitolo 3", number = 3, order = 3, url = CHAPTER.url }
+    ctx.library:set_chapters(SERIES.key, { CHAPTER, CH2, CH3 })
+    ctx.queue:pause()
+    ctx.queue:enqueue(SERIES.key, { CH2.id, CH3.id })
+    ctx.queue:jobs()[2].state = "failed"
+    T.eq(ctx.queue:failed_count(), 1)
+    T.eq(ctx.queue:clear(), 2)
+    T.eq(#ctx.queue:jobs(), 0)
+    T.eq(fs.is_file(info.path), true, "il capitolo già scaricato resta")
+    T.eq(ctx.queue.paused, true, "svuotare non riprende né cambia la pausa")
+end)
+
+T.test("coda N-08: numero e spazio di download e cache per le conferme", function()
+    local ctx = queue_context()
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+    local info = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    local n, bytes = ctx.queue:downloads_size(SERIES.key)
+    T.eq(n, 1)
+    T.eq(bytes, fs.size(info.path))
+    T.eq(ctx.queue:cache_size(), 0)
+    T.ok(ctx.queue:delete_download(SERIES.key, CHAPTER.id))
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id }, { temporary = true })
+    local cn, cbytes = ctx.queue:cache_size()
+    T.eq(cn, 1)
+    T.ok(cbytes > 0)
+    T.eq(ctx.queue:downloads_size(SERIES.key), 0, "la cache non è un download")
+end)
+
+T.test("coda N-05: un file importato si elimina solo con delete_imported, mai con i download", function()
+    local ctx = queue_context()
+    local imported = ctx:download_dir() .. "/importato.cbz"
+    T.ok(fs.write_atomic(imported, "file dell'utente"))
+    ctx.library:upsert({ key = "local:imp", id = "imp", source = "local", title = "Importato", kind = "manga" })
+    ctx.library:set_chapters("local:imp", { CHAPTER })
+    T.ok(ctx.library:set_download("local:imp", CHAPTER.id, { path = imported, local_file = true }))
+    ctx.library:set_progress("local:imp", CHAPTER.id, 3, 9)
+    T.eq(select(2, ctx.queue:delete_download("local:imp", CHAPTER.id)), "Il file fa parte di una cartella importata.")
+    T.eq(ctx.queue:delete_downloads(nil), 0)
+    T.eq(select(2, ctx.queue:delete_imported(SERIES.key, CHAPTER.id)), "File non disponibile.")
+    T.ok(ctx.queue:delete_imported("local:imp", CHAPTER.id))
+    T.eq(fs.is_file(imported), false)
+    T.eq(ctx.library:file_state("local:imp", CHAPTER.id), "missing", "resta nella serie come file mancante")
+    T.eq(ctx.library:progress("local:imp", CHAPTER.id).page, 3, "progressi conservati")
+end)

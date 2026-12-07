@@ -251,6 +251,24 @@ local function restart()
     end
 end
 
+--- A32: avanzamento dell'installazione in corso, letto dalla dimensione del file
+-- che il sottoprocesso sta scrivendo: { version, done, total (byte, o nil),
+-- phase = "download" | "verify" } oppure nil.
+function Updater.progress()
+    local job = Updater.busy and Updater.job
+    if not job then return nil end
+    local done = fs.size(job.path) or 0
+    local phase = (job.total and done >= job.total) and "verify" or "download"
+    return { version = job.version, done = done, total = job.total, phase = phase }
+end
+
+--- «1,2 MB», «850 kB».
+function Updater.format_size(bytes)
+    bytes = tonumber(bytes) or 0
+    if bytes < 1000 * 1000 then return string.format("%d kB", math.floor(bytes / 1000 + 0.5)) end
+    return (string.format("%.1f MB", bytes / (1000 * 1000)):gsub("%.", ","))
+end
+
 function Updater.install_flow(app, rel)
     if app.closed then return end
     local ctx = app.ctx
@@ -262,6 +280,19 @@ function Updater.install_flow(app, rel)
     ctx.update_installing = true
     app:notice("Scarico e verifico Tascabile " .. rel.version .. "…", 3)
     local dir = ctx.data_dir .. "/update"
+    Updater.job = { path = dir .. "/" .. tostring(rel.zip_name), total = rel.size, version = rel.version }
+    -- A32: the Aggiornamenti page shows how far the download is, while it is open
+    local ok_ui, UIManager = pcall(require, "ui/uimanager")
+    local function refresh_page()
+        local screen = not app.closed and app.current and app:current()
+        if screen and screen.category == "aggiornamenti" then app:refresh_if_current(screen) end
+    end
+    local function tick()
+        if not Updater.busy or app.closed then return end
+        refresh_page()
+        UIManager:scheduleIn(2, tick)
+    end
+    if ok_ui and UIManager.scheduleIn then UIManager:scheduleIn(2, tick) end
     require("tascabile/network/async").run(function()
         local path, err = Updater.download(ctx.http, rel, dir)
         if not path then return nil, err end
@@ -271,6 +302,8 @@ function Updater.install_flow(app, rel)
         return rel.version
     end, function(version, err)
         Updater.busy = false
+        Updater.job = nil
+        refresh_page()
         if not version then
             if fs.is_dir(ctx.plugin_dir) then
                 ctx.update_installing = nil
@@ -295,6 +328,46 @@ function Updater.offer(app, rel)
     end, { title = "Aggiornamento disponibile" })
 end
 
+--- Ricorda l'esito dell'ultimo controllo (per il centro aggiornamenti di LibriMela):
+-- { checked, latest, error } nelle impostazioni, sopravvive al riavvio.
+function Updater.remember(settings, result, err, now)
+    now = now or os.time()
+    settings:set("update_last_check", now)
+    if result and result.release then
+        settings:set("update_status", { checked = now, latest = result.release.version })
+    elseif err then
+        local prev = settings:get("update_status")
+        settings:set("update_status", { checked = now, latest = type(prev) == "table" and prev.latest or nil,
+            error = tostring(type(err) == "table" and err.message or err) })
+    end
+end
+
+--- Stato per la riga «Tascabile» di LibriMela › Altro › Aggiornamenti (UI API 1.4,
+-- `librimelaUpdateStatus`): { installed, latest, state, checked, error, note }.
+-- Solo dati locali: nessuna richiesta di rete.
+function Updater.status(ctx, offline)
+    local installed = ctx.VERSION
+    local saved = ctx.settings:get("update_status")
+    saved = type(saved) == "table" and saved or {}
+    -- before 0.16 only the date of the last check was saved: shown, outcome unknown
+    local out = { installed = installed, latest = saved.latest,
+        checked = tonumber(saved.checked) or tonumber(ctx.settings:get("update_last_check")) }
+    if Updater.installed then
+        out.latest, out.state = Updater.installed, "available"
+        out.note = "Installata la " .. Updater.installed .. ": riavvia KOReader"
+    elseif saved.error then
+        out.state, out.error = "error", saved.error
+    elseif saved.latest then
+        out.state = Updater.newer(saved.latest, installed) and "available" or "current"
+    elseif offline then
+        out.state = "offline"
+    else
+        out.state = "unknown"
+    end
+    if out.state == "error" and offline then out.state = "offline" end
+    return out
+end
+
 --- Controllo richiesto dall'utente (Altro → Aggiornamenti).
 function Updater.check_now(app)
     local ctx = app.ctx
@@ -303,7 +376,7 @@ function Updater.check_now(app)
     require("tascabile/network/async").run(function()
         return Updater.check(ctx.http, ctx.VERSION)
     end, function(result, err)
-        ctx.settings:set("update_last_check", os.time())
+        Updater.remember(ctx.settings, result, err)
         ctx.settings:save()
         if app.closed then return end
         if not result then return app:alert(tostring(err and err.message or err), "Controllo non riuscito") end
@@ -326,9 +399,9 @@ function Updater.auto_check(app)
     Updater.checking = true
     require("tascabile/network/async").run(function()
         return Updater.check(ctx.http, ctx.VERSION)
-    end, function(result)
+    end, function(result, err)
         Updater.checking = false
-        s:set("update_last_check", now)
+        Updater.remember(s, result, err, now)
         s:save()
         if not app.closed and result and result.available then Updater.offer(app, result.release) end
     end)

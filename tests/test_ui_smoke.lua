@@ -100,7 +100,7 @@ T.test("UI: catalogo MangaWorld paginato con copertine", function()
     T.eq(#screen.items, 20)
     local txt = screen_text()
     T.contains(txt, screen.items[1].title)
-    T.contains(txt, "1 / ")
+    T.contains(txt, "Pagina 1 di ")
     S.flush()
     T.ok(ctx.covers:path(screen.items[1].cover_url), "copertina in cache dopo il download")
     assert_fits("catalogo")
@@ -203,7 +203,9 @@ T.test("UI: scheda serie con 403 capitoli, stati e paginazione", function()
     T.ok(screen.rest_rows >= 8, "capitoli nelle pagine successive: " .. tostring(screen.rest_rows))
     T.ok(screen:page_count() > 10)
     screen:on_page(1)
-    T.contains(screen_text(), "403 capitoli")
+    -- from page 2: the series title on top, «Capitoli» and the count (mockup)
+    T.contains(screen_text(), "403 disponibili")
+    T.contains(screen_text(), "Berserk")
     assert_fits("scheda serie pagina 2")
     screen:on_page(-1)
 end)
@@ -222,10 +224,12 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     T.eq(exact2, false)
     T.eq(Series.find_chapter(list, ""), nil)
     -- through the dialog: search icon, type the number, Go
-    S.tap(app, "Vai a…")
+    S.tap(app, "Vai al capitolo")
     local dialog = S.last("input")
     T.ok(dialog, "finestra Vai al capitolo")
     T.contains(dialog.input_hint, "Numero")
+    -- N-15: the range and how many chapters there are, so a gap is not a surprise
+    T.contains(dialog.input_hint, "capitoli")
     S.next_input = "100"
     dialog.buttons[1][2].callback()
     local idx = Series.find_chapter(list, "100")
@@ -236,7 +240,7 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     T.contains(txt, "Capitolo 100")
     assert_fits("scheda serie dopo Vai al capitolo")
     -- pager: tap on "N / M" asks the page
-    S.tap(app, " / ")
+    S.tap(app, "Pagina ")
     local pd = S.last("input")
     S.next_input = "1"
     pd.buttons[1][2].callback()
@@ -249,6 +253,135 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     S.shown = {}
 end)
 
+T.test("UI: N-01/N-02 — paginazione stabile e tocco sul capitolo giusto dopo «Vai a…»", function()
+    local Series = require("tascabile/ui/screens/series")
+    local screen = app:current()
+    T.eq(screen.key, "mangaworld:2278/berserk")
+    local function content_h() return app[1][1][2]:getSize().h end
+    local function layout()
+        return table.concat({ screen.page, screen:page_count(), screen.first_rows, screen.rest_rows }, "/")
+    end
+    -- the same space for the list on page 1 (no title in the bar) and on the others
+    screen.page = 1
+    app:refresh()
+    local h1 = content_h()
+    screen:on_page(1)
+    T.eq(content_h(), h1, "altezza del contenuto uguale su pagina 1 e 2")
+    -- every chapter on exactly one page, in order, for both orders and a filter
+    local function check_cover(label)
+        app:refresh()
+        local list = screen:chapters()
+        local next_i = 1
+        for p = 1, screen:page_count() do
+            local s, e = screen:page_range(p, #list)
+            T.eq(s, next_i, label .. ": pagina " .. p .. " inizia dove finisce la precedente")
+            T.ok(e >= s, label .. ": pagina " .. p .. " non vuota")
+            for i = s, e do T.eq(screen:page_of(i), p, label .. ": page_of(" .. i .. ")") end
+            next_i = e + 1
+        end
+        T.eq(next_i, #list + 1, label .. ": nessun capitolo saltato o ripetuto")
+    end
+    check_cover("recenti")
+    screen:toggle_order()
+    check_cover("dal primo")
+    screen:toggle_order()
+    -- from page 1, «Vai a… 182»: the page drawn is the page kept by later redraws
+    screen.page, screen.anchor_id = 1, nil
+    app:refresh()
+    S.tap(app, "Vai al capitolo")
+    S.next_input = "182"
+    S.last("input").buttons[1][2].callback()
+    local first = layout()
+    local list = screen:chapters()
+    local idx = Series.find_chapter(list, "182")
+    T.eq(screen.page, screen:page_of(idx), "pagina del capitolo cercato")
+    T.contains(screen_text(), "Capitolo 182")
+    T.contains(screen_text(), "Berserk", "titolo della serie nella barra della pagina raggiunta")
+    -- a queue or cover update redraws the screen: nothing may move under the finger
+    app:refresh()
+    T.eq(layout(), first, "stesso stato dopo un nuovo disegno")
+    app:refresh_soon(screen)
+    S.flush()
+    T.eq(layout(), first, "stesso stato dopo refresh_soon")
+    -- the row tapped opens the chapter it shows (by id, not by position)
+    local opened
+    local orig = screen.read
+    screen.read = function(_, ch) opened = ch end
+    S.tap(app, "Capitolo 182")
+    screen.read = orig
+    T.ok(opened, "riga toccata")
+    T.eq(opened.id, list[idx].id, "aperto il capitolo mostrato")
+    T.eq(opened.number, 182)
+    -- the same after changing filter, order and page
+    screen:set_filter("unread")
+    screen:go_to(list[idx].id)
+    T.eq(screen.filter, "unread")
+    app:refresh()
+    T.contains(screen_text(), "Capitolo 182")
+    screen:set_filter("all")
+    screen:toggle_order()
+    screen:go_to(list[idx].id)
+    T.contains(screen_text(), "Capitolo 182")
+    local before = layout()
+    app:refresh()
+    T.eq(layout(), before, "stabile anche dal primo")
+    screen:toggle_order()
+    screen.highlight, screen.page, screen.anchor_id = nil, 1, nil
+    app:refresh()
+end)
+
+T.test("UI: N-03 — dopo la lettura la scheda torna alla stessa pagina, filtro e provenienza", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local Bridge = require("tascabile/reader/bridge")
+    local screen = app:current()
+    local below = app:stack()[#app:stack() - 1]
+    T.eq(screen.key, "mangaworld:2278/berserk")
+    T.ok(below, "la scheda è sopra la schermata da cui è stata aperta")
+    -- page 7, «Non letti», a chapter marked by «Vai a…»
+    screen:set_filter("unread")
+    screen.page = 7
+    app:refresh()
+    local page, anchor = screen.page, screen.anchor_id
+    local list = screen:chapters()
+    screen.highlight = list[60].id
+    -- reading: the window closes for the reader and keeps its screens
+    local orig_open = Bridge.open_file
+    local saved
+    Bridge.state.saved_ui = nil
+    saved = app:snapshot()
+    app:close(true)
+    Bridge.state.saved_ui = saved
+    -- back from the reader: the plugin reopens Tascabile with the saved screens
+    local plugin = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+    plugin:open(screen.key, nil, { restore = saved })
+    Bridge.open_file = orig_open
+    local app2 = Plugin._shared.app
+    T.ok(app2 and app2 ~= app, "finestra nuova")
+    local back = app2:current()
+    T.eq(back, screen, "la stessa scheda")
+    T.eq(back.app, app2, "riattaccata alla finestra nuova")
+    -- a build at another size first (inside LibriMela its bars arrive at show time)
+    back:build(S.SCREEN_W, S.SCREEN_H - 300)
+    app2:refresh()
+    T.eq(back.page, page, "stessa pagina")
+    T.eq(back.anchor_id, anchor, "stesso primo capitolo")
+    T.eq(back.filter, "unread", "stesso filtro")
+    T.eq(back.highlight, list[60].id, "stesso capitolo evidenziato")
+    T.ok(back.queue_listener, "di nuovo in ascolto della coda")
+    T.ok(not back.left, "schermata attiva")
+    -- «indietro» goes where the series was opened from, not to a section root
+    app2:pop()
+    T.eq(app2:current(), below, "indietro: la schermata di provenienza")
+    app2:push(back)
+    -- the next tests use the series page on page 1 with every chapter
+    back:set_filter("all")
+    back.page, back.anchor_id, back.highlight = 1, nil, nil
+    app = app2
+    app:refresh()
+    T.contains(screen_text(), "Inizia · Cap. 00.01")
+end)
+
 T.test("UI: lettura online → CBZ temporaneo → lettore KOReader (manga RTL)", function()
     local screen = app:current()
     S.tap(app, "Inizia · Cap. 00.01")
@@ -256,6 +389,7 @@ T.test("UI: lettura online → CBZ temporaneo → lettore KOReader (manga RTL)",
     local entry = ctx.library:get("mangaworld:2278/berserk")
     T.ok(entry.last_read_at, "lettura registrata")
     T.eq(#S.opened, 1, "showReader chiamato")
+    T.ok(require("tascabile/reader/bridge").state.saved_ui, "schermate conservate per il ritorno (N-03)")
     cbz_path = S.opened[1]
     T.ok(cbz_path:find("/cache/online/", 1, true), cbz_path)
     T.ok(require("tascabile/downloads/zip").verify(cbz_path))
@@ -354,9 +488,26 @@ T.test("UI: download in coda, pausa e ripresa", function()
     ctx.queue:enqueue(key, { chapters[2].id, chapters[3].id })
     app:push(require("tascabile/ui/screens/downloads").new(app))
     local txt = screen_text()
-    T.contains(txt, C.style.mela and "2 in coda" or "In coda (2)")
-    if C.style.mela then T.contains(txt, "In pausa", "stato della coda in cima") end
+    T.contains(txt, C.style.mela and "2 in attesa" or "In coda (2)")
+    if C.style.mela then
+        T.contains(txt, "Coda in pausa", "stato della coda in cima")
+        T.contains(txt, "2 elementi", "numero degli elementi accanto al titolo")
+        T.contains(txt, "Non avviato", "nessuna pagina inventata per un capitolo mai avviato")
+        T.ok(not txt:find("%", 1, true), "nessuna percentuale senza un avanzamento contato")
+    end
     T.contains(txt, "Riprendi")
+    if C.style.mela then
+        -- §27: a chapter interrupted by the pause, with the pages counted by then
+        ctx.queue:jobs()[1].partial = { done = 102, total = 115 }
+        app:refresh()
+        txt = screen_text()
+        T.contains(txt, "88%", "percentuale dalle pagine contate, per difetto")
+        T.contains(txt, "102 di 115 pagine")
+        T.contains(txt, "1 in attesa")
+        T.contains(txt, "In pausa", "il capitolo interrotto")
+        T.contains(txt, "In coda", "l'altro aspetta")
+        ctx.queue:jobs()[1].partial = nil
+    end
     ctx.queue:resume()
     S.flush()
     T.eq(#ctx.queue:jobs(), 0, "coda completata")
@@ -364,6 +515,52 @@ T.test("UI: download in coda, pausa e ripresa", function()
     T.ok(info and info.path:find("/Tascabile/Manga/Berserk [", 1, true), info and info.path)
     T.contains(screen_text(), C.style.mela and "SUL DISPOSITIVO" or "Scaricati")
     app:pop()
+end)
+
+T.test("UI §27: l'avanzamento aggiorna solo la scheda di stato, senza ricostruire la schermata", function()
+    if not C.style.mela then return end
+    local fs = require("tascabile/util/fs")
+    local serialize = require("tascabile/util/serialize")
+    local key = "mangaworld:2278/berserk"
+    local chapters = ctx.library:chapter_data(key).chapters
+    local q = ctx.queue
+    q:pause()
+    q:enqueue(key, { chapters[4].id })
+    local job = q:jobs()[1]
+    local path = ctx.data_dir .. "/cache/progress-test-27.lua"
+    fs.mkdirp(ctx.data_dir .. "/cache")
+    fs.write_atomic(path, serialize.encode({ done = 10, total = 40 }))
+    q.paused = false
+    job.state = "running"
+    q.current = { job = job, progress_path = path }
+    S.flush()
+    app:push(require("tascabile/ui/screens/downloads").new(app))
+    local txt = screen_text()
+    T.contains(txt, "In download")
+    T.contains(txt, "25%")
+    T.contains(txt, "10 di 40 pagine")
+    local rebuilds = 0
+    local rebuild = app.rebuild
+    app.rebuild = function(...) rebuilds = rebuilds + 1 return rebuild(...) end
+    local dirty = S.dirty
+    fs.write_atomic(path, serialize.encode({ done = 20, total = 40 }))
+    S.flush(1) -- the screen's timer
+    app.rebuild = nil
+    txt = screen_text()
+    T.contains(txt, "50%", "scheda aggiornata")
+    T.contains(txt, "20 di 40 pagine")
+    T.eq(rebuilds, 0, "nessuna ricostruzione della schermata")
+    T.ok(S.dirty > dirty, "ridisegnata la zona della scheda")
+    -- no new pages counted: nothing redrawn
+    dirty = S.dirty
+    S.flush(1)
+    T.eq(S.dirty, dirty, "senza pagine nuove nessun ridisegno")
+    q.current = nil
+    os.remove(path)
+    q:cancel(key, chapters[4].id)
+    app:pop()
+    S.flush()
+    q:resume()
 end)
 
 T.test("UI: eliminazione rapida dei capitoli scaricati", function()
@@ -447,11 +644,36 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
     until screen.page == before
     screen.page = 1
     local txt = table.concat(pages, " | ")
-    for _, group in ipairs({ "Libreria e download", "Lettura", "Aspetto", "Fonti e manutenzione" }) do
+    -- §28: the first page lists the categories (mockup 04)
+    for _, group in ipairs({ "Libreria", "Preferenze", "Servizi e dati" }) do
         T.ok(txt:find(group, 1, true) or txt:find(C.upper(group), 1, true), group) -- Mela: heading in capitals
     end
+    for _, cat in ipairs({ "Cronologia", "Lettura", "Aspetto", "Fonti", "Download e archiviazione", "Network Gateway",
+        "Backup e dati", "Aggiornamenti", "Informazioni" }) do
+        T.contains(txt, cat)
+    end
+    app:refresh()
+    S.tap(app, "Aspetto")
+    T.eq(app:current().category, "aspetto", "una categoria apre la sua pagina")
+    txt = screen_text()
     T.contains(txt, "Tema")
     T.contains(txt, "Mela")
+    app:pop()
+    -- N-12: a setting with choices opens them; the first tap changes nothing
+    app:push(require("tascabile/ui/screens/more").new(app, "lettura"))
+    local before = ctx.settings:get("reader_footer")
+    S.shown = {}
+    S.tap(app, "Barra di stato nei capitoli")
+    T.eq(ctx.settings:get("reader_footer"), before, "il primo tocco non cambia l'impostazione")
+    local chosen
+    for _, r in ipairs(S.last("buttons").buttons) do
+        if r[1].text:find("Come KOReader", 1, true) then chosen = r[1] end
+        if r[1].text:find("Nascosta", 1, true) and before == "hide" then T.ok(r[1].text:find("✓", 1, true), "scelta attuale spuntata") end
+    end
+    chosen.callback()
+    T.eq(ctx.settings:get("reader_footer"), "show")
+    ctx.settings:set("reader_footer", before)
+    app:pop()
     for _, theme in ipairs({ "bianco", "contrast", "dark", "paper", "mela" }) do
         app:set_theme(theme)
         T.eq(app.theme.id, theme)
@@ -646,18 +868,20 @@ T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non
     local NetworkMgr = require("ui/network/manager")
     local UIManager = require("ui/uimanager")
     local original_online = NetworkMgr.runWhenOnline
-    local connect, enqueued, cancelled = nil, 0, 0
-    local job, defer_result
+    local connect, enqueued, cancelled, dropped = nil, 0, 0, 0
+    local job, defer_result, last_opts
     NetworkMgr.runWhenOnline = function(_, callback) connect = callback end
     local test_ctx = {
         library = {
             download = function() end,
+            file_state = function() return "online" end,
             get = function() return { source = "mangaworld" } end,
         },
         queue = {
             find = function() return job end,
             enqueue = function(_, _, _, opts)
                 enqueued = enqueued + 1
+                last_opts = opts
                 if defer_result then
                     job = job or { temporary = opts.temporary }
                 else
@@ -665,6 +889,9 @@ T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non
                 end
             end,
             cancel = function() cancelled = cancelled + 1 job = nil end,
+            drop_interactive = function() dropped = dropped + 1 end,
+            resume = function() error("la lettura non deve riprendere la coda (N-07)") end,
+            paused = true,
         },
     }
     S.shown = {}
@@ -695,6 +922,8 @@ T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non
     T.contains(error_message, "Download interrotto")
     T.eq(after_existing, permanent_job, "annullare la lettura non cancella un download preesistente")
     T.eq(cancelled, 1, "si annulla solo il download aggiunto dalla lettura")
+    T.eq(last_opts.interactive, true, "lettura come richiesta interattiva (N-07)")
+    T.eq(dropped, 1, "annullata la lettura, il download preesistente torna normale")
 end)
 
 T.test("Lettore: la cache resta leggibile fino alla chiusura, anche oltre il limite", function()
@@ -1009,7 +1238,8 @@ T.test("Libreria: colonne scelte rispettate (anche dentro SimpleUI), pager solo 
     local a = App:new({ ctx = test_ctx })
     a:show()
     a:switch("library")
-    T.contains(S.render(a), " / ", "più pagine: la barra delle pagine c'è")
+    local pager_txt = S.render(a)
+    T.ok(pager_txt:find(" / ", 1, true) or pager_txt:find("Pagina ", 1, true), "più pagine: la barra delle pagine c'è")
     T.ok(a:current().pages > 1)
     a:close()
 end)
@@ -1033,6 +1263,11 @@ T.test("Altro: gruppi e nessun titolo di sezione isolato in fondo a una pagina",
     local pages = More.paginate({ 10, 50, 50, 10, 50 }, { true, false, false, true, false }, 115)
     T.eq(#pages, 2)
     T.eq(pages[2][1], 4, "il titolo va nella pagina della sua prima riga")
+    -- V-09: a group split across pages repeats its heading on the next one
+    pages = More.paginate({ 10, 50, 50, 50 }, { true, false, false, false }, 115)
+    T.eq(#pages, 2)
+    T.eq(pages[2].continued, 1, "titolo del gruppo ripetuto")
+    T.eq(pages[1].continued, nil)
     local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
     local test_ctx = new_context(T.tmpdir("ui-more"))
     for _, size in ipairs({ { 1264, 1680 }, { 1072, 1448 }, { 1264, 900 } }) do
@@ -1042,24 +1277,38 @@ T.test("Altro: gruppi e nessun titolo di sezione isolato in fondo a una pagina",
             a:show()
             if integrated then a:on_simpleui_inject() end
             a:switch("more")
-            local sc = a:current()
-            local rows = sc:rows()
-            local label = size[1] .. "x" .. size[2] .. (integrated and " SimpleUI" or "")
-            S.render(a)
-            for p, list in ipairs(sc.page_rows) do
-                T.eq(rows[list[#list]].section, nil, label .. ": titolo isolato in fondo alla pagina " .. p)
-            end
+            local root = a:current()
+            local label0 = size[1] .. "x" .. size[2] .. (integrated and " SimpleUI" or "")
             local titles = {}
-            for _, r in ipairs(rows) do if r.section then titles[#titles + 1] = r.section end end
-            local expected = integrated
-                and { "Libreria e download", "Lettura", "Aspetto", "Modalità autonoma", "Fonti e manutenzione" }
-                or { "Libreria e download", "Lettura", "Aspetto", "Fonti e manutenzione" }
-            T.eq(table.concat(titles, ","), table.concat(expected, ","), label)
-            for p = 1, sc.pages do
-                sc.page = p
-                local content = a[1][1][2]
-                a:rebuild()
-                T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. ": pagina " .. p .. " troppo alta")
+            for _, r in ipairs(root:rows()) do if r.section then titles[#titles + 1] = r.section end end
+            T.eq(table.concat(titles, ","), "Libreria,Preferenze,Servizi e dati", label0)
+            -- every page (the first and each category): no heading alone at the bottom, nothing too tall
+            local ids = { false }
+            for _, c in ipairs(More.CATEGORIES) do ids[#ids + 1] = c.id end
+            for _, id in ipairs(ids) do
+                if id then a:push(More.new(a, id)) end
+                local sc = a:current()
+                local rows = sc:rows()
+                local label = label0 .. " " .. (id or "prima pagina")
+                S.render(a)
+                for p, list in ipairs(sc.page_rows) do
+                    T.eq(rows[list[#list]].section, nil, label .. ": titolo isolato in fondo alla pagina " .. p)
+                end
+                for p = 1, sc.pages do
+                    sc.page = p
+                    a:rebuild()
+                    local content = a[1][1][2]
+                    T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. ": pagina " .. p .. " troppo alta")
+                end
+                if id then
+                    T.ok(#rows > 1, label .. ": pagina vuota")
+                    if id == "aspetto" then
+                        local found = false
+                        for _, r in ipairs(rows) do if r.section == "Modalità autonoma" then found = true end end
+                        T.eq(found, integrated, label .. ": «Modalità autonoma» solo dentro SimpleUI")
+                    end
+                    a:pop()
+                end
             end
             a:close()
         end
@@ -1157,7 +1406,7 @@ T.test("Scheda: pagine dei capitoli senza salti né doppioni (ordine, aggiorname
     -- chapter states in words and marks
     local txt = S.render(a)
     T.contains(txt, "15%")
-    T.contains(txt, "Vai a…")
+    T.contains(txt, "Vai al capitolo")
     T.contains(txt, "In lettura")
     a:close()
 end)
@@ -1306,10 +1555,10 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     -- Altro: style rows name LibriMela
     a:switch("more")
     local found = false
-    for _, r in ipairs(a:current():rows()) do
+    for _, r in ipairs(require("tascabile/ui/screens/more").new(a, "aspetto"):rows()) do
         if r.title == "Stile senza LibriMela" then found = true end
     end
-    T.ok(found, "Altro: «Stile senza LibriMela»")
+    T.ok(found, "Impostazioni › Aspetto: «Stile senza LibriMela»")
     -- night mode switched by LibriMela (API MINOR 1): the theme follows the screen
     local screen = require("device").screen
     local saved_night = screen.night_mode
@@ -1430,7 +1679,8 @@ T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, que
     T.contains(txt, "LM:searchField:Cerca titoli", "campo di ricerca di LibriMela")
     T.contains(txt, "LM:groupCaption:Fonti")
     T.ok(rows_seen and rows_seen[1].label == "MangaWorld", "una riga per fonte")
-    T.eq(rows_seen[1].value, "Italiano")
+    T.eq(rows_seen[1].value, "Manga · Italiano", "tipo e lingua (§22)")
+    T.eq(rows_seen[1].icon, "explore")
     T.eq(txt:find("LM:roundButton:search", 1, true), nil, "niente lente doppia sopra il campo")
     rows_seen[1].callback()
     T.eq(a:current().source.id, "mangaworld", "la riga apre la fonte")
@@ -1533,7 +1783,7 @@ T.test("Trama e dettagli: testo lungo a pagine con il pager, dettagli in gruppo"
     local txt = screen_text()
     T.contains(txt, "Trama")
     T.ok(screen.pages and screen.pages > 1, "trama su più pagine")
-    T.contains(txt, "1 / " .. screen.pages)
+    T.contains(txt, "Pagina 1 di " .. screen.pages)
     screen:on_page(1)
     T.eq(screen.page, 2, "pagina successiva")
     local seen_details = false
@@ -1638,8 +1888,12 @@ T.test("LibriMela 1.3 (4.1.0): mattoni nuovi usati se presenti; con la 1.2 i com
     T.eq(calls.emptyState, nil, "con due azioni resta lo stato di Tascabile")
     C.large_header(theme, 600, { title = "Pagina", back = function() end })
     T.ok(calls.backButton, "backButton a chevron")
-    C.round_button(theme, "search", function() end, { count = 3 })
-    T.eq(calls.roundButton and calls.roundButton.count, 3, "contatore sul pulsante tondo")
+    calls.roundButton = nil
+    local counted = C.round_button(theme, "search", function() end, { count = 294 })
+    T.eq(calls.roundButton, nil, "con un contatore il pulsante è di Tascabile (V-08)")
+    T.ok(counted:getSize().w > C.px(C.ROUND), "badge accanto all'icona, non sopra")
+    C.round_button(theme, "search", function() end)
+    T.ok(calls.roundButton, "senza contatore il pulsante di LibriMela")
     T.eq(Sheet.confirm("Eliminare?", "Elimina", function() end, { app = app, title = "Capitoli" }).kind, "confirm")
     T.eq(calls.confirm.ok_label, "Elimina")
     T.eq(calls.confirm.title, "Capitoli")
@@ -1667,4 +1921,598 @@ T.test("LibriMela 1.3 (4.1.0): mattoni nuovi usati se presenti; con la 1.2 i com
     package.loaded[LM.MODULE] = saved
     C.set_style(require("tascabile/ui/style").DEFAULT)
     S.flush()
+end)
+
+T.test("Aggiornamenti dal foglio di LibriMela: controllo anche con Tascabile chiuso", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    Plugin._shared.app = nil
+    local Updater = require("tascabile/core/updater")
+    local Async = require("tascabile/network/async")
+    local run, installed = Async.run, Updater.installed
+    local pending
+    Async.run = function(_, on_done) pending = on_done end
+    Updater.installed = nil
+    -- KOReader's PluginLoader (HandlerSandbox) turns the module's on* functions into
+    -- callable tables before creating the instances
+    local sandbox_mt = { __call = function(h, module, ...) return h.f(module, ...) end }
+    for key, value in pairs(Plugin) do
+        if key:sub(1, 2) == "on" and type(value) == "function" then
+            Plugin[key] = setmetatable({ f = value }, sandbox_mt)
+        end
+    end
+    local plugin = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+    local ok, err = pcall(function()
+        -- LibriMela 4.1.1 (Nav.updateItems) offers the row only for a function, and calls it
+        -- with no arguments
+        T.eq(type(Plugin.onTascabileCheckUpdates), "table", "metodo della classe nel sandbox")
+        T.eq(type(plugin.onTascabileCheckUpdates), "function", "l'istanza del FileManager espone una funzione")
+        T.eq(plugin:onTascabileCheckUpdates(), true)
+        T.eq(type(pending), "function", "il controllo parte senza aprire Tascabile")
+        pending({ available = true, release = { version = "9.9.0", notes = "## [9.9.0]\n\n- Novità" } })
+        local offer = S.last("confirm")
+        T.ok(offer, "offerta d'installazione")
+        T.contains(offer.text, "9.9.0")
+        T.eq(offer.ok_text, "Installa")
+        pending(nil, { message = "GitHub non risponde" })
+        T.contains(S.last("info").text, "GitHub non risponde")
+        pending({ available = false })
+        T.contains(S.last("info").text, "Hai già l'ultima versione")
+        -- with Tascabile's window open, its own dialogs
+        local got
+        Plugin._shared.app = { ctx = ctx, notice = function() end,
+            alert = function(_, text) got = text end, confirm = function() end }
+        plugin:onTascabileCheckUpdates()
+        pending({ available = false })
+        T.contains(got, "Hai già l'ultima versione")
+    end)
+    Async.run, Updater.installed = run, installed
+    Plugin._shared.app = nil
+    S.flush()
+    T.ok(ok, err)
+end)
+
+-- N-04/N-05/N-06/N-08/N-09/N-14 -------------------------------------------------
+
+local function choice_labels(dlg)
+    local labels = {}
+    for _, b in ipairs(dlg.buttons_list or {}) do labels[#labels + 1] = b.text end
+    return table.concat(labels, "|")
+end
+
+T.test("UI N-06: file sparito o danneggiato → avviso con le scelte, la finestra resta aperta", function()
+    local fs = require("tascabile/util/fs")
+    local Bridge = require("tascabile/reader/bridge")
+    local key = "mangaworld:2278/berserk"
+    local ch = ctx.library:chapter_data(key).chapters[3]
+    local p = T.tmpdir("ui-missing") .. "/c.cbz"
+    fs.write_atomic(p, "PK")
+    T.ok(ctx.library:set_download(key, ch.id, { path = p }))
+    ctx.library:set_progress(key, ch.id, 5, 20)
+    os.remove(p)
+    local a = App:new({ ctx = ctx })
+    a:show()
+    local opened = #S.opened
+    S.shown = {}
+    T.ok(Bridge.read(ctx, key, ch.id, { app = a }))
+    local dlg = S.last("choice")
+    T.ok(dlg, "avviso con le scelte")
+    T.contains(dlg.text, "non è più sul dispositivo")
+    T.contains(choice_labels(dlg), "Riprova")
+    T.contains(choice_labels(dlg), "Scarica di nuovo")
+    T.contains(choice_labels(dlg), "Dimentica il file")
+    T.eq(#S.opened, opened, "il lettore non parte")
+    T.ok(not a.closed, "si resta sulla schermata di prima")
+    T.eq(ctx.library:progress(key, ch.id).page, 5, "posizione conservata")
+    -- damaged: the reason is said; «Dimentica» keeps the file
+    fs.write_atomic(p, "PK\3\4 troncato")
+    S.shown = {}
+    Bridge.read(ctx, key, ch.id, { app = a })
+    dlg = S.last("choice")
+    T.contains(dlg.text, "danneggiato o incompleto")
+    for _, b in ipairs(dlg.buttons_list) do if b.text == "Dimentica il file" then b.callback() end end
+    S.last("confirm").ok_callback()
+    T.eq(ctx.library:file_state(key, ch.id), "online")
+    T.ok(fs.is_file(p), "il file non viene cancellato")
+    T.eq(ctx.library:progress(key, ch.id).page, 5)
+    a:close()
+end)
+
+T.test("UI N-04/N-14: stato del capitolo nella riga e «Solo online» senza rete", function()
+    local fs = require("tascabile/util/fs")
+    local NetStatus = require("tascabile/network/status")
+    local key = "mangaworld:2278/berserk"
+    local a = App:new({ ctx = ctx })
+    a:show()
+    a:open_series(ctx.library:get(key))
+    local screen = a:current()
+    local data = ctx.library:chapter_data(key)
+    local ch = data.chapters[4]
+    local p = T.tmpdir("ui-states") .. "/c.cbz"
+    T.ok(require("tascabile/downloads/zip").write(p, { { name = "001.jpg", data = "x" } }))
+    T.ok(ctx.library:set_download(key, ch.id, { path = p, temporary = true }))
+    T.contains(screen:chapter_state(ch, data).right or "", "In cache")
+    T.ok(ctx.library:set_download(key, ch.id, { path = p }))
+    T.contains(screen:chapter_state(ch, data).right or "", "Scaricato")
+    local online = data.chapters[5]
+    NetStatus.set(false)
+    T.eq(screen:chapter_state(online, data).right, nil, "online e con la rete: niente da dire")
+    NetStatus.set(true)
+    local st = screen:chapter_state(online, data)
+    T.eq(st.right, "Solo online")
+    T.ok(st.unavailable, "titolo in grigio")
+    -- §25/V-13: every file state with its icon beside the word
+    T.eq(st.parts[1].icon, "offline")
+    T.eq(screen:chapter_state(ch, data).parts[1].icon, "download")
+    T.eq(screen:chapter_state(ch, data).right, "Scaricato", "un file sul dispositivo resta leggibile offline")
+    NetStatus.set(nil)
+    -- long press: actions of the state
+    S.shown = {}
+    screen:chapter_menu(ch)
+    S.flush()
+    local menu = S.shown[#S.shown]
+    local txt = S.render(menu)
+    T.contains(txt, "Elimina il file scaricato")
+    T.ok(not txt:find("Scarica\n", 1, true))
+    T.ok(ctx.library:set_download(key, ch.id, nil))
+    os.remove(p)
+    a:close()
+end)
+
+T.test("UI N-08: le conferme dicono quanti capitoli e quanto spazio", function()
+    local Bulk = require("tascabile/ui/bulk")
+    local fs = require("tascabile/util/fs")
+    local key = "mangaworld:2278/berserk"
+    local a = App:new({ ctx = ctx })
+    a:show()
+    local ch = ctx.library:chapter_data(key).chapters[6]
+    local p = ctx:online_dir() .. "/test-n08.cbz"
+    fs.mkdirp(ctx:online_dir())
+    T.ok(require("tascabile/downloads/zip").write(p, { { name = "001.jpg", data = ("x"):rep(4096) } }))
+    T.ok(ctx.library:set_download(key, ch.id, { path = p, temporary = true, size = fs.size(p) }))
+    S.shown = {}
+    Bulk.clear_cache(a)
+    local box = S.last("confirm")
+    T.contains(box.text, "capitol")
+    T.contains(box.text, "KB da liberare")
+    T.contains(box.text, "Letture e progressi restano salvati")
+    box.ok_callback()
+    T.eq(fs.is_file(p), false)
+    T.eq(ctx.library:file_state(key, ch.id), "online")
+    -- empty queue: a notice, no confirmation
+    S.shown = {}
+    Bulk.clear_queue(a)
+    T.eq(S.last("confirm"), nil)
+    a:close()
+end)
+
+T.test("UI N-09: le serie scaricate fuori dalla Libreria sono raggiungibili", function()
+    local fs = require("tascabile/util/fs")
+    local Device = require("tascabile/ui/screens/device")
+    local key = ctx.library:upsert({ source = "mangaworld", id = "9/fuori", title = "Fuori dalla Libreria" }).key
+    ctx.library:set_chapters(key, { { id = "f1", label = "Capitolo 1", number = 1, order = 1 } })
+    local p = ctx:download_dir() .. "/fuori-1.cbz"
+    T.ok(require("tascabile/downloads/zip").write(p, { { name = "001.jpg", data = "x" } }))
+    T.ok(ctx.library:set_download(key, "f1", { path = p }))
+    T.eq(ctx.library:get(key).in_library, false, "un download non aggiunge alla Libreria")
+    local a = App:new({ ctx = ctx })
+    a:show()
+    a:push(Device.new(a))
+    local txt = S.render(a)
+    T.contains(txt, "Fuori dalla Libreria")
+    T.contains(txt, "Non in Libreria · 1 scaricato")
+    S.tap(a, "Fuori dalla Libreria")
+    T.eq(a:current().key, key, "si apre la scheda")
+    T.eq(ctx.library:get(key).favorite, nil)
+    ctx.library:set_download(key, "f1", nil)
+    os.remove(p)
+    a:close()
+end)
+
+T.test("§25: scheda Mela come il mockup — niente trama nella scheda, «Capitoli» e segmenti su ogni pagina", function()
+    local key = "mangaworld:2278/berserk"
+    local a = App:new({ ctx = ctx })
+    a:show()
+    local entry = ctx.library:get(key)
+    local saved_desc = entry.description
+    entry.description = "Una trama di prova che non deve comparire nella scheda della serie."
+    a:open_series(entry)
+    local screen = a:current()
+    local txt = S.render(a)
+    local function absent(h, n, m) T.ok(not h:find(n, 1, true), m .. ": " .. n) end
+    absent(txt, "Una trama di prova", "trama fuori dalla scheda")
+    for _, needle in ipairs({ "Trama e dettagli", "Capitoli", "disponibili", "Vai al capitolo", "In lettura" }) do
+        T.contains(txt, needle)
+    end
+    absent(txt, "▾", "segmenti senza ▾")
+    -- page 2: series title on top, the same head, the same rows per page as page 3
+    screen:on_page(1)
+    txt = S.render(a)
+    T.contains(txt, entry.title)
+    T.contains(txt, "Capitoli")
+    local rest = screen.rest_rows
+    screen:on_page(1)
+    S.render(a)
+    T.eq(screen.rest_rows, rest, "righe per pagina stabili")
+    -- «Trama e dettagli» opens the plot with the series title
+    screen:show_details()
+    txt = S.render(a)
+    T.contains(txt, "Una trama di prova")
+    T.contains(txt, entry.title)
+    entry.description = saved_desc
+    a:close()
+end)
+
+T.test("§26: trama breve e molti dati — i dati riempiono la pagina e continuano riga per riga", function()
+    local Details = require("tascabile/ui/screens/details")
+    local alt = {}
+    for i = 1, 5 do alt[i] = string.rep("Titolo alternativo molto lungo numero " .. i .. " ", 4) end
+    local genres = {}
+    for i = 1, 40 do genres[i] = "Genere" .. i end
+    local entry = { title = "Prova", description = "Breve.", author = "Autore", artist = "Disegnatore",
+        status = "In corso", kind = "manga", lang = "it", chapter_count = 1203, completed_count = 12,
+        downloaded_count = 3, genres = genres, alt_titles = alt }
+    local screen = Details.new(app, entry, ctx:source("mangaworld"))
+    local w = S.SCREEN_W
+    -- a short page: the details must start under the plot and go on, never overflow
+    local h = 700
+    local pages = screen:paginate(w, h)
+    T.ok(#pages >= 2, "dati su più pagine: " .. #pages)
+    for _, page in ipairs(pages) do
+        local total = 0
+        for _, wdg in ipairs(page) do total = total + wdg:getSize().h end
+        T.ok(total <= h, "pagina entro l'altezza: " .. total .. " ≤ " .. h)
+    end
+    local first = S.render(C.vgroup(pages[1]))
+    T.contains(first, "Breve.")
+    T.contains(first, "Autore", "i dati partono sotto una trama breve")
+    T.contains(S.render(C.vgroup(pages[#pages])), "Altri titoli", "e continuano nelle pagine seguenti")
+end)
+
+T.test("Colore di richiamo: arancione solo con i colori, in grigio niente (inchiostro)", function()
+    local Theme = require("tascabile/ui/theme")
+    local Blitbuffer = require("ffi/blitbuffer")
+    local t = Theme.new("mela", true, Blitbuffer, false)
+    T.eq(t.highlight.kind, "rgb")
+    T.eq(t.highlight.r, 0xE8)
+    T.eq(Theme.new("mela", false, Blitbuffer, false).highlight, nil, "bianco e nero")
+    T.eq(Theme.new("contrast", true, Blitbuffer, false).highlight, nil, "High Contrast")
+    local night = Theme.new("mela", true, Blitbuffer, true)
+    T.eq(night.highlight.r, 255 - 0xE8, "notte: dipinto già invertito, appare arancione")
+    -- C.tint without a colour gives back the widget itself
+    local w = C.text(t, "Nuovo", 15)
+    T.eq(C.tint(Theme.new("mela", false, Blitbuffer, false), w), w)
+    T.eq(require("tascabile/util/text").thousands(1203), "1.203")
+    T.eq(require("tascabile/util/text").thousands(1234567), "1.234.567")
+    T.eq(require("tascabile/util/text").thousands(12), "12")
+end)
+
+T.test("§29, N-11: Cronologia per serie e per capitoli, ogni capitolo una volta, sessioni conservate", function()
+    local History = require("tascabile/ui/screens/history")
+    local lib = ctx.library
+    local key = "mangaworld:2278/berserk"
+    local chapters = lib:chapter_data(key).chapters
+    local a, b = chapters[2].id, chapters[3].id
+    local saved = lib.data.history
+    lib.data.history = {}
+    -- A, B, A: three sessions, two chapters
+    lib:set_progress(key, a, 2, 20)
+    lib:set_progress(key, b, 5, 20)
+    lib:set_progress(key, a, 10, 20)
+    T.eq(#lib.data.history, 3, "tre sessioni salvate")
+    local series, list = History.collect(lib)
+    T.eq(#series, 1, "una riga per serie")
+    T.eq(series[1].last.chapter, a, "ultimo capitolo letto")
+    T.eq(#list, 2, "ogni capitolo una volta")
+    T.eq(list[1].chapter, a)
+    T.eq(list[1].opens, 2)
+    T.eq(list[2].opens, 1)
+    -- day labels
+    local now = os.time({ year = 2026, month = 12, day = 7, hour = 16 })
+    T.eq(History.day_label(now - 3600, now), "Oggi")
+    T.eq(History.day_label(now - 86400, now), "Ieri")
+    T.eq(History.day_label(os.time({ year = 2026, month = 12, day = 2, hour = 9 }), now), "2 dicembre")
+    T.eq(History.day_label(os.time({ year = 2025, month = 3, day = 1, hour = 9 }), now), "1 marzo 2025")
+    -- the screen: series first, then the chapters by day
+    app:push(History.new(app))
+    local txt = screen_text()
+    T.contains(txt, "Berserk")
+    T.contains(txt, "Ultimo: ")
+    T.ok(txt:find("letto", 1, true) or txt:find("50%", 1, true), "avanzamento dell'ultimo capitolo")
+    S.tap(app, "Capitoli")
+    txt = screen_text()
+    T.contains(txt, C.style.mela and "OGGI" or "Oggi")
+    T.contains(txt, "aperto 2 volte")
+    T.eq(#lib.data.history, 3, "nessuna sessione tolta")
+    -- tapping a series row opens its page
+    S.tap(app, "Serie")
+    S.tap(app, "Berserk")
+    T.eq(app:current().key, key)
+    app:pop()
+    app:pop()
+    lib.data.history = saved
+end)
+
+T.test("V-01, V-02: niente «▾» nel testo dei chip; la scelta attuale spuntata anche in «Cerca in» e nei filtri", function()
+    app:switch("library")
+    local txt = screen_text()
+    T.ok(not txt:find("▾", 1, true), "Libreria: chip senza «▾»")
+    T.ok(S.images and #S.images > 0)
+    local found = false
+    for _, f in ipairs(S.images) do if f and f:find("/icons/down.svg", 1, true) then found = true end end
+    T.ok(found, "freccia disegnata come icona")
+    app:switch("explore")
+    local explore = app:current()
+    S.shown = {}
+    explore:choose_scope()
+    local ticked = {}
+    for _, r in ipairs(S.last("buttons").buttons) do
+        if r[1].text:find("✓", 1, true) then ticked[#ticked + 1] = r[1].text end
+    end
+    T.eq(#ticked, 1, "una sola voce spuntata")
+    T.contains(ticked[1], "Tutte le fonti")
+end)
+
+T.test("§22: Esplora con tipo e lingua delle fonti, stato come icona e connessione nel titolo", function()
+    local Explore = require("tascabile/ui/screens/explore")
+    local NetStatus = require("tascabile/network/status")
+    local mw = ctx:source("mangaworld")
+    T.eq(Explore.new and Explore.source_icon(mw) or Explore.source_icon(mw), "explore")
+    local e = setmetatable({ app = app }, { __index = Explore })
+    T.eq(e:source_value(mw), "Manga · Italiano")
+    T.eq(Explore.sources_caption(), "Fonti")
+    NetStatus.set(true)
+    T.eq(Explore.sources_caption(), "Fonti · sei offline")
+    app:switch("explore")
+    T.contains(screen_text(), C.style.mela and C.upper("Fonti · sei offline") or "Fonti · sei offline")
+    NetStatus.set(nil)
+    for _, r in ipairs(e:hub_rows()) do T.ok(r.icon, "icona per " .. r.label) end
+end)
+
+T.test("V-03, V-04: il foglio di una scelta ha il titolo della riga e le stesse parole del valore", function()
+    local More = require("tascabile/ui/screens/more")
+    for _, case in ipairs({
+        { "lettura", { "Doppie pagine", "Fine del capitolo", "Barra di stato nei capitoli" } },
+        { "aspetto", { "Refresh completo", "Stile", "Tema" } },
+        { "archivio", { "Spazio libero minimo" } },
+        { "fonti", { "Contenuti per adulti" } },
+    }) do
+        app:push(More.new(app, case[1]))
+        for _, title in ipairs(case[2]) do
+            app:refresh()
+            local txt = screen_text()
+            S.shown = {}
+            S.tap(app, title)
+            local sheet = S.last("buttons")
+            T.eq(sheet.title, title, "titolo del foglio = titolo della riga")
+            local ticked
+            for _, r in ipairs(sheet.buttons) do
+                if r[1].text:find("✓", 1, true) then ticked = r[1].text:gsub("^✓%s*", "") end
+            end
+            T.ok(ticked, title .. ": scelta attuale spuntata")
+            T.ok(txt:find(ticked, 1, true), title .. ": «" .. ticked .. "» è anche il valore della riga")
+        end
+        app:pop()
+    end
+    local Sheet = require("tascabile/ui/sheet")
+    T.eq(Sheet.clip_title("Stile"), "Stile")
+    local long = Sheet.clip_title("Stile dell'interfaccia (cambia anche tema e vista della libreria)")
+    T.ok(long:find("…$"), "titolo lungo accorciato")
+    T.ok(#long < 60)
+    T.eq(Sheet.clip_title(("è"):rep(50), 42), ("è"):rep(42) .. "…", "conta i caratteri, non i byte")
+end)
+
+T.test("V-10, V-11: segnaposto con il font dei titoli; in elenco i capitoli scaricati, non «Offline»", function()
+    local Grid = require("tascabile/ui/grid")
+    T.eq(Grid.offline_label({ offline_count = 12 }), "12 scaricati")
+    T.eq(Grid.offline_label({ offline_count = 1 }), "1 scaricato")
+    T.eq(Grid.offline_label({ offline_count = 3, kind = "comic" }), "3 issue scaricati")
+    local item = Grid.from_entry({ key = "k", title = "Serie", downloaded_count = 5 })
+    T.eq(item.offline_count, 5)
+    T.ok(item.offline)
+    local w = C.cover(app.theme, nil, 200, 300, "Titolo senza copertina")
+    T.ok(w, "segnaposto")
+    local font_used
+    local Font = require("ui/font")
+    local orig = Font.getFace
+    Font.getFace = function(self, name, size) font_used = name return orig(self, name, size) end
+    C.cover(app.theme, nil, 200, 300, "Titolo")
+    Font.getFace = orig
+    T.eq(font_used, C.style.title_font, "font dei titoli dello stile")
+end)
+
+T.test("§23: la ricerca per fonte divide le righe libere; errori su due righe; la ricerca in una fonte la nomina", function()
+    local Search = require("tascabile/ui/screens/search")
+    local function g(n) local items = {} for i = 1, n do items[i] = { title = "t" .. i } end return { result = { items = items } } end
+    local a, b, c, e = g(3), g(1), g(5), { error = { kind = "gateway" } }
+    local per = Search.share_rows({ a, b, e, c }, 5, 3)
+    T.eq(per[a], 2) T.eq(per[b], 1) T.eq(per[c], 2)
+    T.eq(per[e], nil, "una fonte in errore non ha righe di risultati")
+    per = Search.share_rows({ a, b, c }, 20, 3)
+    T.eq(per[a], 3) T.eq(per[b], 1) T.eq(per[c], 3)
+    per = Search.share_rows({ a, c }, 1, 3)
+    T.eq(per[a], 1) T.eq(per[c], 1, "almeno una riga ciascuna")
+    local long = "Network Gateway non raggiungibile: controlla la connessione e l'indirizzo del gateway nelle impostazioni"
+    local one = C.row(app.theme, 600, { title = "Errore", subtitle = long })
+    local two = C.row(app.theme, 600, { title = "Errore", subtitle = long, subtitle_lines = 2 })
+    T.ok(two:getSize().h > one:getSize().h, "il messaggio va su due righe")
+    local Catalog = require("tascabile/ui/screens/catalog")
+    local cat = Catalog.new(app, { source = ctx:source("mangaworld"), query = "berserk" })
+    T.eq(cat:top_bar().trailing, "MangaWorld")
+    T.eq(Catalog.new(app, { source = ctx:source("mangaworld") }):top_bar().trailing, nil)
+end)
+
+T.test("§30: cartelle, file, testo e QR in finestre di Tascabile invece di quelle di KOReader", function()
+    local fs = require("tascabile/util/fs")
+    local Files = require("tascabile/ui/screens/files")
+    local root = data_dir .. "/scelta"
+    fs.mkdirp(root .. "/Manga/Berserk")
+    fs.mkdirp(root .. "/Comics")
+    fs.mkdirp(root .. "/.nascosta")
+    fs.write_atomic(root .. "/Tascabile-backup-20261207.lua", "return {}")
+    fs.write_atomic(root .. "/altro.txt", "x")
+    T.eq(Files.existing(root .. "/Manga/non-esiste/ancora"), root .. "/Manga", "cartella mancante: la più vicina esistente")
+    local dirs, files = Files.entries(root, "file", function(n) return n:match("^Tascabile%-backup") ~= nil end)
+    T.eq(table.concat(dirs, ","), "Comics,Manga", "senza cartelle nascoste, in ordine")
+    T.eq(table.concat(files, ","), "Tascabile-backup-20261207.lua", "solo i file del filtro")
+    -- folder: navigate down, up, then choose
+    local chosen
+    app:switch("more")
+    local depth = #app:stack()
+    app:push(Files.new(app, { title = "Cartella dei download", path = root, select = "dir", on_choose = function(p) chosen = p end }))
+    local txt = screen_text()
+    T.contains(txt, "Manga")
+    T.contains(txt, "Usa questa cartella")
+    T.ok(not txt:find(".nascosta", 1, true))
+    S.tap(app, "Manga")
+    T.eq(app:current().path, root .. "/Manga")
+    app:refresh()
+    S.tap(app, "Berserk")
+    app:refresh()
+    S.tap(app, "Cartella superiore")
+    app:refresh()
+    S.tap(app, "Usa questa cartella")
+    T.eq(chosen, root .. "/Manga", "sceglie la cartella mostrata")
+    T.eq(#app:stack(), depth, "la schermata si chiude dopo la scelta")
+    -- file
+    chosen = nil
+    app:push(Files.new(app, { title = "Scegli il file di backup", path = root, select = "file",
+        filter = function(n) return n:match("^Tascabile%-backup") ~= nil end, on_choose = function(p) chosen = p end }))
+    txt = screen_text()
+    T.ok(not txt:find("altro.txt", 1, true), "il filtro nasconde gli altri file")
+    T.ok(not txt:find("Usa questa cartella", 1, true))
+    S.tap(app, "Tascabile-backup-20261207.lua")
+    T.eq(chosen, root .. "/Tascabile-backup-20261207.lua")
+    -- the settings use it (no PathChooser)
+    local More = require("tascabile/ui/screens/more")
+    local m = More.new(app, "archivio")
+    app:push(m)
+    m:choose_folder("Cartella dei download", root, function() end)
+    T.eq(getmetatable(app:current()), Files, "Archiviazione apre la scelta di Tascabile")
+    app:pop() app:pop()
+    -- long text: a Tascabile page with the pager
+    local TextPage = require("tascabile/ui/screens/textpage")
+    app:push(TextPage.new(app, "Licenza", "GNU AFFERO GENERAL PUBLIC LICENSE\n\nVersion 3"))
+    txt = screen_text()
+    T.contains(txt, "Licenza")
+    T.contains(txt, "AFFERO")
+    app:pop()
+    -- QR
+    S.shown = {}
+    require("tascabile/ui/sheet").qr("Pagina della serie sulla fonte", "https://example.org/serie/1", { app = app })
+    local qr = S.last("qr")
+    T.ok(qr, "QR mostrato")
+    T.eq(qr.text, "https://example.org/serie/1")
+end)
+
+T.test("§31: prestazioni con una serie di 3000 capitoli (apertura, pagine, filtri, Vai a, ritorno dalla lettura)", function()
+    local Series = require("tascabile/ui/screens/series")
+    local lib = ctx.library
+    local key = "mangaworld:perf/serie-lunga"
+    lib:upsert({ key = key, source = "mangaworld", id = "perf/serie-lunga", title = "Serie lunga", kind = "manga" })
+    local chapters = {}
+    for i = 1, 3000 do chapters[i] = { id = "c" .. i, label = "Capitolo " .. i, number = i, order = i } end
+    lib:set_chapters(key, chapters)
+    lib:set_read_upto(key, 1500, true)
+    local W, H = app.dimen.w, app.dimen.h - C.px(200)
+    local times = {}
+    local function measure(label, fn)
+        local t0 = os.clock()
+        fn()
+        times[#times + 1] = string.format("%s %.0f ms", label, (os.clock() - t0) * 1000)
+        T.ok(os.clock() - t0 < 2, label .. " sotto i 2 s (simulato)")
+    end
+    local s = Series.new(app, { key = key, source = "mangaworld", id = "perf/serie-lunga", title = "Serie lunga" })
+    measure("apertura", function() s:build(W, H) end)
+    T.ok(s:page_count() > 100)
+    measure("pagina 2", function() s.page = 2 s:build(W, H) end)
+    measure("ultima pagina", function() s.page = s:page_count() s:build(W, H) end)
+    measure("filtro non letti", function() s.filter, s.page = "unread", 1 s:build(W, H) end)
+    measure("filtro scaricati", function() s.filter, s.page = "downloaded", 1 s:build(W, H) end)
+    s.filter = "all"
+    measure("Vai a 2750", function()
+        local list = s:chapters()
+        local idx = Series.find_chapter(list, "2750")
+        T.ok(idx, "capitolo trovato")
+        s.page = s:page_of(idx)
+        s:build(W, H)
+    end)
+    local saved = app:snapshot()
+    measure("ritorno dalla lettura", function() app:restore(saved) s:build(W, H) end)
+    print("    tempi (stub, senza disegno): " .. table.concat(times, " · "))
+end)
+
+T.test("§23: nessun simbolo di testo al posto delle icone (↓ ✓ → ↻ ▾ ⚠) nelle stringhe dell'interfaccia", function()
+    local fs = require("tascabile/util/fs")
+    local found = {}
+    local function scan(dir)
+        for _, name in ipairs(fs.list(dir)) do
+            local path = dir .. "/" .. name
+            if fs.is_dir(path) then scan(path)
+            elseif name:match("%.lua$") then
+                local n = 0
+                for line in (fs.read(path) or ""):gmatch("[^\n]*") do
+                    n = n + 1
+                    local code = line:match("^%s*%-%-") and "" or line:gsub("%s%-%-%s.*$", "")
+                    for str in code:gmatch('"([^"]*)"') do
+                        for _, sym in ipairs({ "↓", "→", "↻", "▾", "⟳", "⚠" }) do
+                            if str:find(sym, 1, true) and str ~= "A → Z" then found[#found + 1] = path .. ":" .. n .. " " .. str end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    scan("tascabile.koplugin/tascabile")
+    T.eq(table.concat(found, "\n"), "", "simboli di testo nelle stringhe")
+    local b = C.button(app.theme, "Scarica", 50, function() end, { icon = "download", height = 50 })
+    S.render(b)
+    local icon = false
+    for _, f in ipairs(S.images) do if f and f:find("download.svg", 1, true) then icon = true end end
+    T.ok(icon, "pulsante con l'icona del design system")
+end)
+
+T.test("A32: durante l'installazione la pagina Aggiornamenti mostra quanto è stato scaricato", function()
+    local Updater = require("tascabile/core/updater")
+    local fs = require("tascabile/util/fs")
+    T.eq(Updater.format_size(1234567), "1,2 MB")
+    T.eq(Updater.format_size(850000), "850 kB")
+    T.eq(Updater.progress(), nil, "niente in corso")
+    local path = data_dir .. "/update-progress.zip"
+    fs.write_atomic(path, string.rep("x", 500))
+    Updater.busy, Updater.job = true, { path = path, total = 1000, version = "9.9.9" }
+    local p = Updater.progress()
+    T.eq(p.done, 500) T.eq(p.phase, "download")
+    app:switch("more")
+    app:push(require("tascabile/ui/screens/more").new(app, "aggiornamenti"))
+    local txt = screen_text()
+    T.contains(txt, "Scaricamento di 9.9.9")
+    T.contains(txt, "50%")
+    fs.write_atomic(path, string.rep("x", 1000))
+    app:refresh()
+    T.contains(screen_text(), "Verifica e installazione di 9.9.9")
+    Updater.busy, Updater.job = false, nil
+    app:refresh()
+    T.ok(not screen_text():find("9.9.9", 1, true), "a installazione finita la riga sparisce")
+    app:pop()
+end)
+
+T.test("Task 8: i gruppi usano il raggio di LibriMela quando c'è (token radius_card)", function()
+    local LM = require("tascabile/ui/librimela")
+    T.eq(LM.card_radius({ lengths = { radius_card = 22 } }), 22)
+    T.eq(LM.card_radius({ lengths = {} }), nil)
+    T.eq(LM.card_radius(nil), nil)
+    local theme = setmetatable({ card_radius = 22 }, { __index = app.theme })
+    local g = C.group(theme, 600, { C.row(theme, 560, { title = "Riga" }) })
+    local frame = g[2]
+    T.eq(frame.radius, 22)
+end)
+
+T.test("§30: i messaggi citano il percorso giusto delle impostazioni (Altro o Impostazioni Tascabile)", function()
+    local hub = app.hub
+    app.hub = function() return false end
+    T.eq(app:settings_path("Fonti", "Gestione delle fonti"), "Altro › Fonti › Gestione delle fonti")
+    app.hub = function() return true end
+    T.eq(app:settings_path("Download e archiviazione"), "Impostazioni Tascabile › Download e archiviazione")
+    app.hub = hub
 end)

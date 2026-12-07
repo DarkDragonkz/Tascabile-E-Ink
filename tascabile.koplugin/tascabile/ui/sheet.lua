@@ -114,6 +114,14 @@ end
 
 --- Foglio d'azioni Mela: titolo grigio, voci centrate separate da un filo,
 -- «Annulla» in una scheda a parte. nil se le voci non entrano nello schermo.
+--- V-04: il titolo di un foglio sta su una riga. Oltre `max` caratteri lo
+-- accorcia con «…» (per il foglio di LibriMela, che lo andrebbe a capo
+-- sotto «Fine»); conta i caratteri UTF-8, non i byte.
+function Sheet.clip_title(title, max)
+    if type(title) ~= "string" then return title end
+    return require("tascabile/util/text").truncate(title, max or 42)
+end
+
 local function mela_sheet(theme, title, items, opts)
     local W, H = Screen:getWidth(), Screen:getHeight()
     local margin = C.px(12)
@@ -131,7 +139,7 @@ local function mela_sheet(theme, title, items, opts)
     local lines = {}
     if title_h > 0 then
         lines[#lines + 1] = C.center(inner_w, title_h,
-            C.textbox(theme, title, inner_w - C.px(40), 15, { align = "center", color = theme.text2 }))
+            C.text(theme, title, 15, { color = theme.text2, max_width = inner_w - C.px(40) }))
     end
     local buttons = {}
     for _, item in ipairs(items) do
@@ -185,7 +193,7 @@ function Sheet.menu(title, items, opts)
     local api = LM.api()
     if api and type(api.menu) == "function" and (mode == "librimela" or (opts.app and opts.app.host == "librimela")) then
         UIManager:nextTick(function()
-            local ok, sheet = pcall(api.menu, { title = title, items = items, on_close = opts.on_close })
+            local ok, sheet = pcall(api.menu, { title = Sheet.clip_title(title), items = items, on_close = opts.on_close })
             if not (ok and sheet) then Sheet.native_menu(title, items, opts, true) end
         end)
         return true
@@ -248,6 +256,11 @@ local function mela_alert(theme, title, text, buttons, opts)
         local box = C.textbox(theme, text, inner_w - C.px(48), 17, { align = "center", color = title and theme.text2 or theme.text })
         lines[#lines + 1] = C.center(inner_w, box:getSize().h, box)
     end
+    if opts.widget then
+        -- an image under the text (the QR code of a series)
+        lines[#lines + 1] = C.vspace(C.px(14))
+        lines[#lines + 1] = C.center(inner_w, opts.widget:getSize().h, opts.widget)
+    end
     lines[#lines + 1] = C.vspace(C.px(20))
     local bh = C.px(54)
     if #buttons > 0 then
@@ -276,6 +289,34 @@ local function mela_alert(theme, title, text, buttons, opts)
         cancel_callback = opts.on_cancel, dismissable = opts.dismissable ~= false,
     })
     return overlay
+end
+
+--- Avviso con più scelte in colonna e «Annulla» in fondo (un errore e le strade
+-- per uscirne). buttons = { { text, callback, bold } … }. opts: { theme, app, settings }.
+function Sheet.choice(title, text, buttons, opts)
+    opts = opts or {}
+    local list = {}
+    for _, b in ipairs(buttons) do list[#list + 1] = b end
+    list[#list + 1] = { text = "Annulla", bold = true, callback = opts.on_cancel }
+    local mode = Sheet.mode()
+    if mode == "mela" or mode == "librimela" then
+        local alert = mela_alert(theme_for(opts), title, text, list, { on_cancel = opts.on_cancel })
+        alert.kind, alert.text, alert.buttons_list = "choice", text, list
+        return require("tascabile/ui/present").show(alert)
+    end
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local dialog
+    local rows = {}
+    for _, b in ipairs(list) do
+        rows[#rows + 1] = { { text = b.text, callback = function()
+            UIManager:close(dialog)
+            if b.callback then b.callback() end
+        end } }
+    end
+    dialog = ButtonDialog:new({ title = (title and title ~= "" and (title .. "\n\n") or "") .. (text or ""),
+        title_align = "center", buttons = rows })
+    dialog.kind, dialog.text, dialog.buttons_list = "choice", text, list
+    return require("tascabile/ui/present").show(dialog)
 end
 
 --- Conferma: «Annulla» e il verbo dell'azione (`ok_text`). opts: { title, theme, app }.
@@ -340,6 +381,26 @@ function Sheet.message(text, timeout, opts)
     local InfoMessage = require("ui/widget/infomessage")
     return require("tascabile/ui/present").show(InfoMessage:new({
         text = opts.title and (opts.title .. "\n\n" .. text) or text, timeout = timeout }))
+end
+
+--- Codice QR di un indirizzo (§30): nella finestra di Tascabile o di LibriMela
+-- (titolo, indirizzo, codice, «Chiudi»); senza stile Mela il QRMessage di KOReader.
+function Sheet.qr(title, text, opts)
+    opts = opts or {}
+    local mode = Sheet.mode()
+    if mode == "mela" or mode == "librimela" then
+        local ok, QRWidget = pcall(require, "ui/widget/qrwidget")
+        if ok and QRWidget then
+            local size = math.min(C.px(320), math.floor(Screen:getWidth() * 0.5))
+            local qr = QRWidget:new({ text = text, width = size, height = size })
+            local alert = mela_alert(theme_for(opts), title, text, { { text = "Chiudi", bold = true } }, { widget = qr })
+            alert.kind, alert.text = "qr", text
+            return require("tascabile/ui/present").show(alert)
+        end
+    end
+    local QRMessage = require("ui/widget/qrmessage")
+    local size = math.floor(Screen:getWidth() * 0.7)
+    return require("tascabile/ui/present").show(QRMessage:new({ text = text, width = size, height = size }))
 end
 
 --- Campo di testo (InputDialog di KOReader, ridisegnato da LibriMela quando è attivo).

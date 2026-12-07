@@ -4,6 +4,220 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.19.0] — 2026-12-07
+
+Sesta release del programma di correzioni: finestre secondarie, cataloghi e ricerca uniformi,
+revisione tecnica e prove di prestazioni.
+
+### Cambiato
+- **Finestre di Tascabile al posto di quelle di KOReader (§30):** la scelta di una cartella
+  (cartella dei download, importazione) e del file di backup è una pagina di Tascabile con gruppi,
+  icone, pager e «Usa questa cartella». Mostra solo cartelle e i file adatti, senza i nomi nascosti.
+  Licenza e componenti di terze parti si leggono a pagine con il pager comune. Il codice QR della
+  serie si apre in una finestra di Tascabile o di LibriMela con l'indirizzo e «Chiudi».
+- **Fogli di scelta (V-03, V-04):** il foglio ha il titolo della riga e le stesse parole del valore
+  mostrato («Capitolo successivo», «Come KOReader», «Dividi in due»…). I titoli stanno su una riga:
+  quelli lunghi finiscono con «…» invece di andare a capo sotto «Fine».
+- **Ricerca raggruppata per fonte (§23):** lo spazio libero va alle fonti con più risultati invece di
+  restare vuoto; gli errori si leggono su due righe. La ricerca in una fonte mostra il nome della
+  fonte accanto al titolo.
+- **Icone al posto dei simboli di testo (§23):** «↓», «✓» e «→» nei pulsanti diventano icone del
+  design system o spariscono; i messaggi citano il percorso vero delle impostazioni («Altro › …» o
+  «Impostazioni Tascabile › …» dentro LibriMela).
+- **Copertine mancanti (V-10):** il titolo nel riquadro usa il font dei titoli dello stile (serif
+  nello stile Mela e dentro LibriMela).
+- **Libreria a elenco (V-11):** «105 scaricati» al posto di «Offline».
+- **Testi lunghi (V-05):** la descrizione dello stile e dei colori va su due righe.
+- **Aggiornamento di Tascabile (A32):** durante l'installazione la pagina Aggiornamenti mostra
+  «Scaricamento di 0.19.0 · 1,2 MB di 3,4 MB · 35%», poi «Verifica e installazione».
+- **Gruppi (task 8):** dentro LibriMela gli angoli dei gruppi usano il raggio di LibriMela.
+
+### Verificato
+- Prestazioni con una serie di 3000 capitoli (test automatico, senza disegno: 0–2 ms per apertura,
+  cambio pagina, filtri, Vai a e ritorno dalla lettura) e con One Piece (1203 capitoli)
+  nell'emulatore: circa 0,45 s fino allo schermo fermo per ogni operazione.
+
+## [0.18.0] — 2026-12-07
+
+Quinta release del programma di correzioni: Download Manager, Impostazioni Tascabile, Cronologia ed
+Esplora secondo il mockup approvato.
+
+### Cambiato
+- **Download (§27, V-07):** in cima una scheda di stato. Dice lo stato della coda (In download, Coda
+  in pausa, In attesa, Download non riusciti) e mostra il capitolo in corso o interrotto. Percentuale,
+  barra e «102 di 115 pagine» compaiono solo quando le pagine sono state contate davvero: durante il
+  download, oppure al momento della pausa o di un errore (le pagine già scaricate si riusano alla
+  ripresa). Poi «N in attesa · N non riusciti» e i pulsanti «Riprendi coda»/«Metti in pausa» e
+  «Gestisci coda» (riprova o togli i non riusciti, svuota la coda, con conferma). Durante il download
+  si aggiorna solo la scheda, ogni pochi secondi, senza ridisegnare la schermata. Ogni riga della coda
+  ha un'icona di stato, le pagine contate o «Non avviato», e «In pausa» o «In coda». Il numero di
+  righe segue lo spazio libero. «Sul dispositivo» mostra lo spazio occupato e le serie con capitoli
+  scaricati; con la sola cache «Letture online in cache (34 MB)». Accanto al titolo «297 elementi».
+- **Contatore sui pulsanti tondi (V-08):** un badge piccolo nell'angolo, fuori dall'icona, al più
+  «99+». Prima «294» copriva la freccia di download.
+- **Impostazioni Tascabile (§28):** la prima pagina elenca le categorie. Sotto Preferenze: Lettura,
+  Aspetto, Fonti, Download e archiviazione. Sotto Servizi e dati: Network Gateway, Backup e dati,
+  Aggiornamenti, Informazioni. Ogni categoria ha icona e riassunto e apre una pagina con le sue
+  impostazioni. Fuori da LibriMela, in cima, ci sono anche Cronologia e Download. Informazioni dice
+  la versione, l'integrazione in uso (LibriMela con la UI API, SimpleUI o nessuna) e la licenza. Il
+  testo di licenza e note di terze parti si apre quando è nel pacchetto installato.
+- **Scelte (N-12, V-02):** «Barra di stato nei capitoli», «Colori», «Doppie pagine», «Refresh
+  completo», «Spazio libero minimo», «Cache online» e «Contenuti per adulti» aprono un elenco con la
+  scelta attuale spuntata, invece di cambiare al primo tocco. La spunta compare ora anche in «Cerca
+  in», nei filtri del catalogo e in «File locali».
+- **Gruppi divisi tra due pagine (V-09):** la pagina successiva ripete il titolo del gruppo.
+- **Cronologia (§29, N-11):** due viste. «Serie»: una riga per serie, con l'ultimo capitolo letto,
+  l'avanzamento e il momento; il tocco apre la scheda. «Capitoli»: ogni capitolo una volta sola, con
+  «aperto 3 volte» se serve, raggruppati per giorno (Oggi, Ieri, 5 dicembre); il tocco riapre il
+  capitolo, il tocco lungo apre la serie. Le sessioni salvate restano tutte.
+- **Esplora (§22):** icone per Novità, Libreria di Tascabile e Cronologia. Ogni fonte dice il tipo e
+  la lingua («Comics · Inglese»), con un'icona per lo stato: diretta, via Network Gateway, accesso
+  limitato. Senza rete il gruppo si intitola «Fonti · sei offline».
+- **Chip e pulsanti di scelta (V-01):** un'icona a freccia al posto di «▾» scritto nel testo
+  (Libreria, scheda della serie negli stili Scaffale e Indice). «Recenti»/«Dal primo» senza freccia:
+  il tocco inverte l'ordine.
+
+### Corretto
+- Etichette brevi dei file importati senza l'estensione («Cap. 003», non «Cap. 003.cbz»).
+
+## [0.17.0] — 2026-12-07
+
+Quarta release del programma di correzioni: scheda della serie, capitoli e trama secondo il mockup
+approvato.
+
+### Cambiato
+- **Scheda della serie (§24):** copertina a sinistra; accanto titolo, autore, fonte e stato, il
+  numero dei capitoli e dei nuovi («1.203 capitoli · 1 nuovo») e il pulsante nero «Riprendi».
+  Sotto, a tutta larghezza, «In Libreria», «Scarica…» e «Trama e dettagli». La trama non occupa più
+  la scheda: lo spazio va ai capitoli. Per le cartelle importate «Scarica…» diventa «Ricontrolla».
+- **Elenco dei capitoli (§25, V-12):** su ogni pagina il titolo «Capitoli» con «1.203 disponibili»
+  (con un filtro «1 di 1.203»; durante l'aggiornamento o dopo un errore lo dice, con «Riprova») e
+  quattro capsule: il filtro attivo in nero (tocco: Tutti, Non letti, Scaricati, Nuovi), Recenti o
+  Dal primo, In lettura, Vai al capitolo. Dalla seconda pagina resta in alto il titolo della serie.
+- **Stati dei capitoli (§25, V-13):** «Nuovo» e il pallino del capitolo nuovo nel colore di
+  richiamo; lo stato del file ha sempre icona e parola (Scaricato, In coda, In pausa, In cache,
+  Non riuscito, File mancante o danneggiato, Solo online).
+- **Trama e dettagli (§26, V-06):** pagine composte sulle altezze misurate. Con una trama breve i
+  dati partono subito sotto; con molti dati continuano riga per riga, anche un valore più lungo di
+  una pagina («Altri titoli (segue)»). In alto il titolo della serie. Numeri con il punto delle
+  migliaia.
+- **Colore di richiamo:** con i colori attivi (Colorsoft) l'arancione di LibriMela per i capitoli
+  nuovi e le barre di avanzamento dello stile Mela; in modalità notte resta arancione. In bianco e
+  nero (Paperwhite, «Colori: bianco e nero») inchiostro in grassetto.
+- **Barra delle pagine** nello stile Mela: «Pagina 1 di 151».
+- «Riprendi · Cap. 002» anche per i file importati con il nome della serie nell'etichetta.
+
+### Corretto
+- Cerchi degli stati dei capitoli un po' sotto il centro della riga; separatori e barre che non
+  contavano nell'altezza delle pagine misurate.
+
+Il nuovo aspetto è quello dello stile Mela, senza LibriMela e dentro LibriMela (qualsiasi versione).
+Gli stili Scaffale e Indice e l'integrazione con SimpleUI tengono la loro scheda, con le nuove icone
+degli stati.
+
+## [0.16.0] — 2026-12-07
+
+Terza release del programma di correzioni: integrazione con LibriMela 4.2–4.4.
+
+### Aggiunto
+- **Menu della serie nella Libreria di LibriMela (I-03/I-04, LibriMela 4.3+):** oltre a «Riprendi»
+  e «Apri la scheda della serie», ora ci sono Mostra le novità, Scarica capitoli…, Aggiungi ai o
+  Togli dai preferiti, Stato di lettura… (Da leggere, In lettura, Completati, Abbandonati),
+  Raccolte… (se ne hai create) e Togli dalla Libreria (con conferma: progressi e capitoli restano).
+  Non serve più aprire la Libreria di Tascabile per queste azioni.
+- **Stato, avanzamento e provenienza delle serie in LibriMela:** Terminato, In lettura, In pausa
+  e Da leggere; barra dell'avanzamento calcolata dai capitoli completati; Scaricato, Importato, In
+  libreria, In cache o Solo online. Le serie con capitoli scaricati ma non salvate compaiono anche
+  nella Libreria di LibriMela (come nel Download Manager), senza essere aggiunte alla Libreria di
+  Tascabile. I fumetti delle fonti di comics finiscono nel filtro Comics.
+- **Centro aggiornamenti di LibriMela (I-02, LibriMela 4.2+):** la riga «Tascabile E-Ink» dice la
+  versione installata, l'esito e la data dell'ultimo controllo (Aggiornato, Aggiornamento
+  disponibile, errore, senza connessione), senza fare richieste di rete.
+- **Tendina dall'alto (I-01, LibriMela 4.2+)** anche sui selettori di cartelle di Tascabile
+  (cartella dei download, ripristino di un backup).
+
+### Cambiato
+- **«Impostazioni Tascabile» (I-05):** dentro LibriMela la sezione «Altro» di Tascabile si chiama
+  così, per non confonderla con «Altro» di LibriMela. Da solo e in SimpleUI resta «Altro».
+- **Cerca di LibriMela:** «Cerca nelle fonti di Tascabile» tiene accesa la scheda Cerca (LibriMela
+  4.2+).
+
+Con LibriMela 4.1 e precedenti, con SimpleUI e senza LibriMela tutto resta come nella 0.15.0.
+
+## [0.15.0] — 2026-12-07
+
+Seconda release del programma di correzioni: file sul dispositivo, errori, azioni massive, offline.
+
+### Corretto
+- **Stati dei capitoli distinti (N-04/N-05):** online, in cache, scaricato, importato, in coda, in
+  download, in pausa, non riuscito, file mancante, file danneggiato. Una copia temporanea della
+  lettura online non è più presentata come «scaricata», e un capitolo risulta leggibile offline solo
+  se il file c'è davvero (un CBZ troncato viene riconosciuto). I conteggi delle serie contano i file
+  per tipo e solo quelli presenti; vengono ricontrollati sul disco a ogni apertura di Tascabile e
+  della schermata Download.
+- **File mancanti, danneggiati o rifiutati dal lettore (N-06):** invece di un errore generico (o di
+  un nuovo download silenzioso) compare un avviso che dice cosa è successo, con le strade possibili:
+  Riprova, Scarica di nuovo, Ricontrolla la cartella (serie importate), Apri comunque, Dimentica il
+  file. Se il lettore non riesce ad aprire un file, Tascabile torna alla stessa pagina della serie
+  con il messaggio, invece di lasciare il gestore dei file. Nessun file importato o dato di lettura
+  viene cancellato da solo.
+- **Azioni massive con conferme chiare (N-08):** eliminare download, svuotare la cache, svuotare la
+  coda, togliere i non riusciti: la conferma dice quanti capitoli, quanto spazio si libera e cosa
+  resta (letture e progressi restano sempre). «Riprova» su un capitolo della coda non riprende più
+  tutta la coda in pausa.
+- **Serie scaricate fuori dalla Libreria raggiungibili (N-09):** nuova schermata «Sul dispositivo»
+  (da Download) con tutte le serie che hanno file: in Libreria, non in Libreria, importate, solo in
+  cache. Un download non aggiunge la serie alla Libreria né ai preferiti.
+- **«+ Libreria» (N-10)** apre la scelta dello stato di lettura e conferma con un avviso.
+- **Avanzamento della serie (N-13)** dai capitoli completati («12 di 1.203 letti»), non dal numero
+  dell'ultimo capitolo aperto.
+- **Offline in tutta l'app (N-14):** senza rete i capitoli solo online sono in grigio con «Solo
+  online», quelli sul dispositivo restano normali; aprire una serie salvata non chiede più di
+  attivare il Wi-Fi; nessuna copertina viene richiesta senza rete (e una copertina non arrivata per
+  mancanza di rete si riprova quando la rete torna). Wi-Fi acceso o spento e ripresa dalla
+  sospensione aggiornano lo stato.
+- **«Vai al capitolo» (N-15)** dice intervallo e numero dei capitoli («Numero da 1 a 358 · 359
+  capitoli»), così un numero ripetuto o un extra non sembrano un capitolo mancante.
+- Il pulsante principale di una serie senza capitoli non è più un «Nessun capitolo» che non fa
+  nulla: «Ricontrolla la cartella» (serie importate) o «Carica i capitoli».
+
+### Aggiunto
+- **Download:** scheda di stato con «Riprendi coda»/«Metti in pausa» e «Gestisci coda» (riprova o
+  togli i non riusciti, svuota la coda), avanzamento in pagine, spazio occupato dai file di
+  Tascabile, «Mostra tutte le serie sul dispositivo»; il cestino apre «Libera spazio» (già letti,
+  tutti i download, cache) con numero e spazio di ciascuna voce.
+- **Menu del capitolo per stato:** Conserva sul dispositivo e Togli dalla cache (copia in cache),
+  Riprova il download e Togli dalla coda (non riuscito), Scarica di nuovo e Dimentica il file (file
+  mancante o danneggiato), Elimina il file importato (conferma specifica con nome e cartella del
+  file originale).
+- **Ricontrolla la cartella** (menu ⋯ di una serie importata): ricollega i file spostati, rinominati
+  o dimenticati senza toccarli e senza perdere letture e progressi.
+- Trama e dettagli: capitoli letti, scaricati, importati, in cache e file mancanti.
+
+## [0.14.0] — 2026-12-07
+
+Prima release del programma di correzioni dopo la revisione visiva della 0.13.0.
+
+### Corretto
+- **Capitolo sbagliato dopo «Vai a…» (N-01):** la barra del titolo della scheda era più bassa sulla
+  pagina 1, e un nuovo disegno (per esempio un aggiornamento della coda) cambiava le righe per pagina
+  sotto il dito: il tocco su «Capitolo 182» poteva aprire il 185. Ora ogni pagina ha lo stesso spazio,
+  il titolo segue la pagina raggiunta e il tocco apre il capitolo della riga (per identificativo).
+- **Totale delle pagine dei capitoli stabile (N-02):** prima «1 di 41» e poi «2 di 46» (One Piece
+  «1 di 135» e «129 di 151»). Nessun capitolo saltato o ripetuto, anche cambiando filtro o ordine.
+- **Ritorno dalla lettura nello stesso punto (N-03):** chiudendo un capitolo la scheda torna alla
+  pagina, al filtro e al capitolo evidenziato di prima, e «indietro» porta alla schermata da cui la
+  serie era stata aperta (catalogo, ricerca, Download…), invece di ripartire dalla pagina 1.
+- **La coda dei download in pausa non riparte più da sola (N-07):** leggere un capitolo online la
+  riprendeva tutta. Ora il capitolo da leggere si scarica da solo, anche con la coda in pausa, e la
+  coda resta in pausa (anche dopo il ritorno dalla lettura e dopo un riavvio). Mettere in pausa non
+  interrompe più un capitolo in preparazione per il lettore.
+
+### Aggiunto
+- **Con LibriMela 4.1.1** la riga «Tascabile» di Altro › Aggiornamenti controlla gli aggiornamenti
+  di Tascabile anche con Tascabile chiuso (stessi passi di Altro › Controlla aggiornamenti, SHA-256
+  verificato); anche come evento `TascabileCheckUpdates`.
+
 ### Cambiato
 - Altro: «Controllo automatico» degli aggiornamenti ha un interruttore come le altre opzioni sì/no.
 

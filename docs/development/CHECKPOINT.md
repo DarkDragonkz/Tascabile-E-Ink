@@ -1,4 +1,21 @@
-# Checkpoint · design «Mela» (07/12/2026)
+# Checkpoint · revisione definitiva (07/12/2026)
+
+Ramo `feature/librimela-content`. Ogni passo è un commit già pubblicato su GitHub. Dettaglio per
+requisito in `COMPLETION_MATRIX.md`.
+
+| Passo | Stato | Release |
+|---|---|---|
+| Riproduzione dei P0 e prove dell'audit | Fatto | |
+| Capitoli, paginazione, ritorno dalla lettura, coda in pausa (N-01, N-02, N-03, N-07) | Fatto | 0.14.0 |
+| Stati dei file e della cache, file mancanti o danneggiati, azioni massive, serie sul dispositivo, offline (N-04/05, N-06, N-08, N-09, N-10, N-13, N-14, N-15) | Fatto | 0.15.0 |
+| Integrazione con LibriMela 4.2–4.4: tendina, scheda accesa, centro aggiornamenti, azioni e stati della Content API 1.1, «Impostazioni Tascabile» (I-01…I-06) | Fatto | 0.16.0 |
+| Redesign dal mockup: scheda serie, elenco dei capitoli, trama e dettagli (§24–§26, V-06, V-12, V-13) | Fatto | 0.17.0 |
+| Redesign dal mockup: Download Manager, Impostazioni a categorie, Cronologia, Esplora e chip (§22, §27–§29, N-11, N-12, V-01, V-02, V-07…V-09) | Fatto | 0.18.0 |
+| Cataloghi e ricerca uniformi (resto di §23), finestre secondarie (§30, V-03…V-05, V-10, V-11), revisione tecnica e prestazioni (§31), avanzamento dell'aggiornamento (A32), raggio dei gruppi, matrice finale | Fatto | 0.19.0 |
+| Release 0.19.0 pubblicata (latest), ordini di aggiornamento provati con LibriMela 4.9.2: prima LibriMela poi Tascabile (0.18.0 → 0.19.0 dall'app), prima Tascabile poi LibriMela (4.4.0 → 4.9.2); dati identici | Fatto | 0.19.0 |
+| Prova sul Kindle dopo l'aggiornamento | Dell'utente | |
+
+## Storico · design «Mela»
 
 Ramo `feature/librimela-content`. Ogni passo è un commit già pubblicato su GitHub.
 
@@ -20,5 +37,15 @@ Ramo `feature/librimela-content`. Ogni passo è un commit già pubblicato su Git
 - **Tema Mela predefinito.** Chi aveva lo stile Libreria con il tema Paper (il vecchio predefinito)
   passa a Mela **una volta sola** (`Settings._mela_once`, chiave `mela_v012`). Chi sceglie di nuovo
   Paper lo tiene. Nessun aumento dello schema: si può tornare a una versione precedente.
-- **Niente widget di LibriMela**: l'API non li condivide; Tascabile li ricostruisce
+- **Colore di richiamo (0.17.0).** L'arancione di LibriMela (`#E8590C`, `UI.ACCENT`) solo con il
+  rendering a colori, dipinto con `colorblitFromRGB32` (`C.tint`) perché i FrameContainer riducono i
+  colori al grigio; in modalità notte già invertito. In bianco e nero resta l'inchiostro in grassetto.
+  Paper e Scuro usano il loro verde, High Contrast e SimpleUI nessun colore.
+- **Widget di LibriMela quando l'API li offre** (UI API 1.3+: fogli, conferme, avvisi, campi di
+  testo, gruppi, interruttori, stati vuoti), altrimenti ricostruiti da Tascabile con lo stesso aspetto
   (`LIBRIMELA_API_REQUESTS.md`).
+- **Finestre di KOReader sostituite (0.19.0).** PathChooser, TextViewer e QRMessage diventano pagine o
+  finestre di Tascabile (`screens/files.lua`, `screens/textpage.lua`, `Sheet.qr`), con l'aspetto dello
+  stile in uso (anche SimpleUI). Restano di KOReader solo i messaggi del lettore e l'errore di
+  apertura (fuori dalla finestra di Tascabile; LibriMela li ridisegna) e i campi di testo
+  (`InputDialog`, ridisegnato da LibriMela).

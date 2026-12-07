@@ -1,5 +1,199 @@
 # Stato delle release
 
+## 0.19.0 (07/12/2026) · finestre di Tascabile, icone, prestazioni (§23, §30, §31, A32)
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.19.0"`, sezione `[0.19.0]` in `CHANGELOG.md` |
+| Tag | `v0.19.0` sul commit 0484791 del ramo `feature/librimela-content` |
+| Prove prima del tag | 226 test automatici superati, 85 file Lua senza errori; emulatore con LibriMela 4.7.0 e 4.9.2, notte, Paperwhite in grigio, senza LibriMela, SimpleUI 3.1.1 (`TEST_RESULTS.md`, `VISUAL_REVIEW.md`) |
+| CI «CI e release» | run 47869064270: `check` e `release` riusciti |
+| Release GitHub | `v0.19.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.19.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | LibriMela 4.3–4.9.2 (Content API 1.1, UI API 1.4; in più il token facoltativo `lengths.radius_card`), versioni precedenti, SimpleUI, nessun LibriMela. Dati: nessun formato nuovo |
+
+### Ordini di aggiornamento (emulatore)
+
+1. **Prima LibriMela, poi Tascabile.** Profilo `upd19a` copiato da `upd15`; LibriMela 4.9.2 e
+   Tascabile 0.18.0 dalle release (`sha256sum -c` OK). LibriMela › Altro › Aggiornamenti ›
+   Tascabile › Controlla: «È disponibile Tascabile E-Ink 0.19.0 (installata: 0.18.0)» con le note
+   della release → Installa → «Tascabile aggiornato alla versione 0.19.0 (SHA-256 verificato)».
+   Plugin installato identico al repository (in più LICENSE e THIRD_PARTY_NOTICES). Riavvio
+   (`NOSYNC=1`): istantanea dei dati (9 serie, stati, letture, 24 file dei capitoli, 419 CBZ)
+   identica; riga «Installata 0.19.0 · Aggiornato · controllo oggi 17:40»; Impostazioni Tascabile ›
+   Aggiornamenti «Versione installata 0.19.0»; Informazioni › Licenza apre la AGPL dal pacchetto in
+   una pagina di Tascabile («Pagina 1 di 23») (`28_aggiornamento\v00`–`v06`).
+2. **Prima Tascabile, poi LibriMela.** Profilo `upd19b` copiato da `upd15`; Tascabile 0.19.0 e
+   LibriMela 4.4.0 dalle release (`sha256sum -c` OK): Esplora e Download e archiviazione con la coda
+   di prima («294 da scaricare · in pausa», `v10`–`v12`). Poi LibriMela 4.9.2 (`sha256sum -c` OK)
+   sullo stesso profilo, con Tascabile tenuto: serie, stati, letture e 419 CBZ identici; i 4 file di
+   elenco dei capitoli in più sono la cache scritta al primo avvio (17:42), come nelle release
+   precedenti. Aggiornamenti con «Installata 4.9.2» e «Installata 0.19.0»; Libreria di Tascabile a
+   griglia (`v13`, `v14`).
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+- La riga di avanzamento (A32) durante l'installazione: si vede solo aggiornando *dalla* 0.19.0,
+  quindi dalla versione successiva; coperta dai test automatici.
+
+## 0.18.0 (07/12/2026) · Download Manager, Impostazioni a categorie, Cronologia, Esplora (§22, §27–§29)
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.18.0"`, sezione `[0.18.0]` in `CHANGELOG.md` |
+| Tag | `v0.18.0` sul commit e76ad42 del ramo `feature/librimela-content` |
+| Prove prima del tag | 217 test automatici superati, 83 file Lua senza errori; emulatore con LibriMela 4.7.0, notte, Paperwhite in grigio, senza LibriMela (`TEST_RESULTS.md`, `VISUAL_REVIEW.md`) |
+| CI «CI e release» | run 47860048909: `check` e `release` riusciti |
+| Release GitHub | `v0.18.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.18.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | Come la 0.17.0 (LibriMela 4.3–4.7 con Content API 1.1 e UI API 1.4; versioni precedenti, SimpleUI, nessun LibriMela). Dati: un campo facoltativo `partial = { done, total }` nei capitoli della coda, ignorato dalle versioni precedenti |
+
+### Ordini di aggiornamento (emulatore)
+
+1. **Prima LibriMela, poi Tascabile.** Profilo `upd18a` copiato da `upd15`; LibriMela 4.7.0 e
+   Tascabile 0.17.0 dalle release (`sha256sum -c` OK). LibriMela › Altro › Aggiornamenti ›
+   Tascabile › Controlla: «È disponibile Tascabile E-Ink 0.18.0 (installata: 0.17.0)» con le note
+   della release → Installa → «Tascabile aggiornato alla versione 0.18.0 (SHA-256 verificato)».
+   Plugin installato identico al repository (in più LICENSE e THIRD_PARTY_NOTICES). Riavvio
+   (`NOSYNC=1`): istantanea dei dati (9 serie, stati, letture, 24 file dei capitoli, 419 CBZ)
+   identica; riga «Installata 0.18.0 · Aggiornato · controllo oggi 16:57»; Informazioni ›
+   Licenza apre il testo della AGPL dal pacchetto (`25_aggiornamento\u00`–`u05`).
+2. **Prima Tascabile, poi LibriMela.** Profilo `upd18b` copiato da `upd15`; Tascabile 0.18.0 e
+   LibriMela 4.4.0 dalle release (`sha256sum -c` OK). Download nuovo con la coda di prima
+   («297 elementi», «Coda in pausa · 294 in attesa · 3 non riusciti», `u10`). Poi LibriMela 4.7.0
+   (`sha256sum -c` OK) sullo stesso profilo, con Tascabile tenuto. Serie, stati, letture e 419 CBZ
+   sono identici; i 4 file di elenco dei capitoli in più sono la cache scritta all'apertura delle
+   schermate, come nella 0.17.0. Impostazioni Tascabile con «Versione installata 0.18.0» (`u11`).
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+
+## 0.17.0 (07/12/2026) · scheda della serie, capitoli, trama e dettagli (§24–§26)
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.17.0"`, sezione `[0.17.0]` in `CHANGELOG.md` |
+| Tag | `v0.17.0` sul commit 6d612b3 del ramo `feature/librimela-content` |
+| Prove prima del tag | 212 test automatici superati, 83 file Lua senza errori; emulatore con LibriMela 4.4.0 e 4.7.0, notte, Paperwhite in grigio, senza LibriMela (`TEST_RESULTS.md`, `VISUAL_REVIEW.md`) |
+| CI «CI e release» | run 47852880695: `check` e `release` riusciti |
+| Release GitHub | `v0.17.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.17.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | LibriMela 4.7.0 / 4.5–4.6 / 4.4 / 4.3 (Content API 1.1, UI API 1.4, invariate dalla 4.4): come la 0.16.0. Versioni precedenti, SimpleUI, nessun LibriMela: come la 0.16.0. Dati: nessun formato nuovo |
+
+### Ordini di aggiornamento (emulatore)
+
+1. **Prima LibriMela, poi Tascabile.** Profilo `upd17a` copiato da `upd15`; LibriMela 4.7.0 e
+   Tascabile 0.16.0 dalle release (`sha256sum -c` OK). LibriMela › Altro › Aggiornamenti ›
+   Tascabile › Controlla: «È disponibile Tascabile E-Ink 0.17.0 (installata: 0.16.0)» → Installa →
+   «Tascabile aggiornato alla versione 0.17.0 (SHA-256 verificato)». Plugin installato identico al
+   repository (in più LICENSE e THIRD_PARTY_NOTICES). Riavvio (`NOSYNC=1`): istantanea dei dati
+   (9 serie, stati, letture, 24 file dei capitoli, 419 CBZ) identica; riga «Installata 0.17.0 ·
+   Aggiornato»; scheda di One Piece nuova (`20_aggiornamento\r00`–`r07`).
+2. **Prima Tascabile, poi LibriMela.** Profilo `upd17b` copiato da `upd15`; Tascabile 0.17.0 e
+   LibriMela 4.4.0 dalle release (`sha256sum -c` OK): scheda nuova (`r10`). Poi LibriMela 4.7.0
+   (pacchetto della release, `sha256sum -c` OK) sullo stesso profilo, Tascabile tenuto: serie,
+   stati, letture e 419 CBZ identici; 4 file di elenco capitoli in più, scritti all'avvio dalla
+   Home di LibriMela 4.7 tramite la Content API (cache, nessun file tolto); Home e scheda della
+   serie corrette (`r11`, `r12`).
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+
+## 0.16.0 (07/12/2026) · integrazione con LibriMela 4.2–4.4
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.16.0"`, sezione `[0.16.0]` in `CHANGELOG.md` |
+| Tag | `v0.16.0` sul commit d7dafe3 del ramo `feature/librimela-content` |
+| Prove prima del tag | 209 test automatici superati, 83 file Lua senza errori; emulatore con LibriMela 4.4.0 e 4.1.2 (`TEST_RESULTS.md`) |
+| CI «CI e release» | run 47845247816: `check` e `release` riusciti |
+| Release GitHub | `v0.16.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.16.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | LibriMela 4.4.0 / 4.3 (Content API 1.1, UI API 1.4): azioni dichiarate, stati, tendina, stato degli aggiornamenti. LibriMela 4.2: UI API 1.4, righe 1.0 nel menu della serie. LibriMela 4.1.x e precedenti, SimpleUI, nessun LibriMela: come la 0.15.0. Dati: solo l'impostazione `update_status` in più |
+
+### Ordini di aggiornamento (emulatore)
+
+1. **Prima Tascabile, poi LibriMela.** Tascabile 0.16 (codice del tag) con LibriMela 4.1.2
+   (profilo `upd15`): righe 1.0 nel menu della serie, Impostazioni Tascabile, selettore di cartelle
+   senza errori. Poi LibriMela 4.4.0 (pacchetto della release, `sha256sum -c` OK) sul profilo `dev`
+   che aveva i dati della 4.1.2: azioni dichiarate, stati, tendina, centro aggiornamenti
+   (`16_librimela44`).
+2. **Prima LibriMela, poi Tascabile.** Profilo `upd16` copiato da `upd15`; LibriMela 4.4.0 e
+   Tascabile 0.15.0 dalle release (`sha256sum -c` OK): menu della serie con le righe 1.0, riga
+   «Installata 0.15.0». LibriMela › Altro › Aggiornamenti › Tascabile › Controlla: «È disponibile
+   Tascabile E-Ink 0.16.0 (installata: 0.15.0)» → Installa → «Tascabile aggiornato alla versione
+   0.16.0 (SHA-256 verificato)». Plugin installato identico al repository (in più LICENSE e
+   THIRD_PARTY_NOTICES). Riavvio (`NOSYNC=1`): istantanea dei dati (9 serie, stati, letture,
+   24 file dei capitoli, 419 CBZ) identica; riga «Installata 0.16.0 · controllo oggi 15:45»; menu
+   di One Piece con le azioni della 0.16.0 (`17_ordine_lm_prima\o00`–`o06`).
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+
+## 0.15.0 (07/12/2026) · stati dei file, errori, azioni massive, serie sul dispositivo, offline
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.15.0"`, sezione `[0.15.0]` in `CHANGELOG.md` |
+| Tag | `v0.15.0` sul commit a930706 del ramo `feature/librimela-content` |
+| Prove prima del tag | 203 test automatici superati, 83 file Lua senza errori; emulatore: N-04/05, N-06, N-08, N-09, N-14 su Colorsoft e Paperwhite (`TEST_RESULTS.md`) |
+| CI «CI e release» | run 47838831982: `check` e `release` riusciti |
+| Release GitHub | `v0.15.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.15.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | nessun cambiamento all'integrazione: LibriMela 4.1.x e 4.2.0 come la 0.14.0; ordine di aggiornamento indifferente. Dati: solo campi aggiunti ai conteggi delle serie, nessun aumento dello schema; la 0.14.0 li ignora |
+
+### Prova di aggiornamento dalla 0.14.0 (emulatore, profilo `ko_home_iso_upd15` copiato dal profilo di sviluppo)
+
+1. Release v0.14.0 installata (`sha256sum -c` OK) nel KOReader isolato, LibriMela 4.1.2.
+2. LibriMela › Altro › Aggiornamenti › Tascabile: «È disponibile Tascabile E-Ink 0.15.0 (installata: 0.14.0)»
+   con le note della release.
+3. Installa: «Tascabile aggiornato alla versione 0.15.0 (SHA-256 verificato)».
+4. Plugin installato identico al repository (in più LICENSE e THIRD_PARTY_NOTICES; la copia di
+   lavoro su Windows ha solo fine riga diversi).
+5. Riavvio (`NOSYNC=1`): istantanea dei dati (9 serie con stato, letture, 20 file dei capitoli,
+   419 CBZ) identica a prima dell'aggiornamento; Libreria con le stesse 6 serie, One Piece
+   «Cap. 300 · 5%», coda **ancora in pausa** (294 in coda, 3 non riusciti).
+
+Screenshot: `D:\Documents\Tascabile_Overhaul\15_aggiornamento\u00`–`u06`.
+
+Nota: il profilo di sviluppo aveva già i campi della 0.15.0, quindi la prova copre anche il ritorno
+temporaneo alla 0.14.0 con quei dati (avvio senza errori).
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+- L'avviso «Aggiornamento disponibile» aperto da LibriMela è ancora il ConfirmBox di KOReader con
+  le note troncate: da sostituire nel centro aggiornamenti (I-02).
+
+## 0.14.0 (07/12/2026) · correzioni P0 dopo la revisione visiva
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.14.0"`, sezione `[0.14.0]` in `CHANGELOG.md` |
+| Tag | `v0.14.0` sul commit 7f61f3a del ramo `feature/librimela-content` |
+| Prove prima del tag | 190 test automatici superati, 79 file Lua senza errori; emulatore: N-01, N-02, N-03, N-07 (`TEST_RESULTS.md`) |
+| CI «CI e release» | run 47831907375: `check` e `release` riusciti |
+| Release GitHub | `v0.14.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.14.0.zip` e `.zip.sha256`, costruiti dalla CI |
+| Compatibilità | nessun cambiamento all'integrazione: LibriMela 4.1.x e 4.2.0 come la 0.13.0; ordine di aggiornamento indifferente |
+
+### Prova di aggiornamento dalla 0.13.0 (emulatore, profilo `ko_home_iso_upd14` copiato dal profilo di sviluppo)
+
+1. Release v0.13.0 installata (`sha256sum -c` OK) nel KOReader isolato, LibriMela 4.1.2.
+2. Altro → Controlla aggiornamenti: «È disponibile Tascabile E-Ink 0.14.0 (installata: 0.13.0)» con le note.
+3. Installa: «Tascabile aggiornato alla versione 0.14.0 (SHA-256 verificato)».
+4. Plugin installato identico al repository (in più LICENSE e THIRD_PARTY_NOTICES).
+5. Riavvio (`NOSYNC=1`): Libreria con le stesse 6 serie, One Piece «Cap. 300 · 5%», coda con 297
+   capitoli **ancora in pausa**, 110 CBZ scaricati.
+
+### Non verificato
+
+- Aggiornamento sul Kindle vero.
+
 ## 0.13.0 (07/12/2026)
 
 ### Pubblicazione
@@ -12,7 +206,7 @@
 | CI «CI e release» | run 47788952375: `check` e `release` riusciti |
 | Release GitHub | `v0.13.0`, non bozza, **non prerelease**, **latest** (pubblicata 09:21 UTC) |
 | File | `tascabile-e-ink-v0.13.0.zip` (SHA-256 `7ccf589c…d664d1de`) e `.zip.sha256`, costruiti dalla CI |
-| `main` | **non aggiornato**: il merge del ramo su `main` va chiesto all'utente |
+| `main` | aggiornato con la PR #2 (commit di merge c1683f5, 07/12/2026) |
 
 ### Prova di aggiornamento dalla 0.12.1 (emulatore, profilo isolato nuovo `ko_home_iso_upd13`)
 

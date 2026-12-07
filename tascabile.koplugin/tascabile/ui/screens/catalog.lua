@@ -37,7 +37,8 @@ function Catalog:top_bar()
         actions[#actions + 1] = { icon = "filter", callback = function() self:edit_filters() end }
     end
     actions[#actions + 1] = { icon = "search", callback = function() self:search_here() end }
-    return { title = self.title, actions = actions }
+    -- TE-031/032: a search inside one source says which source it is
+    return { title = self.title, trailing = self.query and self.source.name or nil, actions = actions }
 end
 
 function Catalog:on_enter()
@@ -139,9 +140,10 @@ function Catalog:edit_filters()
             if opt[1] == current then current_label = opt[2] end
         end
         items[#items + 1] = { text = def.title .. ": " .. current_label, callback = function()
-            local choices = { { text = "Qualsiasi", callback = function() self.filters[def.id] = nil self:reset() end } }
+            -- V-02: the current value ticked
+            local choices = { { text = (current == nil and "✓ " or "") .. "Qualsiasi", callback = function() self.filters[def.id] = nil self:reset() end } }
             for _, opt in ipairs(def.options) do
-                choices[#choices + 1] = { text = opt[2], callback = function() self.filters[def.id] = opt[1] self:reset() end }
+                choices[#choices + 1] = { text = (opt[1] == current and "✓ " or "") .. opt[2], callback = function() self.filters[def.id] = opt[1] self:reset() end }
             end
             app:menu(def.title, choices)
         end }

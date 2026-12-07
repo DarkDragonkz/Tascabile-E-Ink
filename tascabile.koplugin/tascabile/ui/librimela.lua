@@ -65,9 +65,37 @@ end
 -- (not `back`: LibriMela's is a curved «return» arrow, Tascabile's back is the chevron)
 M.ICONS = { close = true, more = true, search = true, filter = true, menu = true }
 
+--- Funzione `name` della MINOR 4 (LibriMela 4.2.0: enableTopDrawer, openTopDrawer,
+-- isTopDrawerGesture, currentTab), oppure nil con la 1.3 o più vecchio.
+function M.v14(name)
+    local api = M.api()
+    if not api or (tonumber(api.MINOR) or 0) < 4 then return nil end
+    if name and type(api[name]) ~= "function" then return nil end
+    return api
+end
+
+--- Tendina dall'alto di LibriMela su una finestra a tutto schermo aperta senza
+-- `attach` (cartelle, visori). Con LibriMela 4.1 o senza LibriMela non fa nulla.
+function M.enable_top_drawer(window)
+    local api = M.v14("enableTopDrawer")
+    if not api or type(window) ~= "table" then return false end
+    local ok, done = pcall(api.enableTopDrawer, window)
+    return ok and done == true
+end
+
+--- Scheda di LibriMela in cui si trova l'utente ("home", "library", "explore",
+-- "search", "more") oppure nil (LibriMela 4.1 o più vecchio).
+function M.current_tab()
+    local api = M.v14("currentTab")
+    if not api then return nil end
+    local ok, tab = pcall(api.currentTab)
+    return ok and type(tab) == "string" and tab or nil
+end
+
 --- Scheda di LibriMela da tenere accesa: quella da cui si è arrivati.
+-- Una ricerca nata da Cerca tiene accesa Cerca (UI API 1.4).
 function M.tab_for(origin)
-    if origin == "home" or origin == "library" then return origin end
+    if origin == "home" or origin == "library" or origin == "search" then return origin end
     return "explore"
 end
 
@@ -90,6 +118,14 @@ function M.palette(tokens, fallback)
         border = pick("border", f.border),
         dark = false,
     }
+end
+
+--- Raggio dei gruppi di LibriMela (`lengths.radius_card`, px già scalati), oppure nil.
+function M.card_radius(tokens)
+    local l = type(tokens) == "table" and type(tokens.lengths) == "table" and tokens.lengths or {}
+    local r = tonumber(l.radius_card)
+    if r and r > 0 and r < 200 then return math.floor(r) end
+    return nil
 end
 
 --- Carattere dei titoli di LibriMela (serif in grassetto), oppure nil.

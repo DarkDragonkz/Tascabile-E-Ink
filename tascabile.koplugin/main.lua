@@ -75,6 +75,25 @@ function Tascabile:init()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
     if not self.ui.document then
+        -- KOReader's PluginLoader wraps a plugin's on* handlers in callable tables
+        -- (HandlerSandbox), while LibriMela 4.1.1 offers its «Tascabile» row in Altro ›
+        -- Aggiornamenti only if `onTascabileCheckUpdates` is a function: this instance
+        -- gets a plain one, protected like the sandbox
+        self.onTascabileCheckUpdates = function(this)
+            local ok, err = pcall(Tascabile.check_updates, this or self)
+            if not ok then logger.err("Tascabile: controllo degli aggiornamenti non riuscito:", err) end
+            return true
+        end
+        -- LibriMela 4.2+ (UI API 1.4): the state shown in its «Tascabile» row, from
+        -- the last check saved in the settings (never the network)
+        self.librimelaUpdateStatus = function()
+            local ok, status = pcall(function()
+                return require("tascabile/core/updater").status(context(), require("tascabile/network/status").offline())
+            end)
+            if ok then return status end
+            logger.warn("Tascabile: stato degli aggiornamenti non disponibile:", status)
+            return { installed = require("tascabile/core/context").VERSION, state = "unknown" }
+        end
         pcall(offer_simpleui_icon)
         -- inside SimpleUI: its bars around Tascabile and Tascabile's modules on
         -- its Home (ui/simpleui.lua); nothing happens without SimpleUI
@@ -94,18 +113,69 @@ function Tascabile:init()
             end)
         end)
         local Bridge = bridge()
-        Bridge.file_manager_ready()
+        local failed = Bridge.file_manager_ready()
         local state = Bridge.state
+        -- the reader refused the file (N-06): the window comes back as it was, with
+        -- the reason and the ways out, instead of leaving the user in the file manager
+        Bridge.on_open_failed = function(request) self:reopen_after_failure(request) end
+        if failed and failed.key then
+            state.reopen, state.reopen_series, state.open_failed = true, failed.key, failed
+        end
         if state.reopen then
             state.reopen = false
+            local open_failed = state.open_failed
+            state.open_failed = nil
             local key = state.reopen_series
             -- back where the chapter was opened from: the series page, inside
             -- the Library when it was opened from there
             local origin = state.origin
-            UIManager:nextTick(function() self:open(key, nil, origin) end)
+            -- the screens left for the reader (page, filter, where it came from): N-03
+            local saved = state.saved_ui
+            local opts = origin or {}
+            opts.restore = saved
+            UIManager:nextTick(function()
+                self:open(key, nil, opts)
+                if open_failed then self:show_open_failure(open_failed) end
+            end)
         end
         state.origin = nil
+        state.saved_ui = nil
     end
+end
+
+--- Il lettore non ha aperto il file (eccezione in showReader): la finestra lasciata
+-- per il lettore torna com'era (N-03) e mostra il problema (N-06).
+function Tascabile:reopen_after_failure(request)
+    local Bridge = bridge()
+    local state = Bridge.state
+    local opts = state.origin or {}
+    opts.restore = state.saved_ui
+    state.origin, state.saved_ui, state.reopen = nil, nil, false
+    self:open(request.key, nil, opts)
+    self:show_open_failure(request)
+end
+
+--- KOReader's own message for a file it cannot open ("No reader engine…") would
+-- stay on screen above Tascabile's, saying the same thing: closed here.
+local function close_reader_engine_message()
+    pcall(function()
+        local _ = require("gettext")
+        local wanted = _("No reader engine for this file or invalid file.")
+        for i = #UIManager._window_stack, 1, -1 do
+            local w = UIManager._window_stack[i].widget
+            if w and w.text == wanted then UIManager:close(w) end
+        end
+    end)
+end
+
+function Tascabile:show_open_failure(request)
+    if not (request and request.key and request.chapter) then return end
+    close_reader_engine_message()
+    local Bridge = bridge()
+    local ctx = request.ctx or context()
+    local info = ctx.library:chapter_data(request.key).downloads[request.chapter]
+    Bridge.file_problem(ctx, request.key, request.chapter, "unreadable", info or { path = request.path }, nil,
+        { app = shared.app })
 end
 
 function Tascabile:onDispatcherRegisterActions()
@@ -127,6 +197,12 @@ function Tascabile:open(series_key, tab, opts)
         -- gateway.txt copied from the PC: imported once (then deleted) before any
         -- screen is built, so every screen uses the gateway from the start
         local imported = ctx:import_gateway_file()
+        -- once per session: files deleted outside Tascabile stop counting as on the
+        -- device, and the counts of 0.14 and earlier get the new split (N-04/N-05)
+        if not ctx.files_verified then
+            ctx.files_verified = true
+            pcall(function() if ctx.library:verify_files() > 0 then ctx.library:save() end end)
+        end
         local C = require("tascabile/ui/components")
         C.ICON_DIR = (plugin_dir or "plugins/tascabile.koplugin") .. "/icons"
         local App = require("tascabile/ui/app")
@@ -153,7 +229,8 @@ function Tascabile:open(series_key, tab, opts)
                 SUILibrary.restore_library(app.library_state)
             end
         end
-        if series_key and ctx.library:get(series_key) then
+        local restored = opts.restore and app:restore(opts.restore)
+        if not restored and series_key and ctx.library:get(series_key) then
             app.tab = "library"
             app:open_series(ctx.library:get(series_key))
         end
@@ -168,9 +245,14 @@ function Tascabile:open(series_key, tab, opts)
             end
         end
         if tab == "downloads" then app:push(require("tascabile/ui/screens/downloads").new(app)) end
+        -- an action asked from LibriMela's menu (Content API 1.1), e.g. «Scarica capitoli…»
+        if type(opts.after) == "function" then
+            local ok_after, err_after = pcall(opts.after, app)
+            if not ok_after then logger.warn("Tascabile: azione dopo l'apertura non riuscita:", err_after) end
+        end
         -- opened from SimpleUI's Library or Home: back from the first screen
         -- returns there (App:pop), not to Tascabile's own section root
-        if opts.origin and (series_key or tab == "search" or tab == "downloads") then
+        if not restored and opts.origin and (series_key or tab == "search" or tab == "downloads") then
             local stack = app:stack()
             if #stack > 1 then app.entry = { tab = app.tab, screen = stack[#stack] } end
         end
@@ -194,6 +276,42 @@ end
 function Tascabile:onTascabileOpen()
     self:open()
     return true
+end
+
+--- What the updater needs from the app (ctx, notice, alert, confirm) when Tascabile's
+-- window is closed: the same sheets, with the theme taken from the settings.
+local function headless_app(ctx)
+    local Sheet = require("tascabile/ui/sheet")
+    local function with_settings(opts)
+        opts = opts or {}
+        opts.settings = ctx.settings
+        return opts
+    end
+    local app = { ctx = ctx }
+    function app:notice(text, seconds) Sheet.message(text, seconds or 2, with_settings()) end
+    function app:alert(text, title) Sheet.message(text, nil, with_settings({ title = title })) end
+    function app:confirm(text, ok_text, on_ok, opts) Sheet.confirm(text, ok_text, on_ok, with_settings(opts)) end
+    return app
+end
+
+--- Altro › Controlla aggiornamenti, also with Tascabile closed. LibriMela (4.1.1+) calls
+-- `onTascabileCheckUpdates` from the «Tascabile» row of its Altro › Aggiornamenti sheet
+-- (`Nav.updateItems`); the same check is the event TascabileCheckUpdates.
+function Tascabile:check_updates()
+    local app = shared.app
+    if not app or app.closed then
+        local ctx = context()
+        if not require("tascabile/ui/librimela").api() then
+            require("tascabile/ui/components").set_style(ctx.settings:get("style"))
+        end
+        app = headless_app(ctx)
+    end
+    require("tascabile/core/updater").check_now(app)
+    return true
+end
+
+function Tascabile:onTascabileCheckUpdates()
+    return self:check_updates()
 end
 
 -- --------------------------------------------------------------- lettore --
@@ -373,6 +491,18 @@ end
 function Tascabile:onSuspend()
     if self.ui.document and self:tracking() then pcall(function() self:save_progress() end) end
 end
+
+--- N-14: the network changed (Wi-Fi on or off, back from sleep): the screens ask
+-- again whether the device is offline and redraw the chapters that depend on it.
+local function network_changed()
+    require("tascabile/network/status").reset()
+    local app = shared.app
+    if app and not app.closed and app.refresh then pcall(function() app:refresh() end) end
+end
+
+function Tascabile:onNetworkConnected() network_changed() end
+function Tascabile:onNetworkDisconnected() network_changed() end
+function Tascabile:onResume() network_changed() end
 
 function Tascabile:adjacent(step)
     local t = self:tracking()

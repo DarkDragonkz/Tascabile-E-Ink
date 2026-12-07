@@ -119,8 +119,10 @@ function FrameContainer:getSize()
     local c = size_of(self[1])
     local pad = self.padding or 0
     local b = (self.bordersize or 0) + (self.margin or 0)
-    local w = self.width or (c.w + (self.padding_left or pad) + (self.padding_right or pad) + 2 * b)
-    local h = self.height or (c.h + (self.padding_top or pad) + (self.padding_bottom or pad) + 2 * b)
+    -- as KOReader (frontend/ui/widget/container/framecontainer.lua): width and height
+    -- only matter when painting; the size comes from the content
+    local w = c.w + (self.padding_left or pad) + (self.padding_right or pad) + 2 * b
+    local h = c.h + (self.padding_top or pad) + (self.padding_bottom or pad) + 2 * b
     return Geom:new({ w = w, h = h })
 end
 
@@ -304,6 +306,7 @@ local modules = {
     ["ui/widget/pathchooser"] = PathChooser,
     ["ui/widget/textviewer"] = TextViewer,
     ["ui/widget/qrmessage"] = QRMessage,
+    ["ui/widget/qrwidget"] = Widget:extend({ getSize = function(self) return { w = self.width or 0, h = self.height or 0 } end }),
     ["ui/network/manager"] = { runWhenOnline = function(_, fn) fn() end },
     ["dispatcher"] = { registerAction = function() end },
     ["logger"] = { info = function() end, warn = function() end, err = function(...) print("logger.err", ...) end, dbg = function() end },

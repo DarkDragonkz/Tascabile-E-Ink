@@ -53,11 +53,24 @@ function Explore:top_bar()
     }
 end
 
---- Valore breve di una fonte nelle righe di LibriMela (una sola riga per fonte).
+--- Valore breve di una fonte nelle righe di LibriMela (una sola riga per fonte):
+-- tipo e lingua (§22). Lo stato lo dice l'icona (Explore.source_icon).
 function Explore:source_value(source)
-    if select(2, source:notice_text()) then return "⚠ limitata" end
-    if source.gateway and source.gateway_id then return "via gateway" end
-    return source.lang == "it" and "Italiano" or "Inglese"
+    local kind = source.kind == "comic" and "Comics" or "Manga"
+    return kind .. " · " .. (source.lang == "it" and "Italiano" or "Inglese")
+end
+
+--- Icona dello stato di una fonte, presente sia in LibriMela sia in Tascabile:
+-- «warning» accesso limitato, «wifi» attraverso il Network Gateway, «explore» diretta.
+function Explore.source_icon(source)
+    if select(2, source:notice_text()) then return "warning" end
+    if source.gateway and source.gateway_id then return "wifi" end
+    return "explore"
+end
+
+--- Titolo del gruppo delle fonti: dice anche se il dispositivo è offline.
+function Explore.sources_caption()
+    return require("tascabile/network/status").offline() and "Fonti · sei offline" or "Fonti"
 end
 
 --- Dentro LibriMela (App:hub): le sezioni di Tascabile che la barra in basso di
@@ -70,12 +83,13 @@ function Explore:hub_rows()
         series = series + 1
         if (e.new_chapters or 0) > 0 then updated = updated + 1 end
     end
+    -- icons that exist in LibriMela (iconFile) and in Tascabile
     return {
-        { label = "Novità", value = updated > 0 and (updated .. " serie") or "Nessuna",
+        { label = "Novità", icon = "bookmark", value = updated > 0 and (updated .. " serie") or "Nessuna",
           callback = function() app:open_section("updates") end },
-        { label = "Libreria di Tascabile", value = tostring(series),
+        { label = "Libreria di Tascabile", icon = "library", value = tostring(series),
           callback = function() app:open_section("library") end },
-        { label = "Cronologia",
+        { label = "Cronologia", icon = "clock",
           callback = function() app:push(require("tascabile/ui/screens/history").new(app)) end },
     }
 end
@@ -90,10 +104,10 @@ function Explore:lm_groups(w, sources)
     local gw = w - margin * 2
     local scope = lm.group({ width = gw, rows = { { label = "Cerca in", value = self:scope_label(),
         callback = function() self:choose_scope() end } } })
-    local caption = lm.groupCaption("Fonti", gw)
+    local caption = lm.groupCaption(Explore.sources_caption(), gw)
     local rows = {}
     for _, source in ipairs(sources) do
-        rows[#rows + 1] = { label = source.name, icon = "explore", value = self:source_value(source),
+        rows[#rows + 1] = { label = source.name, icon = Explore.source_icon(source), value = self:source_value(source),
             callback = function() Explore.open_source(app, source) end }
     end
     local list = lm.group({ width = gw, rows = rows })
@@ -104,7 +118,7 @@ function Explore:lm_groups(w, sources)
         local hub_caption = lm.groupCaption("Tascabile", gw)
         local hub_rows = {}
         for _, r in ipairs(self:hub_rows()) do
-            hub_rows[#hub_rows + 1] = { label = r.label, value = r.value, chevron = true, callback = r.callback }
+            hub_rows[#hub_rows + 1] = { label = r.label, icon = r.icon, value = r.value, chevron = true, callback = r.callback }
         end
         local hub = lm.group({ width = gw, rows = hub_rows })
         if not (hub_caption and hub) then return nil end
@@ -125,9 +139,11 @@ end
 
 function Explore:choose_scope()
     local app = self.app
-    local items = { { text = "Tutte le fonti", callback = function() self.scope = "all" app:refresh() end } }
+    -- V-02: the current choice ticked, as in every other menu
+    local function mark(id) return (self.scope or "all") == id and "✓ " or "" end
+    local items = { { text = mark("all") .. "Tutte le fonti", callback = function() self.scope = "all" app:refresh() end } }
     for _, s in ipairs(app.ctx:enabled_sources()) do
-        items[#items + 1] = { text = s.name, callback = function() self.scope = s.id app:refresh() end }
+        items[#items + 1] = { text = mark(s.id) .. s.name, callback = function() self.scope = s.id app:refresh() end }
     end
     app:menu("Cerca in", items)
 end
@@ -135,7 +151,7 @@ end
 function Explore:source_subtitle(source)
     local lang = source.lang == "it" and "Italiano" or "Inglese"
     local kind = source.kind == "comic" and "Comics" or "Manga, manhwa, manhua"
-    return lang .. " · " .. kind .. (select(2, source:notice_text()) and " · ⚠ accesso limitato"
+    return lang .. " · " .. kind .. (select(2, source:notice_text()) and " · accesso limitato"
         or (source.gateway and source.gateway_id and " · via gateway" or ""))
 end
 
@@ -163,20 +179,22 @@ function Explore:build_mela(w)
         items[#items + 1] = C.group_header(theme, w, "Tascabile")
         local hub = {}
         for _, r in ipairs(self:hub_rows()) do
-            hub[#hub + 1] = C.row(theme, inner, { title = r.label, right = r.value, height = C.px(52), callback = r.callback })
+            hub[#hub + 1] = C.row(theme, inner, { title = r.label, right = r.value, height = C.px(52), callback = r.callback,
+                leading = C.icon(theme, r.icon, C.px(22)), leading_w = C.px(38) })
         end
         items[#items + 1] = C.group(theme, w, hub)
     end
     if #sources == 0 then
         items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
-            "Attiva almeno una fonte in Altro → Gestione delle fonti.", "Gestisci fonti",
+            "Attiva almeno una fonte in " .. app:settings_path("Fonti", "Gestione delle fonti") .. ".", "Gestisci fonti",
             function() app:push(require("tascabile/ui/screens/sources").new(app)) end)
         return C.vgroup(items)
     end
-    items[#items + 1] = C.group_header(theme, w, "Fonti")
+    items[#items + 1] = C.group_header(theme, w, Explore.sources_caption())
     local rows = {}
     for _, source in ipairs(sources) do
         rows[#rows + 1] = C.row(theme, inner, { title = source.name, subtitle = self:source_subtitle(source),
+            leading = C.icon(theme, Explore.source_icon(source), C.px(22)), leading_w = C.px(38),
             callback = function() Explore.open_source(app, source) end })
     end
     items[#items + 1] = C.group(theme, w, rows)
@@ -203,20 +221,21 @@ function Explore:build(w, h)
         callback = function() self:choose_scope() end })
     items[#items + 1] = C.separator(theme, w)
     items[#items + 1] = C.vspace(C.px(8))
-    items[#items + 1] = C.section_title(theme, w, "Fonti")
+    items[#items + 1] = C.section_title(theme, w, Explore.sources_caption())
 
     local sources = app.ctx:enabled_sources()
     for _, source in ipairs(sources) do
         items[#items + 1] = C.row(theme, w, {
             title = source.name,
             subtitle = self:source_subtitle(source),
+            leading = C.icon(theme, Explore.source_icon(source), C.px(22)), leading_w = C.px(38),
             callback = function() Explore.open_source(app, source) end,
         })
         items[#items + 1] = C.separator(theme, w)
     end
     if #sources == 0 then
         items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
-            "Attiva almeno una fonte in Altro → Gestione delle fonti.", "Gestisci fonti",
+            "Attiva almeno una fonte in " .. app:settings_path("Fonti", "Gestione delle fonti") .. ".", "Gestisci fonti",
             function() app:push(require("tascabile/ui/screens/sources").new(app)) end)
     end
     local _ = h

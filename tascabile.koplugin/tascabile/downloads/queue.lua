@@ -9,6 +9,17 @@ Coda dei download (processo principale).
   anti-bot) mettono in pausa invece di far fallire un capitolo dopo l'altro;
 - i capitoli "online" (lettura senza download permanente) vanno nella cache
   interna e i più vecchi vengono rimossi oltre il limite impostato.
+
+Macchina a stati (N-07 dell'audit visivo):
+- coda: `attiva` ⇄ `in pausa` (`paused`, salvato su disco: dopo un riavvio la
+  pausa resta). Solo `pause`/`resume` (comandi dell'utente) e gli errori che
+  riguardano tutta la coda (spazio, verifica anti-bot → pausa) la cambiano.
+- capitolo: `queued` → `running` → (rimosso: scaricato) | `failed`; `cancel` lo
+  toglie. Con la coda in pausa nessun capitolo di sottofondo parte.
+- lettura (`interactive`): il capitolo chiesto per leggerlo subito passa davanti
+  e si scarica anche con la coda in pausa, **senza riprendere la coda**; finito
+  lui, la coda in pausa resta ferma. Il segno `interactive` sparisce quando la
+  lettura viene annullata e a ogni riavvio (non è un download di sottofondo).
 ]]
 
 local Async = require("tascabile/network/async")
@@ -45,8 +56,10 @@ function Queue.new(ctx, opts)
         defaults = function() return { jobs = {} } end,
     })
     -- a job "running" when KOReader closed is simply queued again
+    -- a request to read right away does not survive a restart (N-07)
     for _, job in ipairs(self.store.data.jobs) do
         if job.state == "running" then job.state = "queued" end
+        job.interactive = nil
     end
     self.paused = self.store.data.paused or false
     return self
@@ -130,7 +143,9 @@ function Queue:state(key, chapter_id)
 end
 
 --- Aggiunge capitoli alla coda (quelli già scaricati vengono saltati).
--- @param opts { temporary = bool, on_done = function(info, err) solo per l'ultimo }
+-- @param opts { temporary = bool, front = bool, interactive = bool (lettura subito:
+--   si scarica anche con la coda in pausa, senza riprenderla),
+--   on_done = function(info, err) solo per l'ultimo }
 function Queue:enqueue(key, chapter_ids, opts)
     opts = opts or {}
     local last = chapter_ids[#chapter_ids]
@@ -142,6 +157,7 @@ function Queue:enqueue(key, chapter_ids, opts)
         if existing then
             if existing.state == "failed" then existing.state = "queued" existing.error = nil end
             if not opts.temporary then existing.temporary = nil end
+            if opts.interactive then existing.interactive = true end
             downloaded = nil
         elseif downloaded and not opts.temporary and downloaded.temporary then
             -- promote an online-cache copy to a permanent download
@@ -149,7 +165,8 @@ function Queue:enqueue(key, chapter_ids, opts)
             promotion_err = promotion_err or err
         elseif not downloaded then
             table.insert(self.store.data.jobs, opts.front and 1 or #self.store.data.jobs + 1,
-                { key = key, chapter = chapter_id, state = "queued", temporary = opts.temporary or nil, added_at = self.clock() })
+                { key = key, chapter = chapter_id, state = "queued", temporary = opts.temporary or nil,
+                  interactive = opts.interactive or nil, added_at = self.clock() })
             added = added + 1
         end
         if chapter_id == last then ready, last_err = downloaded, err end
@@ -203,11 +220,27 @@ function Queue:_promote(key, chapter_id, info)
     return promoted
 end
 
+--- Prossimo capitolo da scaricare: prima le letture richieste adesso; con la coda
+-- in pausa soltanto quelle.
 function Queue:_next_job()
+    for _, job in ipairs(self.store.data.jobs) do
+        if job.state == "queued" and job.interactive then return job end
+    end
+    if self.paused then return nil end
     for _, job in ipairs(self.store.data.jobs) do
         if job.state == "queued" then return job end
     end
     return nil
+end
+
+--- Toglie il segno di lettura immediata (lettura annullata): il capitolo resta in
+-- coda come download normale, quindi fermo se la coda è in pausa.
+function Queue:drop_interactive(key, chapter_id)
+    local job = self:find(key, chapter_id)
+    if job and job.interactive then
+        job.interactive = nil
+        self:_notify({ type = "change", job = job })
+    end
 end
 
 function Queue:progress()
@@ -216,8 +249,35 @@ function Queue:progress()
     return data and serialize.decode(data) or nil
 end
 
+--- Pagine già scaricate secondo il file di avanzamento (`{ done, total }`), o nil.
+function Queue:_partial(path)
+    local data = fs.read(path)
+    local p = data and serialize.decode(data)
+    if type(p) == "table" and tonumber(p.done) and tonumber(p.total) and p.total > 0 and p.done > 0 then
+        return { done = math.floor(p.done), total = math.floor(p.total) }
+    end
+    return nil
+end
+
+--- Capitolo da mostrare in cima alla schermata Download: quello in corso, oppure il
+-- primo interrotto con pagine già scaricate. Restituisce job, { done, total } o nil
+-- (nessun numero inventato: senza file di avanzamento solo il capitolo).
+function Queue:focus()
+    if self.current then
+        local p = self:progress()
+        local ok = type(p) == "table" and tonumber(p.total) and p.total > 0 and tonumber(p.done)
+        return self.current.job, ok and { done = p.done, total = p.total } or self.current.job.partial
+    end
+    for _, job in ipairs(self.store.data.jobs) do
+        if job.state == "queued" and job.partial then return job, job.partial end
+    end
+    return nil
+end
+
 function Queue:_fail(job, err, cb)
     job.state = "failed"
+    -- the reading request ended (with an error): a later «Riprova» is a normal download
+    job.interactive = nil
     job.error = err and err.message or "Errore sconosciuto"
     job.error_kind = err and err.kind
     if err and PAUSING_ERRORS[err.kind] then
@@ -249,7 +309,8 @@ function Queue:_complete(job, info, cb)
 end
 
 function Queue:start()
-    if self.paused or self.current or self.ctx.update_installing then return end
+    -- paused: _next_job only returns a chapter asked for reading (N-07)
+    if self.current or self.ctx.update_installing then return end
     local job = self:_next_job()
     if not job then return end
     local ctx = self.ctx
@@ -309,10 +370,14 @@ function Queue:start()
         return Worker.download(worker_job)
     end, function(info, err)
         if self.current ~= current then return end
+        local partial = not info and self:_partial(progress_path)
         os.remove(progress_path)
         self.current = nil
         local cb = self:_take_callback(job)
-        if not info then return self:_fail(job, err, cb) end
+        if not info then
+            job.partial = partial or job.partial
+            return self:_fail(job, err, cb)
+        end
         info.at, info.temporary = self.clock(), temporary or nil
         local registered, register_err = ctx.library:set_download(job.key, job.chapter, info)
         if not registered then return self:_fail(job, { kind = "fs", message = register_err }, cb) end
@@ -321,7 +386,7 @@ function Queue:start()
 end
 
 function Queue:_continue()
-    if self.paused then return end
+    if not self:_next_job() then return end
     local ok, UIManager = pcall(require, "ui/uimanager")
     if self.schedule then
         self.schedule(function() self:start() end)
@@ -336,9 +401,13 @@ end
 function Queue:pause()
     self.paused = true
     self.store.data.paused = true
-    if self.current then
+    -- a chapter being prepared for reading goes on: only background downloads stop
+    if self.current and not self.current.job.interactive then
         local job = self.current.job
         if self.current.handle then self.current.handle:cancel() end
+        -- the pages already fetched stay in the work folder and are reused on resume
+        -- (Worker.download): remember how far it got, for the Download screen (§27)
+        job.partial = self:_partial(self.current.progress_path) or job.partial
         os.remove(self.current.progress_path)
         self.current = nil
         job.state = "queued"
@@ -449,6 +518,87 @@ end
 
 function Queue:count_downloads(key, filter)
     return #permanent_downloads(self, key, filter)
+end
+
+--- Numero e spazio (byte) dei download permanenti che corrispondono al filtro:
+-- per le conferme («Eliminare 12 capitoli? Si liberano 340 MB»).
+function Queue:downloads_size(key, filter)
+    local lib, bytes = self.ctx.library, 0
+    local targets = permanent_downloads(self, key, filter)
+    for _, t in ipairs(targets) do
+        local info = lib:chapter_data(t[1]).downloads[t[2]]
+        bytes = bytes + (info and info.path and fs.size(info.path) or 0)
+    end
+    return #targets, bytes
+end
+
+--- Capitoli nella cache della lettura online: numero e spazio (byte).
+function Queue:cache_size()
+    local lib, n, bytes = self.ctx.library, 0, 0
+    local keys = {}
+    for _, ref in pairs(lib.data.paths) do keys[ref.key] = true end
+    for key in pairs(keys) do
+        for _, info in pairs(lib:chapter_data(key).downloads) do
+            if info.temporary and info.path and fs.is_file(info.path) then
+                n, bytes = n + 1, bytes + (fs.size(info.path) or 0)
+            end
+        end
+    end
+    return n, bytes
+end
+
+--- Svuota la coda (N-08): toglie tutti i capitoli in attesa, quello in corso e
+-- quelli non riusciti, con i file parziali. I capitoli già scaricati restano.
+-- Restituisce il numero di capitoli tolti.
+function Queue:clear()
+    local jobs = self.store.data.jobs
+    local n = #jobs
+    if self.current then
+        if self.current.handle then self.current.handle:cancel() end
+        os.remove(self.current.progress_path)
+        self.current = nil
+    end
+    for i = n, 1, -1 do
+        local job = jobs[i]
+        self:_take_callback(job)
+        local work = Worker.work_path(self.ctx:work_dir(), job.key, job.chapter)
+        if fs.is_dir(work) then fs.remove_tree(work, self.ctx:work_dir()) end
+        table.remove(jobs, i)
+    end
+    self:_notify({ type = "clear" })
+    return n
+end
+
+--- Capitoli non riusciti nella coda.
+function Queue:failed_count()
+    local n = 0
+    for _, job in ipairs(self.store.data.jobs) do
+        if job.state == "failed" then n = n + 1 end
+    end
+    return n
+end
+
+--- Elimina dal dispositivo il file di un capitolo importato (N-05): solo su
+-- richiesta esplicita, dopo una conferma che dice quale file sparisce. Il
+-- capitolo resta nella serie come «File mancante»; letture e progressi restano.
+function Queue:delete_imported(key, chapter_id)
+    local lib = self.ctx.library
+    local entry = lib:get(key)
+    local info = entry and lib:chapter_data(key).downloads[chapter_id]
+    if not (info and info.path) then return nil, "File non disponibile." end
+    if not (info.local_file or entry.source == "local") then return nil, "Non è un file importato." end
+    if self.pins[info.path] then return nil, "Il capitolo è in uso." end
+    local owner, chapter = lib:find_by_path(info.path)
+    if owner ~= key or chapter ~= chapter_id then return nil, "Il file è associato a un altro capitolo." end
+    if fs.exists(info.path) then
+        local removed, err = os.remove(info.path)
+        if not removed then return nil, tostring(err) end
+    end
+    lib:_refresh_counts(key)
+    local saved, save_err = lib:save()
+    if not saved then return nil, save_err end
+    self:_notify({ type = "delete" })
+    return true
 end
 
 --- Cache "online": tiene i capitoli temporanei entro il limite (MB).
