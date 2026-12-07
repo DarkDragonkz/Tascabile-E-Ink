@@ -1,0 +1,65 @@
+# Revisione di sicurezza · finalizzazione
+
+Data: 07/12/2026. Ambito: tutto `tascabile.koplugin/` alla 0.23.0. Le correzioni sono uscite nella 0.24.0
+e nella 0.25.0. La politica per chi segnala un problema è in [SECURITY.md](../../SECURITY.md).
+
+## Metodo
+
+Sono stati seguiti i punti in cui Tascabile riceve dati dall'esterno:
+- pagine e JSON delle fonti;
+- risposte del Network Gateway;
+- CBZ scaricati e importati;
+- backup importati;
+- file delle impostazioni;
+- `gateway.txt`;
+- pacchetti di aggiornamento da GitHub.
+
+Per ognuno si è cercato un percorso concreto verso uno di questi danni:
+- lettura di indirizzi locali;
+- cancellazione o scrittura di file fuori dalle cartelle di Tascabile;
+- esaurimento della memoria;
+- esposizione del token;
+- esecuzione di codice.
+
+Nessun dato viene eseguito come Lua. Impostazioni e libreria si leggono con
+`serialize.decode`, un parser proprio senza `load`.
+
+## Problemi trovati e correzioni
+
+| ID | Gravità | Problema | Correzione | Release | Test |
+|---|---|---|---|---|---|
+| SEC-001 | Bassa | Le fonti possono indicare URL di immagini su qualunque host pubblico. Il controllo degli IP locali riconosceva solo 4 ottetti decimali: forme come `127.1`, `2130706433`, `0x7f000001` e `0177.0.0.1`, accettate dai resolver, passavano | `is_private_host` accetta come IP solo 4 ottetti decimali senza zeri iniziali e ≤ 255; il resto delle forme numeriche è rifiutato. Rifiutati anche multicast/riservati (≥ 224) e CGNAT (100.64/10) | 0.24.0 | `test_util` (13 host) |
+| SEC-002 | Bassa | Un backup importato poteva contenere percorsi relativi o con `..`. La promozione di un capitolo letto online cancellava il file di partenza ovunque fosse | Nel backup: percorsi assoluti senza `..`. La promozione cancella solo dentro la cache online | 0.24.0 | `test_storage`, `test_downloads` |
+| SEC-003 | Bassa | La directory centrale di un CBZ veniva letta tutta in memoria, qualunque fosse la dimensione dichiarata | Limite di 8 MB (`zip.MAX_CENTRAL_DIRECTORY`) | 0.24.0 | `test_downloads` |
+| T4 | Bassa | Dopo un file di impostazioni danneggiato, `settings.lua.corrupt` conservava il token anche dopo «Rimuovi indirizzo e token» | La copia danneggiata viene tolta se contiene il token che si sta rimuovendo; altrimenti resta per la diagnosi | 0.24.0 | `test_gateway` |
+| T1 | Media | `ssl.https` delle build di KOReader fino alla v2026.07 usa `verify = "none"` se non si chiede altro: un Wi-Fi ostile poteva leggere il token del gateway o servire un falso aggiornamento | `transport_koreader.lua` chiede sempre `verify = "peer"` con `data/ca-bundle.crt` o la CA di sistema. Senza bundle, le richieste `verified` (gateway, aggiornamenti) non partono | 0.25.0 | `test_http`, `test_gateway`; runtime di KOReader in WSL |
+
+### Prova di T1 nel runtime di KOReader
+
+Prova con `luajit` della copia isolata di KOReader v2026.07.2-363, con il trasporto di Tascabile:
+
+| Indirizzo | Esito |
+|---|---|
+| GitHub API | 200 |
+| `self-signed.badssl.com` | «certificate verify failed» |
+| `expired.badssl.com` | «certificate verify failed» |
+| `wrong.host.badssl.com` | «hostname does not match certificate» |
+| Gateway di prova, con la sua CA | 200 |
+| Gateway di prova, senza la sua CA | «certificate verify failed» |
+
+## Rischi residui accettati
+
+| ID | Rischio | Perché resta |
+|---|---|---|
+| T2 | Lo sha256 dell'aggiornamento viene dalla stessa release di GitHub: protegge dalla corruzione, non da un account compromesso | Una firma richiede una chiave e un processo di rilascio che il progetto non ha. Con T1 il canale è autenticato |
+| T3 | Le copertine sono limitate in byte (30 MB per immagine), non in pixel: un'immagine piccola ma enorme in pixel può occupare molta memoria nella decodifica | La decodifica è di KOReader; il limite in byte riduce il caso |
+| T5 | `is_inside` confronta i percorsi come testo e non segue i link simbolici | Sul Kindle la memoria utente è FAT/exFAT, senza link simbolici |
+| DNS | Un nome pubblico che risolve a un indirizzo della LAN (`*.nip.io`) passa il controllo degli URL | Servirebbe risolvere il nome prima della connessione. Le fonti sono quattro siti noti con host consentiti; il rischio riguarda solo le immagini di host liberi |
+| Token | Il token è in chiaro in `settings.lua` sul Kindle | Il Kindle non ha un portachiavi utilizzabile da KOReader; chi ha accesso al file system ha comunque il dispositivo |
+| Host | Il controllo del nome host dipende dal LuaSec della build di KOReader (le build recenti lo fanno; le vecchie verificano solo la catena) | Non si può correggere da un plugin |
+
+## Cosa non è cambiato
+
+- Nessun dato utente cancellato o migrato per la sicurezza.
+- La 0.24.0 rifiuta solo backup nuovi con percorsi relativi o con `..`. I backup prodotti da Tascabile
+  hanno sempre percorsi assoluti.

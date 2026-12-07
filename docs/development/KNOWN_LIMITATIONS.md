@@ -1,0 +1,74 @@
+# Limiti noti · Tascabile E-Ink 0.26.0
+
+Data: 07/12/2026. Cosa resta aperto alla fine della finalizzazione, e perché.
+
+## Da verificare sul Kindle
+
+Nessuna di queste voci è dichiarata superata. Tutte le prove della finalizzazione sono state fatte
+nell'emulatore di KOReader (WSL) e con i test automatici. Dalla v0.3 non c'è una prova d'uso
+registrata su un Kindle vero.
+
+| # | Verifica | Su quale dispositivo | Cosa guardare |
+|---|---|---|---|
+| K1 | Aggiornamento dall'app (OTA) alla 0.26.0 e riavvio automatico di KOReader | Colorsoft | La release si scarica, lo sha256 torna, KOReader si riavvia e Tascabile riparte |
+| K2 | HTTPS con la verifica dei certificati (0.25.0) | Colorsoft e Paperwhite | Le fonti si aprono; «Verifica il Network Gateway» riesce; «Controlla aggiornamenti» riesce. Se compare «Certificati di sistema non trovati», la build di KOReader non ha `data/ca-bundle.crt` |
+| K3 | Download dalle fonti reali (MangaWorld, WeebCentral, BatCave e Read Comics Online tramite gateway) | Colorsoft | Un capitolo per fonte, tempi e memoria |
+| K4 | Wi-Fi che cade e riposo/risveglio durante un download | Colorsoft | La coda aspetta («In attesa della rete»), al risveglio riparte, nessun capitolo «non riuscito» |
+| K5 | Fonte irraggiungibile con il Wi-Fi acceso | Colorsoft | Gli altri capitoli continuano; la riga «X non risponde: riprova tra N minuti» |
+| K6 | Network Gateway vero: pagine e immagini di BatCave e Read Comics Online | Colorsoft | Copertine e tavole dal gateway, token mai nei registri |
+| K7 | Lettore: destra-sinistra, doppie pagine divise, ripresa della pagina, capitolo successivo, fine capitolo, uscita | Colorsoft | Come nell'emulatore |
+| K8 | Resa di palette, colore di richiamo, notte e refresh sul Kaleido; ghosting | Colorsoft | Leggibilità del grigio e dell'arancione |
+| K9 | Paperwhite fisico (bianco e nero, 1236×1648) | Paperwhite | Home, Libreria, scheda, Download, lettore |
+| K10 | Integrazione con LibriMela 4.10.6: Riprendi, Libreria, Cerca, Altro › Aggiornamenti, ritorno dalla lettura | Colorsoft | Come in `Tascabile_Final/p0` |
+| K11 | Tastiera a schermo nei campi (ricerca, «Vai al numero», token) | Colorsoft | Il campo del token resta mascherato |
+| K12 | Tempi, memoria e batteria | Entrambi | Vedi [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md) |
+
+## Limiti di funzionamento
+
+- **Download dalle fonti reali non provati dalla 0.13.** È una scelta del progetto: le prove usano
+  il gateway di prova e le fixture locali.
+- **Read Comics Online solo tramite Network Gateway.** Senza gateway la fonte chiede una verifica
+  Cloudflare a ogni pagina, che Tascabile non aggira.
+- **Serie locali legate al percorso.** La chiave di una serie importata da una cartella contiene il
+  percorso. Se la cartella si sposta, la serie va ricontrollata (pulsante «Ricontrolla»): numeri e
+  progressi tornano. Visto nelle prove con un profilo copiato (`compat/e03`, `e05`).
+- **Nomi dei CBZ già scaricati.** Contengono l'etichetta della fonte («Issue 005»). Dalla 0.26.0 il
+  titolo nel ComicInfo dei nuovi download è in italiano; i file vecchi restano come sono.
+- **Ripristino dopo un aggiornamento interrotto.** Se resta solo `tascabile.koplugin.old`, va
+  rinominato a mano.
+- **Fuori dagli stili Mela e LibriMela** (Scaffale, Indice, SimpleUI) menu, conferme e avvisi sono
+  le finestre di KOReader.
+- **Campo del token** come `InputDialog` di KOReader anche dentro LibriMela: l'API di LibriMela non
+  ha campi password.
+- **Libreria della SimpleUI**: mostra le serie di Tascabile solo con la patch di SimpleUI, che non
+  è conservata in questo repository.
+- **Interfaccia solo in italiano.**
+
+## Limiti di sicurezza
+
+Dettagli in [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
+
+- Lo sha256 degli aggiornamenti viene dalla stessa release: non c'è una firma.
+- Il controllo del nome host dei certificati lo fa solo il LuaSec delle build recenti di KOReader.
+- Senza un bundle di certificati le fonti funzionano senza verifica, come in KOReader.
+- Un nome DNS che risolve a un indirizzo della rete locale passa il controllo degli URL.
+- Copertine limitate in byte, non in pixel.
+- Token in chiaro nelle impostazioni sul dispositivo.
+
+## Limiti delle prove
+
+- I test dell'interfaccia usano stub di KOReader: provano struttura e testi, non aspetto, font o
+  tempi reali.
+- Su Windows con `lupa` alcuni test di `test_storage` e `test_downloads` falliscono (rinomine e
+  percorsi). In CI (Linux, LuaJIT) e in WSL passano tutti.
+- Paperwhite in bianco e nero è simulato con «Colori: bianco e nero» di Tascabile alla
+  risoluzione del Paperwhite: l'emulatore disegna sempre a colori.
+- Stili Scaffale e Indice non ripresi nell'emulatore dopo la 0.20.
+
+## Dipende da LibriMela
+
+- **Segnalazione 14:** la Libreria di LibriMela 4.10.6 in orizzontale sovrappone «Pagina 1 di 2»
+  ai titoli.
+- **LM-020:** titoli lunghi accorciati nel foglio d'azioni (scelta V-04 finché `api.menu` non li
+  gestisce).
+- **INV-060**, **INV-061**: aperte nel repository di LibriMela.
