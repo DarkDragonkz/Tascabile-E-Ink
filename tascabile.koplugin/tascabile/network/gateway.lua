@@ -32,6 +32,8 @@ Gateway.BLOCK_TIMEOUT = 60
 -- when older than this
 Gateway.IMAGES_MAX_AGE = 6 * 3600
 Gateway.TOTAL_TIMEOUT = 80
+-- seconds the clock may step back (network time sync) before a saved state counts as stale
+Gateway.CLOCK_SLACK = 60
 Gateway.MAX_BODY = 4 * 1024 * 1024 + 64 * 1024 -- 4 MiB of page + JSON envelope
 -- headers the gateway forwards; the others would be dropped anyway
 local FORWARDED = { ["Accept"] = true, ["Content-Type"] = true, ["X-Requested-With"] = true, ["Referer"] = true }
@@ -137,7 +139,8 @@ function Gateway:images_stale(now)
     local checked = self.images_checked
     if not checked then return true end
     now = now or os.time()
-    return now < checked or now - checked > Gateway.IMAGES_MAX_AGE
+    -- a clock set back (more than a network time sync's small step) also means "read again"
+    return now < checked - Gateway.CLOCK_SLACK or now - checked > Gateway.IMAGES_MAX_AGE
 end
 
 --- Rilegge /v1/status e aggiorna lo stato delle immagini. Restituisce lo stato

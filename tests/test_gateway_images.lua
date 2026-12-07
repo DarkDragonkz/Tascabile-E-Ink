@@ -231,3 +231,12 @@ T.test("gateway immagini: copertine con stato non letto o vecchio rileggono /v1/
     T.eq(#ready, 4, "le copertine usano lo stato ricordato (images:true)")
     T.eq(direct, 0)
 end)
+
+T.test("gateway immagini: un piccolo passo indietro dell'orologio non fa rileggere lo stato", function()
+    local gw = setup(true)
+    gw:set_images({ readcomicsonline = true }, 1000)
+    T.eq(gw:images_stale(1000), false)
+    T.eq(gw:images_stale(999), false, "sincronizzazione dell'ora: un secondo indietro")
+    T.eq(gw:images_stale(1000 - Gateway.CLOCK_SLACK - 1), true, "orologio spostato indietro")
+    T.eq(gw:images_stale(1000 + Gateway.IMAGES_MAX_AGE + 1), true, "stato vecchio")
+end)

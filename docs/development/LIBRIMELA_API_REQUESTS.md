@@ -22,6 +22,14 @@ letto in sola lettura. Il repository di LibriMela non è stato modificato da qui
 | LM-020 | «da fare nel repo di Tascabile»: titoli troncati nel menu | Troncamento **voluto** (V-04, 0.19.0): il titolo del foglio d'azioni passato a `api.menu` è accorciato a 42 caratteri con «…» perché il foglio di LibriMela lo andrebbe a capo sotto «Fine». Il titolo intero resta nella scheda della serie | Chiuso lato Tascabile come scelta di design. Se `api.menu` imparerà a gestire titoli lunghi (come LM-129 per `Menu`), Tascabile toglierà il limite |
 | Segnalazione 13 | Chiusa in 4.10.6 (`Nav.fitRows`, Altro in orizzontale) | — | Da riprovare in orizzontale con LibriMela 4.10.6 |
 
+### Segnalazione 14 (07/12/2026, prove di compatibilità della 0.25.0)
+
+In orizzontale (`fm_rotation_mode = 1`, Colorsoft 1696×1272) la **Libreria** di LibriMela 4.10.6 con
+4 colonne mette «Pagina 1 di 2» sopra la riga dei titoli, e il filo della barra di pagina attraversa le
+copertine. Dentro la scheda di una serie di Tascabile, aperta dalla stessa Libreria, l'orizzontale è
+corretto. Prova: `Tascabile_Final/compat/l02` (Libreria), `l03` (scheda di Tascabile). Va sistemato in
+LibriMela; non è un contratto per Tascabile.
+
 ## Stato: UI API 1.5 adottata (Tascabile 0.20.0)
 
 LibriMela 4.10.0 (UI API MINOR 5, PR DarkDragonkz/LibriMela#19) ha fatto le richieste 7–12. Tascabile

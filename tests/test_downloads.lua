@@ -712,6 +712,8 @@ T.test("coda: senza rete o senza gateway i capitoli non diventano «non riusciti
     end
     queue.schedule = function(fn) fn() end
     queue.offline = function() return false end
+    -- a fixed clock: WSL's can step back a second, and the waits are compared exactly
+    queue.clock = function() return 1000 end
     local ok, err = pcall(function()
         queue:enqueue(SERIES.key, { "cap-1", "cap-2", "cap-3" })
         T.eq(#started, 1)
@@ -734,7 +736,7 @@ T.test("coda: senza rete o senza gateway i capitoli non diventano «non riusciti
         T.ok(queue.waiting and not queue.waiting.gateway, "il gateway risponde: è la fonte")
         T.eq(queue.waiting.scope, "source:mangaworld")
         T.eq(queue.waiting.attempts, 2)
-        T.eq(queue.waiting.retry_at - os.time() <= queue.WAIT_RETRY[2], true, "attesa più lunga")
+        T.eq(queue.waiting.retry_at, 1000 + queue.WAIT_RETRY[2], "attesa più lunga")
         T.eq(queue:failed_count(), 0)
         -- a source error is still a failure of that chapter
         queue:network_back()
@@ -772,6 +774,7 @@ T.test("coda: con il dispositivo in rete una fonte irraggiungibile non blocca la
     queue.schedule = function(fn) fn() end
     local offline = false
     queue.offline = function() return offline end
+    queue.clock = function() return 1000 end
     local down = { kind = "network", message = "Connessione non riuscita." }
     local ok, err = pcall(function()
         queue:enqueue(SERIES.key, { "cap-1", "cap-2" })
@@ -789,7 +792,7 @@ T.test("coda: con il dispositivo in rete una fonte irraggiungibile non blocca la
         T.eq(queue:state(SERIES.key, "cap-1"), "failed")
         T.eq(#started, before, "nessun tentativo immediato sulla stessa fonte")
         T.ok(queue.waiting, "in attesa della fonte")
-        T.eq(queue.waiting.retry_at - os.time() > queue.WAIT_RETRY[#queue.WAIT_RETRY], true, "un tentativo ogni PROBE_INTERVAL")
+        T.eq(queue.waiting.retry_at, 1000 + queue.PROBE_INTERVAL, "un tentativo ogni PROBE_INTERVAL")
         queue:network_back()
         T.eq(started[#started].chapter, "cap-2", "la coda prosegue")
         -- device offline (Wi-Fi off, asleep): the queue waits as long as it takes
@@ -995,4 +998,12 @@ T.test("zip: una directory centrale oltre il limite viene rifiutata (SEC-003)", 
     T.eq(entries, nil)
     T.contains(err, "troppo grande")
     T.eq(#zip.list(path), 2)
+end)
+
+T.test("worker: nel ComicInfo «Issue 6» diventa «Numero 6», un titolo vero resta com'è", function()
+    local function title(ch) return Worker.comic_info(SERIES, ch, 3, false):match("<Title>(.-)</Title>") end
+    T.eq(title({ id = "6", label = "Issue 6", title = "" }), "Numero 6")
+    T.eq(title({ id = "12", label = "Chapter 12" }), "Capitolo 12")
+    T.eq(title({ id = "7", label = "Issue 7", title = "The Long Issue" }), "The Long Issue")
+    T.eq(title({ id = "8", label = "Capitolo 8" }), "Capitolo 8")
 end)
