@@ -48,6 +48,9 @@ function Covers:request(cover_url, referer, on_ready)
     if not cover_url or cover_url == "" or self.failed[cover_url] then return nil end
     local p = self:path(cover_url)
     if p then return p end
+    -- N-14: offline, no request at all (it would fail and the cover would stay
+    -- marked as missing after the network comes back)
+    if require("tascabile/network/status").offline() then return nil end
     local entry = self.queued[cover_url]
     if entry then
         if on_ready then entry.callbacks[#entry.callbacks + 1] = on_ready end
@@ -94,14 +97,15 @@ function Covers:_pump()
         os.remove(final)
         os.rename(part, final)
         return final
-    end, function(path)
+    end, function(path, err)
         self.running = false
         self.queued[entry.url] = nil
         if path then
             for _, cb in ipairs(entry.callbacks) do
                 if cb then pcall(cb, path) end
             end
-        else
+        elseif not (type(err) == "table" and (err.kind == "offline" or err.kind == "network")) then
+            -- a missing network is not a missing cover: asked again once back online
             self.failed[entry.url] = true
         end
         self:_pump()

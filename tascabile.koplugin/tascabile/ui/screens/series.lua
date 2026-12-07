@@ -9,10 +9,14 @@ con "Aggiorna informazioni".
 ]]
 
 local Bridge = require("tascabile/reader/bridge")
+local Bulk = require("tascabile/ui/bulk")
 local C = require("tascabile/ui/components")
 local Grid = require("tascabile/ui/grid")
 local Library = require("tascabile/storage/library")
+local ChapterStatus = require("tascabile/ui/chapter_status")
+local NetStatus = require("tascabile/network/status")
 local Resume = require("tascabile/ui/resume")
+local fs = require("tascabile/util/fs")
 local text = require("tascabile/util/text")
 
 local Series = {}
@@ -65,7 +69,8 @@ function Series:on_enter()
     local data = self.app.ctx.library:chapter_data(self.key)
     local stale = not data.fetched_at or (os.time() - data.fetched_at) > STALE_SECONDS
     if self.source and (#data.chapters == 0 or stale or not self.entry.description) then
-        self:fetch()
+        -- with chapters already saved the refresh is silent offline (no Wi-Fi prompt)
+        self:fetch({ quiet = #data.chapters > 0 })
     end
 end
 
@@ -78,7 +83,7 @@ function Series:on_restore()
     self:on_enter()
 end
 
-function Series:fetch()
+function Series:fetch(opts)
     if not self.source or self.loading then return end
     local app, source, id = self.app, self.source, self.entry.id
     self.loading = true
@@ -108,7 +113,7 @@ function Series:fetch()
     end, function(err)
         -- offline: the library's data stays on screen, with a way to retry
         self.loading, self.error = false, err
-    end)
+    end, opts)
 end
 
 function Series:top_bar()
@@ -168,8 +173,16 @@ function Series:ask_chapter()
     local nums = {}
     for _, ch in ipairs(list) do if ch.number then nums[#nums + 1] = ch.number end end
     table.sort(nums)
-    local hint = #nums > 0 and string.format("Numero, da %s a %s", text.number_label(nums[1]), text.number_label(nums[#nums]))
-        or "Numero o titolo"
+    -- N-15: the range of the numbers, and how many chapters have none (an extra, a
+    -- oneshot): «da 1 a 358» for 359 chapters looked like a chapter was missing
+    local hint = "Numero o titolo"
+    if #nums > 0 then
+        -- the count says it all: «da 1 a 358 · 359 capitoli» (an extra, a repeated number)
+        hint = string.format("Numero da %s a %s · %d %s", text.number_label(nums[1]), text.number_label(nums[#nums]),
+            #list, self.entry.kind == "comic" and "issue" or "capitoli")
+        local unnumbered = #list - #nums
+        if unnumbered > 0 then hint = hint .. string.format(", %d senza numero", unnumbered) end
+    end
     C.ask("Vai al capitolo", hint, "Vai", function(value)
         local index, exact = Series.find_chapter(list, value)
         if not index then return self.app:notice("Nessun capitolo trovato") end
@@ -214,43 +227,30 @@ function Series:toggle_order()
     self.app:refresh("flip")
 end
 
---- Elimina CBZ della serie: già letti, tutti, oppure una selezione.
+--- Elimina CBZ della serie: già letti, tutti, oppure una selezione (conferme con
+-- numero e spazio liberato: ui/bulk.lua). La cache della lettura online è a parte.
 function Series:delete_menu()
     local app, lib, queue = self.app, self.app.ctx.library, self.app.ctx.queue
     local function is_read(_, id) return lib:is_read(self.key, id) end
     local read_n = queue:count_downloads(self.key, is_read)
     local all_n = queue:count_downloads(self.key)
     if all_n == 0 then return app:notice("Nessun capitolo scaricato in questa serie") end
-    local function run(label, filter)
-        app:confirm("Eliminare " .. label .. "?\nI progressi di lettura restano salvati.", "Elimina", function()
-            local n, err = queue:delete_downloads(self.key, filter)
-            app:notice(n .. (n == 1 and " capitolo eliminato" or " capitoli eliminati") .. (err and "\n" .. err or ""))
-            app:refresh()
-        end)
-    end
     app:menu("Elimina capitoli scaricati", {
         { text = "Già letti (" .. read_n .. ")", enabled = read_n > 0, callback = function()
-            run(read_n .. (read_n == 1 and " capitolo già letto" or " capitoli già letti"), is_read)
+            Bulk.delete_downloads(app, self.key, is_read, read_n == 1 and "capitolo già letto" or "capitoli già letti")
         end },
         { text = "Tutti gli scaricati (" .. all_n .. ")", callback = function()
-            run("tutti i " .. all_n .. " capitoli scaricati", nil)
+            Bulk.delete_downloads(app, self.key, nil)
         end },
         { text = "Seleziona capitoli…", callback = function() self.selecting = true app:refresh() end },
     })
 end
 
 function Series:delete_selected()
-    local app, queue = self.app, self.app.ctx.queue
     local selected = self.selected
-    local n = queue:count_downloads(self.key, function(_, id) return selected[id] ~= nil end)
-    if n == 0 then return app:notice("Nessuno dei capitoli selezionati è scaricato") end
-    app:confirm("Eliminare " .. n .. (n == 1 and " capitolo scaricato" or " capitoli scaricati") .. "?\nI progressi di lettura restano salvati.",
-        "Elimina", function()
-            local removed, err = queue:delete_downloads(self.key, function(_, id) return selected[id] ~= nil end)
-            self.selecting, self.selected = false, {}
-            app:notice(removed .. (removed == 1 and " capitolo eliminato" or " capitoli eliminati") .. (err and "\n" .. err or ""))
-            app:refresh()
-        end)
+    Bulk.delete_downloads(self.app, self.key, function(_, id) return selected[id] ~= nil end, nil, function()
+        self.selecting, self.selected = false, {}
+    end)
 end
 
 -- ----------------------------------------------------------------- dati --
@@ -421,18 +421,26 @@ function Series:mark_selected(value)
     self.app:refresh()
 end
 
+--- Stato di lettura; per una serie fuori dalla Libreria è anche il modo di
+-- aggiungerla (N-10: «+ Libreria» apre questa scelta invece di aggiungere senza
+-- dire nulla, e un avviso conferma dove è finita).
 function Series:status_menu()
     local lib = self.app.ctx.library
+    local adding = not self.entry.in_library
     local items = {}
     for _, status in ipairs(Library.STATUSES) do
-        local mark = self.entry.reading_status == status and "✓ " or ""
+        local mark = (not adding and self.entry.reading_status == status) and "✓ " or ""
         items[#items + 1] = { text = mark .. Library.STATUS_LABELS[status], callback = function()
             lib:set_status(self.key, status)
             lib:save()
+            if adding then self.app:notice("Aggiunta alla Libreria · " .. Library.STATUS_LABELS[status]) end
             self.app:refresh()
         end }
     end
-    self.app:menu("Stato di lettura", items)
+    if not adding then
+        items[#items + 1] = { text = "Rimuovi dalla Libreria…", callback = function() self:toggle_library() end }
+    end
+    self.app:menu(adding and "Aggiungi alla Libreria come…" or "Stato di lettura", items)
 end
 
 function Series:collections_menu()
@@ -463,6 +471,7 @@ function Series:more_menu()
     local entry = self.entry
     app:menu(entry.title, {
         { text = "Aggiorna informazioni", enabled = self.source ~= nil, callback = function() self:fetch() app:refresh() end },
+        { text = "Ricontrolla la cartella", enabled = self.source == nil and entry.source == "local", callback = function() self:rescan() end },
         { text = "Rileggi dal primo capitolo", enabled = lib:chapter_data(self.key).chapters[1] ~= nil, callback = function()
             -- re-reading is explicit: nothing is marked unread, Continua follows the new position
             self:read(lib:chapter_data(self.key).chapters[1])
@@ -491,11 +500,16 @@ function Series:more_menu()
     })
 end
 
+--- Menu del capitolo (pressione lunga): le azioni dipendono dallo stato del file
+-- (N-04/N-05/N-06), e il titolo lo dice.
 function Series:chapter_menu(ch)
     local app, lib, queue = self.app, self.app.ctx.library, self.app.ctx.queue
     local read = lib:is_read(self.key, ch.id)
-    local downloaded = lib:download(self.key, ch.id)
-    local state = queue:state(self.key, ch.id)
+    local state, info = ChapterStatus.get(app.ctx, self.key, ch.id)
+    local function done(ok, err)
+        if not ok and err then app:notice(err) end
+        app:refresh()
+    end
     local items = {
         { text = "Leggi", callback = function() self:read(ch) end },
         { text = read and "Segna come non letto" or "Segna come letto", callback = function()
@@ -503,27 +517,72 @@ function Series:chapter_menu(ch)
         end },
         { text = "Segna letti fino a qui", callback = function() lib:set_read_upto(self.key, ch.order, true) lib:save() app:refresh() end },
     }
-    if self.source then
-        if downloaded and not downloaded.temporary then
-            items[#items + 1] = { text = "Elimina il file scaricato", callback = function()
-                app:confirm("Eliminare il CBZ di “" .. ch.label .. "”?\nIl progresso di lettura resta salvato.", "Elimina", function()
-                    local ok, err = queue:delete_download(self.key, ch.id)
-                    if not ok then app:notice(err) end
-                    app:refresh()
-                end)
-            end }
-        elseif state then
-            items[#items + 1] = { text = "Annulla download", callback = function() queue:cancel(self.key, ch.id) app:refresh() end }
-        else
-            items[#items + 1] = { text = "Scarica", callback = function() self:enqueue({ ch.id }) end }
-        end
+    local function add(text, cb) items[#items + 1] = { text = text, callback = cb } end
+    if state == "running" or state == "queued" or state == "paused" then
+        add("Annulla download", function() queue:cancel(self.key, ch.id) app:refresh() end)
+    elseif state == "failed" then
+        add("Riprova il download", function() self:enqueue({ ch.id }) end)
+        add("Togli dalla coda", function() queue:cancel(self.key, ch.id) app:refresh() end)
+    elseif state == "downloaded" then
+        add("Elimina il file scaricato", function()
+            app:confirm("Eliminare il CBZ di “" .. ch.label .. "”?\nSi libera " .. text.bytes(fs.size(info.path)) ..
+                ". Il progresso di lettura resta salvato.", "Elimina", function()
+                done(queue:delete_download(self.key, ch.id))
+            end)
+        end)
+    elseif state == "cached" then
+        -- a copy of the cache becomes a download: no network needed
+        add("Conserva sul dispositivo", function()
+            local _, err = queue:enqueue(self.key, { ch.id })
+            done(err == nil, err)
+        end)
+        add("Togli dalla cache", function() done(queue:delete_download(self.key, ch.id)) end)
+    elseif state == "imported" then
+        add("Elimina il file importato…", function() self:confirm_delete_imported(ch, info) end)
+    elseif state == "missing" or state == "damaged" then
+        if self.source then add("Scarica di nuovo", function() Bridge.redownload(app.ctx, self.key, ch.id, { app = app }) end) end
+        add("Dimentica il file", function()
+            app:confirm("Dimenticare il file di “" .. ch.label .. "”?\nIl capitolo resta nella serie; letture e progressi restano salvati."
+                .. ((state == "damaged") and "\nIl file non viene cancellato." or ""), "Dimentica", function()
+                done(lib:forget_file(self.key, ch.id))
+            end)
+        end)
+    elseif self.source then
+        add("Scarica", function() self:enqueue({ ch.id }) end)
     end
-    items[#items + 1] = { text = "Seleziona più capitoli", callback = function()
+    add("Seleziona più capitoli", function()
         self.selecting = true
         self.selected[ch.id] = true
         app:refresh()
-    end }
-    app:menu(ch.label, items)
+    end)
+    local label = ChapterStatus.short(state, { offline = NetStatus.offline(), local_series = self.source == nil })
+    app:menu(ch.label .. (label and (" · " .. label) or ""), items)
+end
+
+--- Serie importata: rilegge la cartella (file spostati, aggiunti, dimenticati).
+function Series:rescan()
+    local n, err = require("tascabile/storage/importer").rescan(self.app.ctx.library, self.key)
+    if not n then return self.app:alert(err, "Ricontrolla la cartella") end
+    self.entry = self.app.ctx.library:get(self.key)
+    self.header_cache = nil
+    self.app:notice(n .. (n == 1 and " file trovato" or " file trovati"))
+    self.app:refresh()
+end
+
+--- Eliminare il file originale di un capitolo importato: conferma specifica, con
+-- il nome del file e la cartella, perché non è una copia di Tascabile.
+function Series:confirm_delete_imported(ch, info)
+    local app = self.app
+    local name = info.path:match("([^/]+)$") or info.path
+    local folder = info.path:match("^(.*)/[^/]+$") or ""
+    app:confirm("Eliminare dal dispositivo il file importato “" .. name .. "”?\n\nCartella: " .. folder ..
+        "\nÈ il file originale, non una copia: l'eliminazione non si può annullare (" .. text.bytes(fs.size(info.path)) ..
+        "). Il capitolo resta nella serie come file mancante; letture e progressi restano salvati.",
+        "Elimina il file", function()
+            local ok, err = app.ctx.queue:delete_imported(self.key, ch.id)
+            if not ok and err then app:notice(err) end
+            app:refresh()
+        end, { title = "File importato" })
 end
 
 function Series:on_page(delta)
@@ -574,7 +633,18 @@ function Series:header_data()
     d.read_label = d.resume.text
     d.status_label = entry.in_library and ("✓ " .. (Library.STATUS_LABELS[entry.reading_status] or "In libreria")) or "+ Aggiungi alla libreria"
     d.read = function() if d.next_ch then self:read(d.next_ch) end end
-    d.status = function() if entry.in_library then self:status_menu() else self:toggle_library() end end
+    -- no chapter in an imported series: the main button rereads the folder (a
+    -- black button that did nothing was there); for an online series it reloads
+    if not d.resume.enabled and not self.loading then
+        if entry.source == "local" then
+            d.read_label, d.read = "Ricontrolla la cartella", function() self:rescan() end
+            d.resume = { text = d.read_label, short = d.read_label, enabled = true }
+        elseif self.source and #self.app.ctx.library:chapter_data(self.key).chapters == 0 then
+            d.read_label, d.read = "Carica i capitoli", function() self:fetch() self.app:refresh() end
+            d.resume = { text = d.read_label, short = d.read_label, enabled = true }
+        end
+    end
+    d.status = function() self:status_menu() end
     d.toggle = function() self:toggle_library() end
     return d
 end
@@ -624,7 +694,7 @@ function Series:header_mela(w)
     -- one evident primary action, then library state (long press: add/remove),
     -- download and details as grey capsules, all beside the cover
     info[#info + 1] = C.button(theme, d.read_label, info_w, d.read,
-        { primary = true, disabled = not d.next_ch, height = C.px(46), size = 17 })
+        { primary = true, disabled = not d.resume.enabled, height = C.px(46), size = 17 })
     info[#info + 1] = C.vspace(C.px(8))
     local gap = C.px(8)
     local third = math.floor((info_w - gap * 2) / 3)
@@ -670,7 +740,7 @@ function Series:header_simpleui(w)
     if #d.meta > 0 then info[#info + 1] = C.text(theme, d.meta[1], 16, { max_width = info_w }) end
     info[#info + 1] = C.text(theme, table.concat(facts, " · "), 15, { color = theme.text2, max_width = info_w })
     info[#info + 1] = C.vspace(C.px(10))
-    info[#info + 1] = C.button(theme, d.read_label, info_w, d.read, { primary = true, disabled = not d.next_ch, height = C.px(44), size = 17 })
+    info[#info + 1] = C.button(theme, d.read_label, info_w, d.read, { primary = true, disabled = not d.resume.enabled, height = C.px(44), size = 17 })
     info[#info + 1] = C.vspace(C.px(8))
     -- secondary actions, compact: library state, download, details (plot and metadata)
     local gap = C.px(8)
@@ -712,7 +782,7 @@ function Series:header_library(w)
     -- one evident primary action; download and library state as square buttons beside it
     local sq = C.px(50)
     items[#items + 1] = C.hgroup({ C.hspace(pad),
-        C.button(theme, d.read_label, inner - (sq + C.px(8)) * 2, d.read, { primary = true, disabled = not d.next_ch, height = sq }),
+        C.button(theme, d.read_label, inner - (sq + C.px(8)) * 2, d.read, { primary = true, disabled = not d.resume.enabled, height = sq }),
         C.hspace(C.px(8)),
         C.button(theme, "↓", sq, function() self:download_menu() end, { height = sq, size = 22 }),
         C.hspace(C.px(8)),
@@ -741,7 +811,8 @@ function Series:header_shelf(w)
     local count = (entry.chapter_count or 0) .. d.unit
     local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
     if (entry.new_chapters or 0) > 0 then count = count .. " · " .. plural(entry.new_chapters, "nuovo", "nuovi") end
-    if (entry.downloaded_count or 0) > 0 then count = count .. " · " .. plural(entry.downloaded_count, "scaricato", "scaricati") end
+    local on_device = Library.on_device(entry)
+    if on_device > 0 then count = count .. " · " .. plural(on_device, self.source and "scaricato" or "sul dispositivo", self.source and "scaricati" or "sul dispositivo") end
     local info = { C.textbox(theme, entry.title or "", info_w, 22, { bold = true, height = C.px(60) }) }
     if #d.meta > 0 then info[#info + 1] = C.text(theme, table.concat(d.meta, " · "), 15, { color = theme.text2, max_width = info_w }) end
     info[#info + 1] = C.vspace(C.px(6))
@@ -753,7 +824,7 @@ function Series:header_shelf(w)
     local main_w = w - pad * 2 - (sq + C.px(8)) * 2
     local actions = C.hgroup({
         C.hspace(pad),
-        C.button(theme, d.read_label, main_w, d.read, { primary = true, disabled = not d.next_ch, height = sq }),
+        C.button(theme, d.read_label, main_w, d.read, { primary = true, disabled = not d.resume.enabled, height = sq }),
         C.hspace(C.px(8)),
         C.button(theme, entry.in_library and "✓" or "+", sq, d.status, { height = sq, size = 22, hold = d.toggle }),
         C.hspace(C.px(8)),
@@ -785,7 +856,7 @@ function Series:header_index(w)
     }, "top")
     local count = tostring(entry.chapter_count or 0)
     if (entry.new_chapters or 0) > 0 then count = count .. " · " .. entry.new_chapters .. (entry.new_chapters == 1 and " nuovo" or " nuovi") end
-    if (entry.downloaded_count or 0) > 0 then count = count .. " · " .. entry.downloaded_count .. " sul Kindle" end
+    if Library.on_device(entry) > 0 then count = count .. " · " .. Library.on_device(entry) .. " sul Kindle" end
     local facts = {
         { "Stato", entry.status or "—" },
         { "Fonte", d.source_name .. (d.lang and (" · " .. d.lang:lower()) or "") },
@@ -804,7 +875,7 @@ function Series:header_index(w)
     end
     items[#items + 1] = C.vspace(C.px(12))
     items[#items + 1] = C.hgroup({ C.hspace(pad), C.button(theme, d.read_label .. "  →", inner, d.read,
-        { primary = true, disabled = not d.next_ch, height = C.px(52) }) })
+        { primary = true, disabled = not d.resume.enabled, height = C.px(52) }) })
     local link_h = C.px(44)
     local dl = C.text(theme, "Scarica…", 16, { bold = true })
     local st = C.text(theme, d.status_label, 16, { bold = true })
@@ -824,8 +895,7 @@ function Series:chapter_state(ch, data)
     local queue = self.app.ctx.queue
     local read = data.read[ch.id]
     local progress = data.progress[ch.id]
-    local dl = data.downloads[ch.id]
-    local state = queue:state(self.key, ch.id)
+    local state = ChapterStatus.get(self.app.ctx, self.key, ch.id)
     local is_new = data.new and data.new[ch.id]
     local mark
     if read then
@@ -842,17 +912,18 @@ function Series:chapter_state(ch, data)
     if progress and not read and (progress.percent or 0) > 0 then
         right[#right + 1] = Resume.percent(progress) .. "%"
     end
+    -- N-14: without network a chapter that is only online cannot be opened
+    local offline = state == "online" and self.source ~= nil and NetStatus.offline()
     if state == "running" then
         local p = queue:progress()
         right[#right + 1] = p and p.total and string.format("↓ %d/%d", p.done, p.total) or "↓ in download"
-    elseif state == "queued" then
-        right[#right + 1] = "In coda"
-    elseif state == "failed" then
-        right[#right + 1] = "Errore"
-    elseif dl and not dl.temporary then
-        right[#right + 1] = "Scaricato"
+    else
+        local label = ChapterStatus.short(state, { offline = offline, local_series = self.source == nil })
+        if label then right[#right + 1] = label end
     end
-    return { read = read, mark = mark, right = #right > 0 and table.concat(right, " · ") or nil }
+    if state == "missing" or state == "damaged" or state == "failed" then mark = read and mark or "error" end
+    return { read = read, mark = mark, state = state, unavailable = offline,
+             right = #right > 0 and table.concat(right, " · ") or nil }
 end
 
 function Series:chapter_row(ch, data, w)
@@ -873,7 +944,8 @@ function Series:chapter_row(ch, data, w)
     return C.row(theme, w, {
         title = ch.label,
         subtitle = #sub > 0 and table.concat(sub, " · ") or nil,
-        bold = not st.read,
+        bold = not st.read and not st.unavailable,
+        title_color = st.unavailable and theme.text2 or nil,
         size = C.style.mela and 17 or nil,
         right = right,
         chevron = false,

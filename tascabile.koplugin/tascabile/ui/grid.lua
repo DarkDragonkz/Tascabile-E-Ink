@@ -201,7 +201,7 @@ function Grid.from_entry(entry)
         cover_url = entry.cover_url, kind = entry.kind,
         subtitle = subtitle and text.truncate(subtitle, 40) or nil,
         badge = (entry.new_chapters or 0) > 0 and ("+" .. entry.new_chapters) or nil,
-        offline = (entry.downloaded_count or 0) > 0,
+        offline = require("tascabile/storage/library").offline_chapters(entry) > 0,
         entry = entry,
     }
 end

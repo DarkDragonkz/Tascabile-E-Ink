@@ -38,7 +38,11 @@ function Details:facts()
     add("Fonte", self.source and self.source.name or "File locali")
     add("Lingua", e.lang == "it" and "Italiano" or (e.lang == "en" and "Inglese" or e.lang))
     add(e.kind == "comic" and "Issue" or "Capitoli", e.chapter_count)
-    if (e.downloaded_count or 0) > 0 then add("Sul dispositivo", e.downloaded_count) end
+    if e.completed_count and e.chapter_count then add("Letti", e.completed_count .. " di " .. e.chapter_count) end
+    if (e.downloaded_count or 0) > 0 then add("Scaricati", e.downloaded_count) end
+    if (e.imported_count or 0) > 0 then add("Importati", e.imported_count) end
+    if (e.cached_count or 0) > 0 then add("In cache", e.cached_count) end
+    if (e.missing_count or 0) > 0 then add("File mancanti", e.missing_count) end
     if type(e.genres) == "table" and #e.genres > 0 then add("Generi", table.concat(e.genres, ", ")) end
     if type(e.alt_titles) == "table" and #e.alt_titles > 0 then
         -- the first few are enough: some sources list dozens, in every script

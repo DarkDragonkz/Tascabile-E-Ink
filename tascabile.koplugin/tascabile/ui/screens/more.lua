@@ -141,11 +141,7 @@ function More:rows()
                 s:set("online_cache_mb", mb) s:save() queue:evict_online(mb) app:refresh()
             end }
         end
-        items[#items + 1] = { text = "Svuota ora", callback = function()
-            local removed, err = queue:evict_online(0)
-            app:notice(removed .. " capitoli rimossi dalla cache" .. (err and "\n" .. err or ""))
-            app:refresh()
-        end }
+        items[#items + 1] = { text = "Svuota ora…", callback = function() require("tascabile/ui/bulk").clear_cache(app) end }
         app:menu("Cache online", items)
     end })
     row({ title = "Spazio libero minimo", subtitle = "I download si fermano sotto questa soglia",

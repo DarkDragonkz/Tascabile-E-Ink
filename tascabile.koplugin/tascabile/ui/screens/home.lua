@@ -299,7 +299,11 @@ local function position(entry)
     local ch = entry.last_chapter
     if not ch then return "" end
     local label = (ch.label or ""):gsub("^Capitolo ", "cap. "):gsub("^Issue ", "#")
-    if entry.chapter_count then label = label .. " / " .. entry.chapter_count end
+    -- N-13: the series advances by the chapters actually finished, not by the number
+    -- of the last one («cap. 181 / 1203» read as 15% even with gaps or extras)
+    if entry.chapter_count and entry.completed_count then
+        label = label .. " · " .. entry.completed_count .. " di " .. entry.chapter_count .. " letti"
+    end
     return label
 end
 

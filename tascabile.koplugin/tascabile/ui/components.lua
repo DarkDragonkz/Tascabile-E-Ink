@@ -490,7 +490,7 @@ function C.row(theme, w, opts)
     end
     local text_w = w - pad * 2 - right_w - (opts.leading and (opts.leading_w or C.px(36)) or 0)
     local mela = C.style.mela
-    local lines = { C.text(theme, opts.title, opts.size or (mela and 18 or 19), { bold = opts.bold, max_width = text_w }) }
+    local lines = { C.text(theme, opts.title, opts.size or (mela and 18 or 19), { bold = opts.bold, color = opts.title_color, max_width = text_w }) }
     if opts.subtitle then
         lines[#lines + 1] = C.vspace(C.px(mela and 3 or 2))
         lines[#lines + 1] = C.text(theme, opts.subtitle, mela and 14 or 15, { color = theme.text2, max_width = text_w })

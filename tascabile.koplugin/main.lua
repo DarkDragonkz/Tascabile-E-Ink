@@ -103,10 +103,18 @@ function Tascabile:init()
             end)
         end)
         local Bridge = bridge()
-        Bridge.file_manager_ready()
+        local failed = Bridge.file_manager_ready()
         local state = Bridge.state
+        -- the reader refused the file (N-06): the window comes back as it was, with
+        -- the reason and the ways out, instead of leaving the user in the file manager
+        Bridge.on_open_failed = function(request) self:reopen_after_failure(request) end
+        if failed and failed.key then
+            state.reopen, state.reopen_series, state.open_failed = true, failed.key, failed
+        end
         if state.reopen then
             state.reopen = false
+            local open_failed = state.open_failed
+            state.open_failed = nil
             local key = state.reopen_series
             -- back where the chapter was opened from: the series page, inside
             -- the Library when it was opened from there
@@ -115,11 +123,49 @@ function Tascabile:init()
             local saved = state.saved_ui
             local opts = origin or {}
             opts.restore = saved
-            UIManager:nextTick(function() self:open(key, nil, opts) end)
+            UIManager:nextTick(function()
+                self:open(key, nil, opts)
+                if open_failed then self:show_open_failure(open_failed) end
+            end)
         end
         state.origin = nil
         state.saved_ui = nil
     end
+end
+
+--- Il lettore non ha aperto il file (eccezione in showReader): la finestra lasciata
+-- per il lettore torna com'era (N-03) e mostra il problema (N-06).
+function Tascabile:reopen_after_failure(request)
+    local Bridge = bridge()
+    local state = Bridge.state
+    local opts = state.origin or {}
+    opts.restore = state.saved_ui
+    state.origin, state.saved_ui, state.reopen = nil, nil, false
+    self:open(request.key, nil, opts)
+    self:show_open_failure(request)
+end
+
+--- KOReader's own message for a file it cannot open ("No reader engine…") would
+-- stay on screen above Tascabile's, saying the same thing: closed here.
+local function close_reader_engine_message()
+    pcall(function()
+        local _ = require("gettext")
+        local wanted = _("No reader engine for this file or invalid file.")
+        for i = #UIManager._window_stack, 1, -1 do
+            local w = UIManager._window_stack[i].widget
+            if w and w.text == wanted then UIManager:close(w) end
+        end
+    end)
+end
+
+function Tascabile:show_open_failure(request)
+    if not (request and request.key and request.chapter) then return end
+    close_reader_engine_message()
+    local Bridge = bridge()
+    local ctx = request.ctx or context()
+    local info = ctx.library:chapter_data(request.key).downloads[request.chapter]
+    Bridge.file_problem(ctx, request.key, request.chapter, "unreadable", info or { path = request.path }, nil,
+        { app = shared.app })
 end
 
 function Tascabile:onDispatcherRegisterActions()
@@ -141,6 +187,12 @@ function Tascabile:open(series_key, tab, opts)
         -- gateway.txt copied from the PC: imported once (then deleted) before any
         -- screen is built, so every screen uses the gateway from the start
         local imported = ctx:import_gateway_file()
+        -- once per session: files deleted outside Tascabile stop counting as on the
+        -- device, and the counts of 0.14 and earlier get the new split (N-04/N-05)
+        if not ctx.files_verified then
+            ctx.files_verified = true
+            pcall(function() if ctx.library:verify_files() > 0 then ctx.library:save() end end)
+        end
         local C = require("tascabile/ui/components")
         C.ICON_DIR = (plugin_dir or "plugins/tascabile.koplugin") .. "/icons"
         local App = require("tascabile/ui/app")
@@ -424,6 +476,18 @@ end
 function Tascabile:onSuspend()
     if self.ui.document and self:tracking() then pcall(function() self:save_progress() end) end
 end
+
+--- N-14: the network changed (Wi-Fi on or off, back from sleep): the screens ask
+-- again whether the device is offline and redraw the chapters that depend on it.
+local function network_changed()
+    require("tascabile/network/status").reset()
+    local app = shared.app
+    if app and not app.closed and app.refresh then pcall(function() app:refresh() end) end
+end
+
+function Tascabile:onNetworkConnected() network_changed() end
+function Tascabile:onNetworkDisconnected() network_changed() end
+function Tascabile:onResume() network_changed() end
 
 function Tascabile:adjacent(step)
     local t = self:tracking()

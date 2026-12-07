@@ -278,6 +278,34 @@ local function mela_alert(theme, title, text, buttons, opts)
     return overlay
 end
 
+--- Avviso con più scelte in colonna e «Annulla» in fondo (un errore e le strade
+-- per uscirne). buttons = { { text, callback, bold } … }. opts: { theme, app, settings }.
+function Sheet.choice(title, text, buttons, opts)
+    opts = opts or {}
+    local list = {}
+    for _, b in ipairs(buttons) do list[#list + 1] = b end
+    list[#list + 1] = { text = "Annulla", bold = true, callback = opts.on_cancel }
+    local mode = Sheet.mode()
+    if mode == "mela" or mode == "librimela" then
+        local alert = mela_alert(theme_for(opts), title, text, list, { on_cancel = opts.on_cancel })
+        alert.kind, alert.text, alert.buttons_list = "choice", text, list
+        return require("tascabile/ui/present").show(alert)
+    end
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local dialog
+    local rows = {}
+    for _, b in ipairs(list) do
+        rows[#rows + 1] = { { text = b.text, callback = function()
+            UIManager:close(dialog)
+            if b.callback then b.callback() end
+        end } }
+    end
+    dialog = ButtonDialog:new({ title = (title and title ~= "" and (title .. "\n\n") or "") .. (text or ""),
+        title_align = "center", buttons = rows })
+    dialog.kind, dialog.text, dialog.buttons_list = "choice", text, list
+    return require("tascabile/ui/present").show(dialog)
+end
+
 --- Conferma: «Annulla» e il verbo dell'azione (`ok_text`). opts: { title, theme, app }.
 function Sheet.confirm(text, ok_text, on_ok, opts)
     opts = opts or {}

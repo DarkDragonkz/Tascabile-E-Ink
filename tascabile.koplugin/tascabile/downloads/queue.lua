@@ -488,6 +488,87 @@ function Queue:count_downloads(key, filter)
     return #permanent_downloads(self, key, filter)
 end
 
+--- Numero e spazio (byte) dei download permanenti che corrispondono al filtro:
+-- per le conferme («Eliminare 12 capitoli? Si liberano 340 MB»).
+function Queue:downloads_size(key, filter)
+    local lib, bytes = self.ctx.library, 0
+    local targets = permanent_downloads(self, key, filter)
+    for _, t in ipairs(targets) do
+        local info = lib:chapter_data(t[1]).downloads[t[2]]
+        bytes = bytes + (info and info.path and fs.size(info.path) or 0)
+    end
+    return #targets, bytes
+end
+
+--- Capitoli nella cache della lettura online: numero e spazio (byte).
+function Queue:cache_size()
+    local lib, n, bytes = self.ctx.library, 0, 0
+    local keys = {}
+    for _, ref in pairs(lib.data.paths) do keys[ref.key] = true end
+    for key in pairs(keys) do
+        for _, info in pairs(lib:chapter_data(key).downloads) do
+            if info.temporary and info.path and fs.is_file(info.path) then
+                n, bytes = n + 1, bytes + (fs.size(info.path) or 0)
+            end
+        end
+    end
+    return n, bytes
+end
+
+--- Svuota la coda (N-08): toglie tutti i capitoli in attesa, quello in corso e
+-- quelli non riusciti, con i file parziali. I capitoli già scaricati restano.
+-- Restituisce il numero di capitoli tolti.
+function Queue:clear()
+    local jobs = self.store.data.jobs
+    local n = #jobs
+    if self.current then
+        if self.current.handle then self.current.handle:cancel() end
+        os.remove(self.current.progress_path)
+        self.current = nil
+    end
+    for i = n, 1, -1 do
+        local job = jobs[i]
+        self:_take_callback(job)
+        local work = Worker.work_path(self.ctx:work_dir(), job.key, job.chapter)
+        if fs.is_dir(work) then fs.remove_tree(work, self.ctx:work_dir()) end
+        table.remove(jobs, i)
+    end
+    self:_notify({ type = "clear" })
+    return n
+end
+
+--- Capitoli non riusciti nella coda.
+function Queue:failed_count()
+    local n = 0
+    for _, job in ipairs(self.store.data.jobs) do
+        if job.state == "failed" then n = n + 1 end
+    end
+    return n
+end
+
+--- Elimina dal dispositivo il file di un capitolo importato (N-05): solo su
+-- richiesta esplicita, dopo una conferma che dice quale file sparisce. Il
+-- capitolo resta nella serie come «File mancante»; letture e progressi restano.
+function Queue:delete_imported(key, chapter_id)
+    local lib = self.ctx.library
+    local entry = lib:get(key)
+    local info = entry and lib:chapter_data(key).downloads[chapter_id]
+    if not (info and info.path) then return nil, "File non disponibile." end
+    if not (info.local_file or entry.source == "local") then return nil, "Non è un file importato." end
+    if self.pins[info.path] then return nil, "Il capitolo è in uso." end
+    local owner, chapter = lib:find_by_path(info.path)
+    if owner ~= key or chapter ~= chapter_id then return nil, "Il file è associato a un altro capitolo." end
+    if fs.exists(info.path) then
+        local removed, err = os.remove(info.path)
+        if not removed then return nil, tostring(err) end
+    end
+    lib:_refresh_counts(key)
+    local saved, save_err = lib:save()
+    if not saved then return nil, save_err end
+    self:_notify({ type = "delete" })
+    return true
+end
+
 --- Cache "online": tiene i capitoli temporanei entro il limite (MB).
 function Queue:evict_online(limit_mb)
     limit_mb = limit_mb or self.ctx.settings:get("online_cache_mb")

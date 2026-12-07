@@ -492,7 +492,9 @@ end
 -- caricamento, sia con il Wi-Fi spento sia con il Wi-Fi connesso ma senza
 -- Internet (lì KOReader non richiama mai `fn`). `fn` resta comunque in attesa
 -- della connessione che KOReader propone.
-function App:online(fn, on_offline)
+-- `opts.quiet` (N-14): an update nobody asked for (a series page refreshing its
+-- chapters on opening) does not ask to turn the Wi-Fi on; offline it just stops.
+function App:online(fn, on_offline, opts)
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
     if not (ok and NetworkMgr and NetworkMgr.runWhenOnline) then return fn() end
     if on_offline then
@@ -500,7 +502,10 @@ function App:online(fn, on_offline)
         if type(probe) == "function" then
             local ok_p, online = pcall(probe, NetworkMgr)
             if ok_p and online then return fn() end
-            if ok_p then on_offline(require("tascabile/network/http").error("offline")) end
+            if ok_p then
+                on_offline(require("tascabile/network/http").error("offline"))
+                if opts and opts.quiet then return end
+            end
         end
     end
     NetworkMgr:runWhenOnline(fn)

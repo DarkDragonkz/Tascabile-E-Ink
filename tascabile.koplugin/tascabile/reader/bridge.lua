@@ -44,11 +44,14 @@ function Bridge.take_opening(path)
     end
 end
 
---- KOReader torna al FileManager se l'apertura del CBZ fallisce.
+--- KOReader torna al FileManager se l'apertura del CBZ fallisce: restituisce la
+-- richiesta non riuscita (serie e capitolo), così la finestra torna con l'errore.
 function Bridge.file_manager_ready()
     if opening and opening.started then
+        local failed = opening
         release_opening()
         Bridge.state.switching = false
+        return failed
     end
 end
 
@@ -154,8 +157,13 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
             if opening == request then release_opening() end
             Bridge.state.switching = false
             require("logger").warn("Tascabile: apertura del capitolo non riuscita:", err)
-            local InfoMessage = require("ui/widget/infomessage")
-            UIManager:show(InfoMessage:new({ text = "Impossibile aprire il capitolo nel lettore." }))
+            -- N-06: back to the window left for the reader, with the reasons and the ways out
+            if Bridge.on_open_failed then
+                Bridge.on_open_failed(request)
+            else
+                local InfoMessage = require("ui/widget/infomessage")
+                UIManager:show(InfoMessage:new({ text = "Impossibile aprire il capitolo nel lettore." }))
+            end
         end
     end)
     return true
@@ -165,8 +173,18 @@ end
 -- (o in modo permanente con `permanent`) e lo apre appena pronto.
 function Bridge.read(ctx, key, chapter_id, opts)
     opts = opts or {}
-    local info = ctx.library:download(key, chapter_id)
-    if info then
+    local state, info, reason = ctx.library:file_state(key, chapter_id)
+    if state == "missing" and info and info.temporary and not info.local_file then
+        -- a copy of the cache that went away: the cache is disposable, read online again
+        state = "online"
+    end
+    if state == "missing" or state == "damaged" then
+        -- N-06: what happened and the ways out; nothing is deleted on its own, and the
+        -- screen underneath (the series, the page of chapters) stays where it was
+        Bridge.file_problem(ctx, key, chapter_id, state, info, reason, opts)
+        return true
+    end
+    if state ~= "online" then
         return Bridge.open_file(ctx, info.path, key, chapter_id, opts)
     end
     local entry = ctx.library:get(key)
@@ -243,6 +261,106 @@ function Bridge.read(ctx, key, chapter_id, opts)
         end
     end)
     return true
+end
+
+local function refresh(opts)
+    if opts.app and not opts.app.closed and opts.app.refresh then opts.app:refresh() end
+end
+
+--- Scarica di nuovo un capitolo il cui file è sparito o danneggiato: il file
+-- rovinato (solo se è una copia di Tascabile) va via, poi la lettura riparte
+-- come download permanente (o nella cache, se lo era).
+function Bridge.redownload(ctx, key, chapter_id, opts)
+    opts = opts or {}
+    local lib = ctx.library
+    local info = lib:chapter_data(key).downloads[chapter_id]
+    local entry = lib:get(key)
+    if info and (info.local_file or (entry and entry.source == "local")) then
+        return nil, "È un file importato: Tascabile non lo scarica."
+    end
+    if info then
+        local ok, err = ctx.queue:delete_download(key, chapter_id)
+        if not ok then
+            -- the file is outside the download folder or gone: forget the reference only
+            local forgot, forget_err = lib:forget_file(key, chapter_id)
+            if not forgot then return nil, forget_err or err end
+        end
+    end
+    local read_opts = {}
+    for k, v in pairs(opts) do read_opts[k] = v end
+    read_opts.permanent = not (info and info.temporary)
+    refresh(opts)
+    return Bridge.read(ctx, key, chapter_id, read_opts)
+end
+
+--- Il file di un capitolo non si apre (N-06): mancante, danneggiato o rifiutato
+-- dal lettore ("unreadable"). Spiega cosa è successo e propone Riprova, Scarica
+-- di nuovo, Apri comunque (file importato) o Dimentica il file. Niente viene
+-- cancellato senza una scelta; letture e progressi restano.
+function Bridge.file_problem(ctx, key, chapter_id, state, info, reason, opts)
+    opts = opts or {}
+    local lib = ctx.library
+    local entry = lib:get(key)
+    local ch = lib:find_chapter(key, chapter_id)
+    local label = ch and ch.label or tostring(chapter_id)
+    local imported = info and (info.local_file or (entry and entry.source == "local"))
+    local path = info and info.path or ""
+    local name = path:match("([^/]+)$") or path
+    local folder = path:match("^(.*)/[^/]+$") or ""
+    -- the last two folders are enough to find it (and keep a long path readable)
+    local short = folder:match("([^/]+/[^/]+)$")
+    if short and short ~= folder:gsub("^/", "") then folder = "…/" .. short end
+    local message
+    if state == "missing" then
+        message = imported
+            and ("Il file importato “" .. name .. "” non è più nella cartella " .. folder
+                .. ".\nPotrebbe essere stato spostato, rinominato o cancellato, oppure la memoria che lo contiene non è collegata.")
+            or "Il file scaricato di questo capitolo non è più sul dispositivo: potrebbe essere stato cancellato fuori da Tascabile."
+    elseif state == "unreadable" then
+        message = "Il lettore non è riuscito ad aprire “" .. name .. "”: il file potrebbe essere danneggiato o in un formato non supportato."
+    else
+        message = "Il file “" .. name .. "” è danneggiato o incompleto"
+            .. (reason and (" (" .. reason .. ")") or "") .. " e non si può aprire."
+    end
+    message = message .. "\nLetture e progressi restano salvati."
+    local Sheet = require("tascabile/ui/sheet")
+    local sheet_opts = { app = opts.app, settings = ctx.settings }
+    local buttons = {}
+    local function add(text, cb, bold) buttons[#buttons + 1] = { text = text, callback = cb, bold = bold } end
+    add("Riprova", function() Bridge.read(ctx, key, chapter_id, opts) end)
+    if not imported and entry and ctx:source(entry.source) then
+        add("Scarica di nuovo", function()
+            local ok, err = Bridge.redownload(ctx, key, chapter_id, opts)
+            if not ok and err then Sheet.message(err, nil, sheet_opts) end
+        end, true)
+    end
+    if imported and state == "missing" then
+        add("Ricontrolla la cartella", function()
+            local n, err = require("tascabile/storage/importer").rescan(lib, key)
+            if not n then return Sheet.message(err, nil, sheet_opts) end
+            refresh(opts)
+            if lib:file_state(key, chapter_id) ~= "missing" and lib:find_chapter(key, chapter_id) then
+                Bridge.read(ctx, key, chapter_id, opts)
+            else
+                Sheet.message(n .. (n == 1 and " file trovato" or " file trovati") .. " nella cartella: questo capitolo non c'è più.", nil, sheet_opts)
+            end
+        end, true)
+    end
+    if imported and state ~= "missing" and path ~= "" then
+        add("Apri comunque", function() Bridge.open_file(ctx, path, key, chapter_id, opts) end)
+    end
+    if info then
+        add("Dimentica il file", function()
+            Sheet.confirm("Dimenticare il file di “" .. label .. "”?\nIl capitolo resta nella serie; letture e progressi restano salvati."
+                .. (state ~= "missing" and "\nIl file non viene cancellato." or ""), "Dimentica", function()
+                    local ok, err = lib:forget_file(key, chapter_id)
+                    if not ok and err then Sheet.message(err, nil, sheet_opts) end
+                    refresh(opts)
+                end, sheet_opts)
+        end)
+    end
+    refresh(opts)
+    return Sheet.choice(label, message, buttons, sheet_opts)
 end
 
 --- Capitolo adiacente (successivo con step = 1) a quello indicato.

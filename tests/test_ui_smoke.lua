@@ -226,6 +226,8 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     local dialog = S.last("input")
     T.ok(dialog, "finestra Vai al capitolo")
     T.contains(dialog.input_hint, "Numero")
+    -- N-15: the range and how many chapters there are, so a gap is not a surprise
+    T.contains(dialog.input_hint, "capitoli")
     S.next_input = "100"
     dialog.buttons[1][2].callback()
     local idx = Series.find_chapter(list, "100")
@@ -782,6 +784,7 @@ T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non
     local test_ctx = {
         library = {
             download = function() end,
+            file_state = function() return "online" end,
             get = function() return { source = "mangaworld" } end,
         },
         queue = {
@@ -1852,4 +1855,138 @@ T.test("Aggiornamenti dal foglio di LibriMela: controllo anche con Tascabile chi
     Plugin._shared.app = nil
     S.flush()
     T.ok(ok, err)
+end)
+
+-- N-04/N-05/N-06/N-08/N-09/N-14 -------------------------------------------------
+
+local function choice_labels(dlg)
+    local labels = {}
+    for _, b in ipairs(dlg.buttons_list or {}) do labels[#labels + 1] = b.text end
+    return table.concat(labels, "|")
+end
+
+T.test("UI N-06: file sparito o danneggiato → avviso con le scelte, la finestra resta aperta", function()
+    local fs = require("tascabile/util/fs")
+    local Bridge = require("tascabile/reader/bridge")
+    local key = "mangaworld:2278/berserk"
+    local ch = ctx.library:chapter_data(key).chapters[3]
+    local p = T.tmpdir("ui-missing") .. "/c.cbz"
+    fs.write_atomic(p, "PK")
+    T.ok(ctx.library:set_download(key, ch.id, { path = p }))
+    ctx.library:set_progress(key, ch.id, 5, 20)
+    os.remove(p)
+    local a = App:new({ ctx = ctx })
+    a:show()
+    local opened = #S.opened
+    S.shown = {}
+    T.ok(Bridge.read(ctx, key, ch.id, { app = a }))
+    local dlg = S.last("choice")
+    T.ok(dlg, "avviso con le scelte")
+    T.contains(dlg.text, "non è più sul dispositivo")
+    T.contains(choice_labels(dlg), "Riprova")
+    T.contains(choice_labels(dlg), "Scarica di nuovo")
+    T.contains(choice_labels(dlg), "Dimentica il file")
+    T.eq(#S.opened, opened, "il lettore non parte")
+    T.ok(not a.closed, "si resta sulla schermata di prima")
+    T.eq(ctx.library:progress(key, ch.id).page, 5, "posizione conservata")
+    -- damaged: the reason is said; «Dimentica» keeps the file
+    fs.write_atomic(p, "PK\3\4 troncato")
+    S.shown = {}
+    Bridge.read(ctx, key, ch.id, { app = a })
+    dlg = S.last("choice")
+    T.contains(dlg.text, "danneggiato o incompleto")
+    for _, b in ipairs(dlg.buttons_list) do if b.text == "Dimentica il file" then b.callback() end end
+    S.last("confirm").ok_callback()
+    T.eq(ctx.library:file_state(key, ch.id), "online")
+    T.ok(fs.is_file(p), "il file non viene cancellato")
+    T.eq(ctx.library:progress(key, ch.id).page, 5)
+    a:close()
+end)
+
+T.test("UI N-04/N-14: stato del capitolo nella riga e «Solo online» senza rete", function()
+    local fs = require("tascabile/util/fs")
+    local NetStatus = require("tascabile/network/status")
+    local key = "mangaworld:2278/berserk"
+    local a = App:new({ ctx = ctx })
+    a:show()
+    a:open_series(ctx.library:get(key))
+    local screen = a:current()
+    local data = ctx.library:chapter_data(key)
+    local ch = data.chapters[4]
+    local p = T.tmpdir("ui-states") .. "/c.cbz"
+    T.ok(require("tascabile/downloads/zip").write(p, { { name = "001.jpg", data = "x" } }))
+    T.ok(ctx.library:set_download(key, ch.id, { path = p, temporary = true }))
+    T.contains(screen:chapter_state(ch, data).right or "", "In cache")
+    T.ok(ctx.library:set_download(key, ch.id, { path = p }))
+    T.contains(screen:chapter_state(ch, data).right or "", "Scaricato")
+    local online = data.chapters[5]
+    NetStatus.set(false)
+    T.eq(screen:chapter_state(online, data).right, nil, "online e con la rete: niente da dire")
+    NetStatus.set(true)
+    local st = screen:chapter_state(online, data)
+    T.eq(st.right, "Solo online")
+    T.ok(st.unavailable, "titolo in grigio")
+    T.eq(screen:chapter_state(ch, data).right, "Scaricato", "un file sul dispositivo resta leggibile offline")
+    NetStatus.set(nil)
+    -- long press: actions of the state
+    S.shown = {}
+    screen:chapter_menu(ch)
+    S.flush()
+    local menu = S.shown[#S.shown]
+    local txt = S.render(menu)
+    T.contains(txt, "Elimina il file scaricato")
+    T.ok(not txt:find("Scarica\n", 1, true))
+    T.ok(ctx.library:set_download(key, ch.id, nil))
+    os.remove(p)
+    a:close()
+end)
+
+T.test("UI N-08: le conferme dicono quanti capitoli e quanto spazio", function()
+    local Bulk = require("tascabile/ui/bulk")
+    local fs = require("tascabile/util/fs")
+    local key = "mangaworld:2278/berserk"
+    local a = App:new({ ctx = ctx })
+    a:show()
+    local ch = ctx.library:chapter_data(key).chapters[6]
+    local p = ctx:online_dir() .. "/test-n08.cbz"
+    fs.mkdirp(ctx:online_dir())
+    T.ok(require("tascabile/downloads/zip").write(p, { { name = "001.jpg", data = ("x"):rep(4096) } }))
+    T.ok(ctx.library:set_download(key, ch.id, { path = p, temporary = true, size = fs.size(p) }))
+    S.shown = {}
+    Bulk.clear_cache(a)
+    local box = S.last("confirm")
+    T.contains(box.text, "capitol")
+    T.contains(box.text, "KB da liberare")
+    T.contains(box.text, "Letture e progressi restano salvati")
+    box.ok_callback()
+    T.eq(fs.is_file(p), false)
+    T.eq(ctx.library:file_state(key, ch.id), "online")
+    -- empty queue: a notice, no confirmation
+    S.shown = {}
+    Bulk.clear_queue(a)
+    T.eq(S.last("confirm"), nil)
+    a:close()
+end)
+
+T.test("UI N-09: le serie scaricate fuori dalla Libreria sono raggiungibili", function()
+    local fs = require("tascabile/util/fs")
+    local Device = require("tascabile/ui/screens/device")
+    local key = ctx.library:upsert({ source = "mangaworld", id = "9/fuori", title = "Fuori dalla Libreria" }).key
+    ctx.library:set_chapters(key, { { id = "f1", label = "Capitolo 1", number = 1, order = 1 } })
+    local p = ctx:download_dir() .. "/fuori-1.cbz"
+    T.ok(require("tascabile/downloads/zip").write(p, { { name = "001.jpg", data = "x" } }))
+    T.ok(ctx.library:set_download(key, "f1", { path = p }))
+    T.eq(ctx.library:get(key).in_library, false, "un download non aggiunge alla Libreria")
+    local a = App:new({ ctx = ctx })
+    a:show()
+    a:push(Device.new(a))
+    local txt = S.render(a)
+    T.contains(txt, "Fuori dalla Libreria")
+    T.contains(txt, "Non in Libreria · 1 scaricato")
+    S.tap(a, "Fuori dalla Libreria")
+    T.eq(a:current().key, key, "si apre la scheda")
+    T.eq(ctx.library:get(key).favorite, nil)
+    ctx.library:set_download(key, "f1", nil)
+    os.remove(p)
+    a:close()
 end)
