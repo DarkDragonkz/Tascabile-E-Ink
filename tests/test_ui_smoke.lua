@@ -1679,7 +1679,8 @@ T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, que
     T.contains(txt, "LM:searchField:Cerca titoli", "campo di ricerca di LibriMela")
     T.contains(txt, "LM:groupCaption:Fonti")
     T.ok(rows_seen and rows_seen[1].label == "MangaWorld", "una riga per fonte")
-    T.eq(rows_seen[1].value, "Italiano")
+    T.eq(rows_seen[1].value, "Manga · Italiano", "tipo e lingua (§22)")
+    T.eq(rows_seen[1].icon, "explore")
     T.eq(txt:find("LM:roundButton:search", 1, true), nil, "niente lente doppia sopra il campo")
     rows_seen[1].callback()
     T.eq(a:current().source.id, "mangaworld", "la riga apre la fonte")
@@ -2230,4 +2231,40 @@ T.test("§29, N-11: Cronologia per serie e per capitoli, ogni capitolo una volta
     app:pop()
     app:pop()
     lib.data.history = saved
+end)
+
+T.test("V-01, V-02: niente «▾» nel testo dei chip; la scelta attuale spuntata anche in «Cerca in» e nei filtri", function()
+    app:switch("library")
+    local txt = screen_text()
+    T.ok(not txt:find("▾", 1, true), "Libreria: chip senza «▾»")
+    T.ok(S.images and #S.images > 0)
+    local found = false
+    for _, f in ipairs(S.images) do if f and f:find("/icons/down.svg", 1, true) then found = true end end
+    T.ok(found, "freccia disegnata come icona")
+    app:switch("explore")
+    local explore = app:current()
+    S.shown = {}
+    explore:choose_scope()
+    local ticked = {}
+    for _, r in ipairs(S.last("buttons").buttons) do
+        if r[1].text:find("✓", 1, true) then ticked[#ticked + 1] = r[1].text end
+    end
+    T.eq(#ticked, 1, "una sola voce spuntata")
+    T.contains(ticked[1], "Tutte le fonti")
+end)
+
+T.test("§22: Esplora con tipo e lingua delle fonti, stato come icona e connessione nel titolo", function()
+    local Explore = require("tascabile/ui/screens/explore")
+    local NetStatus = require("tascabile/network/status")
+    local mw = ctx:source("mangaworld")
+    T.eq(Explore.new and Explore.source_icon(mw) or Explore.source_icon(mw), "explore")
+    local e = setmetatable({ app = app }, { __index = Explore })
+    T.eq(e:source_value(mw), "Manga · Italiano")
+    T.eq(Explore.sources_caption(), "Fonti")
+    NetStatus.set(true)
+    T.eq(Explore.sources_caption(), "Fonti · sei offline")
+    app:switch("explore")
+    T.contains(screen_text(), C.style.mela and C.upper("Fonti · sei offline") or "Fonti · sei offline")
+    NetStatus.set(nil)
+    for _, r in ipairs(e:hub_rows()) do T.ok(r.icon, "icona per " .. r.label) end
 end)

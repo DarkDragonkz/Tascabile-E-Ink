@@ -756,10 +756,10 @@ function Series:header_simpleui(w)
     local third = math.floor((info_w - gap * 2) / 3)
     local small = { height = C.px(40), size = 15 }
     info[#info + 1] = C.hgroup({
-        C.button(theme, entry.in_library and "✓ In libreria ▾" or "+ Libreria", third, d.status,
-            { height = small.height, size = small.size, hold = d.toggle }),
+        C.button(theme, entry.in_library and "In libreria" or "+ Libreria", third, d.status,
+            { height = small.height, size = small.size, hold = d.toggle, dropdown = entry.in_library }),
         C.hspace(gap),
-        C.button(theme, "Scarica ▾", third, function() self:download_menu() end, small),
+        C.button(theme, "Scarica", third, function() self:download_menu() end, { height = small.height, size = small.size, dropdown = true }),
         C.hspace(gap),
         C.button(theme, "Dettagli ›", third, function() self:show_details() end, small),
     })
@@ -1029,9 +1029,10 @@ function Series:access_bar(w, list, first_page)
     local bw = math.floor((w - pad * 2 - gap * 3) / 4)
     local buttons = C.hgroup({
         C.hspace(pad),
-        C.button(theme, Series.FILTER_LABELS[self.filter or "all"] .. " ▾", bw, function() self:filter_menu() end, opts),
+        C.button(theme, Series.FILTER_LABELS[self.filter or "all"], bw, function() self:filter_menu() end, { height = opts.height, size = opts.size, dropdown = true }),
         C.hspace(gap),
-        C.button(theme, desc and "Recenti ▾" or "Dal primo ▴", bw, function() self:toggle_order() end, opts),
+        -- the label says the order in use; a tap switches it (no arrow: it opens nothing)
+        C.button(theme, desc and "Recenti" or "Dal primo", bw, function() self:toggle_order() end, opts),
         C.hspace(gap),
         C.button(theme, "In lettura", bw, function() self:show_current() end, opts),
         C.hspace(gap),

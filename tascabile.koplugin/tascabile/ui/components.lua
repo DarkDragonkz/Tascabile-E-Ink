@@ -428,6 +428,14 @@ function C.state_mark(theme, kind, size)
     return circle(nil, true)
 end
 
+-- `dropdown`: apre una scelta; un'icona a freccia dopo il testo (V-01: prima «▾»
+-- scritto nel testo). Solo sulle capsule non attive, dove l'icona è scura.
+local function with_dropdown(theme, t, opts, size)
+    if not opts.dropdown or opts.active then return t end
+    local ih = math.floor(C.px(size) * 1.0)
+    return C.hgroup({ t, C.hspace(C.px(4)), C.icon(theme, "down", ih) }, "center")
+end
+
 --- Pulsante: `primary` pieno (colore del testo, come nei mockup), altrimenti
 -- contornato. Forma degli angoli secondo lo stile.
 function C.button(theme, label, w, callback, opts)
@@ -441,8 +449,9 @@ function C.button(theme, label, w, callback, opts)
         if not opts.primary then bg = theme.surface end
         border = 0
     end
-    local content = C.center(w - border * 2, h - border * 2,
-        C.text(theme, label, opts.size or 17, { bold = true, color = fg, max_width = w - C.px(16) }))
+    local label_w = w - C.px(16) - ((opts.dropdown and not opts.primary) and C.px((opts.size or 17) + 4) or 0)
+    local t = C.text(theme, label, opts.size or 17, { bold = true, color = fg, max_width = label_w })
+    local content = C.center(w - border * 2, h - border * 2, with_dropdown(theme, t, { dropdown = opts.dropdown, active = opts.primary }, opts.size or 17))
     local frame = FrameContainer:new({
         bordersize = border, color = theme.text,
         padding = 0, margin = 0, radius = C.radius_for(h),
@@ -459,6 +468,7 @@ function C.chip(theme, label, opts)
     if C.style.mela then
         -- LibriMela: grey capsule, black when chosen
         local t = C.text(theme, label, opts.size or 15, { bold = true, color = opts.active and theme.on_accent or theme.text })
+        t = with_dropdown(theme, t, opts, opts.size or 15)
         local frame = FrameContainer:new({
             bordersize = 0, padding = 0, padding_left = C.px(14), padding_right = C.px(14),
             padding_top = C.px(6), padding_bottom = C.px(6),
@@ -470,6 +480,7 @@ function C.chip(theme, label, opts)
     end
     local outline = C.style.id ~= "libreria"
     local t = C.text(theme, label, opts.size or 14, { color = opts.active and theme.bg or (outline and theme.text or theme.text2), bold = opts.active or outline })
+    t = with_dropdown(theme, t, opts, opts.size or 14)
     local frame = FrameContainer:new({
         bordersize = math.max(1, C.px(outline and 1.5 or 1)), color = (opts.active or outline) and theme.text or theme.separator,
         padding = 0, padding_left = C.px(10), padding_right = C.px(10),

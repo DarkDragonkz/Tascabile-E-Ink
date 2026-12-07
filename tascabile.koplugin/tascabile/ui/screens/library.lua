@@ -81,7 +81,7 @@ function Screen:choose_filter()
         local id = "source:" .. source.id
         items[#items + 1] = { text = (s:get("library_filter") == id and "✓ " or "") .. "Fonte: " .. source.name, callback = function() set(id) end }
     end
-    items[#items + 1] = { text = "Fonte: File locali", callback = function() set("source:local") end }
+    items[#items + 1] = { text = (s:get("library_filter") == "source:local" and "✓ " or "") .. "Fonte: File locali", callback = function() set("source:local") end }
     items[#items + 1] = { text = "Gestisci raccolte…", callback = function() self:manage_collections() end }
     app:menu("Mostra", items)
 end
@@ -158,8 +158,9 @@ function Screen:build(w, h)
     local s = app.ctx.settings
     local entries = self:entries()
     local bar_h = C.px(56)
-    local filter_chip = C.chip(theme, self:filter_label(s:get("library_filter")) .. " ▾", { active = true, callback = function() self:choose_filter() end })
-    local sort_chip = C.chip(theme, Library.SORT_LABELS[s:get("library_sort")] .. " ▾", { callback = function() self:choose_sort() end })
+    -- V-01: an arrow icon says that the chip opens a choice (no «▾» in the text)
+    local filter_chip = C.chip(theme, self:filter_label(s:get("library_filter")), { dropdown = true, callback = function() self:choose_filter() end })
+    local sort_chip = C.chip(theme, Library.SORT_LABELS[s:get("library_sort")], { dropdown = true, callback = function() self:choose_sort() end })
     local count = C.text(theme, #entries .. (#entries == 1 and " serie" or " serie"), 14, { color = theme.text2 })
     local bar = C.hgroup({ C.hspace(C.px(16)), filter_chip, C.hspace(C.px(10)), sort_chip, C.hspace(C.px(14)), count })
     local top = C.center(w, bar_h, C.left(w, bar_h, bar))
