@@ -334,7 +334,8 @@ end
 -- cambia, non solo il colore; a destra della riga resta anche la parola):
 -- "read" spunta grigia · "started" cerchio con un punto · "new" pallino nero pieno ·
 -- "unread" cerchio vuoto · "selected"/"unselected" casella (selezione multipla) ·
--- "current" ▶ (capitolo trovato con «Vai al capitolo»).
+-- "current" ▶ (capitolo trovato con «Vai al capitolo») · per i download "running",
+-- "paused", "error" (cerchio con «!»).
 function C.state_mark(theme, kind, size)
     local d = size or C.px(18)
     local line = math.max(1, C.px(1.5))
@@ -362,6 +363,12 @@ function C.state_mark(theme, kind, size)
         return box
     elseif kind == "current" then
         return C.text(theme, "▶", 18, { bold = true })
+    elseif kind == "error" then
+        return circle(nil, true, C.text(theme, "!", 13, { bold = true }))
+    elseif kind == "running" then
+        return C.icon(theme, "download", math.floor(d * 1.25))
+    elseif kind == "paused" then
+        return C.icon(theme, "pause", math.floor(d * 1.25))
     end
     return circle(nil, true)
 end
