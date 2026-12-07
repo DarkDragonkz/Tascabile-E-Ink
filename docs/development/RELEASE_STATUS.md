@@ -1,5 +1,38 @@
 # Stato delle release
 
+## 0.21.0 (07/12/2026) · immagini dal Network Gateway per ogni fonte con `images: true`
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.21.0"`, sezione `[0.21.0]` in `CHANGELOG.md` |
+| Tag | `v0.21.0` sul commit e1603f4 di `main` |
+| CI | «CI e release» riuscita sul tag e su `main` (sintassi, 233 test, pacchetto) |
+| Release GitHub | `v0.21.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.21.0.zip` e `.zip.sha256`, costruiti dalla CI; `sha256sum -c` OK |
+
+### Ordini di aggiornamento (emulatore)
+
+1. **Prima LibriMela, poi Tascabile.** Profilo `upd21a` copiato da `upd15`; LibriMela 4.10.1 e
+   Tascabile 0.20.1 dalle release (`sha256sum -c` OK). Altro › Aggiornamenti › Tascabile ›
+   Controlla: «È disponibile Tascabile E-Ink 0.21.0 (installata: 0.20.1)» con le note (`u00`) →
+   Installa → «Tascabile aggiornato alla versione 0.21.0 (SHA-256 verificato)» (`u01`). Plugin
+   identico al repository (in più LICENSE e THIRD_PARTY_NOTICES); dopo il riavvio (`NOSYNC=1`)
+   istantanea dei dati identica (9 serie, stati, letture, 24 file dei capitoli, 419 CBZ); Esplora
+   senza errori (`u02`). Screenshot in `D:\Documents\Tascabile_Overhaul_upd21`.
+2. **Prima Tascabile, poi LibriMela.** Profilo `upd21b` copiato da `upd15`; Tascabile 0.21.0 e
+   LibriMela 4.4.0 dalle release (`sha256sum -c` OK): Esplora (`u10`). Poi LibriMela 4.10.1
+   (`sha256sum -c` OK) con Tascabile tenuto: serie, stati, letture e 419 CBZ identici; 4 file di
+   elenco dei capitoli in più, scritti alle 18:42 durante la sessione con la 4.4.0 (cache, come
+   nelle release precedenti). Esplora senza errori (`u11`).
+
+I profili `upd21a` e `upd21b` sono stati cancellati dopo la prova, per non occupare spazio.
+
+### Non verificato
+
+- Il gateway reale dall'emulatore e un capitolo vero di Read Comics Online: coperti dai test
+  automatici con un gateway finto; la rotta è stata provata dal server.
+- Aggiornamento sul Kindle vero.
+
 ## 0.20.1 (07/12/2026) · icona download di LibriMela 4.10.1
 
 | Voce | Stato |
