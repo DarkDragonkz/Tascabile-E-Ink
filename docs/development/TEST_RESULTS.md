@@ -1,5 +1,53 @@
 # Risultati dei test · design «Mela»
 
+## 0.16.0 (07/12/2026) · integrazione con LibriMela 4.2–4.4 (I-01…I-06, §18, §21)
+
+### Automatici
+
+| Prova | Risultato |
+|---|---|
+| `luajit scripts/check_syntax.lua .` | 83 file, 0 errori |
+| `luajit tests/run.lua . /tmp/tasc-tests-iso` | 209 superati, 0 falliti |
+
+Test nuovi: Content API 1.1 (voci con `status`, `progress`, `storage`; serie scaricata fuori dalla
+libreria elencata e di Tascabile senza essere aggiunta; nessuna riga 1.0 per LibriMela 4.3; SimpleUI
+con il fornitore di prima; azioni per serie in libreria e fuori; `run` sincrono e con foglio e
+`done`; azione sconosciuta e serie mancante), UI API 1.4 (`enableTopDrawer`, `currentTab`, ripiego
+con la 1.3, errore di LibriMela, senza LibriMela), stato degli aggiornamenti (`unknown`, `offline`,
+`available`, `current` dopo l'aggiornamento, `error` che conserva l'ultima versione, installazione in
+attesa di riavvio), titolo «Impostazioni Tascabile».
+
+### Emulatore (codice del ramo)
+
+Profilo `ko_home_iso_dev` con LibriMela **4.4.0** (pacchetto della release, `sha256sum -c` OK) e
+profilo `ko_home_iso_upd15` con LibriMela **4.1.2**. Screenshot in
+`D:\Documents\Tascabile_Overhaul\16_librimela44`.
+
+| Prova | Esito | Screenshot |
+|---|---|---|
+| Home di LibriMela 4.4 | Barre di avanzamento delle serie calcolate da Tascabile (Serie lunga 1%, One Piece 0%) | l00 |
+| Libreria, pressione lunga su One Piece | Riprendi · Cap. 300 · 5%, Aggiungi ai preferiti, Scarica capitoli…, Apri la scheda, Mostra le novità (1), Stato di lettura · In lettura…, Togli dalla Libreria | l01–l02 |
+| Stato di lettura → Completati | Foglio di LibriMela con ✓ su In lettura; avviso «Stato di lettura · Completati»; poi rimesso In lettura | l03–l04 |
+| Altro › Aggiornamenti | Riga «Tascabile E-Ink · Installata 0.15.0»; Controlla: primo tentativo «GitHub non raggiungibile» (errore di rete passeggero, curl dallo stesso WSL rispondeva 200), secondo «Hai già l'ultima versione»; riaprendo la schermata «Aggiornato · controllo oggi 15:26» | l05–l11 |
+| Esplora › ingranaggio | Titolo «Impostazioni Tascabile» | l12–l13 |
+| Cartella dei download, swipe dall'alto | Si apre la tendina di LibriMela sopra il selettore; un tocco fuori la chiude | l14–l16 |
+| Swipe dall'alto in Impostazioni Tascabile | Tendina di LibriMela | l17 |
+| Cerca › «berserk» | Risultato locale «Da leggere · Scaricato»; «Cerca nelle fonti di Tascabile» apre i risultati con Cerca accesa | l18–l22 |
+| Statistiche (I-06) | Capitolo di una pagina aperto 75 s: registrato senza tempo («No timestamp for previous page 0»); fumetto di prova con due pagine girate ogni 9 s: 10 s e 22 s registrati; Home «0 min oggi» con 52 s totali | l23–l31 |
+| Libreria › Comics | Fumetto di prova e Le straordinarie avventure | l32 |
+| Togli dalla Libreria (Berserk) | Conferma di LibriMela con il testo di Tascabile; avviso «Tolta dalla Libreria · progressi e capitoli restano»; Berserk resta nella Libreria di LibriMela come serie scaricata; il menu offre «Aggiungi alla Libreria…» | n02–n05 |
+| Aggiungi alla Libreria… → Da leggere | Foglio «Aggiungi alla Libreria come…», avviso «Aggiunta alla Libreria · Da leggere» | n06–n07 |
+| Scarica capitoli… | Si apre la scheda di Berserk con il foglio «Scarica capitoli» | n08–n09 |
+| LibriMela 4.1.2 | Pressione lunga: righe 1.0 (Riprendi, Apri la scheda, Mostra le novità); Impostazioni Tascabile; selettore di cartelle senza errori | m00, m03, m05 |
+
+Durante la prova con la 4.1.2 un tocco ha aperto per errore un capitolo vero di One Piece: lo
+screenshot è stato cancellato subito e il lettore chiuso verificando il registro.
+
+### Non provato nell'emulatore
+
+- «Raccolte…» dal menu di LibriMela (il profilo di prova non ha raccolte; solo test automatici).
+- Modalità autonoma senza LibriMela e SimpleUI (nessun cambiamento visibile; test automatici).
+
 ## 0.15.0 (07/12/2026) · N-04/05, N-06, N-08, N-09, N-10, N-13, N-14, N-15
 
 ### Automatici

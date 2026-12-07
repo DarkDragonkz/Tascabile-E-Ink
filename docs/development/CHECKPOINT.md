@@ -8,8 +8,8 @@ requisito in `COMPLETION_MATRIX.md`.
 | Riproduzione dei P0 e prove dell'audit | Fatto | |
 | Capitoli, paginazione, ritorno dalla lettura, coda in pausa (N-01, N-02, N-03, N-07) | Fatto | 0.14.0 |
 | Stati dei file e della cache, file mancanti o danneggiati, azioni massive, serie sul dispositivo, offline (N-04/05, N-06, N-08, N-09, N-10, N-13, N-14, N-15) | Fatto | 0.15.0 |
-| Integrazione con LibriMela 4.2.0: tendina, centro aggiornamenti, azioni della Content API, «Impostazioni Tascabile» | Prossimo | |
-| Redesign dal mockup: scheda serie, capitoli, trama, Download Manager, Impostazioni a categorie, Cronologia (N-11, N-12) | Da fare | |
+| Integrazione con LibriMela 4.2–4.4: tendina, scheda accesa, centro aggiornamenti, azioni e stati della Content API 1.1, «Impostazioni Tascabile» (I-01…I-06) | Fatto | 0.16.0 |
+| Redesign dal mockup: scheda serie, capitoli, trama, Download Manager, Impostazioni a categorie, Cronologia (N-11, N-12) | Prossimo | |
 | Finestre secondarie, prestazioni, stabilizzazione | Da fare | |
 
 ## Storico · design «Mela»

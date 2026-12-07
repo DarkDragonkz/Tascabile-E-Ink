@@ -295,6 +295,46 @@ function Updater.offer(app, rel)
     end, { title = "Aggiornamento disponibile" })
 end
 
+--- Ricorda l'esito dell'ultimo controllo (per il centro aggiornamenti di LibriMela):
+-- { checked, latest, error } nelle impostazioni, sopravvive al riavvio.
+function Updater.remember(settings, result, err, now)
+    now = now or os.time()
+    settings:set("update_last_check", now)
+    if result and result.release then
+        settings:set("update_status", { checked = now, latest = result.release.version })
+    elseif err then
+        local prev = settings:get("update_status")
+        settings:set("update_status", { checked = now, latest = type(prev) == "table" and prev.latest or nil,
+            error = tostring(type(err) == "table" and err.message or err) })
+    end
+end
+
+--- Stato per la riga «Tascabile» di LibriMela › Altro › Aggiornamenti (UI API 1.4,
+-- `librimelaUpdateStatus`): { installed, latest, state, checked, error, note }.
+-- Solo dati locali: nessuna richiesta di rete.
+function Updater.status(ctx, offline)
+    local installed = ctx.VERSION
+    local saved = ctx.settings:get("update_status")
+    saved = type(saved) == "table" and saved or {}
+    -- before 0.16 only the date of the last check was saved: shown, outcome unknown
+    local out = { installed = installed, latest = saved.latest,
+        checked = tonumber(saved.checked) or tonumber(ctx.settings:get("update_last_check")) }
+    if Updater.installed then
+        out.latest, out.state = Updater.installed, "available"
+        out.note = "Installata la " .. Updater.installed .. ": riavvia KOReader"
+    elseif saved.error then
+        out.state, out.error = "error", saved.error
+    elseif saved.latest then
+        out.state = Updater.newer(saved.latest, installed) and "available" or "current"
+    elseif offline then
+        out.state = "offline"
+    else
+        out.state = "unknown"
+    end
+    if out.state == "error" and offline then out.state = "offline" end
+    return out
+end
+
 --- Controllo richiesto dall'utente (Altro → Aggiornamenti).
 function Updater.check_now(app)
     local ctx = app.ctx
@@ -303,7 +343,7 @@ function Updater.check_now(app)
     require("tascabile/network/async").run(function()
         return Updater.check(ctx.http, ctx.VERSION)
     end, function(result, err)
-        ctx.settings:set("update_last_check", os.time())
+        Updater.remember(ctx.settings, result, err)
         ctx.settings:save()
         if app.closed then return end
         if not result then return app:alert(tostring(err and err.message or err), "Controllo non riuscito") end
@@ -326,9 +366,9 @@ function Updater.auto_check(app)
     Updater.checking = true
     require("tascabile/network/async").run(function()
         return Updater.check(ctx.http, ctx.VERSION)
-    end, function(result)
+    end, function(result, err)
         Updater.checking = false
-        s:set("update_last_check", now)
+        Updater.remember(s, result, err, now)
         s:save()
         if not app.closed and result and result.available then Updater.offer(app, result.release) end
     end)

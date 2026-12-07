@@ -9,7 +9,7 @@ Legenda stato: **Fatto** (implementato, test automatico, provato nell'emulatore)
 Gli screenshot «dopo» sono in `D:\Documents\Tascabile_Overhaul\<ID>\`; i «prima» sono quelli
 dell'audit (colonna Screenshot di FINDINGS).
 
-Versioni di riferimento: Tascabile 0.13.0 → 0.14.0 → 0.15.0; LibriMela 4.1.2 (emulatore) e 4.2.0 (UI API 1.4,
+Versioni di riferimento: Tascabile 0.13.0 → 0.14.0 → 0.15.0 → 0.16.0; LibriMela 4.1.2 (emulatore) e 4.2.0 (UI API 1.4,
 pubblicata dalla sessione di LibriMela); KOReader v2026.07.2-363 emulatore.
 
 ## Fase D6.1 · problemi funzionali
@@ -35,13 +35,13 @@ pubblicata dalla sessione di LibriMela); KOReader v2026.07.2-363 emulatore.
 
 | ID | Prio | Requisito | Stato | Note |
 |---|---|---|---|---|
-| I-01 (§17) | P1 | Tendina dall'alto dentro Tascabile | Aperto | LibriMela 4.2.0 (UI API 1.4) la installa con `attach`; Tascabile: verificare, `enableTopDrawer` sulle finestre a tutto schermo senza `attach` |
-| §18 | P1 | Navigazione globale (Home, Libreria, Esplora, Cerca, Altro) | Aperto | `currentTab` (1.4) per le finestre nate da Cerca; «Altro» di LibriMela dalla 4.2.0 |
-| I-03, I-04 (§19) | P1 | Libreria unificata: azioni della serie da LibriMela | Aperto | Content API `actions(key, ctx)` esiste già: preferiti, stato, raccolte, libreria, download, aggiornamento |
-| I-02 (§20) | P1 | Centro aggiornamenti | Parziale | `onTascabileCheckUpdates` nella 0.14.0 (aggiornamento 0.14.0 → 0.15.0 riuscito da LibriMela › Aggiornamenti; l'avviso con le note è ancora un ConfirmBox nativo); manca `librimelaUpdateStatus()` (contratto 4.2.0) |
-| I-05 | P2 | «Altro» di Tascabile → «Impostazioni Tascabile» | Aperto | |
-| I-06 | P3 | «0 min oggi» nella Home di LibriMela dopo letture di Tascabile | Aperto | Da verificare: statistiche di KOReader per i CBZ di Tascabile |
-| §21 | — | `LIBRIMELA_API_REQUESTS.md` aggiornato | Aperto | |
+| I-01 (§17) | P1 | Tendina dall'alto dentro Tascabile | **Fatto** | Finestra principale: già con `attach` di LibriMela 4.2+ (provato su Impostazioni Tascabile). Finestre a tutto schermo aperte da Tascabile (selettori di cartelle): `enableTopDrawer` in `Present.show` (`covers_fullscreen`). LibriMela 4.1: nessun cambiamento, selettore provato. Test «LibriMela 1.4». Screenshot `16_librimela44\l14`–`l17`, `m05` |
+| §18 | P1 | Navigazione globale (Home, Libreria, Esplora, Cerca, Altro) | **Fatto** | «Cerca nelle fonti di Tascabile» da Cerca tiene accesa Cerca (`currentTab`, `LM.tab_for("search")`); «Altro» apre l'Altro di LibriMela (4.2+). Screenshot `l18`–`l22` |
+| I-03, I-04 (§19) | P1 | Libreria unificata: azioni della serie da LibriMela | **Fatto** | Content API 1.1: `item_actions`/`run` (Riprendi, scheda, novità, scarica, preferiti, stato di lettura, raccolte, aggiungi/togli dalla Libreria), `status`, `progress`, `storage`, `favorite`; serie scaricate fuori libreria come voci `downloaded` senza aggiungerle; fornitori distinti per SimpleUI e LibriMela ≤ 4.2 (righe 1.0). Test «LibriMela 1.1…». Screenshot `l01`–`l04`, `l21`, `l31`–`l32`, `m00` (4.1.2). Restano solo nella Libreria di Tascabile: filtri per fonte e griglia regolabile (D7) |
+| I-02 (§20) | P1 | Centro aggiornamenti | **Fatto** | `librimelaUpdateStatus()` dall'ultimo controllo salvato (`Updater.remember`/`Updater.status`): «Aggiornato · controllo oggi 15:26»; aggiornamento 0.14.0 → 0.15.0 da LibriMela › Aggiornamenti. Test «stato per LibriMela». Screenshot `l06`–`l11`. La riga si aggiorna solo riaprendo la schermata (richiesta 7 a LibriMela) |
+| I-05 | P2 | «Altro» di Tascabile → «Impostazioni Tascabile» | **Fatto** | `More:top_bar` dentro LibriMela; da solo e in SimpleUI «Altro». Test «I-05». Screenshot `l13`, `m03` |
+| I-06 | P3 | «0 min oggi» nella Home di LibriMela dopo letture di Tascabile | **Non applicabile** | Le statistiche di KOReader registrano i capitoli di Tascabile (prova: due pagine da 10 e 22 s, totale di oggi 52 s → «0 min» corretto). La prima pagina non ha tempo finché non si gira e le pagine sotto 5 s sono scartate: regole di KOReader. Segnalato a LibriMela (richiesta 9). Screenshot `l30`–`l31` |
+| §21 | — | `LIBRIMELA_API_REQUESTS.md` aggiornato | **Fatto** | Sezione «UI API 1.4 e Content API 1.1 adottate», richieste 7–9 |
 
 ## Fase D7 · redesign dal mockup approvato
 

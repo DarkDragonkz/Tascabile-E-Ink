@@ -428,3 +428,177 @@ T.test("LibriMela e SimpleUI insieme: stesso fornitore in tutti e due", function
     package.loaded["librimela/content/registry"] = nil
     if not ok then error(err, 0) end
 end)
+
+-- LibriMela 4.3 (Content API 1.1): azioni dichiarate, stato, avanzamento, provenienza
+local function fake_librimela11()
+    local reg = fake_librimela()
+    reg.MINOR = 1
+    return reg
+end
+
+T.test("LibriMela 1.1: voci con stato, avanzamento, provenienza e serie scaricate fuori dalla libreria", function()
+    local ctx, root = new_context("lm11-items")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 4)
+    ctx.library:upsert({ key = op, chapter_count = 4 })
+    download(ctx, root, op, "c1")
+    ctx.library:set_read(op, "c1", true)
+    ctx.library:set_read(op, "c2", true)
+    local saved_only = add_series(ctx, "weebcentral", "01B", "Berserk", "manga", 3)
+    local outside = ctx.library:upsert({ source = "mangaworld", id = "2/blue-lock", title = "Blue Lock", kind = "manga" }).key
+    ctx.library:set_chapters(outside, chapters(3))
+    local outside_path = download(ctx, root, outside, "c1")
+    ctx.library:set_status(saved_only, "completed")
+    local SUILibrary = require("tascabile/ui/simpleui_library")
+    SUILibrary._reset()
+    local saved_core = package.loaded["infra/sui_core"]
+    package.loaded["infra/sui_core"] = nil
+    local lm = fake_librimela11()
+    package.loaded["librimela/content/registry"] = lm
+    local ok, err = pcall(function()
+        T.eq(SUILibrary.register(function() return ctx end, function() end), true)
+        local p = lm.providers.tascabile
+        T.eq(p.actions, nil, "niente righe 1.0: LibriMela 4.3 le mostrerebbe due volte")
+        T.ok(type(p.item_actions) == "function" and type(p.run) == "function", "azioni dichiarate")
+        T.ok(p.capabilities and #p.capabilities > 0, "capacità")
+        local by = {}
+        for _, it in ipairs(p.items()) do by[it.key] = it end
+        T.ok(by[op] and by[saved_only] and by[outside], "anche la serie scaricata fuori dalla libreria")
+        T.eq(by[op].storage, "downloaded")
+        T.eq(by[op].status, "reading")
+        T.eq(by[op].progress, 0.5, "2 capitoli completati su 4")
+        T.eq(by[saved_only].storage, "saved", "in libreria senza file")
+        T.eq(by[saved_only].status, "finished", "stato scelto in Tascabile: Completati")
+        T.eq(by[saved_only].progress, nil, "nessun capitolo letto: niente barra")
+        T.eq(by[outside].storage, "downloaded")
+        T.eq(p.owns(outside_path), true, "i file della serie fuori libreria sono di Tascabile")
+        T.eq(ctx.library:get(outside).in_library, false, "elencarla non la aggiunge alla libreria")
+    end)
+    package.loaded["librimela/content/registry"] = nil
+    package.loaded["infra/sui_core"] = saved_core
+    SUILibrary._reset()
+    if not ok then error(err, 0) end
+end)
+
+T.test("LibriMela 1.1: SimpleUI resta con le righe 1.0 e solo la libreria", function()
+    local ctx, root = new_context("lm11-sui")
+    add_series(ctx, "weebcentral", "01ABC", "Berserk", "manga", 5)
+    local outside = ctx.library:upsert({ source = "mangaworld", id = "2/blue-lock", title = "Blue Lock" }).key
+    ctx.library:set_chapters(outside, chapters(3))
+    local outside_path = download(ctx, root, outside, "c1")
+    local ext, lm = fake_ext(), fake_librimela11()
+    package.loaded["librimela/content/registry"] = lm
+    local ok, err = pcall(with_fake_simpleui, ext, function(SUILibrary)
+        T.eq(SUILibrary.register(function() return ctx end, function() end), true)
+        local sp, lp = ext.providers.tascabile, lm.providers.tascabile
+        T.ok(sp ~= lp, "fornitori distinti per ospite")
+        T.ok(type(sp.actions) == "function" and sp.item_actions == nil, "SimpleUI: righe 1.0")
+        T.eq(#sp.items(), 1, "SimpleUI: solo la libreria")
+        T.eq(sp.items()[1].storage, nil, "SimpleUI: niente campi 1.1")
+        T.eq(sp.owns(outside_path), false)
+        T.eq(#lp.items(), 2)
+    end)
+    package.loaded["librimela/content/registry"] = nil
+    if not ok then error(err, 0) end
+end)
+
+T.test("LibriMela 1.1: azioni della serie e loro esecuzione", function()
+    local ctx, root = new_context("lm11-run")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 4)
+    ctx.library:get(op).new_chapters = 2
+    local outside = ctx.library:upsert({ source = "mangaworld", id = "2/blue-lock", title = "Blue Lock" }).key
+    ctx.library:set_chapters(outside, chapters(3))
+    download(ctx, root, outside, "c1")
+    local SUILibrary = require("tascabile/ui/simpleui_library")
+    local function ids(list)
+        local out = {}
+        for _, a in ipairs(list) do out[a.id] = a end
+        return out
+    end
+    local a = ids(SUILibrary.item_actions(ctx, op))
+    T.ok(a.info and a.x_news and a.download and a.favorite and a.x_status and a.library_remove, "azioni della serie in libreria")
+    T.eq(a.collections, nil, "nessuna raccolta: niente voce Raccolte")
+    T.eq(a.library_add, nil)
+    T.contains(a.x_news.text, "(2)")
+    T.contains(a.library_remove.confirm.text, "restano salvati")
+    ctx.library:create_collection("Preferiti estivi")
+    T.ok(ids(SUILibrary.item_actions(ctx, op)).collections, "con una raccolta: Raccolte…")
+    local b = ids(SUILibrary.item_actions(ctx, outside))
+    T.ok(b.library_add and not b.library_remove and not b.x_status, "serie fuori libreria: Aggiungi")
+    -- run
+    local opened = {}
+    local function open(key, tab, opts) opened[#opened + 1] = { key = key, tab = tab, opts = opts } end
+    local r = SUILibrary.run(ctx, open, op, "info", { origin = "home" })
+    T.eq(r.ok, true)
+    T.eq(opened[1].key, op)
+    T.eq(opened[1].opts.host_origin, "home", "scheda di LibriMela da tenere accesa")
+    SUILibrary.run(ctx, open, op, "x_news", { origin = "library" })
+    T.eq(opened[2].opts.chapter_filter, "new")
+    SUILibrary.run(ctx, open, op, "download", { origin = "library" })
+    T.eq(type(opened[3].opts.after), "function", "apre la scheda e poi il foglio «Scarica capitoli»")
+    local shown
+    opened[3].opts.after({ stack = function() return { { download_menu = function() shown = true end } } end })
+    T.ok(shown, "foglio di download")
+    r = SUILibrary.run(ctx, open, op, "favorite", {})
+    T.ok(r.ok and r.changed, "preferito")
+    T.eq(ctx.library:get(op).favorite, true)
+    r = SUILibrary.run(ctx, open, op, "unfavorite", {})
+    T.eq(ctx.library:get(op).favorite, false)
+    -- status: a Tascabile sheet, result through done()
+    local Sheet = require("tascabile/ui/sheet")
+    local menu = Sheet.menu
+    local got_title, got_items
+    Sheet.menu = function(title, items) got_title, got_items = title, items end
+    local result
+    local okm, errm = pcall(function()
+        T.eq(SUILibrary.run(ctx, open, outside, "library_add", {}, function(res) result = res end), nil, "asincrono")
+        T.eq(got_title, "Aggiungi alla Libreria come…")
+        got_items[2].callback() -- Da leggere
+    end)
+    Sheet.menu = menu
+    T.ok(okm, errm)
+    T.ok(result and result.ok and result.changed, "done con il risultato")
+    T.contains(result.message, "Aggiunta alla Libreria")
+    T.eq(ctx.library:get(outside).in_library, true)
+    r = SUILibrary.run(ctx, open, outside, "library_remove", {})
+    T.ok(r.ok and r.changed)
+    T.eq(ctx.library:get(outside).in_library, false)
+    T.eq(ctx.library:download(outside, "c1") ~= nil, true, "i capitoli scaricati restano")
+    r = SUILibrary.run(ctx, open, "manca", "info", {})
+    T.eq(r.ok, false)
+    r = SUILibrary.run(ctx, open, op, "sconosciuta", {})
+    T.eq(r.ok, false)
+end)
+
+T.test("LibriMela 1.4: tendina sulle finestre a tutto schermo, scheda accesa, ripieghi", function()
+    local LM = require("tascabile/ui/librimela")
+    local saved = package.loaded[LM.MODULE]
+    local enabled = {}
+    local api = { API_VERSION = 1, MINOR = 4, active = function() return true end, attach = function() end,
+        enableTopDrawer = function(w) enabled[#enabled + 1] = w; return true end,
+        currentTab = function() return "search" end }
+    package.loaded[LM.MODULE] = api
+    local ok, err = pcall(function()
+        local win = {}
+        T.eq(LM.enable_top_drawer(win), true)
+        T.ok(enabled[1] == win)
+        T.eq(LM.current_tab(), "search")
+        T.eq(LM.tab_for("search"), "search", "ricerca da Cerca: Cerca accesa")
+        T.eq(LM.tab_for(nil), "explore")
+        api.MINOR = 3
+        T.eq(LM.enable_top_drawer({}), false, "LibriMela 4.1: niente")
+        T.eq(LM.current_tab(), nil)
+        api.MINOR = 4
+        api.enableTopDrawer = function() error("rotto") end
+        T.eq(LM.enable_top_drawer({}), false, "errore di LibriMela: ignorato")
+        package.loaded[LM.MODULE] = nil
+        T.eq(LM.enable_top_drawer({}), false, "senza LibriMela: niente")
+    end)
+    package.loaded[LM.MODULE] = saved
+    if not ok then error(err, 0) end
+end)
+
+T.test("I-05: dentro LibriMela «Altro» di Tascabile si chiama «Impostazioni Tascabile»", function()
+    local More = require("tascabile/ui/screens/more")
+    T.eq(More.new({ hub = function() return true end }):top_bar().title, "Impostazioni Tascabile")
+    T.eq(More.new({ hub = function() return false end }):top_bar().title, "Altro", "da solo e in SimpleUI: Altro")
+end)

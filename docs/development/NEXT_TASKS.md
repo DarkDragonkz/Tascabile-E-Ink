@@ -1,14 +1,12 @@
 # Prossimi passi
 
-Aggiornato il 07/12/2026 con la 0.15.0. Il programma completo e lo stato per requisito sono in
+Aggiornato il 07/12/2026 con la 0.16.0. Il programma completo e lo stato per requisito sono in
 `COMPLETION_MATRIX.md`.
 
 ## Revisione definitiva · ancora aperto
 
-1. **LibriMela 4.2.0** (UI API 1.4): tendina dall'alto sulle finestre a tutto schermo
-   (`enableTopDrawer`), `currentTab`, `librimelaUpdateStatus()` per il centro aggiornamenti,
-   `actions(key, ctx)` completa, «Altro» → «Impostazioni Tascabile»; prove con 4.1.2, 4.2.0, senza
-   LibriMela e nei due ordini di aggiornamento.
+1. **LibriMela**: fatto nella 0.16.0 (UI API 1.4, Content API 1.1). Restano le richieste 7–9 in
+   `LIBRIMELA_API_REQUESTS.md` e la prova dell'ordine «prima LibriMela 4.4, poi Tascabile 0.16».
 2. **Redesign dal mockup**: scheda serie compatta, elenco capitoli con segmenti e intestazione
    «Titolo / Capitoli», trama e dettagli, Download Manager, Impostazioni a categorie (N-12),
    Cronologia raggruppata (N-11), Esplora.

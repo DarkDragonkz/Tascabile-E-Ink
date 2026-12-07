@@ -84,6 +84,16 @@ function Tascabile:init()
             if not ok then logger.err("Tascabile: controllo degli aggiornamenti non riuscito:", err) end
             return true
         end
+        -- LibriMela 4.2+ (UI API 1.4): the state shown in its «Tascabile» row, from
+        -- the last check saved in the settings (never the network)
+        self.librimelaUpdateStatus = function()
+            local ok, status = pcall(function()
+                return require("tascabile/core/updater").status(context(), require("tascabile/network/status").offline())
+            end)
+            if ok then return status end
+            logger.warn("Tascabile: stato degli aggiornamenti non disponibile:", status)
+            return { installed = require("tascabile/core/context").VERSION, state = "unknown" }
+        end
         pcall(offer_simpleui_icon)
         -- inside SimpleUI: its bars around Tascabile and Tascabile's modules on
         -- its Home (ui/simpleui.lua); nothing happens without SimpleUI
@@ -235,6 +245,11 @@ function Tascabile:open(series_key, tab, opts)
             end
         end
         if tab == "downloads" then app:push(require("tascabile/ui/screens/downloads").new(app)) end
+        -- an action asked from LibriMela's menu (Content API 1.1), e.g. «Scarica capitoli…»
+        if type(opts.after) == "function" then
+            local ok_after, err_after = pcall(opts.after, app)
+            if not ok_after then logger.warn("Tascabile: azione dopo l'apertura non riuscita:", err_after) end
+        end
         -- opened from SimpleUI's Library or Home: back from the first screen
         -- returns there (App:pop), not to Tascabile's own section root
         if not restored and opts.origin and (series_key or tab == "search" or tab == "downloads") then

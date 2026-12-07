@@ -101,12 +101,72 @@ M.source_name = source_name
 
 local listening
 
+--- Manga o fumetto: dalla serie, altrimenti dalla fonte (le fonti di comics).
+local function kind_of(entry)
+    if entry.kind == "comic" then return "comic" end
+    if entry.kind == nil and entry.source then
+        local okR, Sources = pcall(require, "tascabile/sources/registry")
+        local def = okR and Sources.definition(entry.source)
+        if def and def.kind == "comic" then return "comic" end
+    end
+    return "manga"
+end
+
+--- Content API 1.1 (LibriMela 4.3): provenienza della serie, come la schermata
+-- «Sul dispositivo»: importata, scaricata, salvata in Libreria, solo cache, online.
+function M.storage(entry)
+    local Library = require("tascabile/storage/library")
+    local kind = Library.device_kind(entry)
+    if kind == "imported" then return "imported" end
+    if kind == "library" or kind == "downloaded" then return "downloaded" end
+    if entry.in_library then return "saved" end
+    if kind == "cached" then return "cache" end
+    return "online"
+end
+
+local STATUS_FOR = { plan = "unread", reading = "reading", completed = "finished", dropped = "abandoned" }
+
+--- Stato di lettura (1.1): quello scelto in Tascabile; senza scelta, dai capitoli letti.
+function M.status(entry)
+    if STATUS_FOR[entry.reading_status or ""] and entry.reading_status ~= "plan" then
+        return STATUS_FOR[entry.reading_status]
+    end
+    local total, done = tonumber(entry.chapter_count) or 0, tonumber(entry.completed_count) or 0
+    if total > 0 and done >= total then return "finished" end
+    if done > 0 then return "reading" end
+    if entry.last_chapter and (entry.last_chapter.label or entry.last_chapter.id) then return "reading" end
+    return "unread"
+end
+
+--- Avanzamento della serie 0..1 dai capitoli completati (N-13), nil se non si sa.
+function M.progress(entry)
+    local total, done = tonumber(entry.chapter_count) or 0, tonumber(entry.completed_count) or 0
+    if total <= 0 or done <= 0 then return nil end
+    return math.min(1, done / total)
+end
+
+--- Serie da mostrare: quelle in libreria; con `opts.device` (LibriMela 1.1) anche
+-- quelle con capitoli sul dispositivo fuori dalla libreria, come il Download Manager.
+local function series_list(library, opts)
+    local list = library:list("all", "last_read")
+    if not (opts and opts.device) then return list end
+    local seen = {}
+    for _, e in ipairs(list) do seen[e.key] = true end
+    for _, e in ipairs(library:with_downloads("last_read")) do
+        if not seen[e.key] then list[#list + 1] = e end
+    end
+    return list
+end
+
 --- Voci per SimpleUI: tutte le serie in libreria.
 -- Campi facoltativi per LibriMela 4 (D4.10, ignorati da chi non li conosce):
 -- `source` (nome della fonte: due serie omonime di fonti diverse restano distinte)
 -- e `new_count` (capitoli nuovi, lo stesso numero della didascalia).
-function M.items(ctx)
+-- Con `opts.v11` (Content API 1.1, LibriMela 4.3+): `status`, `progress`, `storage`,
+-- `favorite`, e le serie scaricate fuori dalla libreria.
+function M.items(ctx, opts)
     local library = ctx.library
+    local v11 = opts and opts.v11
     -- a finished or removed download changes "offline" and the captions: one
     -- listener for the session, on the queue of the shared context
     if not listening and ctx.queue and ctx.queue.on_change then
@@ -115,13 +175,13 @@ function M.items(ctx)
     end
     local offline = offline_keys(library)
     local items = {}
-    for _, entry in ipairs(library:list("all", "last_read")) do
+    for _, entry in ipairs(series_list(library, { device = v11 })) do
         local cover = entry.cover_url and ctx.covers:path(entry.cover_url) or nil
-        items[#items + 1] = {
+        local item = {
             key = entry.key,
             title = entry.title or entry.key,
             authors = entry.author,
-            kind = entry.kind == "comic" and "comic" or "manga",
+            kind = kind_of(entry),
             caption = M.caption(entry),
             cover_file = cover,
             recent_time = entry.last_read_at,
@@ -133,6 +193,13 @@ function M.items(ctx)
             search_text = (type(entry.alt_titles) == "table" and table.concat(entry.alt_titles, " ")
                 or tostring(entry.alt_titles or "")) .. " " .. tostring(entry.source or ""),
         }
+        if v11 then
+            item.status = M.status(entry)
+            item.progress = M.progress(entry)
+            item.storage = M.storage(entry)
+            item.favorite = entry.favorite == true
+        end
+        items[#items + 1] = item
     end
     return items
 end
@@ -140,14 +207,145 @@ end
 --- Il file appartiene a una serie *in libreria*? Solo per percorso registrato.
 -- In più i file temporanei della lettura online (`cache/online`): sono sempre di
 -- Tascabile e mai documenti dell'utente, anche se finiscono nella cronologia.
-function M.owns(ctx, path)
+-- Con `opts.device` (LibriMela 1.1) anche i file delle serie scaricate fuori dalla
+-- libreria, che lì compaiono come voci.
+function M.owns(ctx, path, opts)
     if type(path) ~= "string" then return false end
     local online = type(ctx.online_dir) == "function" and ctx:online_dir() or nil
     if online and path:sub(1, #online + 1) == online .. "/" then return true end
     local ref = ctx.library.data.paths and ctx.library.data.paths[path]
     if not ref then return false end
     local entry = ctx.library:get(ref.key)
-    return entry ~= nil and entry.in_library == true
+    if entry == nil then return false end
+    if entry.in_library == true then return true end
+    if opts and opts.device then
+        local kind = require("tascabile/storage/library").device_kind(entry)
+        return kind == "downloaded" or kind == "imported"
+    end
+    return false
+end
+
+-- ------------------------------------------------- azioni (Content API 1.1) --
+
+M.CAPABILITIES = { "favorite", "collections", "library", "download", "status" }
+
+--- Azioni di una serie per il menu ⋯ e la pressione lunga di LibriMela 4.3+.
+function M.item_actions(tctx, key)
+    local entry = tctx.library:get(key)
+    if not entry then return {} end
+    local Resume = require("tascabile/ui/resume")
+    local info = Resume.for_series(tctx.library, key)
+    local out = {}
+    if info.enabled then out[#out + 1] = { id = "resume", text = info.text } end
+    out[#out + 1] = { id = "info", text = "Apri la scheda della serie" }
+    if (tonumber(entry.new_chapters) or 0) > 0 then
+        out[#out + 1] = { id = "x_news", icon = "clock", text = "Mostra le novità (" .. entry.new_chapters .. ")" }
+    end
+    if entry.source and entry.source ~= "local" then
+        out[#out + 1] = { id = "download", text = "Scarica capitoli…" }
+    end
+    out[#out + 1] = { id = entry.favorite and "unfavorite" or "favorite" }
+    if entry.in_library then
+        local Library = require("tascabile/storage/library")
+        local current = Library.STATUS_LABELS[entry.reading_status or ""]
+        out[#out + 1] = { id = "x_status", icon = "check",
+            text = "Stato di lettura" .. (current and (" · " .. current) or "") .. "…" }
+        if #tctx.library:collections() > 0 then out[#out + 1] = { id = "collections" } end
+        out[#out + 1] = { id = "library_remove", text = "Togli dalla Libreria", confirm = {
+            title = "Togli dalla Libreria",
+            text = "Togliere «" .. (entry.title or key) .. "» dalla Libreria di Tascabile?\n"
+                .. "Progressi e capitoli scaricati restano salvati.",
+            ok_label = "Togli",
+        } }
+    else
+        out[#out + 1] = { id = "library_add", text = "Aggiungi alla Libreria…" }
+    end
+    return out
+end
+
+--- Menu di Tascabile sopra LibriMela; `done(result)` alla scelta.
+local function pick(title, rows, done, tctx)
+    local Sheet = require("tascabile/ui/sheet")
+    local items = {}
+    for _, r in ipairs(rows) do
+        items[#items + 1] = { text = r.text, callback = function()
+            local ok, result = pcall(r.run)
+            done(ok and (result or { ok = true, changed = true }) or { ok = false, error = tostring(result) })
+        end }
+    end
+    Sheet.menu(title, items, { settings = tctx.settings })
+end
+
+--- Esegue un'azione dichiarata. `open(key, tab, opts)` apre Tascabile.
+function M.run(tctx, open, key, id, sctx, done)
+    local library = tctx.library
+    local entry = library:get(key)
+    if not entry then return { ok = false, error = "Serie non trovata in Tascabile." } end
+    local Library = require("tascabile/storage/library")
+    local where = { origin = "library", host_origin = sctx and sctx.origin }
+    local function with(extra)
+        local o = {}
+        for k, v in pairs(where) do o[k] = v end
+        for k, v in pairs(extra or {}) do o[k] = v end
+        return o
+    end
+    local function saved(message)
+        library:save()
+        return { ok = true, changed = true, message = message }
+    end
+    if id == "resume" then
+        local info = require("tascabile/ui/resume").for_series(library, key)
+        if not info.enabled then return { ok = false, error = "Nessun capitolo da riprendere." } end
+        local ok, err = M.read(tctx, key, info.chapter.id, with())
+        return { ok = ok and true or false, error = (not ok) and err or nil }
+    elseif id == "info" or id == "open" then
+        open(key, nil, with())
+        return { ok = true }
+    elseif id == "x_news" then
+        open(key, nil, with({ chapter_filter = "new" }))
+        return { ok = true }
+    elseif id == "download" then
+        open(key, nil, with({ after = function(app)
+            local stack = app:stack()
+            local top = stack[#stack]
+            if top and type(top.download_menu) == "function" then top:download_menu() end
+        end }))
+        return { ok = true }
+    elseif id == "favorite" or id == "unfavorite" then
+        local adding = id == "favorite" and not entry.in_library
+        library:set_favorite(key, id == "favorite")
+        return saved(id == "favorite" and (adding and "Aggiunta ai preferiti e alla Libreria" or "Aggiunta ai preferiti")
+            or "Tolta dai preferiti")
+    elseif id == "library_remove" then
+        library:remove(key)
+        return saved("Tolta dalla Libreria · progressi e capitoli restano")
+    elseif id == "library_add" or id == "x_status" then
+        local rows = {}
+        for _, status in ipairs(Library.STATUSES) do
+            local mark = (entry.in_library and entry.reading_status == status) and "✓ " or ""
+            rows[#rows + 1] = { text = mark .. Library.STATUS_LABELS[status], run = function()
+                local was_in = entry.in_library
+                library:set_status(key, status)
+                return saved((was_in and "Stato di lettura · " or "Aggiunta alla Libreria · ")
+                    .. Library.STATUS_LABELS[status])
+            end }
+        end
+        pick(entry.in_library and "Stato di lettura" or "Aggiungi alla Libreria come…", rows, done, tctx)
+        return nil
+    elseif id == "collections" then
+        local rows = {}
+        for _, name in ipairs(library:collections()) do
+            local inside = entry.collections and entry.collections[name]
+            rows[#rows + 1] = { text = (inside and "✓ " or "") .. name, run = function()
+                library:set_in_collection(key, name, not inside)
+                return saved((inside and "Tolta da «" or "Aggiunta a «") .. name .. "»")
+            end }
+        end
+        if #rows == 0 then return { ok = false, error = "Nessuna raccolta in Tascabile." } end
+        pick("Raccolte", rows, done, tctx)
+        return nil
+    end
+    return { ok = false, error = "Azione non disponibile." }
 end
 
 --- Cosa è un file di Tascabile, per la tendina del lettore di LibriMela (D4.1):
@@ -266,11 +464,28 @@ function M.register(get_ctx, open)
             }
         end,
         search_online = function(query)
-            open(nil, "search", { origin = "library", query = query })
+            -- LibriMela 4.2+: a search started from Cerca keeps Cerca lit
+            local tab = require("tascabile/ui/librimela").current_tab()
+            open(nil, "search", { origin = "library", query = query, host_origin = tab })
         end,
     }
+    -- LibriMela 4.3+ (Content API 1.1): declared actions, status, progress, provenance,
+    -- series downloaded outside the library. The 1.0 rows stay for SimpleUI and for
+    -- LibriMela up to 4.2 (4.3 would show both: none here).
+    local function provider_for(host)
+        if host ~= M.librimela_api() or (tonumber(host.MINOR) or 0) < 1 then return provider end
+        local p = {}
+        for k, v in pairs(provider) do p[k] = v end
+        p.actions = nil
+        p.capabilities = M.CAPABILITIES
+        p.items = function() return M.items(get_ctx(), { v11 = true }) end
+        p.owns = function(path) return M.owns(get_ctx(), path, { device = true }) end
+        p.item_actions = function(key) return M.item_actions(get_ctx(), key) end
+        p.run = function(key, id, sctx, done) return M.run(get_ctx(), open, key, id, sctx, done) end
+        return p
+    end
     for _, host in ipairs(todo) do
-        local ok, err = host.register(provider)
+        local ok, err = host.register(provider_for(host))
         if ok then
             hosts[host] = true
             registered = true

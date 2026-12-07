@@ -4,6 +4,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.16.0] — 2026-12-07
+
+Terza release del programma di correzioni: integrazione con LibriMela 4.2–4.4.
+
+### Aggiunto
+- **Menu della serie nella Libreria di LibriMela (I-03/I-04, LibriMela 4.3+):** oltre a «Riprendi»
+  e «Apri la scheda della serie», ora ci sono Mostra le novità, Scarica capitoli…, Aggiungi ai o
+  Togli dai preferiti, Stato di lettura… (Da leggere, In lettura, Completati, Abbandonati),
+  Raccolte… (se ne hai create) e Togli dalla Libreria (con conferma: progressi e capitoli restano).
+  Non serve più aprire la Libreria di Tascabile per queste azioni.
+- **Stato, avanzamento e provenienza delle serie in LibriMela:** Terminato, In lettura, In pausa
+  e Da leggere; barra dell'avanzamento calcolata dai capitoli completati; Scaricato, Importato, In
+  libreria, In cache o Solo online. Le serie con capitoli scaricati ma non salvate compaiono anche
+  nella Libreria di LibriMela (come nel Download Manager), senza essere aggiunte alla Libreria di
+  Tascabile. I fumetti delle fonti di comics finiscono nel filtro Comics.
+- **Centro aggiornamenti di LibriMela (I-02, LibriMela 4.2+):** la riga «Tascabile E-Ink» dice la
+  versione installata, l'esito e la data dell'ultimo controllo (Aggiornato, Aggiornamento
+  disponibile, errore, senza connessione), senza fare richieste di rete.
+- **Tendina dall'alto (I-01, LibriMela 4.2+)** anche sui selettori di cartelle di Tascabile
+  (cartella dei download, ripristino di un backup).
+
+### Cambiato
+- **«Impostazioni Tascabile» (I-05):** dentro LibriMela la sezione «Altro» di Tascabile si chiama
+  così, per non confonderla con «Altro» di LibriMela. Da solo e in SimpleUI resta «Altro».
+- **Cerca di LibriMela:** «Cerca nelle fonti di Tascabile» tiene accesa la scheda Cerca (LibriMela
+  4.2+).
+
+Con LibriMela 4.1 e precedenti, con SimpleUI e senza LibriMela tutto resta come nella 0.15.0.
+
 ## [0.15.0] — 2026-12-07
 
 Seconda release del programma di correzioni: file sul dispositivo, errori, azioni massive, offline.

@@ -13,6 +13,14 @@ function More.new(app)
     return setmetatable({ app = app, title = "Altro", page = 1 }, More)
 end
 
+--- Inside LibriMela «Altro» is LibriMela's own screen (I-05): here these are
+-- Tascabile's settings. Decided at drawing time: the window joins LibriMela in `show`.
+function More:top_bar()
+    local hub = self.app and self.app.hub and self.app:hub()
+    self.title = hub and "Impostazioni Tascabile" or "Altro"
+    return { title = self.title }
+end
+
 local function on_off(v) return v and "Attivo" or "Disattivo" end
 
 function More:choose_folder(title, current, on_choose)
@@ -21,6 +29,7 @@ function More:choose_folder(title, current, on_choose)
         title = title,
         path = current,
         select_directory = true,
+        covers_fullscreen = true, -- LibriMela's top drawer (ui/present.lua)
         select_file = false,
         onConfirm = function(path) on_choose(path) end,
     }))
@@ -251,6 +260,7 @@ function More:rows()
             title = "Scegli il file di backup",
             path = ctx:download_dir(),
             select_directory = false, select_file = true,
+            covers_fullscreen = true,
             file_filter = function(name)
                 return name == "before-restore.lua" or name:match("^Tascabile%-backup.*%.lua$") ~= nil
             end,
