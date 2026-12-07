@@ -2516,3 +2516,114 @@ T.test("§30: i messaggi citano il percorso giusto delle impostazioni (Altro o I
     T.eq(app:settings_path("Download e archiviazione"), "Impostazioni Tascabile › Download e archiviazione")
     app.hub = hub
 end)
+
+T.test("UI API 1.5 (LibriMela 4.10): spunta nei fogli, badge fuori dall'icona, arancio dai token, Controlla con done, impostazioni da Altro", function()
+    local LM = require("tascabile/ui/librimela")
+    local Theme = require("tascabile/ui/theme")
+    local saved = package.loaded[LM.MODULE]
+    local saved_hl = Theme.HIGHLIGHTS.librimela
+    local log = { menus = {}, round = {} }
+    local hl_on = true
+    local api = { API_VERSION = 1, MINOR = 5, active = function() return true end,
+        attach = function() return { x = 0, y = 36, w = S.SCREEN_W, h = S.SCREEN_H - 110 } end,
+        update = function() return true end, setTab = function() return true end,
+        tokens = function() return { colors = { bg = "#FFFFFF", text = "#000000", highlight = "#E8590C" },
+            fonts = {}, highlight_on = hl_on } end,
+        menu = function(o) log.menus[#log.menus + 1] = o; return {} end }
+    for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented", "switch",
+        "progressBar", "emptyState", "errorState", "backButton", "confirm", "alert", "toast", "input" }) do
+        api[f] = function() return C.text(app.theme, "LM:" .. f, 14) end
+    end
+    api.roundButton = function(o) log.round[#log.round + 1] = o; return C.text(app.theme, "LM:round", 14) end
+    package.loaded[LM.MODULE] = api
+    local ok, err = pcall(function()
+        T.eq(LM.v15(), true)
+        local hex, on = LM.highlight({ colors = { highlight = "#E8590C" }, highlight_on = false })
+        T.eq(hex, "#E8590C"); T.eq(on, false)
+        hex, on = LM.highlight({ colors = { highlight = "arancio" } })
+        T.eq(hex, nil, "colore non valido ignorato"); T.eq(on, nil, "senza highlight_on: come prima")
+        -- request 12: the current choice gets LibriMela's check mark, not «✓ » in the text
+        local a = App:new({ ctx = ctx })
+        a:show()
+        T.eq(a.host, "librimela")
+        a:menu("Ordina", { { text = "✓ Titolo", callback = function() end }, { text = "Data", callback = function() end } })
+        S.flush()
+        local items = log.menus[#log.menus].items
+        T.eq(items[1].text, "Titolo", "senza «✓ » nel testo")
+        T.eq(items[1].checked, true, "checked = true")
+        T.eq(items[2].checked, nil)
+        T.eq(type(items[1].callback), "function", "la voce tiene la sua azione")
+        -- request 10: orange only when LibriMela uses it
+        T.eq(Theme.HIGHLIGHTS.librimela, "#E8590C")
+        hl_on = false
+        a:_load_theme()
+        T.eq(a.theme.highlight, nil, "highlight_on = false: inchiostro, come LibriMela")
+        -- request 11: LibriMela's button with the badge outside the icon
+        C.set_style("librimela")
+        log.round = {}
+        C.round_button(a.theme, "search", function() end, { count = 294 })
+        T.eq(log.round[1] and log.round[1].count, 294, "contatore passato a LibriMela")
+        T.eq(log.round[1].badge_outside, true, "badge fuori dall'icona")
+        log.round = {}
+        local own = C.round_button(a.theme, "download", function() end, { count = 5 })
+        T.eq(#log.round, 0, "icona che LibriMela non ha: pulsante di Tascabile")
+        T.ok(own:getSize().w > C.px(C.ROUND), "badge di Tascabile accanto all'icona")
+        -- 1.4: no checked, no count to LibriMela
+        api.MINOR = 4
+        a:menu("Ordina", { { text = "✓ Titolo" } })
+        S.flush()
+        T.eq(log.menus[#log.menus].items[1].text, "✓ Titolo", "1.4: segno nel testo come prima")
+        log.round = {}
+        C.round_button(a.theme, "search", function() end, { count = 3 })
+        T.eq(#log.round, 0, "1.4: contatore disegnato da Tascabile")
+        a:close()
+    end)
+    package.loaded[LM.MODULE] = saved
+    Theme.HIGHLIGHTS.librimela = saved_hl
+    C.set_style(require("tascabile/ui/style").DEFAULT)
+    S.flush()
+    T.ok(ok, err)
+end)
+
+T.test("Richieste 7 e 8: «Controlla» chiama done a controllo finito; «Tascabile E-Ink» in Altro apre le impostazioni", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    Plugin._shared.app = nil
+    local Updater = require("tascabile/core/updater")
+    local Async = require("tascabile/network/async")
+    local run, installed = Async.run, Updater.installed
+    local pending
+    Async.run = function(_, on_done) pending = on_done end
+    Updater.installed = nil
+    local plugin = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+    local ok, err = pcall(function()
+        local done_n = 0
+        T.eq(plugin.onTascabileCheckUpdates(plugin, function() done_n = done_n + 1 end), true)
+        T.eq(done_n, 0, "non prima della risposta")
+        pending({ available = false, release = { version = ctx.VERSION } })
+        T.eq(done_n, 1, "done a controllo finito, con l'esito già salvato")
+        T.eq(plugin:librimelaUpdateStatus().state, "current")
+        plugin.onTascabileCheckUpdates(plugin)
+        pending(nil, { message = "GitHub non risponde" })
+        T.eq(plugin:librimelaUpdateStatus().state, "error", "senza done: come prima")
+        -- request 8: over an open window, the settings root
+        T.eq(type(plugin.onTascabileOpenSettings), "function")
+        local opened
+        Plugin._shared.app = { closed = false, open_section = function(_, id) opened = id end }
+        T.eq(plugin.onTascabileOpenSettings(plugin), true)
+        T.eq(opened, "more")
+        -- window closed: opens Tascabile, then the settings
+        Plugin._shared.app = nil
+        local args
+        plugin.open = function(_, key, tab, o) args = { key = key, tab = tab, o = o } end
+        plugin.onTascabileOpenSettings(plugin)
+        T.eq(args and args.o.host_origin, "explore", "scheda Esplora accesa")
+        local root
+        args.o.after({ open_section = function(_, id) root = id end })
+        T.eq(root, "more")
+    end)
+    Async.run, Updater.installed = run, installed
+    Plugin._shared.app = nil
+    S.flush()
+    T.ok(ok, err)
+end)

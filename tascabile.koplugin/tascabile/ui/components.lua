@@ -654,9 +654,12 @@ function C.round_button(theme, icon, callback, opts)
     -- with a count Tascabile draws its own button: LibriMela's badge (UI API 1.3)
     -- wrote «294» over the download icon (V-08, seen with 4.4 and 4.7)
     local counted = (tonumber(opts.count) or 0) > 0
-    local lm = callback and not counted and not (opts.active or opts.hold or opts.size)
-        and require("tascabile/ui/librimela").ICONS[icon] and C.lm_blocks()
-    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND })
+    local LMod = require("tascabile/ui/librimela")
+    -- UI API 1.5 (request 11): LibriMela's badge can sit outside the icon
+    local lm = callback and not (opts.active or opts.hold or opts.size)
+        and (not counted or LMod.v15()) and LMod.ICONS[icon] and C.lm_blocks()
+    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND,
+        count = counted and math.floor(tonumber(opts.count)) or nil, badge_outside = counted or nil })
     if own then return own end
     local d = opts.size or C.px(C.ROUND)
     local face = C.icon(theme, opts.active and (icon .. ".active") or icon, opts.icon_size or math.floor(d * 0.52))

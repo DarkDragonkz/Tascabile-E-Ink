@@ -4,6 +4,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.20.0] — 2026-12-07
+
+Integrazione con LibriMela 4.10.0 (UI API 1.5): le richieste 7–12 di Tascabile ora sono usate.
+
+### Cambiato
+- **Altro › Tascabile E-Ink (richiesta 8):** con LibriMela 4.10 la riga apre direttamente le
+  Impostazioni Tascabile.
+- **Controlla (richiesta 7):** in Altro › Aggiornamenti la riga di Tascabile si aggiorna appena il
+  controllo finisce, con l'ora del controllo e l'ultima versione.
+- **Scelta attuale nei fogli di LibriMela (richiesta 12):** il segno di spunta è quello di
+  LibriMela, a sinistra, invece di «✓» nel testo.
+- **Arancio di LibriMela (richiesta 10):** il colore di richiamo viene dai token di LibriMela e
+  compare solo quando LibriMela usa i colori.
+- **Contatori (richiesta 11):** sui pulsanti tondi con un'icona di LibriMela il numero sta nel disco
+  di LibriMela fuori dall'icona; il pulsante Download resta di Tascabile (LibriMela non ha quell'icona).
+
+### Compatibilità
+- Con LibriMela 4.9 o precedente, con SimpleUI o da solo, Tascabile si comporta come la 0.19.0.
+
 ## [0.19.0] — 2026-12-07
 
 Sesta release del programma di correzioni: finestre secondarie, cataloghi e ricerca uniformi,

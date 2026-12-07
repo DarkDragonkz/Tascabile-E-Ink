@@ -369,7 +369,9 @@ function Updater.status(ctx, offline)
 end
 
 --- Controllo richiesto dall'utente (Altro → Aggiornamenti).
-function Updater.check_now(app)
+--- `done` (facoltativo): chiamata a controllo finito, dopo aver salvato l'esito
+-- (LibriMela 4.10 ridisegna subito la riga di Tascabile).
+function Updater.check_now(app, done)
     local ctx = app.ctx
     if Updater.installed then return app:alert("Aggiornamento installato: riavvia KOReader.") end
     app:notice("Controllo degli aggiornamenti…", 2)
@@ -378,6 +380,7 @@ function Updater.check_now(app)
     end, function(result, err)
         Updater.remember(ctx.settings, result, err)
         ctx.settings:save()
+        if done then pcall(done) end
         if app.closed then return end
         if not result then return app:alert(tostring(err and err.message or err), "Controllo non riuscito") end
         if result.available then return Updater.offer(app, result.release) end

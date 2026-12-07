@@ -171,8 +171,12 @@ function App:_load_theme()
         self.theme.screen_inverted = Screen.night_mode and true or false
         -- inherited task 8: the groups as round as LibriMela's (its radius_card token)
         self.theme.card_radius = LM.card_radius(tokens)
-        -- LibriMela's orange (colour rendering only), pre-inverted under the night mode
-        self.theme.highlight = Theme.highlight_color("librimela", color, Blitbuffer, self.theme.screen_inverted)
+        -- LibriMela's orange (colour rendering only), pre-inverted under the night mode.
+        -- UI API 1.5 (request 10): the colour and when to use it come from its tokens
+        local hl_hex, hl_on = LM.highlight(tokens)
+        if hl_hex then Theme.HIGHLIGHTS.librimela = hl_hex end
+        self.theme.highlight = hl_on ~= false
+            and Theme.highlight_color("librimela", color, Blitbuffer, self.theme.screen_inverted) or nil
         local Style = require("tascabile/ui/style")
         Style.DEFS.librimela.title_font = LM.title_font(tokens) or Style.FONTS.serif_bold
         C.set_style("librimela")

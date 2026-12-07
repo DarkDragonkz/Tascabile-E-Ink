@@ -55,7 +55,7 @@ v2026.07.2-363 emulatore.
 | I-02 (§20) | P1 | Centro aggiornamenti | **Fatto** | `librimelaUpdateStatus()` dall'ultimo controllo salvato (`Updater.remember`/`Updater.status`): «Aggiornato · controllo oggi 15:26»; aggiornamento 0.14.0 → 0.15.0 da LibriMela › Aggiornamenti. Test «stato per LibriMela». Screenshot `l06`–`l11`. La riga si aggiorna solo riaprendo la schermata (richiesta 7 a LibriMela) |
 | I-05 | P2 | «Altro» di Tascabile → «Impostazioni Tascabile» | **Fatto** | `More:top_bar` dentro LibriMela; da solo e in SimpleUI «Altro». Test «I-05». Screenshot `l13`, `m03` |
 | I-06 | P3 | «0 min oggi» nella Home di LibriMela dopo letture di Tascabile | **Non applicabile** | Le statistiche di KOReader registrano i capitoli di Tascabile (prova: due pagine da 10 e 22 s, totale di oggi 52 s → «0 min» corretto). La prima pagina non ha tempo finché non si gira e le pagine sotto 5 s sono scartate: regole di KOReader. Segnalato a LibriMela (richiesta 9). Screenshot `l30`–`l31` |
-| §21 | — | `LIBRIMELA_API_REQUESTS.md` aggiornato | **Fatto** | Sezione «UI API 1.4 e Content API 1.1 adottate», richieste 7–9 |
+| §21 | — | `LIBRIMELA_API_REQUESTS.md` aggiornato | **Fatto** | Sezione «UI API 1.4 e Content API 1.1 adottate», richieste 7–12, tutte fatte in LibriMela 4.10.0 e usate dalla 0.20.0 |
 
 ## Fase D7 · redesign dal mockup approvato
 
@@ -79,7 +79,7 @@ v2026.07.2-363 emulatore.
 | §31 | Revisione tecnica (callback di schermate chiuse, timer, refresh) | **Fatto 0.19.0**: callback asincroni ignorati a finestra chiusa (`App:task`), ridisegni solo della schermata visibile (`refresh_if_current`, `refresh_soon`), il timer della scheda Download si ferma senza listener o fuori schermata, il timer dell'aggiornamento (A32) si ferma a installazione finita o finestra chiusa, `Overlay:dismiss` idempotente (timeout dei messaggi), sondaggio di `Async` annullato con `unschedule`; `App:refresh_region` non disegna a finestra chiusa. Prestazioni: test «§31…» su 3000 capitoli (0–2 ms senza disegno per apertura, pagine, filtri, Vai a, ritorno dalla lettura); emulatore con One Piece (1203 capitoli): circa 0,45 s fino allo schermo fermo per apertura, pagina successiva, ultima pagina, filtro, ordine, «Vai al capitolo», indietro (misura con cattura dello schermo, PC e non Kindle). Parser, downloader e servizi di rete non riscritti |
 | §32 | Preservazione dei dati e migrazioni | **Fatto 0.19.0**: aggiornamenti 0.13.0 → 0.14.0 → … → 0.18.0 → 0.19.0 con libreria (9 serie, stati, letture), coda e 419 CBZ conservati, in entrambi gli ordini di aggiornamento con LibriMela (RELEASE_STATUS). Nessun formato nuovo nella 0.19.0. I file importati e i dati di lettura non vengono mai cancellati da soli |
 | §33 | Collaudo (LibriMela corrente/precedente/assente, notte, Paperwhite…) | **Fatto 0.19.0** per quanto eseguibile nell'emulatore: LibriMela 4.9.2 (corrente, `27_lm492`, `28_aggiornamento`), 4.7.0 e 4.4.0/4.1.2 (precedenti, release 0.16–0.19), senza LibriMela (`sa`), modalità autonoma, SimpleUI 3.1.1 (`26_finestre/u05`–`u08`), giorno, notte, Colorsoft, Paperwhite in grigio, cataloghi, ricerca, serie, capitoli, download, pausa e ripresa, offline, errori, riavvio, persistenza, migrazione (RELEASE_STATUS). Non eseguiti: orientamento orizzontale (non provato), download reali dalle fonti (solo test automatici), prova sul Kindle (dell'utente) |
-| §34 | Release intermedie | 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0 pubblicate (non bozza, non prerelease, latest, zip e sha256), ciascuna con i due ordini di aggiornamento provati nell'emulatore (RELEASE_STATUS) |
+| §34 | Release intermedie | 0.14.0, 0.15.0, 0.16.0, 0.17.0, 0.18.0, 0.19.0, 0.20.0 pubblicate (non bozza, non prerelease, latest, zip e sha256), ciascuna con i due ordini di aggiornamento provati nell'emulatore (RELEASE_STATUS) |
 
 ## Task aperti ereditati (NEXT_TASKS della 0.13.0)
 
@@ -105,4 +105,3 @@ Tutti i punti del prompt, dei FINDINGS, delle interfacce dell'audit e dei task e
 | Download reali dalle fonti | Nelle prove non si scaricano contenuti dalle fonti; coda, pausa, ripresa, errori e avanzamento sono coperti dai test automatici e da una coda reale ferma nell'emulatore | TEST_RESULTS |
 | Orientamento orizzontale | Non provato nell'emulatore | TEST_RESULTS 0.19.0 |
 | Finestre native rimaste | Messaggi del lettore durante la lettura, errore di apertura in `main.lua`, casella di testo (ristilata da LibriMela) | VISUAL_REVIEW 0.19.0 |
-| Richieste a LibriMela 7–12 | Servono API nuove di LibriMela; Tascabile ha già il ripiego | LIBRIMELA_API_REQUESTS |

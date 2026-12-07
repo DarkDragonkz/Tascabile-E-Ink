@@ -183,6 +183,26 @@ local function mela_sheet(theme, title, items, opts)
     return overlay
 end
 
+--- Voci per il foglio di LibriMela. Con la UI API 1.5 la scelta attuale («✓ » in
+-- testa) diventa `checked = true`, con il segno di LibriMela (richiesta 12);
+-- prima resta il «✓ » nel testo.
+function Sheet.lm_items(items, checked_api)
+    if not checked_api then return items end
+    local out = {}
+    for i, item in ipairs(items) do
+        local label, checked = split_check(item.text)
+        if checked then
+            local copy = {}
+            for k, v in pairs(item) do copy[k] = v end
+            copy.text, copy.checked = label, true
+            out[i] = copy
+        else
+            out[i] = item
+        end
+    end
+    return out
+end
+
 --- Menu di scelte. items = { { text, callback, enabled, icon, bold } … }.
 -- opts: { app, theme, on_close, now } — `now`: mostra subito (non al giro dopo).
 -- Restituisce il widget mostrato (o true per il foglio di LibriMela).
@@ -193,7 +213,7 @@ function Sheet.menu(title, items, opts)
     local api = LM.api()
     if api and type(api.menu) == "function" and (mode == "librimela" or (opts.app and opts.app.host == "librimela")) then
         UIManager:nextTick(function()
-            local ok, sheet = pcall(api.menu, { title = Sheet.clip_title(title), items = items, on_close = opts.on_close })
+            local ok, sheet = pcall(api.menu, { title = Sheet.clip_title(title), items = Sheet.lm_items(items, LM.v15()), on_close = opts.on_close })
             if not (ok and sheet) then Sheet.native_menu(title, items, opts, true) end
         end)
         return true

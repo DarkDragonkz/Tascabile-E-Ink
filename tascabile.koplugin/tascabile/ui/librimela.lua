@@ -74,6 +74,25 @@ function M.v14(name)
     return api
 end
 
+--- MINOR 5 (LibriMela 4.10.0: `tokens().colors.highlight` e `highlight_on`,
+-- `count` come stringa di cifre e `badge_outside` di roundButton, `checked` nelle
+-- voci di `menu`). true solo con la 1.5 o più nuova.
+function M.v15()
+    local api = M.api()
+    return api ~= nil and (tonumber(api.MINOR) or 0) >= 5
+end
+
+--- Arancio di LibriMela dai token (MINOR 5): colore "#RRGGBB" o nil, e se LibriMela
+-- lo usa (`highlight_on`: colori attivi). Senza i campi: nil, nil (come prima).
+function M.highlight(tokens)
+    if type(tokens) ~= "table" then return nil, nil end
+    local c = type(tokens.colors) == "table" and tokens.colors or {}
+    local hex = type(c.highlight) == "string" and c.highlight:match("^#%x%x%x%x%x%x$") and c.highlight or nil
+    local on = tokens.highlight_on
+    if type(on) ~= "boolean" then on = nil end
+    return hex, on
+end
+
 --- Tendina dall'alto di LibriMela su una finestra a tutto schermo aperta senza
 -- `attach` (cartelle, visori). Con LibriMela 4.1 o senza LibriMela non fa nulla.
 function M.enable_top_drawer(window)

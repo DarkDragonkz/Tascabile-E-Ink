@@ -1,5 +1,38 @@
 # Risultati dei test · design «Mela»
 
+## 0.20.0 (07/12/2026) · LibriMela 4.10.0, UI API 1.5 (richieste 7, 8, 10–12)
+
+### Automatici
+
+| Prova | Risultato |
+|---|---|
+| `luajit scripts/check_syntax.lua .` | 0 errori |
+| `luajit tests/run.lua . /tmp/tasc-tests-iso` | 228 superati, 0 falliti |
+
+Test nuovi (`test_ui_smoke`):
+- «UI API 1.5…»: con `MINOR = 5` la voce «✓ Titolo» arriva al foglio di LibriMela come «Titolo» con
+  `checked = true` e la sua azione; il colore di richiamo viene da `colors.highlight` e sparisce con
+  `highlight_on = false`; `roundButton` riceve `count = 294` e `badge_outside = true` per «cerca»,
+  mentre «download» resta di Tascabile. Con `MINOR = 4` tutto come prima.
+- «Richieste 7 e 8…»: `onTascabileCheckUpdates(done)` chiama `done` una volta, dopo la risposta e con
+  lo stato già salvato; senza `done` come prima. `onTascabileOpenSettings` apre la radice delle
+  impostazioni sulla finestra aperta, o apre Tascabile su Esplora e poi le impostazioni.
+
+### Emulatore (codice di `main`, LibriMela 4.10.0)
+
+Profilo `f20` (copia di `f19`). Screenshot in `D:\Documents\Tascabile_Overhaul\29_lm410`.
+
+| Prova | Esito | Screenshot |
+|---|---|---|
+| Altro di LibriMela | Riga «Tascabile E-Ink» nel gruppo Lettura | `x00` |
+| Tocco su «Tascabile E-Ink» | Si apre «Impostazioni Tascabile», scheda Esplora accesa | `x01` |
+| Libreria di Tascabile › chip «Tutti» | Foglio di LibriMela «Mostra» con la spunta di LibriMela a sinistra di «Tutti» | `x02` |
+| Altro › Aggiornamenti › Tascabile › Controlla | Prima «ultima 0.17.0 · controllo oggi 16:22» (dato vecchio del profilo); a controllo finito la riga dice subito «Aggiornato · controllo oggi 18:03» insieme a «Hai già l'ultima versione (0.19.0)» | `x03`, `x04` |
+
+Non provato nell'emulatore: il contatore nel disco di LibriMela (nessun pulsante con un'icona di
+LibriMela ha un contatore oggi; solo test automatici).
+
+
 ## 0.19.0 (07/12/2026) · finestre di Tascabile, icone, prestazioni (§23, §30, §31, V-03…V-05, V-10, V-11, A32, task 8)
 
 ### Automatici

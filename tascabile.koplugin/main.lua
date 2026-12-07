@@ -79,9 +79,18 @@ function Tascabile:init()
         -- (HandlerSandbox), while LibriMela 4.1.1 offers its «Tascabile» row in Altro ›
         -- Aggiornamenti only if `onTascabileCheckUpdates` is a function: this instance
         -- gets a plain one, protected like the sandbox
-        self.onTascabileCheckUpdates = function(this)
-            local ok, err = pcall(Tascabile.check_updates, this or self)
+        -- LibriMela 4.10 (UI API 1.5) passes `done`: called when the check ends, so
+        -- its row is redrawn at once (request 7)
+        self.onTascabileCheckUpdates = function(this, done)
+            local ok, err = pcall(Tascabile.check_updates, this or self, done)
             if not ok then logger.err("Tascabile: controllo degli aggiornamenti non riuscito:", err) end
+            return true
+        end
+        -- LibriMela 4.10: its Altro › «Tascabile E-Ink» row opens Tascabile's
+        -- settings directly (request 8)
+        self.onTascabileOpenSettings = function(this)
+            local ok, err = pcall(Tascabile.open_settings, this or self)
+            if not ok then logger.err("Tascabile: impostazioni non aperte:", err) end
             return true
         end
         -- LibriMela 4.2+ (UI API 1.4): the state shown in its «Tascabile» row, from
@@ -297,7 +306,7 @@ end
 --- Altro › Controlla aggiornamenti, also with Tascabile closed. LibriMela (4.1.1+) calls
 -- `onTascabileCheckUpdates` from the «Tascabile» row of its Altro › Aggiornamenti sheet
 -- (`Nav.updateItems`); the same check is the event TascabileCheckUpdates.
-function Tascabile:check_updates()
+function Tascabile:check_updates(done)
     local app = shared.app
     if not app or app.closed then
         local ctx = context()
@@ -306,7 +315,19 @@ function Tascabile:check_updates()
         end
         app = headless_app(ctx)
     end
-    require("tascabile/core/updater").check_now(app)
+    require("tascabile/core/updater").check_now(app, type(done) == "function" and done or nil)
+    return true
+end
+
+--- «Impostazioni Tascabile» (the settings root): over the open window, or in a new
+-- one opened on Esplora (LibriMela 4.10, Altro › «Tascabile E-Ink»).
+function Tascabile:open_settings()
+    local app = shared.app
+    if app and not app.closed then
+        app:open_section("more")
+        return true
+    end
+    self:open(nil, nil, { host_origin = "explore", after = function(a) a:open_section("more") end })
     return true
 end
 

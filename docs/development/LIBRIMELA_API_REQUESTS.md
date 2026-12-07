@@ -1,13 +1,30 @@
 # Richieste a LibriMela: widget condivisi
 
-Data: 07/12/2026 · Tascabile 0.19.0 · LibriMela UI Integration API 1.4 (LibriMela 4.2.0) e
+Data: 07/12/2026 · Tascabile 0.20.0 · UI API 1.5 (LibriMela 4.10.0), LibriMela UI Integration API 1.4 (LibriMela 4.2.0) e
 Content API 1.1 (LibriMela 4.3.0); provato con LibriMela 4.9.2, 4.7.0, 4.4.0 e 4.1.2. Le versioni
 4.5–4.9.2 non portano contratti nuovi per Tascabile (CHANGELOG di LibriMela).
 
 Nella 0.19.0 Tascabile usa anche `tokens().lengths.radius_card` per il raggio dei gruppi e sostituisce
 con finestre proprie quelle native che LibriMela non ristila (TextViewer, PathChooser, QRMessage).
-Le richieste 7–12 qui sotto restano aperte. Per testo lungo, scelta di cartelle e QR LibriMela non
-offre widget: Tascabile li disegna con i token di LibriMela e li sostituirà se l'API li aggiungerà.
+Per testo lungo, scelta di cartelle e QR LibriMela non offre widget: Tascabile li disegna con i
+token di LibriMela e li sostituirà se l'API li aggiungerà.
+
+## Stato: UI API 1.5 adottata (Tascabile 0.20.0)
+
+LibriMela 4.10.0 (UI API MINOR 5, PR DarkDragonkz/LibriMela#19) ha fatto le richieste 7–12. Tascabile
+0.20.0 le usa così, sempre con la verifica di `MINOR` e il ripiego di prima:
+
+| # | In LibriMela 4.10.0 | In Tascabile 0.20.0 |
+|---|---|---|
+| 7 | `onTascabileCheckUpdates(done)`; la riga si rilegge per 2 minuti | `done` chiamata a controllo finito, dopo aver salvato l'esito (`Updater.check_now`) |
+| 8 | Riga «Tascabile E-Ink» in Altro; `onTascabileOpenSettings()` se c'è | `onTascabileOpenSettings`: Impostazioni Tascabile sulla finestra aperta, o Tascabile aperto su Esplora con le impostazioni sopra |
+| 9 | Pressione lunga sui minuti della Home: spiega le soglie | Niente da fare in Tascabile |
+| 10 | `tokens().colors.highlight`, `tokens().highlight_on` | Il colore di richiamo dentro LibriMela viene da lì; con `highlight_on = false` inchiostro |
+| 11 | `roundButton{ count, badge_outside = true }` | Pulsanti con un'icona di LibriMela (cerca, filtri, menu…): il contatore va a LibriMela. Download resta di Tascabile: LibriMela non ha l'icona |
+| 12 | `checked = true` nelle voci di `menu` | La voce con «✓ » in testa diventa `checked = true` senza il segno nel testo |
+
+Prove: test «UI API 1.5…» e «Richieste 7 e 8…»; emulatore con LibriMela 4.10.0 (`29_lm410`).
+Nessuna richiesta aperta.
 
 ## Stato: UI API 1.4 e Content API 1.1 adottate (Tascabile 0.16.0)
 
