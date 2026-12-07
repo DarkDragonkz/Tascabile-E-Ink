@@ -1,6 +1,36 @@
 # Stato delle release
 
-## 0.21.0 (07/12/2026) · immagini dal Network Gateway per ogni fonte con `images: true`
+## 0.22.1 (07/12/2026) · limite dell'attesa della rete con il dispositivo in rete
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.22.1"`, sezione `[0.22.1]` in `CHANGELOG.md` |
+| Prove prima del tag | 240 test automatici superati |
+
+Tag, CI, release e ordini di aggiornamento: vedi sotto, aggiornato dopo la pubblicazione.
+
+## 0.22.0 (07/12/2026) · collaudo reale con il Network Gateway di prova
+
+| Voce | Stato |
+|---|---|
+| Versione | `Context.VERSION = "0.22.0"`, sezione `[0.22.0]` in `CHANGELOG.md` |
+| Tag | `v0.22.0` sul commit 957d306 di `main` |
+| Prove prima del tag | 239 test automatici, 86 file Lua senza errori, pacchetto di 106 file; le nove prove nell'emulatore (`TEST_RESULTS.md`) |
+| CI «CI e release» | run 47897670194: `check` e `release` riusciti |
+| Release GitHub | `v0.22.0`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.22.0.zip` e `.zip.sha256`, costruiti dalla CI |
+
+### Ordine di aggiornamento (emulatore)
+
+**Prima LibriMela, poi Tascabile.** Profilo `upd22a` copiato da `upd15`; LibriMela 4.10.1 e
+Tascabile 0.21.0 dalle release. Esplora › Impostazioni › Aggiornamenti › Controlla aggiornamenti:
+«È disponibile Tascabile E-Ink 0.22.0 (installata: 0.21.0)» con le note (`41_upd22/u00`) → Installa →
+«Tascabile aggiornato alla versione 0.22.0 (SHA-256 verificato)» (`u01`). Plugin installato identico al
+pacchetto della release; dopo il riavvio (`NOSYNC=1`) dati identici (9 serie, 24 file dei capitoli,
+419 CBZ), Esplora senza errori (`u02`), coda del profilo ancora in pausa. L'ordine inverso è stato
+provato con la 0.22.1, uscita subito dopo.
+
+ · immagini dal Network Gateway per ogni fonte con `images: true`
 
 | Voce | Stato |
 |---|---|

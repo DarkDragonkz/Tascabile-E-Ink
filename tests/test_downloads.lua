@@ -750,3 +750,49 @@ T.test("coda: senza rete o senza gateway i capitoli non diventano «non riusciti
     queue.schedule = nil
     if not ok then error(err, 0) end
 end)
+
+T.test("coda: con il dispositivo in rete una fonte irraggiungibile non blocca la coda per sempre", function()
+    local ctx = queue_context()
+    local queue = ctx.queue
+    local chapters = {}
+    for i = 1, 3 do chapters[i] = { id = "cap-" .. i, label = "Capitolo " .. i, number = i, title = "" } end
+    ctx.library:set_chapters(SERIES.key, chapters)
+    local Async = require("tascabile/network/async")
+    local run = Async.run
+    local started = {}
+    Async.run = function(work, callback)
+        started[#started + 1] = { chapter = queue.current and queue.current.job.chapter, callback = callback }
+        return { cancel = function() end }
+    end
+    queue.schedule = function(fn) fn() end
+    local offline = false
+    queue.offline = function() return offline end
+    local down = { kind = "network", message = "Connessione non riuscita." }
+    local ok, err = pcall(function()
+        queue:enqueue(SERIES.key, { "cap-1", "cap-2" })
+        -- device online, source unreachable: the queue waits WAIT_LIMIT_ONLINE times...
+        for i = 1, queue.WAIT_LIMIT_ONLINE do
+            started[#started].callback(nil, down)
+            T.ok(queue.waiting, "attesa " .. i)
+            T.eq(queue:failed_count(), 0)
+            queue:network_back()
+        end
+        -- ...then the chapter fails and the next one starts
+        started[#started].callback(nil, down)
+        T.eq(queue:state(SERIES.key, "cap-1"), "failed")
+        T.eq(queue.waiting, nil)
+        T.eq(started[#started].chapter, "cap-2", "la coda prosegue")
+        -- device offline (Wi-Fi off, asleep): the queue waits as long as it takes
+        offline = true
+        for _ = 1, queue.WAIT_LIMIT_ONLINE + 3 do
+            started[#started].callback(nil, down)
+            T.ok(queue.waiting)
+            queue:network_back()
+        end
+        T.eq(queue:state(SERIES.key, "cap-2"), "running")
+        T.eq(queue:failed_count(), 1)
+    end)
+    Async.run = run
+    queue.schedule = nil
+    if not ok then error(err, 0) end
+end)

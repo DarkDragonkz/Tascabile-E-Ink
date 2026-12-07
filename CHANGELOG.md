@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.22.1] — 2026-12-07
+
+### Corretto
+- **Attesa della rete con il Wi-Fi acceso:** l'attesa introdotta nella 0.22.0 vale sempre quando il
+  Kindle è senza rete; con il Kindle in rete, una fonte o un gateway che restano irraggiungibili per
+  4 tentativi di fila (circa 18 minuti) fanno fallire il capitolo come prima, così il resto della coda
+  (anche di altre fonti) prosegue invece di restare fermo.
+
 ## [0.22.0] — 2026-12-07
 
 Collaudo reale nell'emulatore con un Network Gateway di prova (`scripts/fake_gateway.py`: sei serie

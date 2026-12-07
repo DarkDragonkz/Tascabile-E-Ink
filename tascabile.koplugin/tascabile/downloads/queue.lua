@@ -24,7 +24,9 @@ Macchina a stati (N-07 dell'audit visivo):
   spento) o il Network Gateway non risponde, il capitolo di sottofondo non diventa
   «non riuscito» ma torna in coda con le pagine già scaricate, e la coda aspetta:
   riparte quando la rete torna (risveglio, Wi-Fi) o con un nuovo tentativo dopo
-  1, 2, 5 e poi ogni 10 minuti. Prima si consumava tutta la coda in errori.
+  1, 2, 5 e poi ogni 10 minuti. Prima si consumava tutta la coda in errori. Con il
+  dispositivo in rete l'attesa vale al più `WAIT_LIMIT_ONLINE` volte di fila: poi il
+  capitolo fallisce e la coda prosegue (fonte o gateway giù a lungo).
 ]]
 
 local Async = require("tascabile/network/async")
@@ -42,6 +44,9 @@ local PAUSING_ERRORS = { space = true, cloudflare = true }
 
 -- seconds before a new attempt while waiting for the network or the gateway
 Queue.WAIT_RETRY = { 60, 120, 300, 600 }
+-- with the device online, a source or gateway that stays unreachable for this many
+-- attempts in a row fails the chapter, so it does not hold up the rest of the queue
+Queue.WAIT_LIMIT_ONLINE = 4
 
 --- La rete o il gateway mancano: colpa della connessione, non del capitolo.
 function Queue.waits_for_network(err)
@@ -314,7 +319,7 @@ function Queue:_complete(job, info, cb)
     end
     local _, index = self:find(job.key, job.chapter)
     if index then table.remove(self.store.data.jobs, index) end
-    self.last_wait = nil
+    self.last_wait, self.online_waits = nil, nil
     if cb then self:pin_file(info.path) end
     self:_notify({ type = "done", job = job, info = info })
     if cb then
@@ -398,7 +403,10 @@ function Queue:start()
         local cb = self:_take_callback(job)
         if not info then
             job.partial = partial or job.partial
-            if not cb and not job.interactive and Queue.waits_for_network(err) then return self:_wait(job, err) end
+            if not cb and not job.interactive and Queue.waits_for_network(err) and self:_may_wait() then
+                return self:_wait(job, err)
+            end
+            self.online_waits = nil
             return self:_fail(job, err, cb)
         end
         info.at, info.temporary = self.clock(), temporary or nil
@@ -406,6 +414,15 @@ function Queue:start()
         if not registered then return self:_fail(job, { kind = "fs", message = register_err }, cb) end
         self:_complete(job, info, cb)
     end)
+end
+
+--- Si può aspettare? Senza rete sempre; con il dispositivo in rete al più
+-- WAIT_LIMIT_ONLINE volte di fila (fonte o gateway giù a lungo: il capitolo fallisce).
+function Queue:_may_wait()
+    local offline = self.offline or require("tascabile/network/status").offline
+    if offline() then return true end
+    self.online_waits = (self.online_waits or 0) + 1
+    return self.online_waits <= Queue.WAIT_LIMIT_ONLINE
 end
 
 --- Rete o gateway assenti: il capitolo torna in coda (con le pagine già scaricate)
@@ -454,7 +471,7 @@ function Queue:_continue()
 end
 
 function Queue:pause()
-    self.waiting, self.last_wait = nil, nil
+    self.waiting, self.last_wait, self.online_waits = nil, nil, nil
     self.paused = true
     self.store.data.paused = true
     -- a chapter being prepared for reading goes on: only background downloads stop
@@ -472,7 +489,7 @@ function Queue:pause()
 end
 
 function Queue:resume()
-    self.waiting, self.last_wait = nil, nil
+    self.waiting, self.last_wait, self.online_waits = nil, nil, nil
     self.paused = false
     self.store.data.paused = false
     for _, job in ipairs(self.store.data.jobs) do

@@ -1,5 +1,20 @@
 # Risultati dei test · design «Mela»
 
+## 0.22.1 (07/12/2026) · limite dell'attesa della rete con il dispositivo in rete
+
+Notato durante l'ordine di aggiornamento della 0.22.0, guardando un profilo con 297 capitoli in coda
+(coda in pausa) di fonti non raggiungibili: ripresa la coda con il Wi-Fi acceso, l'attesa della
+0.22.0 l'avrebbe tenuta ferma finché la fonte non tornava, anche per i capitoli di altre fonti.
+Analisi del codice, non osservato nell'emulatore.
+
+| Prova | Risultato |
+|---|---|
+| `luajit tests/run.lua . /tmp/tasc-tests-iso` | 240 superati, 0 falliti |
+| Test «coda: con il dispositivo in rete una fonte irraggiungibile…» | In rete: 4 attese, al quinto errore il capitolo è «non riuscito» e parte il seguente. Senza rete: attese senza limite, nessun capitolo «non riuscito» |
+
+Le attese durano minuti (1, 2, 5, 10): nell'emulatore non è stata ripetuta l'intera sequenza, coperta
+dal test automatico.
+
 ## 0.22.0 (07/12/2026) · collaudo reale nell'emulatore con un Network Gateway di prova
 
 ### Ambiente
