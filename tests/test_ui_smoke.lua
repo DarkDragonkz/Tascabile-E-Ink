@@ -100,7 +100,7 @@ T.test("UI: catalogo MangaWorld paginato con copertine", function()
     T.eq(#screen.items, 20)
     local txt = screen_text()
     T.contains(txt, screen.items[1].title)
-    T.contains(txt, "1 / ")
+    T.contains(txt, "Pagina 1 di ")
     S.flush()
     T.ok(ctx.covers:path(screen.items[1].cover_url), "copertina in cache dopo il download")
     assert_fits("catalogo")
@@ -203,7 +203,9 @@ T.test("UI: scheda serie con 403 capitoli, stati e paginazione", function()
     T.ok(screen.rest_rows >= 8, "capitoli nelle pagine successive: " .. tostring(screen.rest_rows))
     T.ok(screen:page_count() > 10)
     screen:on_page(1)
-    T.contains(screen_text(), "403 capitoli")
+    -- from page 2: the series title on top, «Capitoli» and the count (mockup)
+    T.contains(screen_text(), "403 disponibili")
+    T.contains(screen_text(), "Berserk")
     assert_fits("scheda serie pagina 2")
     screen:on_page(-1)
 end)
@@ -222,7 +224,7 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     T.eq(exact2, false)
     T.eq(Series.find_chapter(list, ""), nil)
     -- through the dialog: search icon, type the number, Go
-    S.tap(app, "Vai a…")
+    S.tap(app, "Vai al capitolo")
     local dialog = S.last("input")
     T.ok(dialog, "finestra Vai al capitolo")
     T.contains(dialog.input_hint, "Numero")
@@ -238,7 +240,7 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     T.contains(txt, "Capitolo 100")
     assert_fits("scheda serie dopo Vai al capitolo")
     -- pager: tap on "N / M" asks the page
-    S.tap(app, " / ")
+    S.tap(app, "Pagina ")
     local pd = S.last("input")
     S.next_input = "1"
     pd.buttons[1][2].callback()
@@ -286,7 +288,7 @@ T.test("UI: N-01/N-02 — paginazione stabile e tocco sul capitolo giusto dopo �
     -- from page 1, «Vai a… 182»: the page drawn is the page kept by later redraws
     screen.page, screen.anchor_id = 1, nil
     app:refresh()
-    S.tap(app, "Vai a…")
+    S.tap(app, "Vai al capitolo")
     S.next_input = "182"
     S.last("input").buttons[1][2].callback()
     local first = layout()
@@ -1148,7 +1150,8 @@ T.test("Libreria: colonne scelte rispettate (anche dentro SimpleUI), pager solo 
     local a = App:new({ ctx = test_ctx })
     a:show()
     a:switch("library")
-    T.contains(S.render(a), " / ", "più pagine: la barra delle pagine c'è")
+    local pager_txt = S.render(a)
+    T.ok(pager_txt:find(" / ", 1, true) or pager_txt:find("Pagina ", 1, true), "più pagine: la barra delle pagine c'è")
     T.ok(a:current().pages > 1)
     a:close()
 end)
@@ -1296,7 +1299,7 @@ T.test("Scheda: pagine dei capitoli senza salti né doppioni (ordine, aggiorname
     -- chapter states in words and marks
     local txt = S.render(a)
     T.contains(txt, "15%")
-    T.contains(txt, "Vai a…")
+    T.contains(txt, "Vai al capitolo")
     T.contains(txt, "In lettura")
     a:close()
 end)
@@ -1672,7 +1675,7 @@ T.test("Trama e dettagli: testo lungo a pagine con il pager, dettagli in gruppo"
     local txt = screen_text()
     T.contains(txt, "Trama")
     T.ok(screen.pages and screen.pages > 1, "trama su più pagine")
-    T.contains(txt, "1 / " .. screen.pages)
+    T.contains(txt, "Pagina 1 di " .. screen.pages)
     screen:on_page(1)
     T.eq(screen.page, 2, "pagina successiva")
     local seen_details = false
@@ -1926,6 +1929,9 @@ T.test("UI N-04/N-14: stato del capitolo nella riga e «Solo online» senza rete
     local st = screen:chapter_state(online, data)
     T.eq(st.right, "Solo online")
     T.ok(st.unavailable, "titolo in grigio")
+    -- §25/V-13: every file state with its icon beside the word
+    T.eq(st.parts[1].icon, "offline")
+    T.eq(screen:chapter_state(ch, data).parts[1].icon, "download")
     T.eq(screen:chapter_state(ch, data).right, "Scaricato", "un file sul dispositivo resta leggibile offline")
     NetStatus.set(nil)
     -- long press: actions of the state
@@ -1989,4 +1995,82 @@ T.test("UI N-09: le serie scaricate fuori dalla Libreria sono raggiungibili", fu
     ctx.library:set_download(key, "f1", nil)
     os.remove(p)
     a:close()
+end)
+
+T.test("§25: scheda Mela come il mockup — niente trama nella scheda, «Capitoli» e segmenti su ogni pagina", function()
+    local key = "mangaworld:2278/berserk"
+    local a = App:new({ ctx = ctx })
+    a:show()
+    local entry = ctx.library:get(key)
+    local saved_desc = entry.description
+    entry.description = "Una trama di prova che non deve comparire nella scheda della serie."
+    a:open_series(entry)
+    local screen = a:current()
+    local txt = S.render(a)
+    local function absent(h, n, m) T.ok(not h:find(n, 1, true), m .. ": " .. n) end
+    absent(txt, "Una trama di prova", "trama fuori dalla scheda")
+    for _, needle in ipairs({ "Trama e dettagli", "Capitoli", "disponibili", "Vai al capitolo", "In lettura" }) do
+        T.contains(txt, needle)
+    end
+    absent(txt, "▾", "segmenti senza ▾")
+    -- page 2: series title on top, the same head, the same rows per page as page 3
+    screen:on_page(1)
+    txt = S.render(a)
+    T.contains(txt, entry.title)
+    T.contains(txt, "Capitoli")
+    local rest = screen.rest_rows
+    screen:on_page(1)
+    S.render(a)
+    T.eq(screen.rest_rows, rest, "righe per pagina stabili")
+    -- «Trama e dettagli» opens the plot with the series title
+    screen:show_details()
+    txt = S.render(a)
+    T.contains(txt, "Una trama di prova")
+    T.contains(txt, entry.title)
+    entry.description = saved_desc
+    a:close()
+end)
+
+T.test("§26: trama breve e molti dati — i dati riempiono la pagina e continuano riga per riga", function()
+    local Details = require("tascabile/ui/screens/details")
+    local alt = {}
+    for i = 1, 5 do alt[i] = string.rep("Titolo alternativo molto lungo numero " .. i .. " ", 4) end
+    local genres = {}
+    for i = 1, 40 do genres[i] = "Genere" .. i end
+    local entry = { title = "Prova", description = "Breve.", author = "Autore", artist = "Disegnatore",
+        status = "In corso", kind = "manga", lang = "it", chapter_count = 1203, completed_count = 12,
+        downloaded_count = 3, genres = genres, alt_titles = alt }
+    local screen = Details.new(app, entry, ctx:source("mangaworld"))
+    local w = S.SCREEN_W
+    -- a short page: the details must start under the plot and go on, never overflow
+    local h = 700
+    local pages = screen:paginate(w, h)
+    T.ok(#pages >= 2, "dati su più pagine: " .. #pages)
+    for _, page in ipairs(pages) do
+        local total = 0
+        for _, wdg in ipairs(page) do total = total + wdg:getSize().h end
+        T.ok(total <= h, "pagina entro l'altezza: " .. total .. " ≤ " .. h)
+    end
+    local first = S.render(C.vgroup(pages[1]))
+    T.contains(first, "Breve.")
+    T.contains(first, "Autore", "i dati partono sotto una trama breve")
+    T.contains(S.render(C.vgroup(pages[#pages])), "Altri titoli", "e continuano nelle pagine seguenti")
+end)
+
+T.test("Colore di richiamo: arancione solo con i colori, in grigio niente (inchiostro)", function()
+    local Theme = require("tascabile/ui/theme")
+    local Blitbuffer = require("ffi/blitbuffer")
+    local t = Theme.new("mela", true, Blitbuffer, false)
+    T.eq(t.highlight.kind, "rgb")
+    T.eq(t.highlight.r, 0xE8)
+    T.eq(Theme.new("mela", false, Blitbuffer, false).highlight, nil, "bianco e nero")
+    T.eq(Theme.new("contrast", true, Blitbuffer, false).highlight, nil, "High Contrast")
+    local night = Theme.new("mela", true, Blitbuffer, true)
+    T.eq(night.highlight.r, 255 - 0xE8, "notte: dipinto già invertito, appare arancione")
+    -- C.tint without a colour gives back the widget itself
+    local w = C.text(t, "Nuovo", 15)
+    T.eq(C.tint(Theme.new("mela", false, Blitbuffer, false), w), w)
+    T.eq(require("tascabile/util/text").thousands(1203), "1.203")
+    T.eq(require("tascabile/util/text").thousands(1234567), "1.234.567")
+    T.eq(require("tascabile/util/text").thousands(12), "12")
 end)

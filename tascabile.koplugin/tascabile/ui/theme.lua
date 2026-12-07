@@ -75,11 +75,31 @@ Theme.PALETTES = {
 }
 Theme.ORDER = { "mela", "paper", "bianco", "contrast", "dark" }
 
+--- Colore di richiamo del mockup Colorsoft (nuovi capitoli, percentuali, link):
+-- lo stesso arancione di LibriMela (UI.ACCENT), solo con il rendering a colori;
+-- in bianco e nero resta l'inchiostro (grassetto). Paper e Scuro usano il loro
+-- verde; High Contrast e SimpleUI (che ha un suo accento) niente.
+Theme.HIGHLIGHT = "#E8590C"
+Theme.HIGHLIGHTS = { mela = Theme.HIGHLIGHT, bianco = Theme.HIGHLIGHT, librimela = Theme.HIGHLIGHT,
+    paper = "#6F7B62", dark = "#A7B394" }
+
 local function hex_to_rgb(hex)
     hex = hex:gsub("#", "")
     return tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16), tonumber(hex:sub(5, 6), 16)
 end
 Theme.hex_to_rgb = hex_to_rgb
+
+--- Colore di richiamo da dipingere (Blitbuffer.ColorRGB32) oppure nil (bianco e
+-- nero: si usa l'inchiostro). `inverted`: lo schermo inverte quello che si
+-- disegna (modalità notte), così un colore si dipinge già invertito e appare se
+-- stesso (l'arancione non diventa blu, come in LibriMela).
+function Theme.highlight_color(id, color_enabled, Blitbuffer, inverted)
+    local hex = Theme.HIGHLIGHTS[id]
+    if not (hex and color_enabled and Blitbuffer and Blitbuffer.ColorRGB32) then return nil end
+    if inverted then hex = Theme.invert_hex(hex) end
+    local r, g, b = hex_to_rgb(hex)
+    return Blitbuffer.ColorRGB32(r, g, b, 0xFF)
+end
 
 --- Luminanza percepita (0–255), ITU-R BT.601 come la conversione di KOReader.
 function Theme.luminance(hex)
@@ -117,6 +137,7 @@ end
 -- così sullo schermo appare esattamente il tema Scuro (né un tema chiaro invertito,
 -- né il tema Scuro invertito due volte, che tornerebbe chiaro).
 function Theme.new(name, color_enabled, Blitbuffer, night)
+    local chosen = name -- night mode keeps the chosen theme's highlight
     if night then name = "dark" end
     local palette = Theme.PALETTES[name] or Theme.PALETTES.paper
     local t = { id = Theme.PALETTES[name] and name or "paper", palette = palette, dark = palette.dark,
@@ -145,6 +166,8 @@ function Theme.new(name, color_enabled, Blitbuffer, night)
     t.accent_text = gray(palette.accent) -- accent as text: gray for crisp glyphs
     t.progress_track = rgb(palette.track or palette.separator)
     t.progress_fill = rgb(palette.accent)
+    -- night: the palette is already Scuro's, inverted (Theme.new above)
+    t.highlight = Theme.highlight_color(Theme.HIGHLIGHTS[chosen] and chosen or t.id, color_enabled, Blitbuffer, night)
     return t
 end
 

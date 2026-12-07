@@ -12,10 +12,13 @@ parole:
 
 local Resume = {}
 
---- "Capitolo 181" → "Cap. 181", "Issue 12" → "#12"; altrimenti l'etichetta com'è.
+--- "Capitolo 181" → "Cap. 181" (anche "Serie - Capitolo 181"), "Issue 12" → "#12";
+-- altrimenti l'etichetta com'è.
 function Resume.short_label(label)
     label = tostring(label or "")
-    local n = label:match("^[Cc]apitolo%s*([%w%.%-]+)") or label:match("^[Cc]hapter%s*([%w%.%-]+)")
+    -- also after the series name, as in imported files ("Serie - Capitolo 002 (…)")
+    local n = label:match("%f[%a][Cc]apitolo%s*(%d[%w%.%-]*)") or label:match("%f[%a][Cc]hapter%s*(%d[%w%.%-]*)")
+        or label:match("^[Cc]apitolo%s*([%w%.%-]+)") or label:match("^[Cc]hapter%s*([%w%.%-]+)")
         or label:match("^[Cc]ap%.?%s*([%d][%w%.%-]*)")
     if n then return "Cap. " .. n end
     n = label:match("^[Ii]ssue%s*#?%s*([%w%.%-]+)") or label:match("^#%s*([%w%.%-]+)")

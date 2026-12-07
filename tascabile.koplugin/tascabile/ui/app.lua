@@ -169,6 +169,8 @@ function App:_load_theme()
         self.theme = Theme.new("librimela", color, Blitbuffer, false)
         -- light palette, but the screen inverts it: icons follow the screen (no light squares)
         self.theme.screen_inverted = Screen.night_mode and true or false
+        -- LibriMela's orange (colour rendering only), pre-inverted under the night mode
+        self.theme.highlight = Theme.highlight_color("librimela", color, Blitbuffer, self.theme.screen_inverted)
         local Style = require("tascabile/ui/style")
         Style.DEFS.librimela.title_font = LM.title_font(tokens) or Style.FONTS.serif_bold
         C.set_style("librimela")

@@ -104,7 +104,9 @@ function C.box(w, h, color, radius)
         bordersize = 0, padding = 0, margin = 0,
         background = color, radius = radius,
         width = w, height = h,
-        HorizontalSpan:new({ width = w }),
+        -- full size: FrameContainer measures its content (a bare span was 0 px
+        -- high, so separators and bars took no room in the measured layouts)
+        CenterContainer:new({ dimen = Geom:new({ w = w, h = h }), HorizontalSpan:new({ width = 1 }) }),
     })
 end
 
@@ -312,6 +314,46 @@ function C.flag(theme, label)
     })
 end
 
+--- Colore di richiamo (mockup Colorsoft: nuovi capitoli, percentuali, link) su
+-- un widget disegnato in inchiostro: il widget fa da maschera e si dipinge con
+-- colorblitFromRGB32, come UI.Tint di LibriMela (paintRect e gli sfondi dei
+-- FrameContainer riducono ogni colore al suo grigio). Senza colori (Paperwhite,
+-- «bianco e nero», High Contrast) il widget resta com'è, in inchiostro.
+local Tint = WidgetContainer:extend({})
+
+function Tint:getSize()
+    return self[1]:getSize()
+end
+
+function Tint:paintTo(bb, x, y)
+    local child = self[1]
+    local s = child:getSize()
+    self.dimen = Geom:new({ x = x, y = y, w = s.w, h = s.h })
+    if not bb or type(bb.colorblitFromRGB32) ~= "function" or s.w <= 0 or s.h <= 0 then
+        return child:paintTo(bb, x, y)
+    end
+    local Blitbuffer = require("ffi/blitbuffer")
+    local mask = Blitbuffer.new(s.w, s.h, Blitbuffer.TYPE_BB8)
+    -- the mask is the ink: dark ink on white (inverted to alpha), or light ink on
+    -- black in the dark theme without night mode
+    mask:fill(self.light_ink and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE)
+    child:paintTo(mask, 0, 0)
+    if not self.light_ink then mask:invertRect(0, 0, s.w, s.h) end
+    bb:colorblitFromRGB32(mask, x, y, 0, 0, s.w, s.h, self.color)
+    mask:free()
+end
+
+function C.tint(theme, child)
+    if not (theme and theme.highlight) then return child end
+    return Tint:new({ child, color = theme.highlight, light_ink = theme.dark and not theme.night })
+end
+
+--- Testo nel colore di richiamo; in bianco e nero in grassetto (l'enfasi resta).
+function C.highlight_text(theme, s, size, opts)
+    opts = opts or {}
+    return C.tint(theme, C.text(theme, s, size, { bold = true, max_width = opts.max_width }))
+end
+
 --- Barra di avanzamento.
 function C.progress(theme, w, h, fraction)
     fraction = math.max(0, math.min(1, fraction or 0))
@@ -324,11 +366,16 @@ function C.progress(theme, w, h, fraction)
         local filled = math.floor(w * fraction + 0.5)
         local track = C.box(w, h, theme.progress_track, r)
         if filled <= 0 then return track end
-        return C.overlap(w, h, { track, C.box(math.max(h, filled), h, theme.progress_fill, r) })
+        -- the fill in the highlight colour (orange on the Colorsoft, as LibriMela's bars)
+        local fill = theme.highlight and C.tint(theme, C.box(math.max(h, filled), h, theme.text, r))
+            or C.box(math.max(h, filled), h, theme.progress_fill, r)
+        return C.overlap(w, h, { track, fill })
     end
     local filled = math.floor(w * fraction + 0.5)
     local items = {}
-    if filled > 0 then items[#items + 1] = C.box(filled, h, theme.progress_fill) end
+    if filled > 0 then
+        items[#items + 1] = theme.highlight and C.tint(theme, C.box(filled, h, theme.text)) or C.box(filled, h, theme.progress_fill)
+    end
     if w - filled > 0 then items[#items + 1] = C.box(w - filled, h, theme.progress_track) end
     return C.hgroup(items)
 end
@@ -342,11 +389,15 @@ end
 function C.state_mark(theme, kind, size)
     local d = size or C.px(18)
     local line = math.max(1, C.px(1.5))
+    -- the content has the full size: FrameContainer:getSize ignores width/height,
+    -- and an empty circle measured 0 px high (drawn below the row's centre, and
+    -- C.tint skipped it)
     local function circle(fill, border, inner)
+        local b = border and line or 0
         return FrameContainer:new({
-            bordersize = border and line or 0, color = theme.text, padding = 0, margin = 0,
+            bordersize = b, color = theme.text, padding = 0, margin = 0,
             radius = math.floor(d / 2), background = fill or theme.bg, width = d, height = d,
-            inner and C.center(d - line * 2, d - line * 2, inner) or C.hspace(1),
+            C.center(d - b * 2, d - b * 2, inner or C.hspace(1)),
         })
     end
     if kind == "read" then
@@ -572,12 +623,13 @@ function C.round_button(theme, icon, callback, opts)
     if own then return own end
     local d = opts.size or C.px(C.ROUND)
     local face = C.icon(theme, opts.active and (icon .. ".active") or icon, opts.icon_size or math.floor(d * 0.52))
+    local rb = math.max(1, C.px(1))
     local ring = FrameContainer:new({
-        bordersize = math.max(1, C.px(1)), color = theme.border or theme.separator,
+        bordersize = rb, color = theme.border or theme.separator,
         padding = 0, margin = 0, radius = math.floor(d / 2),
         -- grey fill and grey ring, as UI.round of LibriMela (fill #EFEFEF, ring #BDBDBD)
         background = opts.active and theme.text or (theme.surface or theme.bg), width = d, height = d,
-        C.center(d - 2, d - 2, face),
+        C.center(d - rb * 2, d - rb * 2, face), -- the frame measures its content: d in all
     })
     local widget = ring
     if (tonumber(opts.count) or 0) > 0 then
@@ -946,7 +998,8 @@ function C.pager(theme, w, page, pages, on_change)
             hold_target and function() on_change(hold_target) end or nil, side, h)
     end
     local mid = w - side * (sui and 4 or 2)
-    local label_text = sui and string.format("Pagina %d di %d", page, math.max(1, pages))
+    -- in words as in the mockup (Mela and SimpleUI); the other styles keep «1 / 151»
+    local label_text = (sui or C.style.mela) and string.format("Pagina %d di %d", page, math.max(1, pages))
         or string.format("%d / %d", page, pages)
     local label = C.tap(C.center(mid, h, C.text(theme, label_text, 16,
         { color = (sui and pages > 1) and theme.text or theme.text2 })), function()

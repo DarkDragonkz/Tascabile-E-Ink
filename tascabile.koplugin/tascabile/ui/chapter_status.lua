@@ -23,6 +23,14 @@ Status.LABELS = {
     downloaded = "Scaricato", cached = "In cache", online = "Online",
 }
 
+--- Icona accanto alla parola (§25 e V-13: mai solo testo o solo colore); stessa
+-- forma nella scheda della serie e nel Download Manager.
+Status.ICONS = {
+    running = "download", paused = "pause", queued = "clock", failed = "warning",
+    missing = "warning", damaged = "warning", imported = "download", downloaded = "download",
+    cached = "cache", online = "offline",
+}
+
 --- Leggibile senza rete?
 Status.OFFLINE = { imported = true, downloaded = true, cached = true }
 
