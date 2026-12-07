@@ -43,6 +43,8 @@ dal PC via cavo (MTP), non dall'aggiornamento interno all'app:
 4. Verifica con un processo nuovo: 84 file con le dimensioni della release; i 14 file cambiati,
    riletti dal Kindle, hanno lo stesso SHA-256 della release; `Context.VERSION = "0.12.1"`.
 5. Non toccati: `koreader/settings/tascabile` (dati, gateway) e la cartella `Tascabile/` dei download.
+6. Su richiesta dell'utente tolto anche il vecchio plugin **TachiKindle** (`tachikindle.koplugin`, 29 file,
+   e `settings/tachikindle_progress.lua`), spostati nel backup sul PC.
 
 Note tecniche MTP: `CopyHere` con «sì a tutto» **non sovrascrive** davvero i file sul Kindle
 (riporta successo, ma restano i vecchi); rinominare una cartella non è supportato (0x8004A802).
