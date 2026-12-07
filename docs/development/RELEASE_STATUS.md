@@ -5,9 +5,28 @@
 | Voce | Stato |
 |---|---|
 | Versione | `Context.VERSION = "0.22.1"`, sezione `[0.22.1]` in `CHANGELOG.md` |
-| Prove prima del tag | 240 test automatici superati |
+| Tag | `v0.22.1` sul commit 5db491e di `main` |
+| Prove prima del tag | 240 test automatici, 86 file Lua senza errori, pacchetto di 106 file |
+| CI «CI e release» | run 47898983415: `check` e `release` riusciti |
+| Release GitHub | `v0.22.1`, non bozza, non prerelease, latest |
+| File | `tascabile-e-ink-v0.22.1.zip` e `.zip.sha256`, costruiti dalla CI |
 
-Tag, CI, release e ordini di aggiornamento: vedi sotto, aggiornato dopo la pubblicazione.
+### Ordini di aggiornamento (emulatore)
+
+1. **Prima LibriMela, poi Tascabile.** Profilo `upd221a` copiato da `upd15`; LibriMela 4.10.1 e
+   Tascabile 0.22.0 dalle release. Controlla aggiornamenti: «È disponibile Tascabile E-Ink 0.22.1
+   (installata: 0.22.0)» con le note (`41_upd22/u10`) → Installa → «Tascabile aggiornato alla versione
+   0.22.1 (SHA-256 verificato)» (`u11`). Plugin installato identico al pacchetto della release; dopo
+   il riavvio serie, stati, letture e 419 CBZ identici, Esplora senza errori (`u12`).
+2. **Prima Tascabile, poi LibriMela.** Profilo `upd221b` copiato da `upd15`; Tascabile 0.22.1 e
+   LibriMela 4.4.0 dalle release: Esplora (`u20`). Poi LibriMela 4.10.1 con Tascabile tenuto: serie,
+   stati, letture e 419 CBZ identici, Esplora senza errori (`u21`).
+
+In entrambi gli ordini compaiono 4 file dei capitoli in più, vuoti (0 capitoli, 0 download), delle
+serie locali di prova: il profilo copiato ha i percorsi riscritti, quindi la chiave delle serie
+locali cambia e la prima sessione crea il loro file. Lo stesso accadeva con la 0.21.0; non tocca
+libreria, progressi né file. I profili `upd22a`, `upd221a` e `upd221b` sono stati cancellati dopo la
+prova.
 
 ## 0.22.0 (07/12/2026) · collaudo reale con il Network Gateway di prova
 

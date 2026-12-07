@@ -6,7 +6,7 @@ fatti, con le eccezioni tecniche documentate lì.
 
 ## Ancora aperto
 
-1. **Prova sul Kindle** dopo l'aggiornamento dalla Release 0.22.0 (Colorsoft; Paperwhite se
+1. **Prova sul Kindle** dopo l'aggiornamento dalla Release 0.22.1 (Colorsoft; Paperwhite se
    possibile). È la verifica che l'emulatore non sostituisce: refresh E-Ink reale, velocità, Wi-Fi
    che cade davvero, riposo e risveglio del Kindle con un download in corso (nell'emulatore: gateway
    di prova fermato e F2), riavvio dopo l'aggiornamento (nell'emulatore KOReader si chiude e va
