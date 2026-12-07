@@ -48,12 +48,12 @@ function Sources:build_mela(w, h)
         local notice, limited = source:notice_text()
         if notice then
             rows[#rows + 1] = C.vgroup({ C.vspace(C.px(10)),
-                C.hgroup({ C.hspace(pad), C.textbox(theme, (limited and "⚠ " or "") .. notice, inner - pad * 2, 14, { color = theme.text2 }) }),
+                C.hgroup({ C.hspace(pad), C.notice(theme, inner - pad * 2, notice, limited, 14, theme.text2) }),
                 C.vspace(C.px(10)) })
         end
         local right, detail = self:check_status(source)
         local running = self.checks[source.id] and self.checks[source.id].running
-        rows[#rows + 1] = C.row(theme, inner, { title = "Verifica connessione", subtitle = detail, right = right,
+        rows[#rows + 1] = C.row(theme, inner, { title = "Verifica connessione", subtitle = detail, subtitle_lines = 3, right = right,
             callback = not running and function() self:check(source) end or nil, chevron = not running })
         blocks[#blocks + 1] = C.vgroup({ C.group_header(theme, w, source.name), C.group(theme, w, rows) })
     end
@@ -121,7 +121,7 @@ function Sources:build(w, h)
         local notice, limited = source:notice_text()
         if notice then
             items[#items + 1] = C.vspace(C.px(4))
-            items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.textbox(theme, (limited and "⚠ " or "") .. notice, w - C.px(32), 14, { color = theme.text2 }) })
+            items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.notice(theme, w - C.px(32), notice, limited, 14, theme.text2) })
         end
         if status then
             items[#items + 1] = C.vspace(C.px(4))

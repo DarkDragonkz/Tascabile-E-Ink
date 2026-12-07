@@ -2442,7 +2442,7 @@ T.test("§31: prestazioni con una serie di 3000 capitoli (apertura, pagine, filt
     print("    tempi (stub, senza disegno): " .. table.concat(times, " · "))
 end)
 
-T.test("§23: nessun simbolo di testo al posto delle icone (↓ ✓ → ↻ ▾) nelle stringhe dell'interfaccia", function()
+T.test("§23: nessun simbolo di testo al posto delle icone (↓ ✓ → ↻ ▾ ⚠) nelle stringhe dell'interfaccia", function()
     local fs = require("tascabile/util/fs")
     local found = {}
     local function scan(dir)
@@ -2455,7 +2455,7 @@ T.test("§23: nessun simbolo di testo al posto delle icone (↓ ✓ → ↻ ▾)
                     n = n + 1
                     local code = line:match("^%s*%-%-") and "" or line:gsub("%s%-%-%s.*$", "")
                     for str in code:gmatch('"([^"]*)"') do
-                        for _, sym in ipairs({ "↓", "→", "↻", "▾", "⟳" }) do
+                        for _, sym in ipairs({ "↓", "→", "↻", "▾", "⟳", "⚠" }) do
                             if str:find(sym, 1, true) and str ~= "A → Z" then found[#found + 1] = path .. ":" .. n .. " " .. str end
                         end
                     end

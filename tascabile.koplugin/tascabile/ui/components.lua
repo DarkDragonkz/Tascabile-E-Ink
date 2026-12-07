@@ -809,6 +809,17 @@ function C.group_inner_w(w, margin)
     return w - (margin or C.px(16)) * 2 - 2 * math.max(1, C.px(1))
 end
 
+--- Avviso di una fonte: testo a capo, con l'icona di avvertimento davanti se
+-- l'accesso è limitato (§23: l'icona del design system, non «⚠» nel testo).
+function C.notice(theme, w, text, limited, size, color)
+    if not limited then
+        return C.textbox(theme, text, w, size or 14, { color = color })
+    end
+    local ic = C.px(18)
+    return C.hgroup({ C.icon(theme, "warning", ic), C.hspace(C.px(8)),
+        C.textbox(theme, text, w - ic - C.px(8), size or 14, { color = color }) }, "top")
+end
+
 --- Campo di ricerca: capsula grigia con la lente (un tocco apre la tastiera).
 function C.search_field(theme, w, placeholder, callback, opts)
     opts = opts or {}

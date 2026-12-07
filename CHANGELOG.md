@@ -4,6 +4,39 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.19.0] — 2026-12-07
+
+Sesta release del programma di correzioni: finestre secondarie, cataloghi e ricerca uniformi,
+revisione tecnica e prove di prestazioni.
+
+### Cambiato
+- **Finestre di Tascabile al posto di quelle di KOReader (§30):** la scelta di una cartella
+  (cartella dei download, importazione) e del file di backup è una pagina di Tascabile con gruppi,
+  icone, pager e «Usa questa cartella». Mostra solo cartelle e i file adatti, senza i nomi nascosti.
+  Licenza e componenti di terze parti si leggono a pagine con il pager comune. Il codice QR della
+  serie si apre in una finestra di Tascabile o di LibriMela con l'indirizzo e «Chiudi».
+- **Fogli di scelta (V-03, V-04):** il foglio ha il titolo della riga e le stesse parole del valore
+  mostrato («Capitolo successivo», «Come KOReader», «Dividi in due»…). I titoli stanno su una riga:
+  quelli lunghi finiscono con «…» invece di andare a capo sotto «Fine».
+- **Ricerca raggruppata per fonte (§23):** lo spazio libero va alle fonti con più risultati invece di
+  restare vuoto; gli errori si leggono su due righe. La ricerca in una fonte mostra il nome della
+  fonte accanto al titolo.
+- **Icone al posto dei simboli di testo (§23):** «↓», «✓» e «→» nei pulsanti diventano icone del
+  design system o spariscono; i messaggi citano il percorso vero delle impostazioni («Altro › …» o
+  «Impostazioni Tascabile › …» dentro LibriMela).
+- **Copertine mancanti (V-10):** il titolo nel riquadro usa il font dei titoli dello stile (serif
+  nello stile Mela e dentro LibriMela).
+- **Libreria a elenco (V-11):** «105 scaricati» al posto di «Offline».
+- **Testi lunghi (V-05):** la descrizione dello stile e dei colori va su due righe.
+- **Aggiornamento di Tascabile (A32):** durante l'installazione la pagina Aggiornamenti mostra
+  «Scaricamento di 0.19.0 · 1,2 MB di 3,4 MB · 35%», poi «Verifica e installazione».
+- **Gruppi (task 8):** dentro LibriMela gli angoli dei gruppi usano il raggio di LibriMela.
+
+### Verificato
+- Prestazioni con una serie di 3000 capitoli (test automatico, senza disegno: 0–2 ms per apertura,
+  cambio pagina, filtri, Vai a e ritorno dalla lettura) e con One Piece (1203 capitoli)
+  nell'emulatore: circa 0,45 s fino allo schermo fermo per ogni operazione.
+
 ## [0.18.0] — 2026-12-07
 
 Quinta release del programma di correzioni: Download Manager, Impostazioni Tascabile, Cronologia ed

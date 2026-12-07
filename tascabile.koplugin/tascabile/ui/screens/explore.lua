@@ -151,7 +151,7 @@ end
 function Explore:source_subtitle(source)
     local lang = source.lang == "it" and "Italiano" or "Inglese"
     local kind = source.kind == "comic" and "Comics" or "Manga, manhwa, manhua"
-    return lang .. " · " .. kind .. (select(2, source:notice_text()) and " · ⚠ accesso limitato"
+    return lang .. " · " .. kind .. (select(2, source:notice_text()) and " · accesso limitato"
         or (source.gateway and source.gateway_id and " · via gateway" or ""))
 end
 
