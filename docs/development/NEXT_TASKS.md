@@ -50,17 +50,17 @@ in grigio va solo l'interfaccia.
 ## 3. Accento di Mela solo sul Colorsoft
 
 Decisione dell'utente (08/12/2026): l'arancio di Mela compare solo sugli schermi a colori; sul
-Paperwhite diventa grigio scuro. Serve una regola unica «accento se lo schermo ha i colori». Oggi
-il riconoscimento del bianco e nero è ripetuto in `ui/app.lua`, `ui/sheet.lua`, `ui/screens/more.lua`
-e `ui/simpleui_modules.lua`, e lo stub dei test risponde sempre «colori»: unificarlo e provarlo con
-lo stub in bianco e nero.
+Paperwhite diventa grigio scuro. **Fatto, non ancora rilasciato:** il bianco e nero si riconosce in
+un solo punto (`Theme.screen_color`/`Theme.use_color` in `ui/theme.lua`), con l'impostazione
+`color_mode`, e lo stub dei test può rispondere «bianco e nero» (`S.COLOR = false`). Resta da
+provare sul Paperwhite.
 
 ## 4. «Segna tutto come letto» senza conferma
 
-Decisione dell'utente (08/12/2026): l'azione è reversibile, quindi **mai** con conferma. La scheda
-della serie (`ui/screens/series.lua`) è già così; nella Libreria di LibriMela la conferma aggiunta
-nella 0.28.0 (`ui/simpleui_library.lua`, azione `mark_read`) va tolta, aggiornando il test
-«LibriMela 1.1» e avvisando LibriMela, che l'aveva chiesta come T-04.
+Decisione dell'utente (08/12/2026): l'azione è reversibile, quindi **mai** con conferma.
+**Fatto, non ancora rilasciato:** tolta la conferma anche nella Libreria di LibriMela
+(`ui/simpleui_library.lua`); «Elimina capitoli scaricati» la tiene. Resta da avvisare LibriMela, che
+l'aveva chiesta come T-04 (§6).
 
 ## 5. Versioni di KOReader supportate
 

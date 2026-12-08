@@ -19,6 +19,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 - Il bianco e nero si riconosce in un solo punto (`Theme.screen_color`/`Theme.use_color` in
   `ui/theme.lua`) al posto di quattro copie: app, fogli, Altro › Aspetto e moduli della Home di
   SimpleUI danno la stessa risposta, e l'impostazione «Colori: bianco e nero» vale ovunque.
+- Release più sicura (stesso schema di LibriMela): test e pacchetto girano con un token in sola
+  lettura e senza credenziali nel checkout; il job che pubblica non esegue codice del progetto,
+  scarica il pacchetto già costruito e lo verifica con `sha256sum -c` prima di pubblicarlo.
 
 ### Documentazione
 - Riconciliazione finale con LibriMela 4.10.10: le due direzioni di richieste chiuse o verificate
