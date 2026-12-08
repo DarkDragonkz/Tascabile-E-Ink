@@ -86,8 +86,10 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
 
 ## 3. Insidie note
 
-- `main.lua` rimette la cartella del plugin in `package.path` **in modo permanente** (il
-  PluginLoader la toglie dopo il caricamento). Tutti i moduli si chiamano `tascabile/...`.
+- `package.path`: il PluginLoader (v2026.03, v2026.07.2) mette la cartella del plugin in testa
+  durante il `dofile` di `main.lua` e poi la lascia in coda (`PluginLoader:loadPlugins`), quindi i
+  moduli caricati dopo si trovano. Il controllo in testa a `main.lua` la aggiunge solo se manca e
+  con queste versioni non scatta mai. Tutti i moduli si chiamano `tascabile/...`.
 - Mai un metodo del widget principale con il nome di un campo che UIManager legge (`toast`,
   `modal`, `invisible`…): vedi `ui/app.lua`.
 - Integrato in SimpleUI, `App:rebuild` riempie `self.root` e non sostituisce `self[1]`, che SimpleUI

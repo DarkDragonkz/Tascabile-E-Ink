@@ -15,8 +15,8 @@ stai toccando e non copiare la regola dell'altro senza chiedere.
 - **Gli stili restano tutti.** Mela è il predefinito; Tascabile ha anche Scaffale e Indice. Lo
   stile **Kindle** è deciso per tutti e due (D80) e non è ancora nel codice.
 - **Kindle:** bianco, nero, pochi grigi, nessun accento. Palette B «Kindle morbido» (D85).
-- **Accento arancio di Mela solo con i colori accesi** (Colorsoft); sul Paperwhite grigio scuro
-  (D81).
+- **Accento arancio di Mela solo con i colori accesi** (Colorsoft); sul Paperwhite inchiostro
+  nero (D81, aggiornata dall'utente l'08/12/2026).
 - **Copertine a colori sul Colorsoft anche nello stile Kindle:** in grigio va solo l'interfaccia.
 - **Le scelte di gusto le fa l'utente** (colori, spazi, cosa mostrare, i grigi esatti): prepara
   alternative affiancate in foto dall'emulatore, mai dai mockup HTML, e chiedi.

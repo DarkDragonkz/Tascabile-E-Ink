@@ -1,11 +1,13 @@
 --[[--
 Tascabile E-Ink — lettore di manga e comics per KOReader.
 
-Punto di ingresso del plugin. Il PluginLoader di KOReader aggiunge la cartella
-del plugin a `package.path` solo durante il caricamento di questo file: i
-moduli di Tascabile vengono caricati anche dopo (in modo pigro), quindi la
-cartella viene aggiunta in modo permanente. Tutti i moduli stanno sotto il
-prefisso `tascabile/`, così non entrano in conflitto con KOReader o altri plugin.
+Punto di ingresso del plugin. Il PluginLoader di KOReader (v2026.03, v2026.07.2:
+`frontend/pluginloader.lua`) mette la cartella del plugin in testa a `package.path`
+durante il caricamento di questo file e, dopo, la rimette in coda per tutti i
+plugin caricati (`PluginLoader:loadPlugins`): i moduli caricati in modo pigro la
+trovano. Le righe qui sotto la aggiungono solo se manca: con queste versioni non
+scatta mai, resta come garanzia. Tutti i moduli stanno sotto il prefisso
+`tascabile/`, così non entrano in conflitto con KOReader o altri plugin.
 
 @module koplugin.Tascabile
 ]]

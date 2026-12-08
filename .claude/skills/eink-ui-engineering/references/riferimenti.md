@@ -177,5 +177,5 @@ test di Tascabile (`tests/test_ui_smoke.lua`) e in `scripts/emulatore.sh`. Nessu
   Gli interruttori accesi di LibriMela hanno varianti bianche `-on.svg` (D37).
 - **Libre Baskerville:** il file corsivo upstream si registra come Regular ed è stato tolto
   (`docs/04-tipografia.md`).
-- **Accento in bianco e nero:** oggi diventa inchiostro nero in tutti e due i plugin, mentre D81
-  dice «grigio scuro». Chiedi all'utente prima di cambiarlo.
+- **Accento in bianco e nero:** diventa inchiostro nero in tutti e due i plugin. È la scelta
+  dell'utente dell'08/12/2026, che ha aggiornato D81 (prima diceva «grigio scuro»).

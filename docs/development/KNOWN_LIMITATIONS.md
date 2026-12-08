@@ -37,6 +37,9 @@ voci si vedono solo sul dispositivo.
 
 - **Download dalle fonti reali non provati nello sviluppo dalla 0.13.** È una scelta del progetto:
   le prove usano il gateway di prova e le fixture locali.
+- **Cache delle copertine senza limite.** L'intestazione di `network/covers.lua` promette un limite,
+  ma `Covers:trim` non viene mai chiamata: la cache cresce con le copertine viste. Correzione decisa
+  (60 MB, senza togliere quelle delle serie in Libreria) in `NEXT_TASKS.md` §6.
 - **Read Comics Online solo tramite Network Gateway.** Senza gateway la fonte chiede una verifica
   Cloudflare a ogni pagina, che Tascabile non aggira.
 - **Serie locali legate al percorso.** La chiave di una serie importata da una cartella contiene il
@@ -80,7 +83,8 @@ copertine, percorsi confrontati come testo, token in chiaro).
 ## Limiti delle prove
 
 - I test dell'interfaccia usano stub di KOReader: provano struttura e testi, non aspetto, font o
-  tempi reali. Lo stub risponde sempre «schermo a colori».
+  tempi reali. Lo stub risponde «schermo a colori»; con `S.COLOR = false` risponde «bianco e nero»
+  (usato dai test del riconoscimento del bianco e nero).
 - Su Windows con `lupa` alcuni test di `test_storage` e `test_downloads` falliscono (rinomine e
   percorsi). In CI (Linux, LuaJIT) e in WSL passano tutti.
 - Paperwhite in bianco e nero è simulato con «Colori: bianco e nero» di Tascabile alla

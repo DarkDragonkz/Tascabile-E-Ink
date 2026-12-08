@@ -14,7 +14,7 @@ proposti (poi modificabili).
 
 | Stile | Titoli | Pulsanti | Barra in basso | Home | Scheda della serie | Tema proposto |
 | --- | --- | --- | --- | --- | --- | --- |
-| **A · Libreria** | Noto Serif | arrotondati a pillola | icone ed etichette | "Continua a leggere" a copertine grandi + novità della libreria (o accessi alle fonti) | copertina centrata, un pulsante grande, "Scarica…" e libreria | Paper |
+| **A · Mela** (id `libreria`, predefinito) | Noto Serif | arrotondati a pillola | icone ed etichette | "Continua a leggere" a copertine grandi + novità della libreria (o accessi alle fonti) | copertina centrata, un pulsante grande, "Scarica…" e libreria | Mela |
 | **B · Scaffale** | Noto Sans Bold | angoli da 8 px | icona su pillola chiara contornata | schede In lettura / Novità / Tutte su griglia a 4 colonne, numero di capitoli nuovi sull'angolo | copertina piccola, etichette, "Continua" + tasti quadrati, capitoli più fitti | Bianco |
 | **C · Indice** | Noto Serif, etichette in Droid Sans Mono maiuscolo | squadrati con bordo da 2 px | solo testo sottolineato | blocco "Riprendi", elenchi numerati In lettura / Usciti da poco / Esplora | titolo grande, tabella dei dati (Trama compresa), pulsante nero e due collegamenti | High Contrast |
 
@@ -62,14 +62,21 @@ scheda della serie affiancata, griglie a 4 colonne (test «UI: in orizzontale…
 
 ## Palette
 
-| Ruolo | Paper (predefinito) | Bianco | High Contrast | Scuro |
-| --- | --- | --- | --- | --- |
-| Sfondo | `#EDEDED` | `#FAFAFA` | `#FFFFFF` | `#1E1E1E` |
-| Superficie | `#E0E0E0` | `#ECECEC` | `#EDEDED` | `#2C2C2C` |
-| Testo | `#262626` | `#111111` | `#000000` | `#F2F2F2` |
-| Testo secondario | `#5C5C5C` | `#4D4D4D` | `#333333` | `#B5B5B5` |
-| Accento | `#6F7B62` | `#111111` | `#000000` | `#A7B394` |
-| Separatori | `#BDBDBD` | `#C8C8C8` | `#000000` | `#555555` |
+| Ruolo | Mela (predefinito) | Paper | Bianco | High Contrast | Scuro |
+| --- | --- | --- | --- | --- | --- |
+| Sfondo | `#FFFFFF` | `#EDEDED` | `#FAFAFA` | `#FFFFFF` | `#1E1E1E` |
+| Superficie | `#EFEFEF` | `#E0E0E0` | `#ECECEC` | `#EDEDED` | `#2C2C2C` |
+| Testo | `#000000` | `#262626` | `#111111` | `#000000` | `#F2F2F2` |
+| Testo secondario | `#555555` | `#5C5C5C` | `#4D4D4D` | `#333333` | `#B5B5B5` |
+| Accento | `#000000` | `#6F7B62` | `#111111` | `#000000` | `#A7B394` |
+| Separatori | `#E2E2E2` | `#BDBDBD` | `#C8C8C8` | `#000000` | `#555555` |
+
+Mela (dalla v0.12.0) usa i colori di LibriMela 4 (`UI.COLOR`), con bordi `#BDBDBD`. Dentro
+LibriMela si usa la palette interna `librimela`, aggiornata dai suoi token; con SimpleUI la
+palette `simpleui` (`ui/theme.lua`). **Colore di richiamo** (capitoli nuovi, percentuali, link):
+l'arancione di LibriMela `#E8590C` con Mela e Bianco, solo con il rendering a colori; in bianco e
+nero resta l'**inchiostro nero** in grassetto. Paper e Scuro usano il loro verde, High Contrast e
+SimpleUI nessun colore (`Theme.HIGHLIGHTS`).
 
 Dalla v0.8.2 niente tinte calde: il tema Sepia è stato tolto (richiesta dell'utente) e
 sfondi, superfici, testi e separatori sono grigi neutri; un test lo controlla.

@@ -59,8 +59,7 @@ skill `koreader-emulator-testing`: qui si dice solo **che cosa** provare.
    `UI.colorOn` invece di aggiungerne un'altra.
 2. **Due rami espliciti:**
    - colori accesi: colore dipinto in RGB32 (`W.fill`, `UI.Track`, `C.tint`);
-   - colori spenti: inchiostro o un grigio della scala. Per l'accento, D81 dice «grigio scuro» e
-     oggi il codice usa l'inchiostro: se lo cambi, chiedi il valore.
+   - colori spenti: inchiostro o un grigio della scala. L'accento diventa inchiostro nero (D81).
 3. **Notte:** il colore cromatico si dipinge già invertito (`UI.paintHex`, argomento `inverted`
    di `Theme.highlight_color`). I grigi seguono l'inversione.
 4. **Test:**

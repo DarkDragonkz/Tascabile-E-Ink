@@ -38,14 +38,15 @@ L'assistente aggiunge qui una riga: versione, data, esito. Un problema va anche 
 
 ## Decisioni di design
 
-- **Il design Mela è lo stile «Libreria» (A)**, il predefinito, e quello interno dentro LibriMela.
+- **Il design Mela è lo stile «Mela» (A, id `libreria`)**, il predefinito, e quello interno dentro LibriMela.
   Scaffale (B) e Indice (C) restano. Dentro SimpleUI resta lo stile di SimpleUI.
-- **Tema Mela predefinito.** Chi aveva lo stile Libreria con il tema Paper (il vecchio predefinito)
+- **Tema Mela predefinito.** Chi aveva lo stile A (allora «Libreria») con il tema Paper (il vecchio predefinito)
   passa a Mela **una volta sola** (`Settings._mela_once`, chiave `mela_v012`). Chi sceglie di nuovo
   Paper lo tiene. Nessun aumento dello schema: si può tornare a una versione precedente.
 - **Colore di richiamo.** L'arancione di LibriMela (`#E8590C`, `UI.ACCENT`) solo con il rendering a
   colori, dipinto con `colorblitFromRGB32` (`C.tint`) perché i FrameContainer riducono i colori al
-  grigio; in modalità notte già invertito. In bianco e nero resta l'inchiostro in grassetto. Paper e
+  grigio; in modalità notte già invertito. In bianco e nero resta l'inchiostro nero in grassetto
+  (confermato dall'utente, non grigio scuro). Paper e
   Scuro usano il loro verde, High Contrast e SimpleUI nessun colore.
 - **Coerenza con LibriMela (volute):** colori da `UI.COLOR`; pulsanti tondi da 48 con anello
   grigio; gruppi con raggio 12 e filo `#E2E2E2` per le righe dense (LibriMela usa 22), dentro
@@ -57,7 +58,12 @@ L'assistente aggiunge qui una riga: versione, data, esito. Un problema va anche 
 - **Dentro LibriMela niente schede di Tascabile:** Esplora è la radice (0.13.0).
 - **Widget di LibriMela quando l'API li offre** (UI API 1.3+: fogli, conferme, avvisi, campi di
   testo, gruppi, interruttori, stati vuoti), altrimenti ricostruiti da Tascabile con lo stesso
-  aspetto.
+  aspetto. I mattoni passano dall'involucro `M.safe` (`ui/librimela.lua`); nove chiamate hanno
+  invece un `pcall` diretto (un errore viene ignorato o fa usare il componente di Tascabile): `active`,
+  `iconFile`, `enableTopDrawer` e `currentTab` in `ui/librimela.lua`, `attach`, `setTab`, `tokens`
+  e `update` in `ui/app.lua`, `menu` in `ui/sheet.lua`.
+- **Cache delle copertine (08/12/2026):** limite di 60 MB, **mai togliendo le copertine delle serie
+  in Libreria**. Non ancora fatto (`Covers:trim` non viene chiamata): `NEXT_TASKS.md` §6.
 - **Finestre di KOReader sostituite (0.19.0).** PathChooser, TextViewer e QRMessage diventano pagine
   o finestre di Tascabile (`screens/files.lua`, `screens/textpage.lua`, `Sheet.qr`), con l'aspetto
   dello stile in uso (anche SimpleUI). Restano di KOReader solo i messaggi del lettore e l'errore di

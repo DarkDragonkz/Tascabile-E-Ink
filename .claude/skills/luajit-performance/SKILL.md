@@ -52,7 +52,9 @@ di fatti:
 
 Una cache serve solo con una **chiave di validità** e un **limite**, e il limite deve avere chi
 lo applica. In Tascabile `Covers:trim` esiste, ma al commit `e70b214` nessuno lo chiama: la
-cartella delle copertine non ha un limite effettivo. L'elenco delle cache dei due plugin, con
+cartella delle copertine non ha un limite effettivo. L'utente ha deciso (08/12/2026) che il limite
+sia di 60 MB e che non tolga mai le copertine delle serie in Libreria; la correzione è ancora da
+fare. L'elenco delle cache dei due plugin, con
 chiavi e limiti, è in `references/riferimenti.md`.
 
 ## Avvio: require pigri

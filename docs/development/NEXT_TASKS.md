@@ -49,8 +49,9 @@ in grigio va solo l'interfaccia.
 
 ## 3. Accento di Mela solo sul Colorsoft
 
-Decisione dell'utente (08/12/2026): l'arancio di Mela compare solo sugli schermi a colori; sul
-Paperwhite diventa grigio scuro. **Fatto, non ancora rilasciato:** il bianco e nero si riconosce in
+Decisione dell'utente (08/12/2026): l'arancio di Mela compare solo sugli schermi a colori; in
+bianco e nero resta l'**inchiostro nero** in grassetto (confermato dall'utente dopo l'analisi delle
+skill: non grigio scuro). **Fatto nella 0.28.1:** il bianco e nero si riconosce in
 un solo punto (`Theme.screen_color`/`Theme.use_color` in `ui/theme.lua`), con l'impostazione
 `color_mode`, e lo stub dei test può rispondere «bianco e nero» (`S.COLOR = false`). Resta da
 provare sul Paperwhite.
@@ -58,7 +59,7 @@ provare sul Paperwhite.
 ## 4. «Segna tutto come letto» senza conferma
 
 Decisione dell'utente (08/12/2026): l'azione è reversibile, quindi **mai** con conferma.
-**Fatto, non ancora rilasciato:** tolta la conferma anche nella Libreria di LibriMela
+**Fatto nella 0.28.1:** tolta la conferma anche nella Libreria di LibriMela
 (`ui/simpleui_library.lua`); «Elimina capitoli scaricati» la tiene. LibriMela, che
 l'aveva chiesta come T-04, è stata avvisata (08/12/2026).
 
@@ -73,6 +74,12 @@ di CI che carichi il plugin con KOReader al tag stabile più vecchio e più rece
 
 - Le segnalazioni private di vulnerabilità sono disattivate nelle impostazioni del repository su
   GitHub: attivarle è una scelta dell'utente (`SECURITY.md` prevede il caso).
+- **Limite della cache delle copertine** (decisione dell'utente, 08/12/2026), da fare dopo il
+  controllo di qualità dei due plugin: oggi `Covers:trim` (`network/covers.lua`, 60 MB
+  predefiniti) esiste ma nessuno la chiama, quindi la cache cresce senza limite. Da fare: chiamarla
+  con un limite di **60 MB**, **senza mai togliere le copertine delle serie in Libreria** (oggi
+  `trim` toglie le più vecchie per data, senza guardare la Libreria). Fino ad allora l'intestazione
+  di `network/covers.lua` resta com'è.
 - Nei documenti di LibriMela le richieste T-01…T-07 a Tascabile risultavano ancora aperte dopo la
   0.28.0: da verificare con la sessione di LibriMela (l'avviso del §4 è già stato dato).
 
