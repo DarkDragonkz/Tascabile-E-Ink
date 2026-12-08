@@ -1662,7 +1662,7 @@ T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, que
     package.loaded[LM.MODULE] = setmetatable({ MINOR = 1 }, { __index = api })
     T.eq(LM.blocks(), nil, "MINOR 1: niente mattoni")
     package.loaded[LM.MODULE] = api
-    T.ok(LM.blocks() == api, "MINOR 2: mattoni disponibili")
+    T.ok(LM.blocks() == LM.safe(api), "MINOR 2: mattoni disponibili (attraverso l'involucro protetto)")
     local a = App:new({ ctx = ctx })
     a:show()
     a:switch("explore")
@@ -1942,6 +1942,41 @@ T.test("LibriMela 1.3 (4.1.0): mattoni nuovi usati se presenti; con la 1.2 i com
     T.eq(calls.progressBar, nil, "1.2: barra di Tascabile")
     T.eq(calls.roundButton, nil, "1.2: contatore disegnato da Tascabile")
     T.eq(calls.toast, nil, "1.2: avviso di KOReader")
+    package.loaded[LM.MODULE] = saved
+    C.set_style(require("tascabile/ui/style").DEFAULT)
+    S.flush()
+end)
+
+T.test("LibriMela: un errore dentro l'UI API ripiega sui componenti di Tascabile", function()
+    local LM = require("tascabile/ui/librimela")
+    local Sheet = require("tascabile/ui/sheet")
+    local saved = package.loaded[LM.MODULE]
+    local thrown = 0
+    local function broken() thrown = thrown + 1; error("LibriMela rotto") end
+    local api = { API_VERSION = 1, MINOR = 5, active = function() return true end,
+        attach = function() return { x = 0, y = 36, w = S.SCREEN_W, h = S.SCREEN_H - 110 } end,
+        update = function() return true end, setTab = function() return true end,
+        tokens = function() return { colors = {}, fonts = {} } end, menu = broken, iconFile = broken }
+    for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented", "roundButton",
+        "switch", "progressBar", "emptyState", "errorState", "backButton", "confirm", "alert", "toast", "input" }) do
+        api[f] = broken
+    end
+    package.loaded[LM.MODULE] = api
+    C.set_style("librimela")
+    local theme = app.theme
+    local function ok_widget(w, what) T.ok(type(w) == "table" and w.getSize ~= nil, what) end
+    ok_widget(C.switch(theme, true, function() end), "interruttore di Tascabile")
+    ok_widget(C.progress(theme, 200, 6, 0.4), "barra di Tascabile")
+    ok_widget(C.segmented(theme, 400, { { id = "a", label = "A" }, { id = "b", label = "B" } }, "a", function() end), "segmentato di Tascabile")
+    ok_widget(C.search_field(theme, 400, "Cerca", function() end), "campo di ricerca di Tascabile")
+    ok_widget(C.round_button(theme, "search", function() end), "pulsante tondo di Tascabile")
+    ok_widget(C.large_header(theme, 600, { title = "Pagina", back = function() end }), "intestazione con indietro")
+    ok_widget(C.large_header(theme, 600, { title = "Radice" }), "titolo grande di Tascabile")
+    ok_widget(C.empty_state(theme, 600, 800, "Vuoto", "niente", "Riprova", function() end), "stato vuoto di Tascabile")
+    T.eq(Sheet.confirm("Eliminare?", "Elimina", function() end, { app = app }).kind, "confirm", "conferma di ripiego")
+    T.ok(Sheet.message("Fatto", 2, { app = app }), "avviso di ripiego")
+    T.ok(Sheet.input("Nome", "Salva", function() end, { app = app, value = "x" }), "campo di testo di ripiego")
+    T.ok(thrown >= 10, "le funzioni di LibriMela sono state davvero chiamate (" .. thrown .. ")")
     package.loaded[LM.MODULE] = saved
     C.set_style(require("tascabile/ui/style").DEFAULT)
     S.flush()

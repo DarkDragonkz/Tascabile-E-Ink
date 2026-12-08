@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- Un errore dentro l'UI API di LibriMela non rompe più la schermata di Tascabile: ogni chiamata ai
+  mattoni di LibriMela (`switch`, `progressBar`, gruppi, titoli, stati, fogli…) passa da un unico
+  involucro protetto (`ui/librimela.lua`, `M.safe`) e, se fallisce, Tascabile usa il proprio
+  componente.
+
 ### Documentazione
 - Riconciliazione finale con LibriMela 4.10.10: le due direzioni di richieste chiuse o verificate
   (`LIBRIMELA_API_REQUESTS.md`, `FINALIZATION_MATRIX.md` RC-01…RC-06). Segnalazione 14 corretta da

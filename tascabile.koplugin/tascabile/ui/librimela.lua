@@ -36,6 +36,35 @@ function M.available()
     return M.api() ~= nil
 end
 
+local function warn(name, err)
+    local ok, logger = pcall(require, "logger")
+    if ok and logger then logger.warn("Tascabile: errore in LibriMela", name, err) end
+end
+
+local function pass(name, ok, ...)
+    if ok then return ... end
+    warn(name, (...))
+    return nil
+end
+
+local safe_cache = setmetatable({}, { __mode = "k" })
+
+--- L'API `api` vista attraverso un involucro: ogni sua funzione gira in `pcall` e, se
+-- LibriMela lancia un errore, restituisce nil (e lo scrive nel registro). Chi chiama
+-- tratta nil come «non disponibile» e usa il componente di Tascabile. I campi che non
+-- sono funzioni (`MINOR`, `API_VERSION`) passano invariati.
+function M.safe(api)
+    if type(api) ~= "table" then return nil end
+    local proxy = safe_cache[api]
+    if proxy then return proxy end
+    proxy = setmetatable({}, { __index = function(_, k)
+        if type(api[k]) ~= "function" then return api[k] end
+        return function(...) return pass(k, pcall(api[k], ...)) end
+    end })
+    safe_cache[api] = proxy
+    return proxy
+end
+
 --- I «mattoni» delle schermate di LibriMela (UI Integration API 1.2, LibriMela
 -- 4.0.0-alpha.13): largeTitle, groupCaption, searchField, group, segmented,
 -- roundButton. nil con LibriMela più vecchio, spento o assente: allora Tascabile
@@ -46,7 +75,7 @@ function M.blocks()
     for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented", "roundButton" }) do
         if type(api[f]) ~= "function" then return nil end
     end
-    return api
+    return M.safe(api)
 end
 
 --- Funzione `name` della MINOR 3 (LibriMela 4.1.0: switch, progressBar,
@@ -89,7 +118,7 @@ function M.v14(name)
     local api = M.api()
     if not api or (tonumber(api.MINOR) or 0) < 4 then return nil end
     if name and type(api[name]) ~= "function" then return nil end
-    return api
+    return M.safe(api)
 end
 
 --- MINOR 5 (LibriMela 4.10.0: `tokens().colors.highlight` e `highlight_on`,
