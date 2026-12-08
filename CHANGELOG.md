@@ -4,6 +4,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.29.0] — 2026-12-08
+
 ### Aggiunto
 - **Più fonti per una serie** (come Paperback): nella scheda le fonti sono capsule con il logo
   (quella mostrata ha il bordo, un tocco passa all'altra) e «+ Gestisci» apre *Fonti di «…»*:
