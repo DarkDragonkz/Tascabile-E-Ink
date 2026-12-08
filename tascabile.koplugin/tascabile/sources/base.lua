@@ -20,6 +20,9 @@ e implementa, restituendo dati o `nil, errore`:
     source:pages(series_id, chapter_id)       -> { url… } nell'ordine di lettura
     source:image_headers(image_url)           -> header per il download immagini
 
+Facoltativo: `source:series_info(series_id)`, la scheda senza capitoli (una richiesta
+piccola), usata dall'importazione da AniList per scartare i candidati con un altro id.
+
 I parser sono funzioni pure `Source.parse_*` esposte per i test sulle fixture.
 Nessun codice proveniente dai siti viene mai eseguito: si leggono solo HTML
 e attributi.

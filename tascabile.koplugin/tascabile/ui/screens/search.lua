@@ -141,9 +141,9 @@ function Search.share_rows(groups, free, cap)
 end
 
 --- Mela: una didascalia per fonte (nome e numero di risultati) e un gruppo
--- arrotondato con i risultati; in fondo al gruppo «Mostra tutti».
+-- arrotondato con i risultati; in fondo al gruppo «Mostra tutti» (con poco spazio,
+-- «Tutti ›» nella didascalia).
 function Search:build_mela(w, h)
-    local app, theme = self.app, self.app.theme
     local inner = C.group_inner_w(w)
     local row_h = C.px(76)
     local thumb_w, thumb_h = C.px(40), C.px(60)
@@ -161,6 +161,31 @@ function Search:build_mela(w, h)
         end
     end
     local per_of = Search.share_rows(self.groups, math.floor((h - fixed) / row_h), PER_GROUP)
+    -- the estimate above is only a start: with five sources (MangaDot) it came out
+    -- ~200 px too tall. Measure: take a row from the group with the most; with one row
+    -- each, the compact form («Tutti» in the caption, errors on one line).
+    local compact = false
+    local built = self:_mela_groups(w, inner, row_h, thumb_w, thumb_h, per_of, compact)
+    while built:getSize().h > h do
+        local victim
+        for _, group in ipairs(self.groups) do
+            local per = per_of[group]
+            if per and per > 1 and (not victim or per >= per_of[victim]) then victim = group end
+        end
+        if victim then
+            per_of[victim] = per_of[victim] - 1
+        elseif not compact then
+            compact = true
+        else
+            break
+        end
+        built = self:_mela_groups(w, inner, row_h, thumb_w, thumb_h, per_of, compact)
+    end
+    return built
+end
+
+function Search:_mela_groups(w, inner, row_h, thumb_w, thumb_h, per_of, compact)
+    local app, theme = self.app, self.app.theme
     local items = {}
     for _, group in ipairs(self.groups) do
         local source = group.source
@@ -169,17 +194,28 @@ function Search:build_mela(w, h)
         if count > 0 then
             label = label .. " · " .. count .. ((group.result.has_more and "+") or "") .. (count == 1 and " risultato" or " risultati")
         end
-        items[#items + 1] = C.group_header(theme, w, label)
+        local per = per_of[group] or 1
+        local more = count > 0 and (count > per or group.result.has_more)
+        local function show_all()
+            local Catalog = require("tascabile/ui/screens/catalog")
+            app:push(Catalog.new(app, { source = source, query = self.query }))
+        end
+        if compact and more then
+            local header = C.group_header(theme, w, label, "Tutti ›")
+            local size = header:getSize()
+            items[#items + 1] = C.tap(header, show_all, nil, size.w, size.h)
+        else
+            items[#items + 1] = C.group_header(theme, w, label)
+        end
         local rows = {}
         if group.loading then
             rows[1] = C.row(theme, inner, { title = "Ricerca in corso…", chevron = false, height = C.px(52) })
         elseif group.error then
             rows[1] = C.row(theme, inner, { title = C.error_title(group.error, "Ricerca non riuscita"), subtitle = group.error.message or "Errore",
-                subtitle_lines = 2, right = "Riprova", callback = function() self:retry(group) end })
+                subtitle_lines = compact and 1 or 2, right = "Riprova", callback = function() self:retry(group) end })
         elseif count == 0 then
             rows[1] = C.row(theme, inner, { title = "Nessun risultato", chevron = false, height = C.px(52) })
         else
-            local per = per_of[group] or 1
             for i = 1, math.min(per, count) do
                 local item = group.result.items[i]
                 local path = app:cover_path(self, item.cover_url, Grid.referer_for(item.source or source.id))
@@ -187,11 +223,8 @@ function Search:build_mela(w, h)
                     height = row_h, leading = C.cover(theme, path, thumb_w, thumb_h, ""), leading_w = thumb_w + C.px(12),
                     callback = function() app:open_series(item) end })
             end
-            if count > per or group.result.has_more then
-                rows[#rows + 1] = C.row(theme, inner, { title = "Mostra tutti", height = C.px(52), callback = function()
-                    local Catalog = require("tascabile/ui/screens/catalog")
-                    app:push(Catalog.new(app, { source = source, query = self.query }))
-                end })
+            if more and not compact then
+                rows[#rows + 1] = C.row(theme, inner, { title = "Mostra tutti", height = C.px(52), callback = show_all })
             end
         end
         items[#items + 1] = C.group(theme, w, rows)

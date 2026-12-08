@@ -1,0 +1,10 @@
+[
+ {"id":9001,"chapter_number":1,"chapter_title":"Chapter 1","language":"en","group_id":10,"date_added":"2026-01-01 10:00:00+00","source":"user","page_count":20},
+ {"id":9101,"chapter_number":1,"chapter_title":"Chapter 1: Partenza","language":"en","group_id":20,"date_added":"2026-01-05 10:00:00+00","source":"user","page_count":20},
+ {"id":9002,"chapter_number":"2.00","chapter_title":"Chapter 2","language":"en","group_id":10,"date_added":"2026-01-08 10:00:00+00","source":"user","page_count":20},
+ {"id":9003,"chapter_number":2.5,"chapter_title":"Chapter 2.5: Il faro","language":"en","group_id":10,"date_added":"2026-01-09 10:00:00+00","source":"user","page_count":8},
+ {"id":9201,"chapter_number":3,"chapter_title":"Chapter 3","language":"en","group_id":20,"date_added":"2026-01-10 10:00:00+00","source":"user","page_count":20},
+ {"id":9301,"chapter_number":3,"chapter_title":"Capitolo 3","language":"it","group_id":30,"date_added":"2026-01-11 10:00:00+00","source":"user","page_count":20},
+ {"id":7004,"chapter_number":4,"chapter_title":null,"language":"en","group_id":null,"scanlator_name":"Gruppo Finto","date_added":"2026-01-12 10:00:00+00","source":"scraped","page_count":20},
+ {"id":9400,"chapter_number":null,"chapter_title":"Oneshot speciale","language":"en","group_id":10,"date_added":"2026-01-13 10:00:00+00","source":"user","page_count":30}
+]

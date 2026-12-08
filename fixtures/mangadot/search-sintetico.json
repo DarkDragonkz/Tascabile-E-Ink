@@ -1,0 +1,6 @@
+{"manga_list":[
+ {"id":501,"title":"Lanterna del Porto","title_romanized":"Minato no Tourou","title_native":null,"photo":"/uploads/aa11bb22cc33.webp","genres":["Adventure","Drama"],"status":"Ongoing","country_of_origin":"JP","chapter_count":40,"last_chapter_date":"2026-12-06 15:08:38","year":2019,"content_rating":"safe","is_adult":false,"latest_chapter_number":38.5},
+ {"id":502,"title":"Giardino di Notte","title_romanized":null,"title_native":null,"photo":"/uploads/dd44ee55ff66.webp","genres":["Romance"],"status":"Completed","country_of_origin":"KR","chapter_count":12,"last_chapter_date":null,"year":2021,"content_rating":"erotica","is_adult":false,"latest_chapter_number":null},
+ {"id":503,"title":"Torre Senza Scale","photo":null,"genres":[],"status":"Hiatus","country_of_origin":"CN","chapter_count":3,"year":null,"content_rating":"safe","is_adult":true,"latest_chapter_number":3},
+ {"id":null,"title":"Riga senza id"}
+],"pagination":{"current_page":1,"total_pages":2,"total_results":23,"per_page":20,"next_cursor":"eyJ4IjoxfQ"},"query":"lanterna","search_engine":"elasticsearch"}

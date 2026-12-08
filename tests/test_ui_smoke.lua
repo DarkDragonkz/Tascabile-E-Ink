@@ -24,6 +24,7 @@ local function route(u)
         return { body = T.JPEG }
     end
     if u:find("^https://weebcentral%.com/search/data") then return { fixture = "weebcentral/search-berserk-2026-11.html" } end
+    if u:find("^https://mangadot%.net/api/search%?") then return { fixture = "mangadot/search-sintetico.json" } end
     if u:find("readcomicsonline%.ru") then
         return { status = 403, headers = { ["cf-mitigated"] = "challenge" }, body = "<title>Just a moment...</title>" }
     end
@@ -121,10 +122,16 @@ T.test("UI: ricerca globale raggruppata per fonte, errore esplicito per RCO", fu
     T.ok(txt:lower():find("mangaworld", 1, true), "fonte MangaWorld")
     T.contains(txt, "Berserk")
     T.ok(txt:lower():find("weebcentral", 1, true), "fonte WeebCentral")
+    T.ok(txt:lower():find("mangadot", 1, true), "fonte MangaDot")
     T.contains(txt, "verifica anti-bot")
     T.contains(txt, "Verifica anti-bot richiesta", "errore come riga del gruppo, con titolo per tipo")
     T.contains(txt, "Riprova", "con «Riprova»")
     assert_fits("ricerca")
+    -- five sources: the compact form puts «Tutti» in the captions, still tappable
+    T.contains(txt, "Tutti ›")
+    S.tap(app, "Tutti ›")
+    T.ok(app:current() ~= screen and app:current().query == "berserk", "«Tutti» apre la ricerca completa nella fonte")
+    app:pop()
 end)
 
 T.test("UI: offline — catalogo, ricerca e serie mostrano «Sei offline» con Riprova, poi caricano", function()
@@ -861,6 +868,15 @@ T.test("UI: tre stili × Colorsoft e Paperwhite, a colori e in bianco e nero: tu
                 T.ok(sc.first_rows >= 3, label .. " scheda: capitoli in prima pagina " .. tostring(sc.first_rows))
                 local txt = S.render(a)
                 T.contains(txt, "Berserk", label)
+                -- global search over all five sources (MangaDot made it too tall)
+                S.next_input = "berserk"
+                require("tascabile/ui/screens/explore").global_search(a)
+                S.last("input").buttons[1][2].callback()
+                T.eq(a:current().query, "berserk", label)
+                local search = a[1][1][2]
+                T.ok(search[1]:getSize().h <= search:getSize().h + 2,
+                    label .. " ricerca: troppo alta " .. search[1]:getSize().h .. " > " .. search:getSize().h)
+                T.ok(S.render(a):lower():find("mangadot", 1, true), label .. " ricerca: MangaDot")
                 a:close()
             end
         end

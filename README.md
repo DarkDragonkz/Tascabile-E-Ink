@@ -4,11 +4,11 @@ Lettore di **manga e comics** per **KOReader**, pensato per il **Kindle Colorsof
 cerca, organizza, scarica e leggi direttamente dall'e-reader, senza computer,
 smartphone o server sempre acceso.
 
-- **Fonti:** MangaWorld (italiano), WeebCentral (inglese), BatCave (inglese, tramite il
-  tuo Network Gateway), Read Comics Online (inglese,
+- **Fonti:** MangaWorld (italiano), MangaDot e WeebCentral (inglese), BatCave (inglese,
+  tramite il tuo Network Gateway), Read Comics Online (inglese,
   oggi bloccata da Cloudflare: vedi sotto).
-- **Una serie, più fonti** (come Paperback): la stessa serie su MangaWorld e WeebCentral,
-  letture per numero di capitolo su tutte le fonti.
+- **Una serie, più fonti** (come Paperback): la stessa serie su MangaWorld, MangaDot e
+  WeebCentral, letture per numero di capitolo su tutte le fonti.
 - **Tracking AniList** (manga): avanti in automatico a fine capitolo, indietro solo con
   conferma, stati nei due sensi, importazione delle liste In lettura / Da leggere / In pausa.
 - **Interfaccia propria** con Home, Libreria, Esplora e Altro, copertine protagoniste,
@@ -140,6 +140,7 @@ automatico non vede finché non viene resa «latest» a mano su GitHub. Passi co
 | Fonte | Lingua | Stato (28/11/2026) |
 | --- | --- | --- |
 | MangaWorld | Italiano | Raggiungibile da client HTTP semplice; il sito ora è su `mangaworld.me` ed è HTML puro (i parser sono nuovi). |
+| MangaDot | Inglese | Raggiungibile (08/12/2026), API JSON con l'id AniList in ogni scheda. Per le serie lunghe la lista dei capitoli è grande (One Piece: 2,9 MB). Il sito può attivare una firma delle richieste: Tascabile non la imita e mostra un errore. |
 | WeebCentral | Inglese | Raggiungibile; Tascabile distanzia le richieste (≥ 2 s) e scarica un capitolo alla volta. |
 | Read Comics Online | Inglese | **Verifica Cloudflare** su ogni pagina per i client non browser: KOReader non può completarla e Tascabile **non la aggira**. La fonte è visibile con l'avviso. Se il tuo Network Gateway ha la fonte nel suo registro, le pagine passano dal gateway e, quando dichiara `images: true`, anche tavole e copertine (dalla 0.21.0). |
 | BatCave | Inglese | Solo tramite il **tuo Network Gateway** (dal 30/11/2026): pagine, copertine e immagini passano dal tuo server. Senza gateway la fonte mostra un errore esplicito. Vedi [`docs/GATEWAY.md`](docs/GATEWAY.md). |

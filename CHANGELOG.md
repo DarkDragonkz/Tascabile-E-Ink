@@ -4,6 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- **Fonte MangaDot** (`mangadot.net`, inglese), accanto a WeebCentral e prima di lei tra le
+  fonti inglesi: ricerca, Ultimi aggiornamenti, Più seguiti, Più votati, Aggiunti di recente,
+  scheda, capitoli e pagine dalla sua API JSON. Ogni scheda ha l'id AniList: l'importazione
+  da AniList e l'unione delle fonti trovano più serie (su 15 titoli provati l'08/12/2026: 15
+  con l'id contro 13 di WeebCentral). Dei capitoli caricati da più gruppi si tiene uno per
+  numero, dal gruppo che ne ha di più. WeebCentral resta: si può spegnere da *Fonti*, e le
+  serie salvate lì non si perdono.
+
+### Migliorato
+- Importazione da AniList: con MangaDot ogni candidato si controlla con la scheda leggera; la
+  lista dei capitoli si scarica solo per la serie con lo stesso id.
+- Ricerca globale (stile Mela): con cinque fonti le righe per fonte si calcolano misurando lo
+  schermo; se non basta, «Tutti ›» passa nella didascalia e gli errori stanno su una riga.
+
 ## [0.29.2] — 2026-12-08
 
 ### Migliorato

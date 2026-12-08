@@ -35,7 +35,7 @@ Settings.DEFAULTS = {
     gateway_token = nil,          -- token Bearer (64 caratteri esadecimali): mai nel codice né nei log
     update_check = true,          -- controllo automatico su GitHub Releases (una volta al giorno)
     update_last_check = 0,        -- ora dell'ultimo controllo (os.time)
-    sources = { mangaworld = true, weebcentral = true, readcomicsonline = true, batcave = true },
+    sources = { mangaworld = true, mangadot = true, weebcentral = true, readcomicsonline = true, batcave = true },
 }
 
 local VALID = {

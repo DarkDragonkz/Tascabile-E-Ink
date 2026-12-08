@@ -27,6 +27,7 @@ local files = {
     "test_spreads",
     "test_gateway",
     "test_batcave",
+    "test_mangadot",
     "test_gateway_images",
     "test_update",
     "test_ui_smoke",

@@ -37,8 +37,9 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
   Niente force push. L'installazione sul Kindle la fa solo l'utente.
 
 **Fonti e rete**
-- Fonti approvate: **MangaWorld** (priorità: è la fonte italiana), **WeebCentral**, **Read Comics
-  Online** e **BatCave** (queste due tramite il Network Gateway). Nessuna nuova fonte senza
+- Fonti approvate: **MangaWorld** (priorità: è la fonte italiana), **MangaDot** (dall'08/12/2026,
+  prima fonte inglese), **WeebCentral**, **Read Comics Online** e **BatCave** (queste due tramite
+  il Network Gateway). comix.to scartato: token anti-bot sull'API. Nessuna nuova fonte senza
   autorizzazione. Estensioni delle fonti solo descrittive in JSON (indirizzi, selettori, filtri):
   mai codice Lua scaricato ed eseguito.
 - Non aggirare DRM, paywall, CAPTCHA o verifiche. Unica eccezione approvata: il **Network Gateway

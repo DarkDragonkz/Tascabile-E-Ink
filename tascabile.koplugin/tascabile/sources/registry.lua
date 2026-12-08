@@ -9,6 +9,7 @@ local Registry = {}
 
 Registry.MODULES = {
     "tascabile/sources/mangaworld",
+    "tascabile/sources/mangadot",
     "tascabile/sources/weebcentral",
     "tascabile/sources/readcomicsonline",
     "tascabile/sources/batcave",

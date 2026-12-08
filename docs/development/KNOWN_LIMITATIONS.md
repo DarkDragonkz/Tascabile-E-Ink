@@ -24,6 +24,7 @@ voci si vedono solo sul dispositivo.
 | K12 | Tempi (apertura di Libreria, scheda e capitolo; salvataggio della libreria sulla memoria del Kindle), memoria di KOReader con la coda attiva e con la Libreria di LibriMela aperta, batteria in un download lungo, costo del controllo DNS con le fonti reali | Entrambi | Misure del modello sul PC: `luajit tests/bench.lua` (non sono tempi del Kindle) |
 | K13 | Backup e ripristino della Libreria con capitoli letti online | Colorsoft | Il backup riesce con i percorsi relativi del Kindle; il ripristino ritrova i file |
 | K14 | AniList: accesso con `anilist.txt`, capitolo inviato a fine lettura, domanda quando AniList torna indietro, importazione della lista, capsule delle fonti e «Gestisci fonti» | Colorsoft e Paperwhite | Nessun token nei registri; la riga delle fonti non spinge i capitoli fuori dalla prima pagina |
+| K15 | MangaDot: scheda di una serie lunga (One Piece: lista capitoli di 2,9 MB in JSON), un capitolo, ricerca globale con cinque fonti, importazione da AniList | Colorsoft e Paperwhite | Tempo e memoria all'apertura della scheda (sul PC il parser impiega 0,2 s e circa 9 MB); tavole con il Referer giusto |
 
 ## Limiti di funzionamento
 

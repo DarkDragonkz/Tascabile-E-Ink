@@ -1,0 +1,5 @@
+{"chapter":{"id":9002,"manga_id":501,"chapter_number":"2.00","language":"en"},"manga":{"id":501,"title":"Lanterna del Porto"},
+ "images":[{"url":"/chapters/manga_501/user_0_ch2_en_x/001.webp","w":800,"h":1200,"filename":"001.webp"},
+           {"url":"/chapters/manga_501/user_0_ch2_en_x/002.webp","w":800,"h":1200,"filename":"002.webp"},
+           {"url":"https://cdn.mangadot.net/chapters/manga_501/user_0_ch2_en_x/003.webp"},
+           {"url":"//altro.example.org/004.webp"}]}
