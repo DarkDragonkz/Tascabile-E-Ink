@@ -147,15 +147,15 @@ local color = (Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and tru
 
 ### Copie e test
 
-Oggi lo stesso controllo è copiato in più punti:
-- Tascabile: `ui/app.lua`, `ui/sheet.lua`, `ui/screens/more.lua`, `ui/simpleui_modules.lua`;
-- LibriMela: `ui.lua`, `standalone/widgets.lua`, `standalone/data.lua`, `comics.lua`.
+Dove si trova il controllo oggi:
+- **Tascabile:** in un solo punto, `Theme.screen_color` e `Theme.use_color` (`ui/theme.lua`),
+  che tiene conto anche di `color_mode`. Usa quelli.
+- **LibriMela:** è ancora copiato in `ui.lua`, `standalone/widgets.lua`, `standalone/data.lua` e
+  `comics.lua`. Se ne tocchi uno, usa o crea l'helper unico invece di aggiungere un'altra copia.
 
-Se ne tocchi uno, usa o crea l'helper unico del plugin invece di aggiungere un'altra copia.
-
-Lo stub dei test di Tascabile risponde sempre «a colori», e lo stesso fa l'emulatore. Un
-cambiamento che dipende dal bianco e nero va provato così:
-- con lo stub forzato a `false`;
+L'emulatore si dichiara sempre a colori. Un cambiamento che dipende dal bianco e nero va provato
+così:
+- nei test, con lo stub in bianco e nero (in Tascabile `S.COLOR = false`);
 - nell'emulatore con «Resa dei colori» spenta. In Tascabile prova anche l'impostazione propria
   «Colori: bianco e nero» (`color_mode = "gray"`), che forza i grigi anche su uno schermo a colori.
 
@@ -167,9 +167,9 @@ LibriMela modifica widget di KOReader (menu, finestre, tendina): elenco e motivi
 `ARCHITECTURE.md` e `NATIVE_MENUS.md` di LibriMela. Un aggiornamento di KOReader può rompere un
 hook, soprattutto se aggancia un metodo privato (`_qualcosa`). Per ogni hook nuovo o modificato:
 
-1. **Controlla che metodo e classe esistano** nella versione di KOReader che dichiari. Le versioni
-   supportate sono le stabili degli ultimi 12 mesi. Se mancano, non installare niente e lascia il
-   widget nativo.
+1. **Controlla che metodo e classe esistano** in tutte le versioni di KOReader supportate, cioè le
+   stabili degli ultimi 12 mesi: oggi da v2026.03. L'elenco è `tools/koreader-versions.txt` di
+   LibriMela. Se mancano, non installare niente e lascia il widget nativo.
 2. **Installa tutto o niente.** Se un passo fallisce, chiama `uninstall()` e rimetti gli
    originali. È lo schema di `dialogs.lua` e di `reader_tab.lua`.
 3. **Disinstalla solo ciò che è tuo.** Rimetti l'originale solo se lo slot contiene ancora il tuo
@@ -178,8 +178,10 @@ hook, soprattutto se aggancia un metodo privato (`_qualcosa`). Per ogni hook nuo
    deve sempre poter tornare al comportamento nativo.
 5. **Installa due volte, ottieni un solo hook.** L'installazione è idempotente: conserva gli
    originali in `_orig` o `_hooks`.
-6. **Riusa l'helper `hook()`.** Oggi è duplicato in `dialogs.lua` e `touch_menu.lua`: non
-   crearne una terza copia.
+6. **Usa l'helper unico `librimela/hooks.lua`** (`H.hook`, `H.unhook`). Controlla già che classe
+   e metodo esistano e disinstalla solo il proprio wrapper. Un metodo agganciato nuovo va
+   anche in `tools/koreader-hooks.txt`: i test falliscono se l'elenco non corrisponde agli hook,
+   e il job di CI `koreader-hooks` lo verifica su ogni versione di `tools/koreader-versions.txt`.
 7. Nel modo `native` di LibriMela non si installa nessun hook di classe.
 
 ## Contratti fra i due plugin
@@ -192,9 +194,9 @@ hook, soprattutto se aggancia un metodo privato (`_qualcosa`). Per ogni hook nuo
 ### Per chi chiama un'API dell'altro plugin
 
 - Controlla `API_VERSION` **e** che la funzione esista. `MINOR` da solo non basta.
-- Metti **ogni** chiamata in `pcall` e, se fallisce, usa il componente proprio. Oggi in
-  Tascabile `ui/components.lua` chiama `lm.progressBar` e `lm.switch` senza `pcall`: è da
-  correggere.
+- Metti **ogni** chiamata in `pcall` e, se fallisce, usa il componente proprio. In Tascabile
+  passa tutto dall'involucro `M.safe` di `ui/librimela.lua`: le funzioni nuove dell'UI API
+  vanno chiamate attraverso di lui.
 
 ### Per chi cambia un'API
 

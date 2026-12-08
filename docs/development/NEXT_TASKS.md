@@ -59,8 +59,8 @@ provare sul Paperwhite.
 
 Decisione dell'utente (08/12/2026): l'azione è reversibile, quindi **mai** con conferma.
 **Fatto, non ancora rilasciato:** tolta la conferma anche nella Libreria di LibriMela
-(`ui/simpleui_library.lua`); «Elimina capitoli scaricati» la tiene. Resta da avvisare LibriMela, che
-l'aveva chiesta come T-04 (§6).
+(`ui/simpleui_library.lua`); «Elimina capitoli scaricati» la tiene. LibriMela, che
+l'aveva chiesta come T-04, è stata avvisata (08/12/2026).
 
 ## 5. Versioni di KOReader supportate
 
@@ -74,7 +74,7 @@ di CI che carichi il plugin con KOReader al tag stabile più vecchio e più rece
 - Le segnalazioni private di vulnerabilità sono disattivate nelle impostazioni del repository su
   GitHub: attivarle è una scelta dell'utente (`SECURITY.md` prevede il caso).
 - Nei documenti di LibriMela le richieste T-01…T-07 a Tascabile risultavano ancora aperte dopo la
-  0.28.0: da verificare con la sessione di LibriMela, insieme all'avviso del §4.
+  0.28.0: da verificare con la sessione di LibriMela (l'avviso del §4 è già stato dato).
 
 ## 7. Limiti accettati
 
