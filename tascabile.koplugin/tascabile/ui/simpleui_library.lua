@@ -66,13 +66,28 @@ end
 
 function M.available() return M.api() ~= nil end
 
+--- Almeno un capitolo aperto nel lettore.
+local function opened(entry)
+    return (entry.last_chapter and (entry.last_chapter.label or entry.last_chapter.id)) and true or false
+end
+
+--- Mai toccata: nessun capitolo aperto e nessuno segnato come letto. È la regola di
+-- «Da leggere», di `unread` e dello stato "unread" (M.status) senza una scelta esplicita.
+function M.untouched(entry)
+    return not opened(entry) and (tonumber(entry.completed_count) or 0) == 0
+end
+
 --- Didascalia sotto la copertina: il capitolo e quanto è letto *di quel capitolo*,
--- mai una percentuale della serie; prima le novità se ce ne sono.
+-- mai una percentuale della serie; prima le novità se ce ne sono. Una serie mai aperta
+-- ma con capitoli segnati come letti dice quanti («12 di 12 letti»).
 function M.caption(entry)
     local Grid = require("tascabile/ui/grid")
     local sub = Grid.from_entry(entry).subtitle
-    if not (entry.last_chapter and (entry.last_chapter.label or entry.last_chapter.id)) then
+    if M.untouched(entry) then
         sub = "Da leggere"
+    elseif not opened(entry) then
+        local done, total = tonumber(entry.completed_count) or 0, tonumber(entry.chapter_count) or 0
+        sub = total > 0 and (done .. " di " .. total .. " letti") or (done .. (done == 1 and " letto" or " letti"))
     end
     local new = tonumber(entry.new_chapters) or 0
     if new > 0 then
@@ -138,9 +153,8 @@ function M.status(entry)
     end
     local total, done = tonumber(entry.chapter_count) or 0, tonumber(entry.completed_count) or 0
     if total > 0 and done >= total then return "finished" end
-    if done > 0 then return "reading" end
-    if entry.last_chapter and (entry.last_chapter.label or entry.last_chapter.id) then return "reading" end
-    return "unread"
+    if M.untouched(entry) then return "unread" end
+    return "reading"
 end
 
 --- Avanzamento della serie 0..1 dai capitoli completati (N-13), nil se non si sa.
@@ -192,7 +206,7 @@ function M.items(ctx, opts)
             recent_time = entry.last_read_at,
             added_time = entry.added_at,
             offline = offline[entry.key] or false,
-            unread = not (entry.last_chapter and (entry.last_chapter.label or entry.last_chapter.id)),
+            unread = M.untouched(entry),
             source = source_name(entry.source),
             new_count = tonumber(entry.new_chapters) or 0,
             search_text = (type(entry.alt_titles) == "table" and table.concat(entry.alt_titles, " ")

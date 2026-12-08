@@ -442,10 +442,25 @@ function Library:is_read(key, chapter_id)
     return self:chapter_data(key).read[chapter_id] == true
 end
 
+--- Il capitolo in corso torna «non letto»: se era letto fino in fondo riparte
+-- dall'inizio, così la didascalia non dice più «Cap. N · letto». Un capitolo letto a metà
+-- tiene il segno (`force` lo azzera comunque: è set_read, che toglie anche l'avanzamento).
+function Library:_unread_last(key, data, chapter_ids, force)
+    local entry = self.data.series[key]
+    local last = entry and entry.last_chapter
+    if not (last and last.id and chapter_ids[last.id]) then return end
+    if not force and (tonumber(last.percent) or 0) < 1 then return end
+    last.page, last.percent = nil, 0
+    data.progress[last.id] = nil
+end
+
 function Library:set_read(key, chapter_id, value)
     local data, store = self:chapter_data(key)
     data.read[chapter_id] = value and true or nil
-    if not value then data.progress[chapter_id] = nil end
+    if not value then
+        data.progress[chapter_id] = nil
+        self:_unread_last(key, data, { [chapter_id] = true }, true)
+    end
     if value then self:_clear_new(key, data, { chapter_id }) end
     store:mark_dirty()
     self:_refresh_counts(key)
@@ -454,13 +469,14 @@ end
 --- Segna come letti (o non letti) tutti i capitoli fino a `upto_order` incluso.
 function Library:set_read_upto(key, upto_order, value)
     local data, store = self:chapter_data(key)
-    local seen = {}
+    local seen, unread = {}, {}
     for _, ch in ipairs(data.chapters) do
         if not upto_order or ch.order <= upto_order then
             data.read[ch.id] = value and true or nil
-            if value then seen[#seen + 1] = ch.id end
+            if value then seen[#seen + 1] = ch.id else unread[ch.id] = true end
         end
     end
+    if not value then self:_unread_last(key, data, unread) end
     self:_clear_new(key, data, seen)
     store:mark_dirty()
     self:_refresh_counts(key)

@@ -4,6 +4,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- Una serie segnata come letta senza averla mai aperta non dice più «Da leggere» nella Libreria
+  e nella Home di LibriMela: la didascalia diventa «N di M letti» (per esempio «12 di 12 letti»,
+  con «2 nuovi · » davanti se ci sono novità) e non è più tra i non letti. «Da leggere» resta
+  solo per le serie mai aperte e senza capitoli letti, la stessa regola dello stato di lettura.
+- Un capitolo letto fino in fondo e poi segnato come non letto (tutta la serie o il solo
+  capitolo) non mostra più «Cap. N · letto»: riparte dall'inizio. Un capitolo letto a metà tiene
+  il segno.
+
 ## [0.28.1] — 2026-12-08
 
 ### Corretto

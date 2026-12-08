@@ -569,6 +569,32 @@ T.test("LibriMela 1.1: azioni della serie e loro esecuzione", function()
     T.eq(r.ok, false)
 end)
 
+T.test("Didascalia: capitolo letto e poi segnato non letto non dice più «letto»", function()
+    local ctx = new_context("didascalia-non-letto")
+    local SUILibrary = require("tascabile/ui/simpleui_library")
+    local k = add_series(ctx, "mangaworld", "3/dandadan", "Dandadan", "manga", 4)
+    local lib = ctx.library
+    local function caption() return SUILibrary.caption(lib:get(k)) end
+    -- partly read chapters on the way, the last one read to the end
+    lib:set_progress(k, "c1", 5, 20)
+    lib:set_progress(k, "c2", 20, 20)
+    T.contains(caption(), "letto", "capitolo finito")
+    lib:set_read_upto(k, nil, false)
+    T.eq(caption():find("letto", 1, true), nil, "«Segna tutto come non letto»: niente più «letto»")
+    T.eq(lib:progress(k, "c2"), nil, "il capitolo finito riparte dall'inizio")
+    T.eq(lib:progress(k, "c1").page, 5, "un capitolo letto a metà tiene il segno")
+    T.eq(SUILibrary.untouched(lib:get(k)), false, "è stata aperta: non è «Da leggere»")
+    -- a chapter read halfway keeps its percentage
+    lib:set_progress(k, "c3", 5, 20)
+    lib:set_read_upto(k, nil, false)
+    T.contains(caption(), "25%")
+    -- the single chapter marked unread (series screen) also stops saying «letto»
+    lib:set_progress(k, "c4", 20, 20)
+    T.contains(caption(), "letto")
+    lib:set_read(k, "c4", false)
+    T.eq(caption():find("letto", 1, true), nil, "capitolo singolo segnato non letto")
+end)
+
 -- Riconciliazione con LibriMela 4.10.9 (KNOWN_LIMITATIONS di LibriMela, §5, T-02…T-06).
 T.test("LibriMela 1.1: describe come owns, «Da leggere», azioni con conferma, data, fonte locale", function()
     local ctx, root = new_context("lm11-t0x")
@@ -601,6 +627,11 @@ T.test("LibriMela 1.1: describe come owns, «Da leggere», azioni con conferma, 
         -- T-03: «Da leggere» (plan) without chapters read = status unread
         T.eq(ctx.library:get(op).reading_status, "plan")
         T.eq(by[op].status, "unread", "Da leggere")
+        T.eq(by[op].caption, "Da leggere", "mai toccata")
+        T.eq(by[op].unread, true)
+        local function item(k)
+            for _, it in ipairs(p.items()) do if it.key == k then return it end end
+        end
         -- T-05: last chapter date
         T.eq(by[op].updated_time, 4, "data dell'ultimo capitolo")
         -- T-06: the imported folders have a source name
@@ -623,11 +654,21 @@ T.test("LibriMela 1.1: describe come owns, «Da leggere», azioni con conferma, 
         local r = p.run(op, "mark_read", { origin = "library" })
         T.ok(r.ok and r.changed)
         T.eq(ctx.library:get(op).completed_count, 4)
+        -- never opened but marked read: not «Da leggere» any more (caption chosen by the user)
+        local it = item(op)
+        T.eq(it.caption, "4 di 4 letti", "segnata letta senza aprirla")
+        T.eq(it.unread, false)
+        T.eq(it.status, "finished")
+        T.eq(item(imported).caption, "Da leggere", "un'altra serie mai toccata resta «Da leggere»")
+        T.eq(item(imported).unread, true)
         a = ids(p.item_actions(op))
         T.ok(a.mark_unread and a.mark_unread.confirm == nil and not a.mark_read, "tutto letto: solo «non letto», senza conferma")
         r = p.run(op, "mark_unread", { origin = "library" })
         T.ok(r.ok and r.changed)
         T.eq(ctx.library:get(op).completed_count or 0, 0)
+        T.eq(item(op).caption, "Da leggere", "di nuovo mai toccata")
+        T.eq(item(op).unread, true)
+        T.eq(item(op).status, "unread")
         r = p.run(op, "x_delete", { origin = "library" })
         T.ok(r.ok and r.changed, "eliminati")
         T.contains(r.message, "2 capitoli eliminati")
