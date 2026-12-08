@@ -98,8 +98,7 @@ local function theme_for(opts)
     local s = opts.settings
     local Theme = require("tascabile/ui/theme")
     local Blitbuffer = require("ffi/blitbuffer")
-    local color = Screen.isColorEnabled and Screen:isColorEnabled() or false
-    if s and s:get("color_mode") == "gray" then color = false end
+    local color = Theme.use_color(s)
     return Theme.new(s and s:get("theme") or "mela", color, Blitbuffer, Screen.night_mode and true or false)
 end
 

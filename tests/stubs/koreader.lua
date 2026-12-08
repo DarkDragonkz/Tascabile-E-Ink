@@ -61,7 +61,9 @@ function Screen:getWidth() return S.SCREEN_W end
 function Screen:getHeight() return S.SCREEN_H end
 function Screen:getSize() return Geom:new({ w = S.SCREEN_W, h = S.SCREEN_H }) end
 function Screen:scaleBySize(px) return math.ceil(px * math.min(S.SCREEN_W, S.SCREEN_H) / 600) end
-function Screen:isColorEnabled() return true end
+-- `S.COLOR = false` simula uno schermo in bianco e nero (Paperwhite, «Resa dei colori» spenta)
+S.COLOR = true
+function Screen:isColorEnabled() return S.COLOR end
 
 local Device = {
     screen = Screen,

@@ -29,9 +29,7 @@ M.ACTIONS_ID = "tascabile_actions"
 --- Colori come nell'app: a colori solo se lo schermo li ha e l'utente non ha scelto
 -- "Bianco e nero" in Tascabile; la modalità notte di KOReader vale anche qui.
 function M.color_enabled(tctx)
-    local color = Screen.isColorEnabled and Screen:isColorEnabled() or false
-    if tctx and tctx.settings and tctx.settings:get("color_mode") == "gray" then color = false end
-    return color
+    return require("tascabile/ui/theme").use_color(tctx and tctx.settings)
 end
 
 --- Esegue `fn` con lo stile "simpleui" e un tema adatto alla Home di SimpleUI,

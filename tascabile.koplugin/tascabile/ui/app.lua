@@ -154,8 +154,7 @@ end
 -- uno schermo a colori; sul Paperwhite i grigi sono l'unica possibilità.
 function App:_load_theme()
     local s = self.ctx.settings
-    local color = Screen.isColorEnabled and Screen:isColorEnabled() or false
-    if s:get("color_mode") == "gray" then color = false end
+    local color = Theme.use_color(s)
     if self.integrated and self.host == "librimela" then
         -- inside LibriMela: its colours and serif titles; night mode is KOReader's
         -- inversion there (no pre-inverted dark palette)

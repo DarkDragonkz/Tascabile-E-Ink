@@ -16,6 +16,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   mostra sempre (MangaWorld: griglia della Home o filtri dell'archivio; WeebCentral: frammento dei
   risultati, ultimi aggiornamenti; Read Comics Online: messaggio «No comics match»; BatCave:
   `#dle-content`) è un errore «Pagina della fonte cambiata», non più «nessun risultato».
+- Il bianco e nero si riconosce in un solo punto (`Theme.screen_color`/`Theme.use_color` in
+  `ui/theme.lua`) al posto di quattro copie: app, fogli, Altro › Aspetto e moduli della Home di
+  SimpleUI danno la stessa risposta, e l'impostazione «Colori: bianco e nero» vale ovunque.
 
 ### Documentazione
 - Riconciliazione finale con LibriMela 4.10.10: le due direzioni di richieste chiuse o verificate

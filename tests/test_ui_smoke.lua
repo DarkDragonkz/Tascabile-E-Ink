@@ -1457,6 +1457,18 @@ T.test("Moduli di SimpleUI: misure a più larghezze, colori come l'app, notte", 
     a:close()
     test_ctx.settings:set("color_mode", "auto")
     T.eq(Modules.color_enabled(test_ctx), true)
+    -- black-and-white screen (Paperwhite): one helper answers everywhere
+    local ThemeBN = require("tascabile/ui/theme")
+    S.COLOR = false
+    T.eq(ThemeBN.screen_color(), false, "schermo in bianco e nero")
+    T.eq(ThemeBN.use_color(test_ctx.settings), false, "niente colori con color_mode auto")
+    T.eq(Modules.color_enabled(test_ctx), false, "nemmeno nella Home di SimpleUI")
+    local bn = App:new({ ctx = test_ctx })
+    T.eq(bn.theme.color, false, "né nell'app")
+    bn:close()
+    S.COLOR = true
+    T.eq(ThemeBN.use_color(test_ctx.settings), true)
+    T.eq(ThemeBN.use_color(nil), true, "senza impostazioni decide lo schermo")
     -- night mode: pre-inverted theme in the module too
     local Theme = require("tascabile/ui/theme")
     local screen = require("device").screen

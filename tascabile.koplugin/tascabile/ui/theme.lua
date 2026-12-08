@@ -171,4 +171,20 @@ function Theme.new(name, color_enabled, Blitbuffer, night)
     return t
 end
 
+--- true se lo schermo disegna a colori: `Screen:isColorEnabled()` di KOReader, falso sul
+-- Paperwhite e con «Resa dei colori» spenta. Unico punto del riconoscimento del bianco e
+-- nero: accento e palette seguono questo, mai `isColorScreen()`.
+function Theme.screen_color()
+    local ok, Device = pcall(require, "device")
+    local Screen = ok and type(Device) == "table" and Device.screen or nil
+    return (Screen and Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false
+end
+
+--- Colori nell'interfaccia: schermo a colori e l'utente non ha scelto «Colori: bianco e
+-- nero» (`color_mode = "gray"`, che forza i grigi anche sul Colorsoft).
+function Theme.use_color(settings)
+    if settings and settings:get("color_mode") == "gray" then return false end
+    return Theme.screen_color()
+end
+
 return Theme

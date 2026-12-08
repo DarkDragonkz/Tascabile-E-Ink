@@ -294,8 +294,7 @@ function More:rows()
 
     elseif cat == "aspetto" then
     section("Schermo")
-    local Device = require("device")
-    local screen_color = Device.screen.isColorEnabled and Device.screen:isColorEnabled() or false
+    local screen_color = require("tascabile/ui/theme").screen_color()
     local desc, value = More.color_description(screen_color, s:get("color_mode"), app.theme and app.theme.night)
     if screen_color then
         row({ title = "Colori", subtitle = desc, subtitle_lines = 2, right = value, callback = function()
