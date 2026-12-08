@@ -18,7 +18,7 @@ More.CATEGORIES = {
     { id = "fonti", title = "Fonti", icon = "explore", group = "Preferenze" },
     { id = "archivio", title = "Download e archiviazione", icon = "download", group = "Preferenze" },
     { id = "gateway", title = "Network Gateway", icon = "wifi", group = "Servizi e dati" },
-    { id = "anilist", title = "AniList", icon = "refresh", group = "Servizi e dati", screen = true },
+    { id = "anilist", title = "AniList", icon = "bookmark", group = "Servizi e dati", screen = true },
     { id = "dati", title = "Backup e dati", icon = "folder", group = "Servizi e dati" },
     { id = "aggiornamenti", title = "Aggiornamenti", icon = "refresh", group = "Servizi e dati" },
     { id = "info", title = "Informazioni", icon = "info", group = "Servizi e dati" },
@@ -202,6 +202,12 @@ function More:root_rows()
     local Gateway = require("tascabile/network/gateway")
     local gw_set = s:get("gateway_url") and Gateway.valid_token(s:get("gateway_token"))
     self:category_row(row, "gateway", gw_set and "Configurato · connessione e diagnostica" or "Facoltativo · per le fonti protette")
+    local tracker = ctx.tracker
+    local user = tracker and tracker.account:user()
+    self:category_row(row, "anilist", tracker and tracker:logged_in()
+        and ("Collegato" .. (user and user.name and (" come " .. user.name) or "") .. " · tracking dei manga")
+        or (tracker and tracker.account:token() and "Accesso scaduto · collegati di nuovo")
+        or "Facoltativo · tracking dei manga e importazione della lista")
     self:category_row(row, "dati", "Esporta, crea e ripristina backup")
     self:category_row(row, "aggiornamenti", "Versione installata " .. ctx.VERSION)
     self:category_row(row, "info", "Plugin, integrazione e licenze")

@@ -74,7 +74,7 @@ function SeriesSources:search(query)
     local lib = app.ctx.library
     query = query or self.query or SeriesSources.query_for(lib:get(lib:primary_key(self.key)) or self.series.entry)
     self.query = query
-    self.searching, self.found, self.error = true, nil, nil
+    self.searching, self.found, self.error, self.failed = true, nil, nil, nil
     local sources = SeriesSources.search_sources(app.ctx)
     app:online(function()
         app:task(self, function()
@@ -98,13 +98,15 @@ function SeriesSources:search(query)
             if result then
                 self.found = result.items
                 self.error = #result.errors > 0 and table.concat(result.errors, " · ") or nil
+                -- no source answered: "not found" would be wrong
+                self.failed = #result.errors > 0 and #result.errors >= #sources
             else
-                self.found, self.error = {}, C.error_title(err)
+                self.found, self.error, self.failed = {}, C.error_title(err), true
             end
             app:refresh_if_current(self)
         end)
     end, function(err)
-        self.searching, self.found, self.error = false, {}, C.error_title(err)
+        self.searching, self.found, self.error, self.failed = false, {}, C.error_title(err), true
     end)
     app:refresh()
 end
@@ -223,7 +225,10 @@ function SeriesSources:build(w, h)
         for _, item in ipairs(self.found) do
             if not linked[item.key] and Works.linkable(item) then others[#others + 1] = item end
         end
-        if #others == 0 then status = "Nessun'altra fonte trovata per «" .. (self.query or "") .. "»." end
+        if #others == 0 then
+            status = self.failed and "Ricerca nelle altre fonti non riuscita: riprova più tardi."
+                or ("Nessun'altra fonte trovata per «" .. (self.query or "") .. "».")
+        end
     end
     local found_rows = {}
     for _, item in ipairs(others) do

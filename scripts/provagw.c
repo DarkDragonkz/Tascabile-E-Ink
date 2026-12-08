@@ -5,7 +5,8 @@
  * - readcomicsonline.ru, www. e cdn. → 127.0.0.1:FAKEGW_PORT, così nessuna richiesta
  *   raggiunge la fonte reale (il server di prova risponde con la verifica anti-bot);
  * - graphql.anilist.co → 127.0.0.1:FAKEGW_PORT: l'AniList di prova del server, nessuna
- *   richiesta raggiunge AniList;
+ *   richiesta raggiunge AniList; con FAKEGW_ANILIST_REAL=1 invece AniList vero (solo
+ *   anilist.co, per le prove con un account di prova dell'utente; le fonti restano bloccate);
  * - "data/ca-bundle.crt" si apre come FAKEGW_CA (i certificati di KOReader più la CA
  *   di prova). Il KOReader installato non cambia; ogni altro nome passa invariato,
  *   salvo con FAKEGW_BLOCK=1 (predefinito in emu-iso.sh): allora risolve solo GitHub,
@@ -54,13 +55,15 @@ int getaddrinfo(const char *node, const char *service, const struct addrinfo *hi
     if (!real) real = dlsym(RTLD_NEXT, "getaddrinfo");
     if (node && strcmp(node, "gateway.prova.test") == 0) return real("127.0.0.1", service, hints, res);
     if (node && (strcmp(node, "readcomicsonline.ru") == 0 || strcmp(node, "www.readcomicsonline.ru") == 0
-                 || strcmp(node, "cdn.readcomicsonline.ru") == 0 || strcmp(node, "graphql.anilist.co") == 0)) {
+                 || strcmp(node, "cdn.readcomicsonline.ru") == 0
+                 || (strcmp(node, "graphql.anilist.co") == 0 && !getenv("FAKEGW_ANILIST_REAL")))) {
         const char *port = getenv("FAKEGW_PORT");
         return real("127.0.0.1", port ? port : "8443", hints, res);
     }
     /* FAKEGW_BLOCK=1: no other source is reachable (only GitHub, for the updates) */
     if (node && getenv("FAKEGW_BLOCK") && strcmp(node, "localhost") != 0 && strcmp(node, "127.0.0.1") != 0
-        && strcmp(node, "github.com") != 0 && !ends_with(node, ".github.com") && !ends_with(node, ".githubusercontent.com"))
+        && strcmp(node, "github.com") != 0 && !ends_with(node, ".github.com") && !ends_with(node, ".githubusercontent.com")
+        && !(getenv("FAKEGW_ANILIST_REAL") && (strcmp(node, "anilist.co") == 0 || ends_with(node, ".anilist.co"))))
         return EAI_NONAME;
     return real(node, service, hints, res);
 }

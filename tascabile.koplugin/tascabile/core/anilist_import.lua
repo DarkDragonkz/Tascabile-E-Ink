@@ -70,10 +70,13 @@ function M.find(sources, item)
         if #titles >= 3 then break end
     end
     if #titles == 0 and item.info.title then titles[1] = item.info.title end
+    local asked, failed = 0, 0
     for _, source in ipairs(sources) do
         local checked = {}
         for _, query in ipairs(titles) do
             local res = source:search(query, 1, {}, { show_adult = true })
+            asked = asked + 1
+            if not res then failed = failed + 1 end
             local items = res and res.items or {}
             -- same title first, then the first results
             local order = {}
@@ -90,7 +93,8 @@ function M.find(sources, item)
             end
         end
     end
-    return { media = item.media, missing = true }
+    -- no source answered: not "not found", to be tried again
+    return { media = item.media, missing = true, unreachable = asked > 0 and failed == asked or nil }
 end
 
 --- Applica un risultato nella libreria: aggiunge, collega, segna letti.
@@ -98,7 +102,8 @@ function M.apply(ctx, item, found, summary)
     local lib, tracker = ctx.library, ctx.tracker
     local status = AniList.TO_LOCAL[item.status] or "plan"
     if not found or found.missing then
-        summary.missing[#summary.missing + 1] = item.info.title or ("AniList " .. item.media)
+        local list = found and found.unreachable and summary.unreachable or summary.missing
+        list[#list + 1] = item.info.title or ("AniList " .. item.media)
         return nil
     end
     -- AniList is the source of these changes: nothing goes back into the queue
@@ -181,7 +186,8 @@ function M.summary_text(s)
     if s.english > 0 then parts[#parts + 1] = s.english .. " solo in inglese" end
     if #s.merged > 0 then parts[#parts + 1] = (#s.merged == 1 and (s.merged[1] .. " unita") or (#s.merged .. " unite")) .. " con un'altra fonte" end
     if s.linked > 0 then parts[#parts + 1] = s.linked .. " già in Libreria collegate" end
-    if #s.missing > 0 then parts[#parts + 1] = #s.missing .. " non trovati" end
+    if #s.missing > 0 then parts[#parts + 1] = #s.missing .. (#s.missing == 1 and " non trovato" or " non trovati") end
+    if s.unreachable and #s.unreachable > 0 then parts[#parts + 1] = #s.unreachable .. " da riprovare (fonti non raggiungibili)" end
     return table.concat(parts, " · ")
 end
 
@@ -202,7 +208,7 @@ function M.start(app)
                 return app:alert(err and (type(err) == "table" and err.message or tostring(err)) or "Lista AniList non letta.", "Importa dalla lista")
             end
             local known = M.known(ctx.library)
-            local summary = { added = 0, english = 0, merged = {}, missing = {}, linked = 0, at = os.time() }
+            local summary = { added = 0, english = 0, merged = {}, missing = {}, unreachable = {}, linked = 0, at = os.time() }
             summary.linked = M.link_known(ctx, collection, known)
             local todo = M.wanted(collection, known)
             local total, done = #todo, 0
@@ -212,6 +218,7 @@ function M.start(app)
                 tracker.store:mark_dirty()
                 ctx:save()
                 app:alert(M.summary_text(summary) .. (#summary.missing > 0 and ("\n\nNon trovati: " .. table.concat(summary.missing, ", ")) or "")
+                    .. (#summary.unreachable > 0 and ("\n\nDa riprovare con la rete: " .. table.concat(summary.unreachable, ", ")) or "")
                     .. (summary.error and ("\n\nRicerca interrotta: " .. summary.error .. ". Riprova più tardi: i manga già aggiunti restano.") or ""),
                     "Importa dalla lista")
                 app:refresh()
@@ -228,8 +235,8 @@ function M.start(app)
                 end, function(results, berr)
                     if not results then
                         -- what was found so far stays; the rest is retried next time
-                        for _, item in ipairs(batch) do summary.missing[#summary.missing + 1] = item.info.title or ("AniList " .. item.media) end
-                        for _, item in ipairs(todo) do summary.missing[#summary.missing + 1] = item.info.title or ("AniList " .. item.media) end
+                        for _, item in ipairs(batch) do summary.unreachable[#summary.unreachable + 1] = item.info.title or ("AniList " .. item.media) end
+                        for _, item in ipairs(todo) do summary.unreachable[#summary.unreachable + 1] = item.info.title or ("AniList " .. item.media) end
                         todo = {}
                         summary.error = type(berr) == "table" and berr.message or tostring(berr)
                         return finish()

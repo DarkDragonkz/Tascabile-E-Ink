@@ -215,9 +215,13 @@ T.test("Importazione: italiano prima, poi inglese; la serie giusta è quella con
     T.eq(found.lang, "en")
     found = Import.find({ mw, wc }, item(30003, "CURRENT", 0, "Berserk"))
     T.ok(found.missing, "stesso titolo ma id diverso: non trovato")
+    T.eq(found.unreachable, nil)
+    local down = { id = "giu", lang = "it", search = function() return nil, { kind = "network" } end, series = function() end }
+    found = Import.find({ down }, item(30002, "CURRENT", 0, "Berserk"))
+    T.ok(found.unreachable, "nessuna fonte ha risposto: da riprovare, non «non trovato»")
 
     local ctx = import_env("import-apply")
-    local summary = { added = 0, english = 0, merged = {}, missing = {}, linked = 0 }
+    local summary = { added = 0, english = 0, merged = {}, missing = {}, unreachable = {}, linked = 0 }
     local key = Import.apply(ctx, item(30002, "CURRENT", 12, "Berserk"), Import.find({ mw, wc }, item(30002, "CURRENT", 12, "Berserk")), summary)
     local e = ctx.library:get(key)
     T.ok(e.in_library)
@@ -228,13 +232,16 @@ T.test("Importazione: italiano prima, poi inglese; la serie giusta è quella con
     T.eq(ctx.tracker:queue_size(), 0, "nulla da rimandare ad AniList")
     Import.apply(ctx, item(30656, "PAUSED", 0, "Vagabond"), Import.find({ mw, wc }, item(30656, "PAUSED", 0, "Vagabond")), summary)
     Import.apply(ctx, item(1, "PLANNING", 0, "Sconosciuto"), { media = 1, missing = true }, summary)
+    Import.apply(ctx, item(2, "PLANNING", 0, "Irraggiungibile"), { media = 2, missing = true, unreachable = true }, summary)
     T.eq(summary.added, 2)
     T.eq(summary.english, 1)
     T.eq(summary.missing[1], "Sconosciuto")
     local text = Import.summary_text(summary)
     T.contains(text, "Da AniList: 2 manga aggiunti")
     T.contains(text, "1 solo in inglese")
-    T.contains(text, "1 non trovati")
+    T.contains(text, "1 non trovato")
+    T.contains(text, "1 da riprovare")
+    T.eq(summary.unreachable[1], "Irraggiungibile")
     -- the import's own changes never go back to AniList as local edits
     T.eq(#ctx.tracker.data.pending, 0)
 end)
@@ -254,7 +261,7 @@ T.test("Importazione: la stessa serie in un'altra fonte si unisce, quella già i
     T.eq(lib:work_progress(wc_key), 4, "AniList più avanti: letti fino al 4")
     -- a second source found by the import joins the same work
     local mw = fake_source("mangaworld", "it", { ["1/berserk"] = { title = "Berserk", anilist = 30002, chapters = 20 } })
-    local summary = { added = 0, english = 0, merged = {}, missing = {}, linked = 0 }
+    local summary = { added = 0, english = 0, merged = {}, missing = {}, unreachable = {}, linked = 0 }
     Import.apply(ctx, item(30002, "CURRENT", 4, "Berserk"), Import.find({ mw }, item(30002, "CURRENT", 4, "Berserk")), summary)
     T.eq(#lib:members(wc_key), 2)
     T.eq(summary.merged[1], "Berserk")
