@@ -158,6 +158,18 @@ function Context:import_anilist_file()
     return message
 end
 
+--- anilist.txt copied while Tascabile was already open (inside LibriMela the window can
+-- stay open for days): checked again on the AniList screens and after USB/resume.
+-- Shows the message in `app` and reads the list at once. True if a file was found.
+function Context:check_anilist_file(app)
+    local ok, message = pcall(self.import_anilist_file, self)
+    if not ok or not message then return false end
+    if app and app.alert then app:alert(message, "AniList") end
+    if self.tracker:logged_in() then pcall(self.tracker.pull, self.tracker, { force = true }) end
+    if app and app.refresh then pcall(app.refresh, app) end
+    return true
+end
+
 --- (Ri)crea il client del Network Gateway dalle impostazioni e lo collega alle fonti.
 function Context:reload_gateway()
     self.gateway = require("tascabile/network/gateway").from_settings(self.settings, self.http)

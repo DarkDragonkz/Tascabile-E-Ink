@@ -541,7 +541,12 @@ end
 
 function Tascabile:onNetworkConnected() network_changed() end
 function Tascabile:onNetworkDisconnected() network_changed() end
-function Tascabile:onResume() network_changed() end
+function Tascabile:onResume()
+    network_changed()
+    -- anilist.txt copied with the cable while the window stayed open
+    local app = shared.app
+    if app and not app.closed and shared.ctx then pcall(shared.ctx.check_anilist_file, shared.ctx, app) end
+end
 
 function Tascabile:adjacent(step)
     local t = self:tracking()

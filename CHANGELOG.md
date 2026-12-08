@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- `anilist.txt` si legge anche se Tascabile era già aperto quando è stato copiato (aprendo
+  Altro → AniList o il Tracking di una serie, e al risveglio), e anche con i nomi che Windows
+  crea nascondendo l'estensione (`anilist.txt.txt`).
+
 ## [0.29.0] — 2026-12-08
 
 ### Aggiunto

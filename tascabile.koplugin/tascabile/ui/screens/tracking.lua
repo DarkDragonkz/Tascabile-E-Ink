@@ -33,6 +33,7 @@ end
 local function tracker_of(app) return app.ctx.tracker end
 
 function Tracking:on_enter()
+    if self.app.ctx.check_anilist_file then self.app.ctx:check_anilist_file(self.app) end
     local tracker = tracker_of(self.app)
     if not self.listener then
         self.listener = function() self.app:refresh_soon(self) end

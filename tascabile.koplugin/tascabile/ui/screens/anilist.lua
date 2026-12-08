@@ -30,6 +30,7 @@ function Account:top_bar()
 end
 
 function Account:on_enter()
+    self.app.ctx:check_anilist_file(self.app)
     local tracker = self.app.ctx.tracker
     if not self.listener then
         self.listener = function() self.app:refresh_soon(self) end

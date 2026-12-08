@@ -110,9 +110,16 @@ end
 
 --- Importa anilist.txt se c'è: legge, elimina, poi salva. Restituisce un messaggio
 -- per l'utente (mai con il token) oppure nil se il file non c'era.
+-- Names accepted for the file: Windows hides the extension, so "anilist.txt" typed in
+-- Explorer often becomes "anilist.txt.txt".
+Account.FILE_NAMES = { "anilist.txt", "anilist.txt.txt", "AniList.txt", "Anilist.txt", "ANILIST.TXT", "anilist" }
+
 function Account:import_file(dir, valid_token)
-    local path = dir .. "/anilist.txt"
-    if not fs.exists(path) then return nil end
+    local path
+    for _, name in ipairs(Account.FILE_NAMES) do
+        if fs.exists(dir .. "/" .. name) then path = dir .. "/" .. name break end
+    end
+    if not path then return nil end
     local body = fs.read(path)
     os.remove(path)
     if fs.exists(path) then
