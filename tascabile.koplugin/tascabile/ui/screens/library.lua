@@ -197,15 +197,28 @@ function Screen:import_banner(w)
     local cw = close:getSize().w + C.px(24)
     local logo_w = C.px(40)
     local tw = w - C.px(16) - logo_w - cw
-    local row = C.hgroup({ C.hspace(C.px(16)), C.left(logo_w, h, Logos.widget(theme, "anilist", 28)),
-        C.left(tw, h, C.textbox(theme, Import.summary_text(last), tw, 14, { bold = true, height = C.px(40) })),
-        C.center(cw, h, close) })
-    return C.tap(row, function()
+    local function dismiss()
         last.dismissed = true
         tracker.store:mark_dirty()
         tracker.store:save()
         self.app:refresh()
-    end, nil, w, h)
+    end
+    -- the manga not added stay reachable: a tap on the summary lists them
+    local left = Import.skipped(last, self.app.ctx.library)
+    local has_list = #left.missing + #left.unreachable > 0
+    -- counts of what is still missing (added later by hand = no longer counted)
+    local shown = setmetatable({ missing = left.missing, unreachable = left.unreachable }, { __index = last })
+    local label = Import.summary_text(shown) .. (has_list and " ›" or "")
+    local info = C.hgroup({ C.hspace(C.px(16)), C.left(logo_w, h, Logos.widget(theme, "anilist", 28)),
+        C.left(tw, h, C.textbox(theme, label, tw, 14, { bold = true, height = C.px(40) })) })
+    if not has_list then
+        return C.tap(C.hgroup({ info, C.center(cw, h, close) }), dismiss, nil, w, h)
+    end
+    return C.hgroup({
+        C.tap(info, function() self.app:push(require("tascabile/ui/screens/import_missing").new(self.app)) end,
+            nil, w - cw, h),
+        C.tap(C.center(cw, h, close), dismiss, nil, cw, h),
+    })
 end
 
 function Screen:build(w, h)

@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.29.2] — 2026-12-08
+
+### Migliorato
+- Importazione da AniList: i manga non aggiunti non si perdono più. Toccando il riepilogo in
+  Libreria si apre «Non aggiunti da AniList», con i non trovati e quelli da riprovare; un tocco
+  su un titolo lo cerca nelle fonti (anche con un altro nome). Chi viene aggiunto e collegato
+  dopo esce dalla lista e dal conteggio.
+
 ## [0.29.1] — 2026-12-08
 
 ### Migliorato

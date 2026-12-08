@@ -2905,6 +2905,27 @@ T.test("AniList: fonti collegate, Tracking, account, Gestisci fonti e riepilogo 
             T.contains(text, "1 solo in inglese", label)
             local content = a[1][1][2]
             T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. ": Libreria con riepilogo troppo alta")
+            -- manga not added: the summary leads to their list
+            local missing = {}
+            for i = 1, 12 do missing[i] = "Manga mancante " .. i end
+            test_ctx.tracker.data.last_import = { added = 0, english = 0, merged = {}, linked = 0,
+                missing = missing, unreachable = { "Senza rete" }, media = { ["Manga mancante 1"] = 99901 } }
+            a:refresh()
+            text = S.render(a)
+            T.contains(text, "12 non trovati", label)
+            T.contains(text, "›", label .. ": riepilogo da toccare")
+            local ImportMissing = require("tascabile/ui/screens/import_missing")
+            local list = ImportMissing.new(a)
+            a:push(list)
+            text = S.render(a)
+            T.contains(text, "Manga mancante 1", label)
+            T.contains(text, "NON TROVATI · 12", label)
+            assert(list.pages and list.pages >= 1, label .. ": pagine della lista")
+            list:on_page(list.pages - 1)
+            text = S.render(a)
+            T.contains(text, "Senza rete", label .. ": da riprovare nell'ultima pagina")
+            a:pop()
+            test_ctx.tracker.data.last_import = nil
             a:close()
             test_ctx.tracker:untrack(mw)
             T.eq(test_ctx.tracker:tracking(mw), nil, label .. ": scollegata")

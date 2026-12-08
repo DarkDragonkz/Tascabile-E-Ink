@@ -11,6 +11,8 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (anche con l'AniList vero dell'utente, ripristinato). Da provare sul Kindle (K14).
 - **0.29.1 (08/12/2026):** copertine in Gestisci fonti; `anilist.txt` letto anche a Tascabile
   già aperto e con il nome `anilist.txt.txt`.
+- **0.29.2 (08/12/2026):** lista «Non aggiunti da AniList» dal riepilogo in Libreria, provata
+  nell'emulatore (Colorsoft).
 - **Limiti aperti e cosa guardare sul dispositivo:** [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ## Prove sul Kindle

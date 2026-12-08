@@ -97,13 +97,23 @@ function M.find(sources, item)
     return { media = item.media, missing = true, unreachable = asked > 0 and failed == asked or nil }
 end
 
+--- Segna un manga non importato nel riepilogo: `kind` è "missing" o "unreachable".
+-- Il numero AniList resta accanto al titolo: la lista dei non trovati (dal riepilogo
+-- in Libreria) toglie quelli aggiunti dopo.
+function M.note_skipped(summary, kind, item)
+    local title = item.info.title or ("AniList " .. item.media)
+    local list = summary[kind]
+    list[#list + 1] = title
+    summary.media = summary.media or {}
+    summary.media[title] = item.media
+end
+
 --- Applica un risultato nella libreria: aggiunge, collega, segna letti.
 function M.apply(ctx, item, found, summary)
     local lib, tracker = ctx.library, ctx.tracker
     local status = AniList.TO_LOCAL[item.status] or "plan"
     if not found or found.missing then
-        local list = found and found.unreachable and summary.unreachable or summary.missing
-        list[#list + 1] = item.info.title or ("AniList " .. item.media)
+        M.note_skipped(summary, found and found.unreachable and "unreachable" or "missing", item)
         return nil
     end
     -- AniList is the source of these changes: nothing goes back into the queue
@@ -180,6 +190,21 @@ local function manga_sources(ctx)
 end
 M.manga_sources = manga_sources
 
+--- Manga dell'ultima importazione ancora da aggiungere: { missing = {titoli},
+-- unreachable = {titoli} }, senza quelli entrati in Tascabile dopo (per id AniList).
+function M.skipped(summary, library)
+    local known = library and M.known(library) or {}
+    local media = type(summary) == "table" and summary.media or {}
+    local out = { missing = {}, unreachable = {} }
+    for kind, list in pairs(out) do
+        for _, title in ipairs(type(summary) == "table" and summary[kind] or {}) do
+            local id = media[title]
+            if not (id and known[id]) then list[#list + 1] = title end
+        end
+    end
+    return out
+end
+
 --- Riepilogo da mostrare in Libreria (resta finché non si chiude).
 function M.summary_text(s)
     local parts = { "Da AniList: " .. s.added .. (s.added == 1 and " manga aggiunto" or " manga aggiunti") }
@@ -219,7 +244,8 @@ function M.start(app)
                 ctx:save()
                 app:alert(M.summary_text(summary) .. (#summary.missing > 0 and ("\n\nNon trovati: " .. table.concat(summary.missing, ", ")) or "")
                     .. (#summary.unreachable > 0 and ("\n\nDa riprovare con la rete: " .. table.concat(summary.unreachable, ", ")) or "")
-                    .. (summary.error and ("\n\nRicerca interrotta: " .. summary.error .. ". Riprova più tardi: i manga già aggiunti restano.") or ""),
+                    .. (summary.error and ("\n\nRicerca interrotta: " .. summary.error .. ". Riprova più tardi: i manga già aggiunti restano.") or "")
+                    .. ((#summary.missing + #summary.unreachable) > 0 and "\n\nLa lista resta nel riepilogo in Libreria: toccalo per cercarli." or ""),
                     "Importa dalla lista")
                 app:refresh()
             end
@@ -235,8 +261,8 @@ function M.start(app)
                 end, function(results, berr)
                     if not results then
                         -- what was found so far stays; the rest is retried next time
-                        for _, item in ipairs(batch) do summary.unreachable[#summary.unreachable + 1] = item.info.title or ("AniList " .. item.media) end
-                        for _, item in ipairs(todo) do summary.unreachable[#summary.unreachable + 1] = item.info.title or ("AniList " .. item.media) end
+                        for _, item in ipairs(batch) do M.note_skipped(summary, "unreachable", item) end
+                        for _, item in ipairs(todo) do M.note_skipped(summary, "unreachable", item) end
                         todo = {}
                         summary.error = type(berr) == "table" and berr.message or tostring(berr)
                         return finish()

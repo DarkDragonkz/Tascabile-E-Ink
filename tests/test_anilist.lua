@@ -244,6 +244,18 @@ T.test("Importazione: italiano prima, poi inglese; la serie giusta è quella con
     T.eq(summary.unreachable[1], "Irraggiungibile")
     -- the import's own changes never go back to AniList as local edits
     T.eq(#ctx.tracker.data.pending, 0)
+    -- the list of the manga not added: what is added by hand later leaves it
+    local left = Import.skipped(summary, ctx.library)
+    T.eq(#left.missing, 1)
+    T.eq(left.missing[1], "Sconosciuto")
+    T.eq(left.unreachable[1], "Irraggiungibile")
+    local by_hand = ctx.library:upsert({ source = "mangaworld", id = "9/sconosciuto", title = "Sconosciuto", lang = "it", kind = "manga", anilist_id = 1 }).key
+    ctx.library:set_chapters(by_hand, chapters("mw", 1, 3))
+    ctx.library:add(by_hand)
+    left = Import.skipped(summary, ctx.library)
+    T.eq(#left.missing, 0, "aggiunto a mano: non più nella lista")
+    T.eq(#left.unreachable, 1)
+    T.eq(#Import.skipped(nil, ctx.library).missing, 0, "nessuna importazione: lista vuota")
 end)
 
 T.test("Importazione: la stessa serie in un'altra fonte si unisce, quella già in Libreria si collega", function()
