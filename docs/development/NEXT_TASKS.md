@@ -29,11 +29,23 @@ aggiunge uno, **«Kindle»**, con i colori dell'interfaccia di sistema Amazon: b
 grigi, **nessun colore d'accento**. Va anche in LibriMela: i due plugin condividono Mela e Kindle,
 quindi conviene definirli una volta sola nella UI API di LibriMela.
 
-Aperti prima di implementare:
-- i grigi esatti (sfondi, separatori, testo secondario), da confrontare nell'emulatore o con una foto
-  del Kindle;
-- sul Colorsoft, se le copertine restano a colori con l'interfaccia in grigio (ipotesi: sì; da
-  confermare con l'utente).
+Palette scelta dall'utente l'08/12/2026 (variante «B, Kindle morbido»), sulla scala a 16 livelli
+di grigio dell'E-Ink:
+
+| Ruolo | Valore |
+|---|---|
+| Sfondo | `#FFFFFF` |
+| Superfici e schede | `#EEEEEE` |
+| Separatori e bordi | `#AAAAAA` |
+| Binario di barre e segmentati | `#DDDDDD` |
+| Testo primario | `#000000` |
+| Testo secondario | `#666666` |
+| Testo disabilitato | `#999999` |
+| Selezione / elemento attivo | `#333333`, con testo bianco |
+| Avanzamento | `#333333` su `#DDDDDD` |
+
+Nessun colore d'accento. Sul Colorsoft le **copertine restano a colori** (decisione dell'utente):
+in grigio va solo l'interfaccia.
 
 ## 3. Accento di Mela solo sul Colorsoft
 
