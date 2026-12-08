@@ -82,7 +82,7 @@ ultimi controlli, senza refactoring né funzioni nuove. Dettaglio per punto: mat
 
 ## Cosa resta
 
-- **Prove sul Kindle K1–K13:** elenco in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+- **Prove sul Kindle K1–K13:** elenco in [KNOWN_LIMITATIONS.md](../development/KNOWN_LIMITATIONS.md).
 - **Limiti accettati:** nessuna firma degli aggiornamenti oltre lo sha256; DNS che cambia risposta
   tra controllo e connessione; aggiornamento interrotto tra le due rinomine; token in chiaro sul
   dispositivo.

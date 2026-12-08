@@ -1,6 +1,6 @@
 -- Misure del modello (senza interfaccia né disegno): libreria, capitoli, coda,
 -- salvataggio. Non è un test: stampa una tabella di tempi da riportare in
--- docs/development/PERFORMANCE_REPORT.md.
+-- docs/archivio/PERFORMANCE_REPORT.md.
 --   luajit tests/bench.lua [radice-progetto] [cartella-temporanea]
 -- I tempi dell'interfaccia (scheda di 3000 capitoli con gli stub) sono nel test §31
 -- di test_ui_smoke; quelli sul Kindle si misurano soltanto sul dispositivo.

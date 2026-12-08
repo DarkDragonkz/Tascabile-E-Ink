@@ -66,6 +66,6 @@ LuaSocket: niente JavaScript, niente cookie di verifica.
    poi lo si apre — scelta documentata in ADR-003.
 3. La **navigazione sequenziale per vignette** non esiste in KOReader; c'è però lo
    **zoom su una vignetta** con pressione lunga (*Panel zoom (manga/comic)*), valido
-   anche per i CBZ (correzione del 29/11/2026, vedi `docs/PROGETTI-SIMILI.md`).
+   anche per i CBZ (correzione del 29/11/2026, vedi `docs/archivio/PROGETTI-SIMILI.md`).
 4. Le **misure di prestazioni e autonomia** non sono state eseguite: richiedono il
    dispositivo.

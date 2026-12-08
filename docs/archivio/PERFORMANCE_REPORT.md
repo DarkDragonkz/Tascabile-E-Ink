@@ -47,4 +47,4 @@ compreso il disegno.
 - Batteria durante un download lungo.
 - Durata del salvataggio della libreria sulla memoria del Kindle (su PC è dominata dalla scrittura).
 
-Sono nell'elenco «Da verificare sul Kindle» di [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+Sono nell'elenco «Da verificare sul Kindle» di [KNOWN_LIMITATIONS.md](../development/KNOWN_LIMITATIONS.md).

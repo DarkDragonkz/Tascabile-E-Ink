@@ -26,6 +26,9 @@ serie entrino nello schermo per 3 stili × Colorsoft (1264×1680) e Paperwhite
 (1072×1448) × colori e bianco e nero, con almeno 3 capitoli nella prima pagina della
 scheda.
 
+In orizzontale (dalla 0.14–0.19) le schermate hanno un layout proprio: Esplora a due colonne,
+scheda della serie affiancata, griglie a 4 colonne (test «UI: in orizzontale…»).
+
 ## Principi E-Ink
 
 - **Niente movimento:** nessuna animazione, carosello automatico o scorrimento

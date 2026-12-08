@@ -34,7 +34,7 @@ fornitore di Tascabile usa il ramo 1.1 per ogni `MINOR >= 1`, quindi funziona co
 
 ## Riconciliazione con LibriMela (finalizzazione, 07/12/2026)
 
-Confronto con `docs/development/FINALIZATION_MATRIX.md` di LibriMela (commit 7324835, 4.10.6),
+Confronto con `docs/archivio/FINALIZATION_MATRIX.md` di LibriMela (commit 7324835, 4.10.6),
 letto in sola lettura. Il repository di LibriMela non è stato modificato da qui.
 
 | Voce | LibriMela 4.10.6 | Tascabile | Esito |

@@ -21,10 +21,10 @@ smartphone o server sempre acceso.
 > (certificati HTTPS sempre verificati, indirizzi, backup, CBZ) e, nella 0.28.0, le ultime
 > richieste della Libreria di LibriMela (azioni con conferma, fonte locale, data di aggiornamento).
 > Il design e i download veri (con un Network Gateway di prova) sono stati provati
-> nell'emulatore di KOReader: [`docs/development/TEST_RESULTS.md`](docs/development/TEST_RESULTS.md).
-> Le prove sul Kindle vero risalgono alle versioni 0.1–0.2 e coprono solo una parte del flusso:
-> le versioni successive restano da provare sul dispositivo.
-> Dettagli in [`docs/STATO.md`](docs/STATO.md) e [`docs/TEST.md`](docs/TEST.md).
+> nell'emulatore di KOReader. Le prove sul Kindle sono registrate in
+> [`docs/development/CHECKPOINT.md`](docs/development/CHECKPOINT.md); i limiti noti in
+> [`docs/development/KNOWN_LIMITATIONS.md`](docs/development/KNOWN_LIMITATIONS.md) e i test in
+> [`docs/TEST.md`](docs/TEST.md).
 
 ## Installazione
 
@@ -151,7 +151,7 @@ python scripts/package.py              # ZIP installabile in dist/
 ```
 
 Struttura, decisioni e regole: [`docs/ARCHITETTURA.md`](docs/ARCHITETTURA.md),
-[`docs/DESIGN.md`](docs/DESIGN.md), [`docs/RICERCA.md`](docs/RICERCA.md) e
+[`docs/DESIGN.md`](docs/DESIGN.md), [`docs/archivio/RICERCA.md`](docs/archivio/RICERCA.md) e
 [`AGENTS.md`](AGENTS.md). Come contribuire e pubblicare una release:
 [`CONTRIBUTING.md`](CONTRIBUTING.md); segnalazioni di sicurezza: [`SECURITY.md`](SECURITY.md).
 La CI (`.github/workflows/ci.yml`) esegue controllo sintattico, luacheck, test e pacchetto a

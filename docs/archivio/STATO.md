@@ -4,7 +4,7 @@ Aggiornato all'08/12/2026. La v0.28.0 è la release «latest» su GitHub, su `ma
 0.23.0–0.28.0 sono di finalizzazione (coda, sicurezza, pulizia, riconciliazione con LibriMela
 4.10.10). Le
 versioni dalla 0.14.0 alla 0.22.1 hanno portato redesign, integrazione con LibriMela 4.2–4.10.1
-e collaudo nell'emulatore: `docs/development/COMPLETION_MATRIX.md`.
+e collaudo nell'emulatore: `docs/archivio/COMPLETION_MATRIX.md`.
 
 > **Test automatici (07/12/2026, v0.28.0):** 265 superati, 0 falliti con LuaJIT nella CI;
 > luacheck 0 avvisi. Con lupa su Windows (prova della 0.25.0) 248 superati e 6 falliti, legati a percorsi e
@@ -21,7 +21,7 @@ e collaudo nell'emulatore: `docs/development/COMPLETION_MATRIX.md`.
 > sono stati provati nell'emulatore Colorsoft; il Paperwhite non è stato riprovato con le
 > integrazioni. Dalla 0.14.0 al 0.22.0 le prove nell'emulatore coprono anche LibriMela
 > 4.1.2–4.10.1, Paperwhite, notte, orizzontale e download veri con un Network Gateway di prova
-> (`docs/development/TEST_RESULTS.md`). Vedi `docs/TEST.md` e `CHANGELOG.md`.
+> (`docs/archivio/TEST_RESULTS.md`). Vedi `docs/TEST.md` e `CHANGELOG.md`.
 
 > **Prova storica sul Kindle (29/11/2026, v0.1.0):** un capitolo di MangaWorld (One Piece 180)
 > è stato scaricato, salvato in CBZ e aperto nel lettore nativo. Il 05/12 la v0.11.1 è

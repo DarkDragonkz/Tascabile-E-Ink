@@ -109,7 +109,7 @@ indipendente, documentazione e report finali. Nessuna funzione nuova.
   LibriMela 4.1.2 e 4.10.6 (`Tascabile_Final/compat`).
 - Segnalata a LibriMela la Libreria in orizzontale (segnalazione 14).
 - Revisione indipendente del codice della 0.25.0: 8 problemi trovati, tutti corretti qui sopra
-  (`docs/development/FINAL_AUDIT.md`). 259 test, luacheck 0 avvisi.
+  (`docs/archivio/FINAL_AUDIT.md`). 259 test, luacheck 0 avvisi.
 
 ### Documentazione
 - Nuovi: `CONTRIBUTING.md`, `SECURITY.md`, modelli di issue e PR.
@@ -1055,7 +1055,7 @@ Correzioni dalla prova sul Kindle della v0.2.0.
 ## [0.2.0] — 2026-11-29
 
 Correzioni dopo la prima prova sul Kindle (capitolo MangaWorld scaricato e aperto) e
-idee prese da progetti simili (`docs/PROGETTI-SIMILI.md`). Non ancora provata sul Kindle.
+idee prese da progetti simili (`docs/archivio/PROGETTI-SIMILI.md`). Non ancora provata sul Kindle.
 
 ### Aggiunto
 - **Doppie pagine divise al download:** un'immagine più larga che alta diventa due

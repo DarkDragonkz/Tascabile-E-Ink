@@ -40,7 +40,7 @@ python3 scripts/package.py                           # ZIP installabile in dist/
 - Luacheck deve dare **0 avvisi**: un avviso fa fallire la CI. Su Debian/Ubuntu i pacchetti
   sono `luajit`, `lua-filesystem` e `lua-check`.
 - Su Windows: `python -m pip install lupa`, poi `python scripts/lua.py tests/run.lua`. Con lupa
-  alcuni test legati ai percorsi e alle rinomine di Windows falliscono (6 alla 0.25.0): fanno
+  alcuni test legati ai percorsi e alle rinomine di Windows falliscono: fanno
   fede LuaJIT su Linux o WSL e la CI. In WSL da Git Bash usare `MSYS_NO_PATHCONV=1`.
 - Misure del modello (non è un test): `luajit tests/bench.lua`.
 - Per l'interfaccia: aggiungere il caso a `tests/test_ui_smoke.lua` e provare nell'emulatore
@@ -59,10 +59,12 @@ python3 scripts/package.py                           # ZIP installabile in dist/
    `.zip.sha256`.
 5. Un tag con «-» (per esempio `v0.12.0-alpha.4`) diventa una prerelease: l'aggiornamento dal
    Kindle non la propone.
+   Lo ZIP costruito su Windows ha un hash diverso da quello della CI (Linux): fa fede quello
+   pubblicato con la release.
 6. Dopo la pubblicazione: controllare che la release non sia bozza né prerelease e abbia i due
-   file, provare l'aggiornamento nell'emulatore e annotare l'esito in
-   [`docs/development/RELEASE_STATUS.md`](docs/development/RELEASE_STATUS.md). L'installazione
-   sul Kindle la fa solo l'utente.
+   file e provare l'aggiornamento nell'emulatore nei due ordini con LibriMela. L'installazione
+   sul Kindle la fa solo l'utente; l'esito che comunica va nella tabella «Prove sul Kindle» di
+   [`docs/development/CHECKPOINT.md`](docs/development/CHECKPOINT.md).
 
 ## Licenza
 

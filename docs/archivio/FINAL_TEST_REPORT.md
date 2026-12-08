@@ -2,7 +2,7 @@
 
 Data: 08/12/2026. Cosa è stato provato durante la finalizzazione (0.22.1 → 0.28.0), con che cosa e
 con quale esito. Le verifiche che richiedono il Kindle sono elencate a parte in
-[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) e **non** sono dichiarate superate.
+[KNOWN_LIMITATIONS.md](../development/KNOWN_LIMITATIONS.md) e **non** sono dichiarate superate.
 
 ## Test automatici
 

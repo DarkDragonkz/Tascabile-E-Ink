@@ -7,7 +7,7 @@ Legenda dello stato:
 - **Chiuso**: implementato, provato con test automatici e, se tocca l'interfaccia, nell'emulatore.
 - **Chiuso (doc)**: era solo un documento non aggiornato.
 - **Scelta**: comportamento voluto, motivato.
-- **Limite**: resta così, scritto in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+- **Limite**: resta così, scritto in [KNOWN_LIMITATIONS.md](../development/KNOWN_LIMITATIONS.md).
 - **Kindle**: si può chiudere solo sul dispositivo; non è dichiarato superato.
 
 Abbreviazioni dell'evidenza:
@@ -153,5 +153,5 @@ realizzabile resta attribuita all'altro progetto senza un responsabile.
 ## Solo sul Kindle (non dichiarate superate)
 
 Task 1, §36-E1, §36-E3, INV-001…INV-012, INV-014, INV-037, INV-038 (sul dispositivo), INV-061, §31 (tempi
-reali). L'elenco con le verifiche da fare è in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), sezione
+reali). L'elenco con le verifiche da fare è in [KNOWN_LIMITATIONS.md](../development/KNOWN_LIMITATIONS.md), sezione
 «Da verificare sul Kindle».

@@ -23,7 +23,7 @@ contiene file copiati da altri repository. In particolare:
 - **TachiKindle** (Apache-2.0), **rakuyomi** (AGPL-3.0), **Project: Title** (AGPL-3.0),
   **bookshelf.koplugin** (AGPL-3.0), **appearance.koplugin** (GPL-3.0), **Mihon**
   (Apache-2.0), **Aidoku** (GPL-3.0): studiati come riferimento architetturale
-  (vedi `docs/RICERCA.md`); nessuna porzione di codice è stata copiata.
+  (vedi `docs/archivio/RICERCA.md`); nessuna porzione di codice è stata copiata.
 
 ## Fixture di test
 

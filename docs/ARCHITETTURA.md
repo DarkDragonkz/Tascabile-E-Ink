@@ -25,18 +25,30 @@ Tascabile-E-Ink/
 ├── scripts/             lua.py (LuaJIT su Windows), check_syntax.lua, package.py; emulatore
 │                        (emulatore.sh, emu-iso.sh, nonet.c) e gateway di prova (fake_gateway.py, provagw.c)
 ├── .luacheckrc          regole di luacheck (CI)
-└── docs/                ricerca, architettura, design, test, stato, gateway; development/ (sviluppo)
+└── docs/                architettura, design, test, gateway, SimpleUI; development/ (stato e
+                         prossimi passi); archivio/ (report e diari chiusi)
 ```
 
 Dipendenze a runtime: solo ciò che KOReader include (LuaJIT, FFI, LuaSocket,
 LuaSec, LuaFileSystem, widget). Nessun binario compilato, nessun Node.js o Python
 sul dispositivo. Python serve solo sul PC per i test su Windows e per creare lo ZIP.
 
-Pulizia della 0.25.0: tolte 8 funzioni mai chiamate (verificate con grep su codice, test e
-script): `Context:image_source`, `model.split_key`, `Base:not_supported`,
-`Store:export_to`, `C.labelled_button`, `Details:fact_rows`, `is_registered` di
-`ui/simpleui_library.lua` e `text.title_key`. Dalla 0.23.0 luacheck nella CI segnala codice
-non usato.
+### Livelli
+
+| Livello | Cartella | Dipende da | Non dipende da |
+|---|---|---|---|
+| Utilità | `util/` | Lua e, dove serve, `ffi` | Tutto il resto |
+| Rete | `network/` | `util/` | `ui/`, `storage/` (tranne `covers` per la cache) |
+| Fonti | `sources/` | `network/`, `util/` | `ui/`, `storage/` |
+| Dati | `storage/` | `util/` | `network/`, `ui/` |
+| Download | `downloads/` | `storage/`, `sources/`, `network/` | `ui/` |
+| Nucleo | `core/` | tutti i livelli sotto | `ui/` (l'updater chiede conferme tramite l'`app` che riceve) |
+| Interfaccia | `ui/` | `core/` e i livelli sotto | — |
+| Lettore | `reader/bridge.lua` | `core/`, KOReader | — |
+
+Nessun modulo di `storage/`, `network/`, `sources/` o `downloads/` richiede `tascabile/ui/`
+(controllo: grep). Eccezioni ammesse: `require("ui/uimanager")` di KOReader in `queue.lua`, per
+pianificare il tentativo successivo (nei test lo sostituisce `queue.schedule`), e `logger`.
 
 ## Flusso dei dati
 
@@ -52,6 +64,30 @@ UI (schermate) ──task──► network/async ──fork──► sources/<fo
 Regola: i sottoprocessi fanno solo rete e filesystem; **solo il processo principale
 modifica libreria e UI** (un sottoprocesso ha una copia della memoria e le sue
 modifiche andrebbero perse).
+
+## Ciclo di vita
+
+- **Context**: un solo oggetto per sessione di KOReader (impostazioni, libreria, coda, client di
+  rete). `reload_gateway()` sostituisce il client del gateway quando cambiano indirizzo o token; le
+  fonti seguono il cambio perché leggono `ctx.gateway`.
+- **Risultati asincroni legati alla configurazione**: un risultato arrivato da un sottoprocesso si
+  applica solo se l'oggetto gateway è ancora quello di partenza (download con `gateway_at_start`,
+  «Verifica il Network Gateway», «Verifica connessione», `remember_gateway_status(..., from)`).
+- **Coda**: un solo timer (`wake_token`) per l'attesa più breve; un timer vecchio non fa nulla se
+  il token è cambiato. Pausa, ripresa e «Riprova» azzerano le attese dei capitoli; `network_back()`
+  (risveglio, Wi-Fi) riprova subito ogni ambito fermo.
+- **Schermate**: `App:task(owner, …)` lega i sottoprocessi alla schermata che li ha chiesti e
+  `cancel_tasks` li annulla alla chiusura; gli eventi della coda si ascoltano solo tra `on_enter` e
+  `on_leave`.
+
+## Scelte lasciate di proposito
+
+- **`ui/present.lua`** apre i dialoghi al giro successivo di UIManager: difesa contro un vecchio
+  difetto di `toast`, innocua, tenuta contro regressioni dello stesso tipo.
+- **Chiave delle serie locali legata al percorso**: cambiarla richiederebbe una migrazione dei dati
+  dell'utente; «Ricontrolla» recupera una cartella spostata.
+- **Moduli grandi** (`ui/screens/series.lua`, `ui/components.lua`): da dividere solo insieme a prove
+  sul dispositivo (vedi `docs/development/NEXT_TASKS.md`).
 
 ## Decisioni architetturali (ADR)
 
