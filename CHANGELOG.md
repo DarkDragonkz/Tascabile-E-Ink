@@ -9,6 +9,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   mattoni di LibriMela (`switch`, `progressBar`, gruppi, titoli, stati, fogli…) passa da un unico
   involucro protetto (`ui/librimela.lua`, `M.safe`) e, se fallisce, Tascabile usa il proprio
   componente.
+- «Segna tutto come letto» e «Segna tutto come non letto» nel menu di una serie della Libreria di
+  LibriMela non chiedono più conferma, come nella scheda della serie: sono reversibili (decisione
+  dell'utente). «Elimina capitoli scaricati» la tiene.
 
 ### Documentazione
 - Riconciliazione finale con LibriMela 4.10.10: le due direzioni di richieste chiuse o verificate

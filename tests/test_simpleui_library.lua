@@ -613,7 +613,7 @@ T.test("LibriMela 1.1: describe come owns, «Da leggere», azioni con conferma, 
             return out
         end
         local a = ids(p.item_actions(op))
-        T.ok(a.mark_read and a.mark_read.confirm, "Segna tutto come letto, con conferma")
+        T.ok(a.mark_read and a.mark_read.confirm == nil, "Segna tutto come letto, senza conferma (reversibile)")
         T.eq(a.mark_unread, nil, "nessun capitolo letto: niente «non letto»")
         T.ok(a.x_delete and a.x_delete.destructive and a.x_delete.confirm, "Elimina capitoli, distruttiva")
         T.contains(a.x_delete.text, "(2)")
@@ -624,7 +624,7 @@ T.test("LibriMela 1.1: describe come owns, «Da leggere», azioni con conferma, 
         T.ok(r.ok and r.changed)
         T.eq(ctx.library:get(op).completed_count, 4)
         a = ids(p.item_actions(op))
-        T.ok(a.mark_unread and a.mark_unread.confirm and not a.mark_read, "tutto letto: solo «non letto»")
+        T.ok(a.mark_unread and a.mark_unread.confirm == nil and not a.mark_read, "tutto letto: solo «non letto», senza conferma")
         r = p.run(op, "mark_unread", { origin = "library" })
         T.ok(r.ok and r.changed)
         T.eq(ctx.library:get(op).completed_count or 0, 0)

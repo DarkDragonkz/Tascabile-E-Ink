@@ -253,24 +253,15 @@ function M.item_actions(tctx, key)
     end
     out[#out + 1] = { id = entry.favorite and "unfavorite" or "favorite" }
     -- T-04: the same «Segna tutto come…» and «Elimina capitoli scaricati» of the
-    -- series page, each with a confirmation (they touch every chapter)
+    -- series page. Marking is reversible, so (as in the series page) no confirmation
+    -- (owner's decision, 08/12/2026); deleting files keeps its confirmation.
     local title = entry.title or key
     local total, done = tonumber(entry.chapter_count) or 0, tonumber(entry.completed_count) or 0
     if total > 0 and done < total then
-        out[#out + 1] = { id = "mark_read", text = "Segna tutto come letto", confirm = {
-            title = "Segna come letto",
-            text = "Segnare come letti tutti i capitoli di «" .. title .. "»?\n"
-                .. "I capitoli scaricati restano sul dispositivo.",
-            ok_label = "Segna",
-        } }
+        out[#out + 1] = { id = "mark_read", text = "Segna tutto come letto" }
     end
     if done > 0 then
-        out[#out + 1] = { id = "mark_unread", text = "Segna tutto come non letto", confirm = {
-            title = "Segna come non letto",
-            text = "Togliere il segno di lettura da tutti i capitoli di «" .. title .. "»?\n"
-                .. "Il punto in cui sei arrivato resta salvato.",
-            ok_label = "Togli",
-        } }
+        out[#out + 1] = { id = "mark_unread", text = "Segna tutto come non letto" }
     end
     local queue = tctx.queue
     local n, bytes = 0, 0
