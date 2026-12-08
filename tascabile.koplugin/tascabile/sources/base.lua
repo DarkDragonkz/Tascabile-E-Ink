@@ -132,4 +132,18 @@ function Base.unique(items)
     return out
 end
 
+--- Errore «la pagina della fonte è cambiata»: un elenco vuoto senza la struttura che la
+-- fonte mostra sempre (contenitore dei risultati o messaggio «nessun risultato»). Così
+-- un cambio del sito non diventa un falso «nessun risultato».
+function Base:changed(what)
+    return { kind = "parse", message = self.name .. ": " .. what .. " non riconosciuta. "
+        .. "La pagina della fonte è cambiata: serve un aggiornamento di Tascabile." }
+end
+
+--- Risultato di un elenco: con zero voci e `structure_ok` falso, l'errore `parse`.
+function Base:list_result(items, has_more, structure_ok, what)
+    if #items == 0 and not structure_ok then return nil, self:changed(what or "pagina dell'elenco") end
+    return { items = Base.unique(items), has_more = has_more }
+end
+
 return Base

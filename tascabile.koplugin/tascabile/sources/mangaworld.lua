@@ -306,10 +306,13 @@ function MangaWorld:_archive(params, page, filters, show_adult)
     local body, err = self:fetch(BASE .. "/archive?" .. url.query(q, true))
     if not body then return nil, err end
     local items = {}
-    for _, item in ipairs(MangaWorld.parse_cards(body)) do
+    local cards = MangaWorld.parse_cards(body)
+    for _, item in ipairs(cards) do
         if show_adult or not item.adult then items[#items + 1] = self:summary(item) end
     end
-    return { items = Base.unique(items), has_more = MangaWorld.parse_has_next(body, page or 1) }
+    -- the archive (also the search) always has the filter form, with or without results
+    local structure = #cards > 0 or body:find('id="filters-grid"', 1, true) ~= nil
+    return self:list_result(items, MangaWorld.parse_has_next(body, page or 1), structure, "pagina dell'archivio")
 end
 
 function MangaWorld:catalog(listing, page, filters, opts)
@@ -320,8 +323,9 @@ function MangaWorld:catalog(listing, page, filters, opts)
         local body, err = self:fetch(target)
         if not body then return nil, err end
         local _, grid = html.element_by_id(body, "div", "latest-grid")
+        if not grid then return nil, self:changed("griglia degli ultimi capitoli") end
         local items = {}
-        for _, item in ipairs(MangaWorld.parse_cards(grid or "")) do
+        for _, item in ipairs(MangaWorld.parse_cards(grid)) do
             if opts.show_adult or not item.adult then items[#items + 1] = self:summary(item) end
         end
         return { items = Base.unique(items), has_more = MangaWorld.parse_has_next(body, page) }

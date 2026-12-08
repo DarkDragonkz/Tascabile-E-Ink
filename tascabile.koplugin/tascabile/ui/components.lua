@@ -1177,6 +1177,7 @@ local ERROR_TITLES = {
     server = "Fonte non disponibile",
     gateway = "Network Gateway non disponibile",
     local_io = "Spazio non disponibile",
+    parse = "Pagina della fonte cambiata",
     crash = "Errore interno",
 }
 

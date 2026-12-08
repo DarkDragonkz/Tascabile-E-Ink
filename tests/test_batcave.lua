@@ -245,3 +245,15 @@ T.test("BatCave: copertine tramite il gateway, le altre fonti dirette", function
     T.ok(ready[1]:find("%.png$"), ready[1])
     T.ok(ctx.covers:path(other))
 end)
+
+T.test("BatCave: elenco senza #dle-content e senza schede = pagina cambiata", function()
+    local src = setmetatable({}, { __index = BatCave })
+    local search = T.fixture("batcave/search-batman-2026-10.html")
+    local empty = assert(src:_list(search:gsub('class="readed ', 'class="letto '), BatCave.parse_readed, 1))
+    T.eq(#empty.items, 0, "contenitore presente, zero schede: nessun risultato")
+    local res, err = src:_list(search:gsub('class="readed ', 'class="letto '):gsub('id="dle%-content"', 'id="contenuto"'),
+        BatCave.parse_readed, 1)
+    T.eq(res, nil)
+    T.eq(err.kind, "parse")
+    T.contains(err.message, "BatCave")
+end)

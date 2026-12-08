@@ -220,7 +220,9 @@ function ReadComicsOnline:_list(target, page)
     if not body then return nil, err end
     local items = {}
     for _, item in ipairs(ReadComicsOnline.parse_grid(body)) do items[#items + 1] = self:summary(item) end
-    return { items = Base.unique(items), has_more = ReadComicsOnline.parse_has_next(body) }
+    -- with no results the site says «No comics match those filters.»
+    local structure = body:find("No comics", 1, true) ~= nil
+    return self:list_result(items, ReadComicsOnline.parse_has_next(body), structure, "pagina dell'elenco")
 end
 
 -- sort values from the <select name="sort"> of /comic-list (az, za, views, latest)

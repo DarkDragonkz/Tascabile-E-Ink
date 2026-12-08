@@ -276,7 +276,9 @@ end
 function BatCave:_list(body, parser, page)
     local items = {}
     for _, item in ipairs(parser(body)) do items[#items + 1] = self:summary(item) end
-    return { items = Base.unique(items), has_more = BatCave.parse_has_next(body, page) }
+    -- DLE pages keep their content block (#dle-content) also with no results
+    local structure = body:find('id="dle-content"', 1, true) ~= nil
+    return self:list_result(items, BatCave.parse_has_next(body, page), structure, "pagina dell'elenco")
 end
 
 function BatCave:catalog(listing, page)

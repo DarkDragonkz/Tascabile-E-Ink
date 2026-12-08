@@ -261,3 +261,44 @@ T.test("registro: quattro fonti con contratto completo", function()
     end
     T.eq(Registry.definition("weebcentral").name, "WeebCentral")
 end)
+
+-- ------------------------------------------- pagina della fonte cambiata --
+
+T.test("Pagina della fonte cambiata: errore «parse», distinto da «nessun risultato»", function()
+    local function changed(what, res, err)
+        T.eq(res, nil, what)
+        T.eq(err and err.kind, "parse", what)
+        T.contains(err.message, "cambiata")
+    end
+    -- MangaWorld: Home without #latest-grid; archive without the filter form and cards
+    local home = T.fixture("mangaworld/home-2026-11.html"):gsub('id="latest%-grid"', 'id="ultimi"')
+    local archive = T.fixture("mangaworld/search-berserk-2026-11.html")
+    local no_cards = archive:gsub('<article', '<section')
+    local mw = source_with(MangaWorld, setmetatable({}, { __index = function(_, u)
+        if u == "https://www.mangaworld.me/" then return { body = home } end
+        if u:find("keyword=nulla", 1, true) then return { body = no_cards } end
+        return { body = no_cards:gsub('id="filters%-grid"', 'id="filtri"') }
+    end }))
+    changed("MangaWorld: Home senza la griglia", mw:catalog("latest", 1, {}, {}))
+    local empty = assert(mw:search("nulla", 1, {}, {}))
+    T.eq(#empty.items, 0, "MangaWorld: archivio con i filtri e zero schede = nessun risultato")
+    changed("MangaWorld: archivio senza filtri né schede", mw:search("altro", 1, {}, {}))
+    -- WeebCentral: an empty fragment is «no results»; a whole page or unknown cards are not
+    local wc = source_with(WeebCentral, setmetatable({}, { __index = function(_, u)
+        if u:find("text=nulla", 1, true) then return { body = "" } end
+        if u:find("text=pagina", 1, true) then return { body = "<html><body>nuovo sito</body></html>" } end
+        if u:find("latest%-updates") then return { body = "<html><main>niente</main></html>" } end
+        return { body = '<article class="card"><a href="/altro">x</a></article>' }
+    end }))
+    T.eq(#assert(wc:search("nulla", 1, {}, {})).items, 0, "WeebCentral: frammento vuoto = nessun risultato")
+    changed("WeebCentral: pagina intera al posto del frammento", wc:search("pagina", 1, {}, {}))
+    changed("WeebCentral: schede non più riconosciute", wc:search("schede", 1, {}, {}))
+    changed("WeebCentral: ultimi aggiornamenti vuoti", wc:catalog("latest", 1, {}, {}))
+    -- Read Comics Online: «No comics match…» is a real empty result
+    local rco = source_with(RCO, setmetatable({}, { __index = function(_, u)
+        if u:find("name=nulla", 1, true) then return { fixture = "readcomicsonline/search-none-2026-10.html" } end
+        return { body = T.fixture("readcomicsonline/search-none-2026-10.html"):gsub("No comics match", "Nessun fumetto") }
+    end }))
+    T.eq(#assert(rco:search("nulla", 1)).items, 0, "Read Comics Online: nessun risultato")
+    changed("Read Comics Online: elenco senza schede né messaggio", rco:search("altro", 1))
+end)

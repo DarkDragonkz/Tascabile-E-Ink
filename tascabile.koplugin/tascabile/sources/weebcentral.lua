@@ -298,11 +298,17 @@ function WeebCentral:_search(params, page, filters, show_adult)
     local body, err = self:fetch(BASE .. "/search/data?" .. url.query(q, true))
     if not body then return nil, err end
     local items = {}
-    for _, item in ipairs(WeebCentral.parse_search(body)) do
+    local parsed = WeebCentral.parse_search(body)
+    for _, item in ipairs(parsed) do
         if show_adult or not item.adult then items[#items + 1] = self:summary(item) end
     end
     local raw_count = select(2, body:gsub('<article class="bg%-base%-300 flex gap%-4 p%-4">', ""))
-    return { items = Base.unique(items), has_more = raw_count >= PAGE_SIZE or body:find("offset=" .. (page * PAGE_SIZE), 1, true) ~= nil }
+    -- /search/data answers with a fragment of cards: a whole page (<html>) or cards that
+    -- are there but no longer recognised mean the site changed; an empty fragment is
+    -- just «no results»
+    local structure = #parsed > 0 or not (body:find("<html", 1, true) or body:find("<article", 1, true))
+    return self:list_result(items, raw_count >= PAGE_SIZE or body:find("offset=" .. (page * PAGE_SIZE), 1, true) ~= nil,
+        structure, "pagina dei risultati")
 end
 
 function WeebCentral:catalog(listing, page, filters, opts)
@@ -313,7 +319,9 @@ function WeebCentral:catalog(listing, page, filters, opts)
         if not body then return nil, err end
         local items = {}
         for _, item in ipairs(WeebCentral.parse_latest(body)) do items[#items + 1] = self:summary(item) end
-        return { items = Base.unique(items), has_more = body:find("/latest%-updates/" .. (page + 1)) ~= nil }
+        -- the latest updates are never empty: none recognised means the page changed
+        return self:list_result(items, body:find("/latest%-updates/" .. (page + 1)) ~= nil, false,
+            "pagina degli ultimi aggiornamenti")
     end
     local sort = ({ popular = "Popularity", subscribed = "Subscribers", recent = "Recently Added" })[listing] or "Popularity"
     return self:_search({ sort = sort }, page, filters, opts.show_adult)

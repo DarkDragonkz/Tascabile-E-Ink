@@ -12,6 +12,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 - «Segna tutto come letto» e «Segna tutto come non letto» nel menu di una serie della Libreria di
   LibriMela non chiedono più conferma, come nella scheda della serie: sono reversibili (decisione
   dell'utente). «Elimina capitoli scaricati» la tiene.
+- Se una fonte cambia pagina, Tascabile lo dice: un elenco vuoto senza la struttura che la fonte
+  mostra sempre (MangaWorld: griglia della Home o filtri dell'archivio; WeebCentral: frammento dei
+  risultati, ultimi aggiornamenti; Read Comics Online: messaggio «No comics match»; BatCave:
+  `#dle-content`) è un errore «Pagina della fonte cambiata», non più «nessun risultato».
 
 ### Documentazione
 - Riconciliazione finale con LibriMela 4.10.10: le due direzioni di richieste chiuse o verificate

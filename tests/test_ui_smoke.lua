@@ -2807,3 +2807,11 @@ T.test("UI: la verifica del Network Gateway dice quale passo non è riuscito, se
     T.contains(More.gateway_failure({ step = "server" }), "non risponde")
     T.contains(More.gateway_failure(nil), "Errore sconosciuto")
 end)
+
+T.test("Pagina della fonte cambiata: stato d'errore con il suo titolo, non «nessun risultato»", function()
+    local err = { kind = "parse", message = "MangaWorld: pagina dell'archivio non riconosciuta. La pagina della fonte è cambiata." }
+    T.eq(C.error_title(err), "Pagina della fonte cambiata")
+    local text = S.render(C.error_state(app.theme, 600, 800, err, { retry = function() end }))
+    T.contains(text, "Pagina della fonte cambiata")
+    T.eq(text:find("Nessun risultato", 1, true), nil)
+end)
