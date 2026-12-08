@@ -76,7 +76,71 @@ di CI che carichi il plugin con KOReader al tag stabile più vecchio e più rece
 - Nei documenti di LibriMela le richieste T-01…T-07 a Tascabile risultavano ancora aperte dopo la
   0.28.0: da verificare con la sessione di LibriMela (l'avviso del §4 è già stato dato).
 
-## 7. Limiti accettati
+## 7. AniList e serie con più fonti
+
+Deciso dall'utente l'08/12/2026, con il mockup approvato:
+[Tascabile — mockup AniList e serie con più fonti](https://claude.ai/artifact/5pfYVVrw7EnLjHEBskMA7v)
+(sei schermate). Arriva in **una sola release**, con pacchetti di prova intermedi (ZIP della CI,
+non release) per le parti più pesanti.
+
+### Regole scelte dall'utente
+
+- **Solo manga**, anche quelli letti fuori dalla Libreria. I comics restano come oggi.
+- **Due sensi.** Avanzare è automatico: l'invio parte a fine capitolo (o quando lo segni letto);
+  offline resta in coda. **Tornare indietro chiede sempre conferma**, da qualunque parte arrivi:
+  «Segna come non letto» sul Kindle, numero più basso su AniList (per esempio rimesso a 0 dal
+  telefono), stato che torna indietro (Completato → In lettura, In lettura → Da leggere). Senza
+  conferma vince il più avanti e viene rimandato all'altra parte.
+- **Rileggere** un capitolo vecchio non cambia niente su AniList.
+- **Stati** (In lettura, Da leggere, Completato, Abbandonato, In pausa) nei due sensi, con la
+  stessa regola.
+- **Lettura da AniList** a ogni apertura di Tascabile con il Wi-Fi acceso.
+- **Importazione** dalla lista AniList dei manga «In lettura», «Da leggere» e «In pausa»: Tascabile
+  li aggiunge da solo, cercandoli **prima in italiano** (MangaWorld) e poi in inglese
+  (WeebCentral); quelli solo in inglese sono segnati come tali.
+- **Serie unica con più fonti, come Paperback:** sopra i capitoli i pulsanti delle fonti
+  collegate e «+ Gestisci» (aggiungi, togli, rendi principale). Le letture valgono **per numero
+  di capitolo** su tutte le fonti. Lo stesso manga già presente su due fonti viene **unito da
+  solo** quando ha lo stesso titolo AniList, senza perdere letture (si uniscono, vince il più
+  avanti).
+- **Sezione «Tracking»** nella scheda della serie, come Paperback: stato del collegamento,
+  capitolo sul Kindle e su AniList, «+ Aggiungi» per scegliere a mano il titolo giusto.
+- **Loghi** delle fonti e di AniList accanto ai nomi (pulsanti delle fonti, «Gestisci fonti»,
+  Tracking), per riconoscerle subito.
+- **Accesso con codice QR** sul Kindle tramite il Network Gateway (va aggiornato anche il
+  gateway); senza gateway, file `anilist.txt` di riserva, importato e cancellato come
+  `gateway.txt`.
+
+### Come farlo (proposta tecnica)
+
+1. **Serie con più fonti.** Un'«opera» raggruppa le voci di libreria delle diverse fonti, con una
+   fonte principale (Riprendi, download) e l'id AniList. Le letture si propagano per numero di
+   capitolo. Migrazione senza cancellare nulla: ogni serie di oggi diventa un'opera con una sola
+   fonte; l'unione automatica fa l'unione delle letture e tiene l'avanzamento più avanti.
+2. **Client AniList** (GraphQL su HTTPS, `SaveMediaListEntry` per capitolo e stato). Il codice
+   vale un anno, non ha ambiti e dà accesso quasi completo all'account: custodito come il token
+   del gateway (mai nei registri né nei backup). Rispettare il limite di richieste al minuto.
+3. **Motore di sincronizzazione** con coda persistente: invio a fine capitolo, lettura
+   all'apertura, regola «vince il più avanti», conferme per ogni passo indietro.
+4. **Collegamento delle serie:** MangaWorld ha già il link AniList nella pagina della serie;
+   WeebCentral con ricerca per titolo e correzione a mano dalla sezione Tracking.
+5. **Importazione** dalla lista con le priorità sopra e l'avviso in Libreria.
+6. **Accesso QR** con il gateway come ponte, più `anilist.txt`.
+7. **Prove:** AniList finto nel gateway di prova (`scripts/fake_gateway.py`), test sui due sensi,
+   sulle conferme e sulla migrazione; emulatore su Colorsoft e Paperwhite.
+
+Pacchetti di prova intermedi: dopo il punto 1 (migrazione e unione, la parte più delicata per i
+dati), dopo i punti 2–3 (sincronizzazione con `anilist.txt`), poi tutto insieme prima della
+release.
+
+### Da decidere strada facendo
+
+- **Loghi:** usare quelli veri dei servizi richiede di verificarne le condizioni d'uso; in
+  alternativa l'icona del sito scaricata e messa in cache sul Kindle (non nel repository), in
+  grigio sul Paperwhite. Nel mockup sono segnaposto.
+- Il gateway è un progetto a sé: la parte QR va fatta anche lì.
+
+## 8. Limiti accettati
 
 Non pianificati; motivazioni in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) e `SECURITY.md`:
 aggiornamenti senza firma oltre lo sha256, DNS che cambia risposta tra controllo e connessione,

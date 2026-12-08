@@ -53,7 +53,8 @@ voci si vedono solo sul dispositivo.
 - **Lettura progressiva pagina per pagina** nel lettore nativo: non disponibile, il lettore apre
   documenti completi (ADR-003).
 - **Navigazione per vignette**: solo lo zoom di KOReader (*Panel zoom*) o plugin di terzi.
-- **AniList, MyAnimeList, ComicVine, sincronizzazione tra dispositivi**: non previsti.
+- **MyAnimeList, ComicVine, sincronizzazione tra dispositivi**: non previsti. **AniList** è in
+  programma, solo per i manga ([NEXT_TASKS.md](NEXT_TASKS.md) §7).
 - **Interfaccia solo in italiano.**
 - **Comportamenti di LibriMela e KOReader che sembrano difetti** (non lo sono): la griglia di
   LibriMela è ordinata per lettura recente e si riordina dopo una lettura, quindi «Riprendi» sulla
