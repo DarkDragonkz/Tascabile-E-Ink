@@ -117,9 +117,9 @@ local function strings(list)
     return out
 end
 
+-- the site's 18+ flag; "erotica" alone is not 18+ there (Berserk is "erotica")
 local function adult(m)
-    local rating = str(m.content_rating)
-    return val(m.is_adult) == true or rating == "erotica" or rating == "pornographic"
+    return val(m.is_adult) == true or str(m.content_rating) == "pornographic"
 end
 
 local function decode(body)
@@ -303,13 +303,31 @@ function MangaDot:get(target)
     return body
 end
 
-function MangaDot:_list(target, show_adult)
+local function same_title(a, b)
+    local function norm(s) return (text.sort_key(s or ""):gsub("[^%w]", "")) end
+    return norm(a) ~= "" and norm(a) == norm(b)
+end
+
+--- Risultati con il titolo uguale alla ricerca in cima, gli altri nell'ordine del sito
+-- (cercando «berserk» il sito mette prima «Berserk of Gluttony»).
+function MangaDot.exact_first(items, query)
+    if not query then return items end
+    local first, rest = {}, {}
+    for _, item in ipairs(items) do
+        local list = same_title(item.title, query) and first or rest
+        list[#list + 1] = item
+    end
+    for _, item in ipairs(rest) do first[#first + 1] = item end
+    return first
+end
+
+function MangaDot:_list(target, show_adult, query)
     local body, err = self:get(target)
     if not body then return nil, err end
     local parsed = MangaDot.parse_list(body)
     if not parsed then return nil, self:changed("risposta dell'elenco") end
     local items = {}
-    for _, item in ipairs(parsed.items) do
+    for _, item in ipairs(MangaDot.exact_first(parsed.items, query)) do
         if show_adult or not item.adult then items[#items + 1] = self:summary(item) end
     end
     return self:list_result(items, parsed.has_more, true)
@@ -332,7 +350,7 @@ function MangaDot:search(query, page, filters, opts)
     if query == "" then return { items = {}, has_more = false } end
     return self:_list(BASE .. "/api/search?" .. url.query({
         { "search", query }, { "filters", "off" }, { "page", tostring(page) },
-    }), opts.show_adult)
+    }), opts.show_adult, query)
 end
 
 local function valid_id(series_id)

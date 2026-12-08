@@ -13,6 +13,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   già aperto e con il nome `anilist.txt.txt`.
 - **0.29.2 (08/12/2026):** lista «Non aggiunti da AniList» dal riepilogo in Libreria, provata
   nell'emulatore (Colorsoft).
+- **0.30.0 (08/12/2026):** fonte MangaDot (inglese, prima di WeebCentral), provata nell'emulatore:
+  Ultimi aggiornamenti, ricerca, scheda di One Piece (1243 capitoli) e un capitolo nel lettore
+  (Colorsoft); ricerca globale a cinque fonti in forma compatta (Paperwhite). Da provare sul
+  Kindle (K15).
 - **Limiti aperti e cosa guardare sul dispositivo:** [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ## Prove sul Kindle

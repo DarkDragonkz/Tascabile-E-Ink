@@ -4,6 +4,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.30.0] — 2026-12-08
+
 ### Aggiunto
 - **Fonte MangaDot** (`mangadot.net`, inglese), accanto a WeebCentral e prima di lei tra le
   fonti inglesi: ricerca, Ultimi aggiornamenti, Più seguiti, Più votati, Aggiunti di recente,
@@ -18,6 +20,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   lista dei capitoli si scarica solo per la serie con lo stesso id.
 - Ricerca globale (stile Mela): con cinque fonti le righe per fonte si calcolano misurando lo
   schermo; se non basta, «Tutti ›» passa nella didascalia e gli errori stanno su una riga.
+- Ricerca in MangaDot: il titolo uguale a quello cercato va in cima alla pagina (il sito mette
+  «Berserk of Gluttony» prima di «Berserk»). 18+ secondo il segno del sito: «erotica» da solo
+  non nasconde una serie (Berserk).
 
 ## [0.29.2] — 2026-12-08
 

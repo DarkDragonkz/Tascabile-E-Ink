@@ -18,9 +18,9 @@ smartphone o server sempre acceso.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.29.2** (08/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> **Stato: v0.30.0** (08/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Funziona da sola, con **LibriMela 4** (usa i componenti, i colori e le icone che la versione
-> installata offre; provata fino alla 4.10.13) e con SimpleUI. Logica, parser e flussi sono coperti da 297 test automatici; luacheck in CI
+> installata offre; provata fino alla 4.10.13) e con SimpleUI. Logica, parser e flussi sono coperti da 304 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza
 > (certificati HTTPS sempre verificati, indirizzi, backup, CBZ) e, nella 0.28.0, le ultime
 > richieste della Libreria di LibriMela (fonte locale, data di aggiornamento). La 0.28.1 corregge:
@@ -29,7 +29,7 @@ smartphone o server sempre acceso.
 > aggiunge AniList (accesso con `anilist.txt`; il QR del Network Gateway attende le rotte
 > descritte in [`docs/GATEWAY.md`](docs/GATEWAY.md)) e le serie con più fonti; la 0.29.1 mostra le copertine in Gestisci fonti e legge
 > `anilist.txt` anche a Tascabile già aperto; la 0.29.2 tiene la lista dei manga non trovati
-> dall'importazione (toccando il riepilogo in Libreria).
+> dall'importazione (toccando il riepilogo in Libreria); la 0.30.0 aggiunge la fonte MangaDot.
 > Il design e i download veri (con un Network Gateway di prova) sono stati provati
 > nell'emulatore di KOReader. Le prove sul Kindle sono registrate in
 > [`docs/development/CHECKPOINT.md`](docs/development/CHECKPOINT.md); i limiti noti in
