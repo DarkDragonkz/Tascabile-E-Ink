@@ -89,6 +89,10 @@ Gestisci fonti e Altro → AniList, importazione con riepilogo in Libreria; 295 
 Restano: AniList finto in `scripts/fake_gateway.py`, prove nell'emulatore (Colorsoft e
 Paperwhite), le rotte QR nel progetto del gateway (contratto in [GATEWAY.md](../GATEWAY.md)) e
 la release. I loghi sono sigle su un quadrato colorato (niente marchi dei servizi).
+Prova nell'emulatore con l'AniList vero dell'utente (08/12/2026, con il suo permesso e
+ripristino): accesso con `anilist.txt`, lettura del capitolo, avanti automatico 125 → 126 e
+indietro con conferma 126 → 125; AniList riportato allo stato iniziale (Cap. 125, In lettura).
+Restano nelle attività del profilo le due voci dei cambi di capitolo. Non è una prova sul Kindle.
 
 ### Regole scelte dall'utente
 
