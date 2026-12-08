@@ -14,12 +14,13 @@ Decisione dell'utente (08/12/2026): Tascabile deve funzionare su **tutti i Kindl
 | `scripts/emulatore.sh` (`colorsoft`, `paperwhite`, `paperwhite5`) | 1264×1680 | 1072×1448 e 1236×1648 |
 | `scripts/emu-iso.sh` (`device_size`) | 1272×1696 | 1236×1648 (chiamato `paperwhite`) |
 | `tests/stubs/koreader.lua` (`S.SCREEN_W/H`) e `docs/DESIGN.md` (test «tre stili ×») | 1264×1680 | 1072×1448 |
-| `AGENTS.md` e la documentazione di LibriMela | 1264×1680 e 1272×1696 | — |
+| LibriMela, `tools/emulatore.sh` (valore preso dal `crash.log` del Kindle) | 1272×1696 | — |
 
 Da fare: una tabella sola (nome, risoluzione, colore sì/no, dpi) per PW3/PW4 (1072×1448), PW5
 (1236×1648), Paperwhite 2024 e Colorsoft, verificata sulle specifiche o su `frontend/device/kindle`
 di KOReader. Poi i due script degli emulatori e lo stub la leggono dalla stessa fonte, e la stessa
-tabella va concordata con LibriMela. Fino ad allora gli script restano come sono.
+tabella va concordata con LibriMela, che ha registrato la stessa incoerenza nel suo
+`NEXT_TASKS.md` (punto 4) senza scegliere il valore. Fino ad allora gli script restano come sono.
 
 ## 2. Stile «Kindle» (nuovo, in Tascabile e in LibriMela)
 
