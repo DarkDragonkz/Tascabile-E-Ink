@@ -4,6 +4,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.28.1] — 2026-12-08
+
 ### Corretto
 - Un errore dentro l'UI API di LibriMela non rompe più la schermata di Tascabile: ogni chiamata ai
   mattoni di LibriMela (`switch`, `progressBar`, gruppi, titoli, stati, fogli…) passa da un unico

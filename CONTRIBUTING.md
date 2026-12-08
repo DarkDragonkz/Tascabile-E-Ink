@@ -53,10 +53,11 @@ python3 scripts/package.py                           # ZIP installabile in dist/
 2. In `CHANGELOG.md` spostare le voci di «Non rilasciato» in una sezione
    `## [X.Y.Z] — AAAA-MM-GG`. Questa sezione diventa il testo della release.
 3. Commit su `main`, poi tag `vX.Y.Z` sullo stesso commit e push del tag.
-4. Il workflow «CI e release» esegue il job `check` (sintassi, luacheck, test, pacchetto). Solo
-   se riesce, il job `release` ricostruisce lo ZIP, controlla che il tag sia uguale a
-   `v` + `Context.VERSION` e pubblica la release con `tascabile-e-ink-vX.Y.Z.zip` e
-   `.zip.sha256`.
+4. Il workflow «CI e release» esegue il job `check` (sintassi, luacheck, test, pacchetto, e per
+   un tag il controllo che sia uguale a `v` + `Context.VERSION`), con un token in sola lettura.
+   Solo se riesce, il job `release`, che non esegue codice del progetto, scarica lo ZIP costruito
+   da `check`, lo verifica con `sha256sum -c` e pubblica la release con
+   `tascabile-e-ink-vX.Y.Z.zip` e `.zip.sha256`.
 5. Un tag con «-» (per esempio `v0.12.0-alpha.4`) diventa una prerelease: l'aggiornamento dal
    Kindle non la propone.
    Lo ZIP costruito su Windows ha un hash diverso da quello della CI (Linux): fa fede quello

@@ -14,12 +14,14 @@ smartphone o server sempre acceso.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.28.0** (07/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> **Stato: v0.28.1** (08/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Funziona da sola, con **LibriMela 4** (usa i componenti, i colori e le icone che la versione
-> installata offre; provata fino alla 4.10.10) e con SimpleUI. Logica, parser e flussi sono coperti da 265 test automatici; luacheck in CI
+> installata offre; provata fino alla 4.10.13) e con SimpleUI. Logica, parser e flussi sono coperti da 269 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza
 > (certificati HTTPS sempre verificati, indirizzi, backup, CBZ) e, nella 0.28.0, le ultime
-> richieste della Libreria di LibriMela (azioni con conferma, fonte locale, data di aggiornamento).
+> richieste della Libreria di LibriMela (fonte locale, data di aggiornamento). La 0.28.1 corregge:
+> «Segna tutto come letto» senza conferma, errore «Pagina della fonte cambiata», bianco e nero
+> riconosciuto in un solo punto, chiamate a LibriMela protette, release in due job.
 > Il design e i download veri (con un Network Gateway di prova) sono stati provati
 > nell'emulatore di KOReader. Le prove sul Kindle sono registrate in
 > [`docs/development/CHECKPOINT.md`](docs/development/CHECKPOINT.md); i limiti noti in
