@@ -15,8 +15,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   nell'emulatore (Colorsoft).
 - **0.30.0 (08/12/2026):** fonte MangaDot (inglese, prima di WeebCentral), provata nell'emulatore:
   Ultimi aggiornamenti, ricerca, scheda di One Piece (1243 capitoli) e un capitolo nel lettore
-  (Colorsoft); ricerca globale a cinque fonti in forma compatta (Paperwhite). Da provare sul
-  Kindle (K15).
+  (Colorsoft); ricerca globale a cinque fonti in forma compatta (Paperwhite). Aggiornamento dalla
+  release provato nell'emulatore nei due ordini con LibriMela (0.29.2 → 0.30.0, 4.10.12 → 4.10.13):
+  libreria e capitoli letti identici, MangaDot attiva tra le fonti, nessuna `tascabile.koplugin.old`
+  (LibriMela tiene di proposito la sua `.old`). Da provare sul Kindle (K15).
 - **Limiti aperti e cosa guardare sul dispositivo:** [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ## Prove sul Kindle
