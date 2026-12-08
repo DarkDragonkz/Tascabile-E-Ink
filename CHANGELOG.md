@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.29.1] — 2026-12-08
+
+### Migliorato
+- Gestisci fonti: ogni fonte, collegata o trovata, mostra la copertina della serie con il logo
+  della fonte, così si sceglie quella giusta prima di collegarla.
+
 ### Corretto
 - `anilist.txt` si legge anche se Tascabile era già aperto quando è stato copiato (aprendo
   Altro → AniList o il Tracking di una serie, e al risveglio), e anche con i nomi che Windows

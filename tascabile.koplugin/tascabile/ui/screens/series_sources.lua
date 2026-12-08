@@ -9,6 +9,7 @@ Le letture valgono per numero di capitolo su tutte le fonti (storage/works.lua).
 ]]
 
 local C = require("tascabile/ui/components")
+local Grid = require("tascabile/ui/grid")
 local Logos = require("tascabile/ui/logos")
 local Works = require("tascabile/storage/works")
 local text = require("tascabile/util/text")
@@ -17,6 +18,20 @@ local SeriesSources = {}
 SeriesSources.__index = SeriesSources
 
 local MAX_PER_SOURCE = 3
+local ROW_H = 84
+
+--- Copertina della serie con il logo della fonte nell'angolo: si vede subito se è
+-- la serie giusta (richiesta dell'utente dell'08/12/2026).
+function SeriesSources:thumb(series, name)
+    local app, theme = self.app, self.app.theme
+    local tw, th, out = C.px(46), C.px(68), C.px(6)
+    local path = series.cover_url and app:cover_path(self, series.cover_url, Grid.referer_for(series.source)) or nil
+    local cover = C.cover(theme, path, tw, th, "")
+    local logo = Logos.widget(theme, series.source, 22, name)
+    local ls = logo:getSize()
+    logo.overlap_offset = { tw + out - ls.w, th + out - ls.h }
+    return C.overlap(tw + out, th + out, { cover, logo }), tw + out
+end
 
 function SeriesSources.new(app, series_screen)
     local self = setmetatable({ app = app, series = series_screen, key = series_screen.key, page = 1,
@@ -208,10 +223,11 @@ function SeriesSources:build(w, h)
                     { height = C.px(38), size = 14, icon = "close" }),
             }, "center")
         end
+        local thumb, thumb_w = self:thumb(entry, name)
         rows[#rows + 1] = C.row(theme, inner, {
             title = name, subtitle = self:describe(entry), bold = true,
-            leading = Logos.widget(theme, entry.source, 30, name), leading_w = C.px(44),
-            trailing = trailing, height = C.px(64),
+            leading = thumb, leading_w = thumb_w + C.px(12),
+            trailing = trailing, height = C.px(ROW_H),
             hold = (#members > 1) and function() self:confirm_unlink(k) end or nil,
         })
     end
@@ -239,13 +255,14 @@ function SeriesSources:build(w, h)
         if lang then sub[#sub + 1] = lang end
         if item.subtitle and item.subtitle ~= "" then sub[#sub + 1] = item.subtitle end
         local busy = self.linking == item.key
+        local thumb, thumb_w = self:thumb(item, name)
         found_rows[#found_rows + 1] = C.row(theme, inner, {
-            title = item.title, subtitle = table.concat(sub, " · "),
-            leading = Logos.widget(theme, item.source, 30, name), leading_w = C.px(44),
+            title = item.title, subtitle = table.concat(sub, " · "), subtitle_lines = 2,
+            leading = thumb, leading_w = thumb_w + C.px(12),
             trailing = C.button(theme, busy and "Collego…" or "+ Collega", C.px(130), function()
                 if not self.linking then self:link(item) end
             end, { height = C.px(38), size = 14, disabled = busy }),
-            height = C.px(64),
+            height = C.px(ROW_H),
         })
     end
     local found_block = { C.group_header(theme, w, "Trovata anche in · italiano prima") }
