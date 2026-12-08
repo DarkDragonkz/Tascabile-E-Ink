@@ -19,6 +19,9 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   release provato nell'emulatore nei due ordini con LibriMela (0.29.2 → 0.30.0, 4.10.12 → 4.10.13):
   libreria e capitoli letti identici, MangaDot attiva tra le fonti, nessuna `tascabile.koplugin.old`
   (LibriMela tiene di proposito la sua `.old`). Da provare sul Kindle (K15).
+- **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
+  sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
+  (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
 - **Limiti aperti e cosa guardare sul dispositivo:** [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ## Prove sul Kindle

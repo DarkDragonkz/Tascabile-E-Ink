@@ -14,7 +14,7 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
 | Comandi dei test e tipi di prova | `docs/TEST.md` |
 | Controlli, regole per test e screenshot, release | `CONTRIBUTING.md` |
 | Network Gateway | `docs/GATEWAY.md` · SimpleUI: `docs/SIMPLEUI.md` · sicurezza: `SECURITY.md` |
-| Regole condivise con LibriMela (stili, palette, dispositivi, bianco e nero, refresh, API) | skill `.claude/skills/koreader-eink-mela` |
+| Regole condivise con LibriMela: KOReader, UI E-Ink, LuaJIT, integrazione tra plugin, dati, emulatore, release | 7 skill in `.claude/skills/` (`koreader-development`, `eink-ui-engineering`, `luajit-performance`, `koreader-plugin-integration`, `koreader-data-integrity`, `koreader-emulator-testing`, `koreader-release-engineering`), uguali byte per byte a quelle di LibriMela |
 | Storia | `CHANGELOG.md`; report e diari chiusi in `docs/archivio/` |
 
 ## 1. Identità
