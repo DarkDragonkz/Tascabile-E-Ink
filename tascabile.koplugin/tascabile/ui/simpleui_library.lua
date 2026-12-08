@@ -144,7 +144,8 @@ function M.storage(entry)
     return "online"
 end
 
-local STATUS_FOR = { plan = "unread", reading = "reading", completed = "finished", dropped = "abandoned" }
+-- «In pausa» (AniList PAUSED) è «in sospeso» come «Abbandonati»: KOReader ha un solo stato
+local STATUS_FOR = { plan = "unread", reading = "reading", paused = "abandoned", completed = "finished", dropped = "abandoned" }
 
 --- Stato di lettura (1.1): quello scelto in Tascabile; senza scelta, dai capitoli letti.
 function M.status(entry)

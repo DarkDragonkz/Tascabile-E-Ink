@@ -121,6 +121,13 @@ function Base:summary(t)
 end
 
 --- Rimuove i risultati duplicati (stessa chiave) mantenendo il primo.
+--- Id AniList della serie dal collegamento nella sua pagina (MangaWorld e WeebCentral
+-- lo mettono tra i riferimenti): serve a riconoscere la stessa serie su fonti diverse.
+function Base.anilist_id(page)
+    local id = type(page) == "string" and page:match("anilist%.co/manga/(%d+)")
+    return id and tonumber(id) or nil
+end
+
 function Base.unique(items)
     local seen, out = {}, {}
     for _, item in ipairs(items) do

@@ -220,6 +220,7 @@ function MangaWorld.parse_series(page, series_id)
         description = plot and html.text(plot, true) or "",
         lang = "it",
         kind = model.KIND_MANGA,
+        anilist_id = Base.anilist_id(page),
         url = BASE .. "/manga/" .. series_id,
     }
 end

@@ -224,6 +224,7 @@ function WeebCentral.parse_series(page, series_id)
         description = description,
         lang = "en",
         kind = model.KIND_MANGA,
+        anilist_id = Base.anilist_id(page),
         url = BASE .. "/series/" .. series_id,
     }
 end

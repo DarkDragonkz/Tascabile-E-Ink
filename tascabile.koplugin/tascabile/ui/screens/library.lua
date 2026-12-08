@@ -16,6 +16,7 @@ local FILTERS = {
     { id = "favorites", label = "Preferiti" },
     { id = "reading", label = "In lettura" },
     { id = "plan", label = "Da leggere" },
+    { id = "paused", label = "In pausa" },
     { id = "completed", label = "Completati" },
     { id = "dropped", label = "Abbandonati" },
     { id = "manga", label = "Manga" },

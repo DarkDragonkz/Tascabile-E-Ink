@@ -23,9 +23,9 @@ Library.__index = Library
 
 local HISTORY_MAX = 200
 
-Library.STATUSES = { "reading", "plan", "completed", "dropped" }
+Library.STATUSES = { "reading", "plan", "paused", "completed", "dropped" }
 Library.STATUS_LABELS = {
-    reading = "In lettura", plan = "Da leggere", completed = "Completati", dropped = "Abbandonati",
+    reading = "In lettura", plan = "Da leggere", paused = "In pausa", completed = "Completati", dropped = "Abbandonati",
 }
 
 local MIGRATIONS = {
@@ -55,6 +55,7 @@ function Library.open(dir, opts)
         defaults = function() return { _schema = 0 } end,
     })
     self.data = self.store.data
+    if type(self.data.works) ~= "table" then self.data.works = {} end
     return self
 end
 
@@ -66,7 +67,7 @@ end
 
 local META_FIELDS = {
     "source", "id", "title", "alt_titles", "author", "artist", "description", "genres",
-    "status", "lang", "kind", "cover_url", "url", "adult", "chapter_count",
+    "status", "lang", "kind", "cover_url", "url", "adult", "chapter_count", "anilist_id",
 }
 
 --- Inserisce o aggiorna i metadati di una serie senza toccare i dati utente.
@@ -84,10 +85,16 @@ function Library:upsert(meta)
         entry.updated_at = meta.updated_at
     end
     self.store:mark_dirty()
+    -- same AniList id as a series in the Library: the two sources become one work
+    if meta.anilist_id then self:_auto_link(key) end
     return entry
 end
 
+-- Presenza in Libreria, stato, preferito e raccolte sono dell'opera: con più fonti
+-- (storage/works.lua) valgono per la principale e si copiano nelle altre.
+
 function Library:add(key)
+    key = self:primary_key(key)
     local entry = self.data.series[key]
     if not entry then return nil, "serie sconosciuta" end
     if not entry.in_library then
@@ -95,35 +102,45 @@ function Library:add(key)
         entry.added_at = self.clock()
         entry.reading_status = entry.reading_status or "plan"
         self.store:mark_dirty()
+        self:_mirror(key)
+        self:_auto_link(key)
     end
     return entry
 end
 
 --- Toglie la serie dalla libreria. Progressi e capitoli letti restano salvati.
 function Library:remove(key)
+    key = self:primary_key(key)
     local entry = self.data.series[key]
     if not entry then return end
     entry.in_library = false
     entry.favorite = false
     self.store:mark_dirty()
+    self:_mirror(key)
 end
 
 function Library:set_status(key, status)
+    key = self:primary_key(key)
     local entry = self.data.series[key]
     if not entry then return nil end
     if status ~= nil and not Library.STATUS_LABELS[status] then return nil, "stato non valido" end
+    local before = entry.reading_status
     entry.reading_status = status
     if status and not entry.in_library then self:add(key) end
     self.store:mark_dirty()
+    self:_mirror(key)
+    if before ~= status then self:_emit("status", key, { before = before, value = status }) end
     return entry
 end
 
 function Library:set_favorite(key, value)
+    key = self:primary_key(key)
     local entry = self.data.series[key]
     if not entry then return nil end
     entry.favorite = value and true or false
     if value and not entry.in_library then self:add(key) end
     self.store:mark_dirty()
+    self:_mirror(key)
     return entry
 end
 
@@ -158,12 +175,14 @@ function Library:delete_collection(name)
 end
 
 function Library:set_in_collection(key, name, value)
+    key = self:primary_key(key)
     local entry = self.data.series[key]
     if not entry then return nil end
     entry.collections = entry.collections or {}
     entry.collections[name] = value and true or nil
     if value and not entry.in_library then self:add(key) end
     self.store:mark_dirty()
+    self:_mirror(key)
     return true
 end
 
@@ -303,6 +322,9 @@ function Library:set_chapters(key, chapters)
         local n = count(data.new)
         entry.new_chapters = n > 0 and n or nil
         self:_refresh_counts(key)
+        -- another source of the same work: the chapters read there are read here too
+        self:_absorb_reads(key)
+        self:_emit("chapters", key)
     end
     return new_count
 end
@@ -456,6 +478,7 @@ end
 
 function Library:set_read(key, chapter_id, value)
     local data, store = self:chapter_data(key)
+    local was = data.read[chapter_id] == true
     data.read[chapter_id] = value and true or nil
     if not value then
         data.progress[chapter_id] = nil
@@ -464,14 +487,19 @@ function Library:set_read(key, chapter_id, value)
     if value then self:_clear_new(key, data, { chapter_id }) end
     store:mark_dirty()
     self:_refresh_counts(key)
+    if was ~= (value and true or false) then
+        self:_propagate(key, { chapter_id }, value and true or false)
+        self:_emit("read", key, { value = value and true or false, ids = { chapter_id } })
+    end
 end
 
 --- Segna come letti (o non letti) tutti i capitoli fino a `upto_order` incluso.
 function Library:set_read_upto(key, upto_order, value)
     local data, store = self:chapter_data(key)
-    local seen, unread = {}, {}
+    local seen, unread, changed = {}, {}, {}
     for _, ch in ipairs(data.chapters) do
         if not upto_order or ch.order <= upto_order then
+            if (data.read[ch.id] == true) ~= (value and true or false) then changed[#changed + 1] = ch.id end
             data.read[ch.id] = value and true or nil
             if value then seen[#seen + 1] = ch.id else unread[ch.id] = true end
         end
@@ -480,6 +508,10 @@ function Library:set_read_upto(key, upto_order, value)
     self:_clear_new(key, data, seen)
     store:mark_dirty()
     self:_refresh_counts(key)
+    if #changed > 0 then
+        self:_propagate(key, changed, value and true or false)
+        self:_emit("read", key, { value = value and true or false, ids = changed })
+    end
 end
 
 function Library:progress(key, chapter_id)
@@ -495,6 +527,7 @@ function Library:set_progress(key, chapter_id, page, pages)
     page, pages = tonumber(page) or 1, tonumber(pages)
     local percent = (pages and pages > 0) and math.min(1, page / pages) or 0
     data.progress[chapter_id] = { page = page, pages = pages, percent = percent, at = now }
+    local finished = pages and page >= pages and not data.read[chapter_id]
     if pages and page >= pages then data.read[chapter_id] = true end
     store:mark_dirty()
 
@@ -510,8 +543,9 @@ function Library:set_progress(key, chapter_id, page, pages)
         number = chapter and tonumber(chapter.number) or (same and previous.number) or nil,
         page = page, pages = pages, percent = percent,
     }
-    if entry.in_library and (entry.reading_status == nil or entry.reading_status == "plan") then
-        entry.reading_status = "reading"
+    local owner = self.data.series[self:primary_key(key)] or entry
+    if owner.in_library and (owner.reading_status == nil or owner.reading_status == "plan") then
+        self:set_status(owner.key, "reading")
     end
     -- only this chapter stops being new: reading an old chapter keeps the news
     self:_clear_new(key, data, { chapter_id })
@@ -524,6 +558,11 @@ function Library:set_progress(key, chapter_id, page, pages)
         while #history > HISTORY_MAX do table.remove(history) end
     end
     self:_refresh_counts(key)
+    if finished then
+        -- end of the chapter: read on every source of the work, and on AniList
+        self:_propagate(key, { chapter_id }, true)
+        self:_emit("read", key, { value = true, ids = { chapter_id }, finished = true })
+    end
     return entry
 end
 
@@ -631,12 +670,20 @@ end
 -- completate o abbandonate restano nella cronologia ma non qui.
 function Library:continue_reading(limit)
     local list = {}
+    -- a work with more sources counts once: the source read most recently
+    local best = {}
     for _, entry in pairs(self.data.series) do
         if entry.last_read_at and entry.last_chapter
             and entry.reading_status ~= "dropped" and entry.reading_status ~= "completed" then
-            list[#list + 1] = entry
+            local work = self:work(entry.key) and entry.work
+            if not work then
+                list[#list + 1] = entry
+            elseif not best[work] or entry.last_read_at > best[work].last_read_at then
+                best[work] = entry
+            end
         end
     end
+    for _, entry in pairs(best) do list[#list + 1] = entry end
     table.sort(list, function(a, b) return a.last_read_at > b.last_read_at end)
     if limit then
         for i = #list, limit + 1, -1 do list[i] = nil end
@@ -689,7 +736,8 @@ function Library:list(filter, sort)
     filter = filter or "all"
     local list = {}
     for _, entry in pairs(self.data.series) do
-        if entry.in_library then
+        -- the other sources of a work are in the Library through its main source
+        if entry.in_library and not self:is_secondary(entry.key) then
             local ok
             if filter == "all" then ok = true
             elseif filter == "favorites" then ok = entry.favorite
@@ -878,5 +926,7 @@ function Library:export_json(path)
     table.sort(out.series, function(a, b) return a.key < b.key end)
     return fs.write_atomic(path, json.encode(out))
 end
+
+require("tascabile/storage/works").install(Library)
 
 return Library
