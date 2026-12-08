@@ -332,6 +332,22 @@ function Methods:mark_read_upto_number(key, n)
     return any
 end
 
+--- Segna non letti i capitoli oltre il numero `n`, su tutte le fonti: solo dopo una
+-- conferma esplicita («Ricomincia da N» quando AniList è tornato indietro).
+function Methods:mark_unread_above_number(key, n)
+    n = tonumber(n) or 0
+    local any = false
+    for _, k in ipairs(self:members(key)) do
+        local data = self:chapter_data(k)
+        local numbers = {}
+        for _, ch in ipairs(data.chapters) do
+            if ch.number and ch.number > n then numbers[ch.number] = true end
+        end
+        if self:_apply_numbers(k, numbers, false) then any = true end
+    end
+    return any
+end
+
 --- Fonte principale scelta per l'unione automatica: quella dell'opera già esistente,
 -- poi la più letta di recente, poi quella in Libreria, poi quella in italiano.
 local function better_primary(a, b)

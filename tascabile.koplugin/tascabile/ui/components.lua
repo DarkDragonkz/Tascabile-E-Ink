@@ -354,6 +354,18 @@ function C.tint(theme, child)
     return Tint:new({ child, color = theme.highlight, light_ink = theme.dark and not theme.night })
 end
 
+--- Come C.tint, con un colore scelto ("#RRGGBB"): i loghi delle fonti e di AniList.
+-- Senza colori (Paperwhite, «bianco e nero») il widget resta in inchiostro.
+function C.tint_hex(theme, child, hex)
+    if not (theme and theme.color and hex) then return child end
+    local ok, Blitbuffer = pcall(require, "ffi/blitbuffer")
+    if not ok or not Blitbuffer.ColorRGB32 then return child end
+    local Theme = require("tascabile/ui/theme")
+    if theme.night then hex = Theme.invert_hex(hex) end
+    local r, g, b = Theme.hex_to_rgb(hex)
+    return Tint:new({ child, color = Blitbuffer.ColorRGB32(r, g, b, 0xFF), light_ink = theme.dark and not theme.night })
+end
+
 --- Testo nel colore di richiamo; in bianco e nero in grassetto (l'enfasi resta).
 function C.highlight_text(theme, s, size, opts)
     opts = opts or {}
@@ -1117,6 +1129,38 @@ function C.paged(theme, w, h, build, get_page, on_change)
 end
 
 --- Segno "disponibile offline" (capitoli scaricati) per l'angolo di una copertina.
+--- Blocchi (sezioni intere) distribuiti su pagine con il pager in fondo: nessun
+-- blocco si spezza. `screen.page` è la pagina mostrata; `screen.pages` diventa il
+-- numero di pagine.
+function C.block_pages(theme, w, h, blocks, screen, on_change)
+    local function paginate(avail)
+        local pages, cur, used = {}, {}, 0
+        for _, b in ipairs(blocks) do
+            local bh = b:getSize().h
+            if #cur > 0 and used + bh > avail then pages[#pages + 1] = cur cur, used = {}, 0 end
+            cur[#cur + 1] = b
+            used = used + bh
+        end
+        if #cur > 0 then pages[#pages + 1] = cur end
+        if #pages == 0 then pages[1] = {} end
+        return pages
+    end
+    local pages = paginate(h)
+    local ph = C.px(48)
+    if #pages > 1 then pages = paginate(h - ph) end
+    screen.pages = #pages
+    screen.page = math.max(1, math.min(screen.page or 1, screen.pages))
+    local body = C.top(w, #pages > 1 and h - ph or h, C.vgroup(pages[screen.page]))
+    if #pages == 1 then return body end
+    return C.vgroup({ body, C.pager(theme, w, screen.page, screen.pages, on_change) })
+end
+
+--- Nota in grigio a tutta larghezza (spiegazioni sotto una sezione).
+function C.note(theme, w, s)
+    return C.vgroup({ C.vspace(C.px(10)), C.hgroup({ C.hspace(C.px(20)),
+        C.textbox(theme, s, w - C.px(40), 14, { color = theme.text2 }) }), C.vspace(C.px(6)) })
+end
+
 function C.offline_badge(theme)
     local d = C.px(30)
     return FrameContainer:new({

@@ -114,6 +114,40 @@ funzionare. Proposta per il progetto del gateway (non applicata da qui):
 
 Aumentare `protocol` solo per modifiche incompatibili della busta `fetch`/`image`.
 
+## Lato server: accesso ad AniList con il QR (proposta, da fare nel progetto del gateway)
+
+Il Kindle non ha un browser comodo per l'accesso OAuth di AniList. Tascabile E-Ink
+chiede quindi al gateway un codice, lo mostra come QR, e il telefono completa l'accesso
+su AniList; il gateway riceve il token e lo consegna al Kindle una volta sola. Il client
+è già pronto (`network/gateway.lua`, `ui/screens/anilist.lua`); il server attuale non ha
+queste rotte e risponde `404`: Tascabile lo dice («Il tuo Network Gateway non ha ancora
+l'accesso ad AniList: usa il file anilist.txt») e propone il file.
+
+| Rotta | Autenticazione | Risposta |
+| --- | --- | --- |
+| `POST /v1/anilist/login` (corpo `{}`) | token del gateway | `{ "code": "AB12-CD", "url": "https://<gateway>/a/AB12-CD", "expiresIn": 600 }` |
+| `GET /v1/anilist/login/{code}` | token del gateway | `{ "status": "pending" }`, `{ "status": "done", "accessToken": "…" }` oppure `{ "status": "expired" }`; `404` = scaduto |
+
+Comportamento richiesto al server:
+
+- `code`: lettere, cifre e `-`; `url` solo `https://` (Tascabile rifiuta il resto);
+  scadenza consigliata 10 minuti.
+- `url` apre una pagina del gateway che reindirizza a
+  `https://anilist.co/api/v2/oauth/authorize?client_id=<id>&redirect_uri=<gateway>/v1/anilist/callback&response_type=code&state=<code>`;
+  il callback scambia il `code` di AniList con il token (`POST https://anilist.co/api/v2/oauth/token`,
+  con il `client_secret` che resta sul server) e lo tiene in memoria legato a `state`.
+- Il token si consegna **una volta sola** con `status: "done"`, poi il codice si cancella.
+  Niente token nei log.
+- Il Kindle chiede ogni 4 secondi finché il codice è valido.
+
+Dopo l'accesso il Kindle parla direttamente con `graphql.anilist.co` (il gateway non
+serve per la sincronizzazione). Il token AniList dura un anno e non si rinnova: alla
+scadenza Tascabile chiede di ricollegarsi.
+
+Senza queste rotte: file `anilist.txt` copiato con il cavo in
+`koreader/settings/tascabile/` (una riga con il token, oppure `token=…`, oppure
+l'indirizzo completo `…#access_token=…`); Tascabile lo legge, lo salva e lo cancella.
+
 ## Lato server: aggiornare il gateway per le immagini
 
 La rotta delle immagini è nel progetto Tascabile, branch `feat/gateway-images`. Sul

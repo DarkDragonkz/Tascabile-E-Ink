@@ -19,6 +19,8 @@ local files = {
     "test_async",
     "test_storage",
     "test_works",
+    "test_tracker",
+    "test_anilist",
     "test_resume",
     "test_sources",
     "test_downloads",

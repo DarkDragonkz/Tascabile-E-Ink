@@ -210,6 +210,9 @@ function Tascabile:open(series_key, tab, opts)
         -- gateway.txt copied from the PC: imported once (then deleted) before any
         -- screen is built, so every screen uses the gateway from the start
         local imported = ctx:import_gateway_file()
+        -- anilist.txt: the AniList token, imported the same way (read, deleted, saved)
+        local anilist_imported = ctx:import_anilist_file()
+        if anilist_imported then imported = imported and (imported .. "\n\n" .. anilist_imported) or anilist_imported end
         -- once per session: files deleted outside Tascabile stop counting as on the
         -- device, and the counts of 0.14 and earlier get the new split (N-04/N-05)
         if not ctx.files_verified then
@@ -233,7 +236,10 @@ function Tascabile:open(series_key, tab, opts)
         shared.app = app
         SUI.origin = opts.origin
         if opts.origin == "library" then SUILibrary.keep_library(app) end
+        -- AniList: questions (going back always asks) and redraws in this window
+        local detach_tracking = require("tascabile/ui/screens/tracking").attach(app)
         app.on_close = function()
+            detach_tracking()
             if shared.app == app then shared.app = nil end
             if SUI.origin == app.origin then SUI.origin = nil end
             -- reading, downloads or library changes show up in SimpleUI's Library
@@ -277,6 +283,8 @@ function Tascabile:open(series_key, tab, opts)
         end
         -- downloads left in the queue resume when the user comes back
         if #ctx.queue:jobs() > 0 and not ctx.queue.paused then ctx.queue:start() end
+        -- AniList is read on opening (only with the network already on), then the queue goes
+        pcall(ctx.tracker.pull, ctx.tracker)
     end)
     if not ok then
         logger.err("Tascabile: apertura non riuscita:", err)

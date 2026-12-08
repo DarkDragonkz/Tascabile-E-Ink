@@ -183,6 +183,31 @@ function Screen:on_page(delta)
     self.app:refresh("flip")
 end
 
+--- Riepilogo dell'ultima importazione da AniList (mockup «Libreria»): resta finché
+-- non si chiude con un tocco.
+function Screen:import_banner(w)
+    local tracker = self.app.ctx.tracker
+    local last = tracker and tracker.data.last_import
+    if type(last) ~= "table" or last.dismissed then return nil end
+    local theme = self.app.theme
+    local Import = require("tascabile/core/anilist_import")
+    local Logos = require("tascabile/ui/logos")
+    local h = C.px(52)
+    local close = C.text(theme, "Chiudi", 15, { bold = true })
+    local cw = close:getSize().w + C.px(24)
+    local logo_w = C.px(40)
+    local tw = w - C.px(16) - logo_w - cw
+    local row = C.hgroup({ C.hspace(C.px(16)), C.left(logo_w, h, Logos.widget(theme, "anilist", 28)),
+        C.left(tw, h, C.textbox(theme, Import.summary_text(last), tw, 14, { bold = true, height = C.px(40) })),
+        C.center(cw, h, close) })
+    return C.tap(row, function()
+        last.dismissed = true
+        tracker.store:mark_dirty()
+        tracker.store:save()
+        self.app:refresh()
+    end, nil, w, h)
+end
+
 function Screen:build(w, h)
     local app, theme = self.app, self.app.theme
     local s = app.ctx.settings
@@ -194,6 +219,11 @@ function Screen:build(w, h)
     local count = C.text(theme, #entries .. (#entries == 1 and " serie" or " serie"), 14, { color = theme.text2 })
     local bar = C.hgroup({ C.hspace(C.px(16)), filter_chip, C.hspace(C.px(10)), sort_chip, C.hspace(C.px(14)), count })
     local top = C.center(w, bar_h, C.left(w, bar_h, bar))
+    local banner = self:import_banner(w)
+    if banner then
+        top = C.vgroup({ top, banner })
+        bar_h = top:getSize().h
+    end
 
     if #entries == 0 then
         local all_empty = #app.ctx.library:list("all") == 0

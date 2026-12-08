@@ -18,6 +18,7 @@ More.CATEGORIES = {
     { id = "fonti", title = "Fonti", icon = "explore", group = "Preferenze" },
     { id = "archivio", title = "Download e archiviazione", icon = "download", group = "Preferenze" },
     { id = "gateway", title = "Network Gateway", icon = "wifi", group = "Servizi e dati" },
+    { id = "anilist", title = "AniList", icon = "refresh", group = "Servizi e dati", screen = true },
     { id = "dati", title = "Backup e dati", icon = "folder", group = "Servizi e dati" },
     { id = "aggiornamenti", title = "Aggiornamenti", icon = "refresh", group = "Servizi e dati" },
     { id = "info", title = "Informazioni", icon = "info", group = "Servizi e dati" },
@@ -45,6 +46,8 @@ end
 
 --- Apre la pagina di una categoria.
 function More:open(id)
+    -- AniList has its own screen (account, QR access, import)
+    if id == "anilist" then return self.app:push(require("tascabile/ui/screens/anilist").new(self.app)) end
     self.app:push(More.new(self.app, id))
 end
 

@@ -13,6 +13,8 @@ local Bulk = require("tascabile/ui/bulk")
 local C = require("tascabile/ui/components")
 local Grid = require("tascabile/ui/grid")
 local Library = require("tascabile/storage/library")
+local Logos = require("tascabile/ui/logos")
+local Works = require("tascabile/storage/works")
 local ChapterStatus = require("tascabile/ui/chapter_status")
 local NetStatus = require("tascabile/network/status")
 local Resume = require("tascabile/ui/resume")
@@ -649,6 +651,7 @@ function Series:header_data()
 end
 
 function Series:header(w)
+    self._links_inline = false
     local id = C.style.id
     if C.style.mela then return self:header_mela(w) end -- style A and inside LibriMela
     if id == "scaffale" then return self:header_shelf(w) end
@@ -838,7 +841,13 @@ function Series:header_shelf(w)
     local info = { C.textbox(theme, entry.title or "", info_w, 22, { bold = true, height = C.px(60) }) }
     if #d.meta > 0 then info[#info + 1] = C.text(theme, table.concat(d.meta, " · "), 15, { color = theme.text2, max_width = info_w }) end
     info[#info + 1] = C.vspace(C.px(6))
-    info[#info + 1] = C.hgroup(chips)
+    if Works.linkable(entry) then
+        -- the sources and AniList where the source chip was: no extra row in this dense style
+        self._links_inline = true
+        info[#info + 1] = self:links_row(info_w, C.px(30))
+    else
+        info[#info + 1] = C.hgroup(chips)
+    end
     info[#info + 1] = C.vspace(C.px(6))
     info[#info + 1] = C.text(theme, count, 14, { bold = true, max_width = info_w })
     local top = C.hgroup({ C.hspace(pad), C.cover(theme, d.cover_path, cover_w, cover_h, entry.title), C.hspace(pad), C.vgroup(info) }, "top")
@@ -879,20 +888,27 @@ function Series:header_index(w)
     local count = tostring(entry.chapter_count or 0)
     if (entry.new_chapters or 0) > 0 then count = count .. " · " .. entry.new_chapters .. (entry.new_chapters == 1 and " nuovo" or " nuovi") end
     if Library.on_device(entry) > 0 then count = count .. " · " .. Library.on_device(entry) .. " sul Kindle" end
+    local key_w = C.px(130)
     local facts = {
         { "Stato", entry.status or "—" },
         { "Fonte", d.source_name .. (d.lang and (" · " .. d.lang:lower()) or "") },
         { "Capitoli", count },
     }
+    if Works.linkable(entry) then
+        -- sources and AniList in the «Fonte» line: no extra row in this style
+        self._links_inline = true
+        facts[2] = { "Fonti", self:links_row(inner - key_w, C.px(30)), widget = true }
+    end
     -- the plot is one tap away from "Mostra trama" under the header
     local items = { head, C.vspace(C.px(12)), C.hgroup({ C.hspace(pad), C.separator(theme, inner) }) }
-    local key_w = C.px(130)
     local fact_h = C.px(32)
     for _, f in ipairs(facts) do
+        local value = f.widget and f[2] or C.text(theme, f[2], 16, { max_width = inner - key_w, bold = f[3] })
+        local fh = f.widget and C.px(38) or fact_h
         local line = C.hgroup({ C.hspace(pad),
-            C.left(key_w, fact_h, C.label_text(theme, f[1], 12)),
-            C.left(inner - key_w, fact_h, C.text(theme, f[2], 16, { max_width = inner - key_w, bold = f[3] })) })
-        items[#items + 1] = f[3] and C.tap(line, function() self:show_description() end, nil, w, fact_h) or line
+            C.left(key_w, fh, C.label_text(theme, f[1], 12)),
+            C.left(inner - key_w, fh, value) })
+        items[#items + 1] = f[3] and C.tap(line, function() self:show_description() end, nil, w, fh) or line
         items[#items + 1] = C.hgroup({ C.hspace(pad), C.separator(theme, inner) })
     end
     items[#items + 1] = C.vspace(C.px(12))
@@ -908,6 +924,145 @@ function Series:header_index(w)
     })
     local group = C.vgroup(items)
     return group, group:getSize().h
+end
+
+-- ------------------------------------------------------- fonti e tracking --
+
+--- Passa a un'altra fonte della stessa opera: la scheda mostra i suoi capitoli
+-- (le letture sono già comuni a tutte le fonti, per numero).
+function Series:switch_source(key)
+    if key == self.key then return end
+    local ctx = self.app.ctx
+    local entry = ctx.library:get(key)
+    if not entry then return end
+    self.key, self.entry, self.title = key, entry, entry.title
+    self.source = entry.source ~= "local" and ctx:source(entry.source) or nil
+    self.page, self.anchor_id, self.goto_id, self.highlight = 1, nil, nil, nil
+    self.selecting, self.selected = false, {}
+    self.header_cache, self.error, self.loading = nil, nil, false
+    self.net_gen = (self.net_gen or 0) + 1
+    self:on_enter()
+    self.app:refresh("flip")
+end
+
+--- «Gestisci»: fonti collegate, principale, altre fonti dove c'è la serie.
+function Series:manage_sources()
+    local SeriesSources = require("tascabile/ui/screens/series_sources")
+    self.app:push(SeriesSources.new(self.app, self))
+end
+
+--- Tracciamento AniList della serie (schermata Tracking).
+function Series:open_tracking()
+    local Tracking = require("tascabile/ui/screens/tracking")
+    self.app:push(Tracking.new(self.app, self.key))
+end
+
+--- Capsula di una fonte: logo e nome; quella mostrata ha il bordo spesso.
+function Series:source_chip(source_id, label, active, callback, strong)
+    local theme = self.app.theme
+    local FrameContainer = require("ui/widget/container/framecontainer")
+    local h = self._chip_h or C.px(36)
+    local content = { Logos.widget(theme, source_id, self._chip_h and 18 or 20) }
+    if label then
+        content[#content + 1] = C.hspace(C.px(8))
+        content[#content + 1] = C.text(theme, label, 15, { bold = active or strong or not C.style.mela, color = theme.text })
+    end
+    local inner = C.hgroup(content, "center")
+    local border = math.max(1, C.px(active and 2.5 or (C.style.mela and 0 or 1)))
+    if C.style.mela and not active then border = 0 end
+    local w = inner:getSize().w + C.px((label and label ~= "+") and 26 or 16)
+    local frame = FrameContainer:new({
+        bordersize = border, color = theme.text, padding = 0, margin = 0,
+        radius = math.floor(h / 2), background = (C.style.mela and not active) and theme.surface or theme.bg,
+        width = w, height = h,
+        C.center(w - border * 2, h - border * 2, inner),
+    })
+    return C.tap(frame, callback, nil, w, h), w
+end
+
+--- Capsula del Tracking: logo AniList e capitolo, oppure «+ Tracking».
+function Series:tracking_chip(compact)
+    local tracker = self.app.ctx.tracker
+    local info = tracker and tracker:describe(self.key) or nil
+    local label
+    if info then
+        label = compact and info.short or info.title_short
+    else
+        label = compact and "+" or "+ Tracking"
+    end
+    return self:source_chip("anilist", label, false, function() self:open_tracking() end, info ~= nil)
+end
+
+--- Firma di fonti e tracciamento (l'altezza dell'intestazione cambia con loro).
+function Series:links_signature()
+    if not Works.linkable(self.entry) then return "" end
+    local tracker = self.app.ctx.tracker
+    local info = tracker and tracker:describe(self.key)
+    return table.concat(self.app.ctx.library:members(self.key), ",") .. "|" .. (info and info.title_short or "-")
+end
+
+--- Fonti e Tracking (mockup approvato l'08/12/2026) in una riga sola, per lasciare
+-- i capitoli in prima pagina: le fonti come capsule con il logo (quella mostrata
+-- con il bordo; un tocco passa all'altra), «+ Gestisci», e a destra AniList con il
+-- capitolo (o «+ Tracking»). Solo manga online.
+function Series:links_block(w)
+    if not Works.linkable(self.entry) or self._links_inline then return nil end
+    local pad = C.px(C.style.mela and 18 or 16)
+    local row = self:links_row(w - pad * 2)
+    return C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(pad), row }), C.vspace(C.px(2)) })
+end
+
+--- La riga delle fonti e del Tracking, larga `inner` (`chip_h`: capsule più basse
+-- dentro un'intestazione fitta).
+function Series:links_row(inner, chip_h)
+    self._chip_h = chip_h
+    local ok, row = pcall(self._links_row, self, inner)
+    self._chip_h = nil
+    if not ok then error(row, 0) end
+    return row
+end
+
+function Series:_links_row(inner)
+    local app, theme, lib = self.app, self.app.theme, self.app.ctx.library
+    local gap = C.px(8)
+    local members = lib:members(self.key)
+    -- from the widest to the narrowest: names with the language, names, names with the
+    -- short Tracking chip, logos only
+    local function build(mode, compact_track)
+        local row, used = {}, 0
+        for _, k in ipairs(members) do
+            local e = lib:get(k)
+            local src = app.ctx:source(e.source)
+            local name = src and src.name or Logos.info(e.source).name
+            local label
+            if mode == "full" then
+                label = Logos.lang(e.lang) and (name .. " · " .. Logos.lang(e.lang)) or name
+            elseif mode == "name" then
+                label = name
+            end
+            local chip, cw = self:source_chip(e.source, label, k == self.key, function() self:switch_source(k) end)
+            if used > 0 then row[#row + 1] = C.hspace(gap) used = used + gap end
+            row[#row + 1] = chip
+            used = used + cw
+        end
+        local t = C.text(theme, mode == "logo" and "+" or "+ Gestisci", 15, { bold = true })
+        local mw, mh = t:getSize().w + C.px(20), self._chip_h or C.px(36)
+        row[#row + 1] = C.hspace(gap)
+        row[#row + 1] = C.tap(C.center(mw, mh, t), function() self:manage_sources() end, nil, mw, mh)
+        used = used + gap + mw
+        local track, tw = self:tracking_chip(compact_track or mode == "logo")
+        return row, used, track, tw
+    end
+    local row, used, track, tw
+    for _, m in ipairs({ { "full" }, { "name" }, { "name", true }, { "logo" } }) do
+        row, used, track, tw = build(m[1], m[2])
+        if used + gap + tw <= inner or m[1] == "logo" then break end
+    end
+    local items = {}
+    for _, it in ipairs(row) do items[#items + 1] = it end
+    items[#items + 1] = C.hspace(math.max(gap, inner - used - tw))
+    items[#items + 1] = track
+    return C.hgroup(items, "center")
 end
 
 --- Stato di un capitolo, a parole e con un segno grafico (mai solo con il colore,
@@ -1158,6 +1313,8 @@ end
 function Series:first_page_top(w)
     local theme = self.app.theme
     local top = { C.vspace(C.px(C.style.mela and 4 or 12)), (self:header(w)) }
+    local links = self:links_block(w)
+    if links then top[#top + 1] = links end
     -- inside SimpleUI the plot is in "Dettagli": more chapters on page 1 (Mela: in its header)
     local desc = C.style.id ~= "indice" and not C.style.integrated and not C.style.mela and self.entry.description
     if desc and desc ~= "" then
@@ -1179,7 +1336,8 @@ function Series:measure(w, h, list, first_top, side)
     local e = self.entry
     local sig = table.concat({ w, h, C.style.id, tostring(e.description and #e.description or 0),
         tostring(e.in_library), tostring(self.app.theme and self.app.theme.id), e.title or "",
-        e.author or "", e.artist or "", e.status or "", tostring((tonumber(e.new_chapters) or 0) > 0) }, "|")
+        e.author or "", e.artist or "", e.status or "", tostring((tonumber(e.new_chapters) or 0) > 0),
+        self:links_signature() }, "|")
     local cache = self.header_cache
     if first_top then
         cache = { sig = sig, h = first_top:getSize().h }
@@ -1217,7 +1375,10 @@ function Series:build(w, h)
         local ok, header = pcall(self.header, self, lw)
         self.in_column = nil
         if not ok then error(header, 0) end
-        local left = C.top(lw, h, C.vgroup({ C.vspace(C.px(C.style.mela and 4 or 12)), header }))
+        local column = { C.vspace(C.px(C.style.mela and 4 or 12)), header }
+        local links = self:links_block(lw)
+        if links then column[#column + 1] = links end
+        local left = C.top(lw, h, C.vgroup(column))
         local right = self:build_list(rw, h, list, data, nil, true)
         return C.hgroup({ left, C.top(rw, h, right) }, "top")
     end
@@ -1242,7 +1403,7 @@ function Series:build_list(w, h, list, data, first_top, side)
         elseif self.error and not self.loading then
             -- no chapters and the source failed: reason, «Riprova», downloaded chapters
             local used = (first_top and first_top:getSize().h or 0) + self:access_bar(w, list, true):getSize().h
-            empty = C.error_state(theme, w, math.max(C.px(300), h - used - C.px(8)), self.error, {
+            empty = C.error_state(theme, w, math.max(C.px(240), h - used - C.px(8)), self.error, {
                 retry = function() self:fetch() end,
                 library = function() self.app:open_section("library") end,
             })

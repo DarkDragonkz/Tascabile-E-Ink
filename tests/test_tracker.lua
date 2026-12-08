@@ -1,0 +1,265 @@
+-- Tracciamento AniList (core/tracker.lua) con un AniList finto: avanti in
+-- automatico, indietro con conferma, coda offline, stati nei due sensi.
+local T = require("t")
+local Library = require("tascabile/storage/library")
+local Tracker = require("tascabile/core/tracker")
+local AniList = require("tascabile/network/anilist")
+local Account = require("tascabile/storage/anilist_account")
+local model = require("tascabile/core/model")
+local fs = require("tascabile/util/fs")
+
+local TOKEN = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJlLWRpLXByb3Zh"
+
+local function chapters(prefix, from, to)
+    local list = {}
+    for n = from, to do list[#list + 1] = { id = prefix .. n, label = "Capitolo " .. n, number = n } end
+    return model.normalize_chapters(list, "asc", "manga")
+end
+
+--- AniList finto: la lista dell'utente in memoria, le richieste contate.
+local function fake_server()
+    local server = { list = {}, calls = {}, user = { id = 7, name = "lettore" }, fail = nil }
+    function server.client()
+        local c = {}
+        local function call(name)
+            server.calls[#server.calls + 1] = name
+            if server.fail then return nil, server.fail end
+            return true
+        end
+        function c.viewer() local ok, err = call("viewer") if not ok then return nil, err end return server.user end
+        function c.list_entry(_, _, media)
+            local ok, err = call("list_entry")
+            if not ok then return nil, err end
+            local e = server.list[media]
+            if not e then return false end
+            return { media = media, progress = e.progress, status = e.status }
+        end
+        function c.save(_, media, fields)
+            local ok, err = call("save")
+            if not ok then return nil, err end
+            local e = server.list[media] or { progress = 0 }
+            if fields.progress then e.progress = fields.progress end
+            if fields.status then e.status = fields.status end
+            server.list[media] = e
+            return { media = media, progress = e.progress, status = e.status }
+        end
+        function c.collection()
+            local ok, err = call("collection")
+            if not ok then return nil, err end
+            local out = {}
+            for media, e in pairs(server.list) do out[media] = { media = media, progress = e.progress, status = e.status } end
+            return out
+        end
+        function c.media_by_id(_, id) return { id = id, title = "Berserk", chapters = 380 } end
+        return c
+    end
+    return server
+end
+
+local function setup(name, opts)
+    opts = opts or {}
+    local dir = T.tmpdir(name)
+    local clock = { t = 1000 }
+    local lib = Library.open(dir .. "/library", { clock = function() return clock.t end })
+    local server = fake_server()
+    local net = { online = true }
+    local account = Account.open(dir)
+    if opts.login ~= false then account:set_token(TOKEN, server.user) end
+    local tracker = Tracker.new({
+        library = lib, dir = dir, clock = function() return clock.t end,
+        online = function() return net.online end,
+        client = function(token) return token and server.client() or server.client() end,
+        soon = function(fn) fn() end,
+    })
+    local questions = {}
+    tracker:attach(function(q, item, answer) questions[#questions + 1] = { q = q, item = item, answer = answer } end)
+    local mw = lib:upsert({ source = "mangaworld", id = "1/berserk", title = "Berserk", lang = "it", kind = "manga",
+        anilist_id = 30002 }).key
+    lib:set_chapters(mw, chapters("mw", 1, 20))
+    lib:add(mw)
+    return { lib = lib, tracker = tracker, server = server, net = net, clock = clock, mw = mw, questions = questions, dir = dir }
+end
+
+--- Risponde «Annulla» a tutte le domande in sospeso.
+local function drain(env)
+    while #env.questions > 0 do table.remove(env.questions, 1).answer(nil) end
+end
+
+local function answer(env, choice)
+    local q = table.remove(env.questions, 1)
+    T.ok(q, "c'è una domanda")
+    q.answer(choice)
+    return q
+end
+
+T.test("AniList: token, file anilist.txt e stati", function()
+    T.ok(AniList.valid_token(TOKEN))
+    T.eq(AniList.valid_token("non un token"), false)
+    local token, client = Account.parse_file("# dal PC\ntoken=" .. TOKEN .. "\nclient_id=1234\n")
+    T.eq(token, TOKEN)
+    T.eq(client, 1234)
+    T.eq((Account.parse_file("https://anilist.co/api/v2/oauth/pin#access_token=" .. TOKEN .. "&token_type=Bearer")), TOKEN)
+    local dir = T.tmpdir("anilist-txt")
+    fs.write_atomic(dir .. "/anilist.txt", TOKEN .. "\n")
+    local account = Account.open(dir)
+    local msg = account:import_file(dir, AniList.valid_token)
+    T.contains(msg, "importato")
+    T.eq(fs.exists(dir .. "/anilist.txt"), false, "il file con il token si elimina")
+    T.ok(account:logged_in())
+    T.eq(msg:find(TOKEN, 1, true), nil, "il messaggio non contiene il token")
+    T.ok(AniList.rank("COMPLETED") > AniList.rank("CURRENT"))
+    T.ok(AniList.rank("PAUSED") == AniList.rank("CURRENT"), "in pausa non è «indietro»")
+    T.eq(AniList.FROM_LOCAL.paused, "PAUSED")
+end)
+
+T.test("AniList: a fine capitolo l'avanzamento parte da solo (collegamento dal link della fonte)", function()
+    local env = setup("tracker-forward")
+    env.lib:set_progress(env.mw, "mw5", 10, 10)
+    local e = env.lib:get(env.mw)
+    T.ok(e.tracking, "collegata da sola con l'id AniList della pagina")
+    T.eq(e.tracking.media, 30002)
+    T.eq(env.server.list[30002].progress, 5)
+    T.eq(env.server.list[30002].status, "CURRENT")
+    T.eq(e.tracking.synced, 5)
+    T.eq(env.tracker:queue_size(), 0)
+    -- rereading an old chapter changes nothing
+    local calls = #env.server.calls
+    env.lib:set_progress(env.mw, "mw2", 10, 10)
+    T.eq(#env.server.calls, calls, "rileggere un capitolo vecchio: nessun invio")
+    T.eq(env.server.list[30002].progress, 5)
+end)
+
+T.test("AniList: offline resta in coda e parte con la rete; AniList più avanti vince", function()
+    local env = setup("tracker-offline")
+    env.net.online = false
+    env.lib:set_progress(env.mw, "mw3", 10, 10)
+    T.eq(env.tracker:queue_size(), 1, "in coda")
+    T.eq(env.server.list[30002], nil)
+    -- meanwhile on the phone: chapter 9
+    env.server.list[30002] = { progress = 9, status = "CURRENT" }
+    env.net.online = true
+    env.tracker:flush()
+    T.eq(env.server.list[30002].progress, 9, "il Kindle più indietro non abbassa AniList")
+    T.ok(env.lib:is_read(env.mw, "mw9"), "AniList più avanti: letti anche qui")
+    T.eq(env.lib:is_read(env.mw, "mw10"), false)
+    T.eq(env.tracker:queue_size(), 0)
+    -- the queue survives a restart
+    env.net.online = false
+    env.lib:set_progress(env.mw, "mw12", 10, 10)
+    local again = Tracker.new({ library = env.lib, dir = env.dir, online = function() return false end,
+        client = function() return env.server.client() end, soon = function(fn) fn() end })
+    T.eq(again:queue_size(), 1, "la coda è salvata")
+end)
+
+T.test("AniList: tornare indietro sul Kindle chiede conferma", function()
+    local env = setup("tracker-local-back")
+    env.lib:set_read_upto(env.mw, 15, true)
+    T.eq(env.server.list[30002].progress, 15)
+    env.lib:set_read_upto(env.mw, nil, false)
+    T.eq(env.server.list[30002].progress, 15, "senza conferma AniList non scende")
+    local q = answer(env, "keep")
+    T.contains(q.q.title, "Riportare AniList indietro")
+    T.eq(env.server.list[30002].progress, 15, "«Lascia»: AniList resta a 15")
+    T.eq(env.lib:is_read(env.mw, "mw1"), false, "il Kindle resta indietro per scelta")
+    -- pulling again does not mark them read again nor ask again
+    env.tracker:pull({ force = true })
+    T.eq(env.lib:is_read(env.mw, "mw1"), false)
+    T.eq(#env.questions, 0)
+    -- now the other answer
+    env.lib:set_read_upto(env.mw, 3, true)
+    env.lib:set_read_upto(env.mw, nil, false)
+    answer(env, "lower")
+    T.eq(env.server.list[30002].progress, 0, "«Riporta»: AniList torna indietro")
+end)
+
+T.test("AniList: AniList più indietro all'apertura chiede conferma", function()
+    local env = setup("tracker-remote-back")
+    env.lib:set_read_upto(env.mw, 12, true)
+    T.eq(env.server.list[30002].progress, 12)
+    env.server.list[30002] = { progress = 0, status = "PLANNING" }
+    env.tracker:pull({ force = true })
+    T.ok(env.lib:is_read(env.mw, "mw12"), "nessun cambio prima della risposta")
+    local q = answer(env, "keep")
+    T.contains(q.q.title, "tornato indietro su AniList")
+    T.eq(env.server.list[30002].progress, 12, "«Tieni»: AniList torna al Kindle")
+    T.ok(env.lib:is_read(env.mw, "mw12"))
+    drain(env)
+    -- again, and this time restart
+    env.server.list[30002] = { progress = 4, status = "CURRENT" }
+    env.tracker:pull({ force = true })
+    -- the status question may come too: answer the chapter one
+    local found
+    for i, item in ipairs(env.questions) do
+        if item.item.kind == "remote_back" then found = table.remove(env.questions, i) break end
+    end
+    T.ok(found)
+    found.answer("restart")
+    T.ok(env.lib:is_read(env.mw, "mw4"))
+    T.eq(env.lib:is_read(env.mw, "mw5"), false, "«Ricomincia»: oltre il 4 non letti")
+    T.eq(env.server.list[30002].progress, 4)
+end)
+
+T.test("AniList: stati nei due sensi, indietro con conferma", function()
+    local env = setup("tracker-status")
+    env.lib:set_read_upto(env.mw, 2, true)
+    T.eq(env.server.list[30002].status, "CURRENT")
+    env.lib:set_status(env.mw, "completed")
+    T.eq(env.server.list[30002].status, "COMPLETED", "avanti: parte da solo")
+    env.lib:set_status(env.mw, "plan")
+    T.eq(env.server.list[30002].status, "COMPLETED", "indietro: aspetta la conferma")
+    answer(env, "lower")
+    T.eq(env.server.list[30002].status, "PLANNING")
+    -- from AniList: paused (lateral) arrives on its own
+    env.server.list[30002].status = "PAUSED"
+    env.tracker:pull({ force = true })
+    T.eq(env.lib:get(env.mw).reading_status, "paused")
+    -- from AniList back to planning: question
+    env.server.list[30002].status = "PLANNING"
+    env.tracker:pull({ force = true })
+    T.eq(env.lib:get(env.mw).reading_status, "paused")
+    answer(env, "apply")
+    T.eq(env.lib:get(env.mw).reading_status, "plan")
+end)
+
+T.test("AniList: opera con più fonti, il capitolo più avanti su tutte; comics esclusi", function()
+    local env = setup("tracker-work")
+    local wc = env.lib:upsert({ source = "weebcentral", id = "W1", title = "Berserk", lang = "en", kind = "manga",
+        anilist_id = 30002 }).key
+    env.lib:set_chapters(wc, chapters("wc", 1, 30))
+    env.lib:add(wc)
+    T.eq(env.lib:primary_key(wc), env.mw, "unite da sole")
+    env.lib:set_progress(wc, "wc25", 9, 9)
+    T.eq(env.server.list[30002].progress, 25, "letto su WeebCentral: vale per l'opera")
+    T.ok(env.lib:get(env.mw).tracking, "il tracciamento sta nella principale")
+    T.eq(env.lib:get(wc).tracking, nil)
+    local d = env.tracker:describe(wc)
+    T.contains(d.subtitle, "Cap. 25")
+    -- a comic never
+    local comic = env.lib:upsert({ source = "readcomicsonline", id = "x", title = "X", lang = "en", kind = "comic",
+        anilist_id = 1 }).key
+    env.lib:set_chapters(comic, chapters("c", 1, 3))
+    env.lib:set_progress(comic, "c1", 5, 5)
+    T.eq(env.server.list[1], nil)
+    T.eq(env.lib:get(comic).tracking, nil)
+end)
+
+T.test("AniList: scollega, token scaduto, nessun accesso", function()
+    local env = setup("tracker-untrack")
+    env.lib:set_progress(env.mw, "mw1", 3, 3)
+    env.tracker:untrack(env.mw)
+    T.eq(env.lib:get(env.mw).tracking, nil)
+    env.lib:set_progress(env.mw, "mw2", 3, 3)
+    T.eq(env.lib:get(env.mw).tracking, nil, "scollegata a mano: non si ricollega da sola")
+    T.eq(env.server.list[30002].progress, 1)
+    -- expired token
+    local env2 = setup("tracker-expired")
+    env2.server.fail = { kind = "unauthorized", message = AniList.MESSAGES.unauthorized }
+    env2.lib:set_progress(env2.mw, "mw1", 3, 3)
+    T.eq(env2.tracker:logged_in(), false, "token rifiutato: accesso da rifare")
+    T.eq(env2.tracker:queue_size(), 1, "l'invio resta in coda")
+    T.contains(env2.tracker:describe(env2.mw).subtitle, "accedi di nuovo")
+    -- never logged in: no automatic link
+    local env3 = setup("tracker-nologin", { login = false })
+    env3.lib:set_progress(env3.mw, "mw1", 3, 3)
+    T.eq(env3.lib:get(env3.mw).tracking, nil)
+end)

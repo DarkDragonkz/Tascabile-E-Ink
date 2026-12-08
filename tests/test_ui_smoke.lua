@@ -1290,7 +1290,7 @@ T.test("Altro: gruppi e nessun titolo di sezione isolato in fondo a una pagina",
             T.eq(table.concat(titles, ","), "Libreria,Preferenze,Servizi e dati", label0)
             -- every page (the first and each category): no heading alone at the bottom, nothing too tall
             local ids = { false }
-            for _, c in ipairs(More.CATEGORIES) do ids[#ids + 1] = c.id end
+            for _, c in ipairs(More.CATEGORIES) do if not c.screen then ids[#ids + 1] = c.id end end
             for _, id in ipairs(ids) do
                 if id then a:push(More.new(a, id)) end
                 local sc = a:current()
@@ -2826,4 +2826,91 @@ T.test("Pagina della fonte cambiata: stato d'errore con il suo titolo, non «nes
     local text = S.render(C.error_state(app.theme, 600, 800, err, { retry = function() end }))
     T.contains(text, "Pagina della fonte cambiata")
     T.eq(text:find("Nessun risultato", 1, true), nil)
+end)
+
+-- ------------------------------------------------------------ AniList --
+
+T.test("AniList: fonti collegate, Tracking, account, Gestisci fonti e riepilogo in Libreria", function()
+    local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
+    local ok, err = pcall(function()
+        local root, now = T.tmpdir("ui-anilist"), 100
+        local list, saves = {}, {}
+        local fake = {
+            viewer = function() return { id = 7, name = "lettore" } end,
+            list_entry = function(_, _, media) local e = list[media] return e and { media = media, progress = e.progress, status = e.status } or false end,
+            save = function(_, media, fields)
+                saves[#saves + 1] = media
+                local e = list[media] or { progress = 0 }
+                for k, v in pairs(fields) do e[k] = v end
+                list[media] = e
+                return { media = media, progress = e.progress, status = e.status }
+            end,
+            collection = function()
+                local out = {}
+                for media, e in pairs(list) do out[media] = { media = media, progress = e.progress, status = e.status } end
+                return out
+            end,
+            media_by_id = function(_, id) return { id = id, title = "Berserk", chapters = 380 } end,
+            search = function() return { { id = 30002, title = "Berserk", chapters = 380, year = 1989 } } end,
+        }
+        local test_ctx = Context.new({
+            data_dir = root .. "/tascabile", download_dir = root .. "/Tascabile", transport = transport,
+            clock = function() return now end, sleep = function(seconds) now = now + seconds end,
+            online = function() return true end, anilist_client = function() return fake end, soon = function(fn) fn() end,
+        })
+        local lib = test_ctx.library
+        test_ctx.tracker.account:set_token("eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJlLWRpLXByb3Zh", { id = 7, name = "lettore" })
+        local mw = lib:upsert({ source = "mangaworld", id = "2278/berserk", title = "Berserk", lang = "it", kind = "manga", anilist_id = 30002 }).key
+        lib:add(mw)
+        local wc = lib:upsert({ source = "weebcentral", id = "01J76XY/berserk", title = "Berserk", lang = "en", kind = "manga", anilist_id = 30002 }).key
+        lib:link(mw, wc)
+        T.eq(#lib:members(mw), 2, "due fonti unite")
+        for _, size in ipairs({ { 1264, 1680 }, { 1072, 1448 } }) do
+            S.SCREEN_W, S.SCREEN_H = size[1], size[2]
+            local label = size[1] .. "x" .. size[2]
+            local a = App:new({ ctx = test_ctx })
+            a:show()
+            a:open_series(lib:get(mw))
+            local text = S.render(a)
+            T.contains(text, "Gestisci", label)
+            T.contains(text, "+ Tracking", label .. ": chip del tracciamento")
+            local series_screen = a:current()
+            series_screen:open_tracking()
+            text = S.render(a)
+            T.contains(text, "AniList n. 30002", label .. ": id trovato nella pagina della fonte")
+            a:current():link_known()
+            text = S.render(a)
+            T.contains(text, "Su questo Kindle", label)
+            T.contains(text, "Scollega da AniList", label)
+            T.ok(test_ctx.tracker:tracking(mw), label .. ": collegata dall'id della fonte")
+            a:pop()
+            text = S.render(a)
+            T.contains(text, "Cap. 0", label .. ": chip dopo il collegamento")
+            T.contains(text, "MangaWorld", label .. ": nomi delle fonti ancora visibili")
+            series_screen:manage_sources()
+            text = S.render(a)
+            T.contains(text, "COLLEGATE", label)
+            T.contains(text, "Principale", label)
+            a:pop()
+            a:pop()
+            a:push(require("tascabile/ui/screens/anilist").new(a))
+            text = S.render(a)
+            T.contains(text, "Collegato come lettore", label)
+            T.contains(text, "Importa", label)
+            a:pop()
+            test_ctx.tracker.data.last_import = { added = 3, english = 1, merged = { "Berserk" }, linked = 0, missing = {} }
+            a:switch("library")
+            text = S.render(a)
+            T.contains(text, "Da AniList: 3 manga aggiunti", label)
+            T.contains(text, "1 solo in inglese", label)
+            local content = a[1][1][2]
+            T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. ": Libreria con riepilogo troppo alta")
+            a:close()
+            test_ctx.tracker:untrack(mw)
+            T.eq(test_ctx.tracker:tracking(mw), nil, label .. ": scollegata")
+        end
+    end)
+    S.SCREEN_W, S.SCREEN_H = saved_w, saved_h
+    S.flush()
+    T.ok(ok, err)
 end)

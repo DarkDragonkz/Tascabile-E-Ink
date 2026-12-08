@@ -52,7 +52,7 @@ local entry_fields = {
     updated_at = "number", added_at = "number", last_read_at = "number", new_chapters = "number",
     unread_count = "number", downloaded_count = "number", completed_count = "number", imported_count = "number",
     cached_count = "number", missing_count = "number", offline_count = "number",
-    work = "string", anilist_id = "number", unlinked = "boolean", tracking = "table",
+    work = "string", anilist_id = "number", unlinked = "boolean", tracking = "table", tracking_off = "boolean",
 }
 local chapter_fields = {
     label = "string", title = "string", path = "string", url = "string",

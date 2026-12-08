@@ -1,0 +1,264 @@
+--[[--
+Fonti della serie (mockup approvato l'08/12/2026, come «Manage» di Paperback):
+- «Collegate»: le fonti dell'opera, la principale segnata; «Rendi principale» e
+  «Scollega» (con conferma: capitoli, progressi e download restano salvati);
+- «Trovata anche in · italiano prima»: la stessa serie cercata per titolo nelle altre
+  fonti di manga attive, MangaWorld prima di WeebCentral; «+ Collega» la unisce;
+- «Cerca in un'altra fonte…»: un altro titolo da cercare.
+Le letture valgono per numero di capitolo su tutte le fonti (storage/works.lua).
+]]
+
+local C = require("tascabile/ui/components")
+local Logos = require("tascabile/ui/logos")
+local Works = require("tascabile/storage/works")
+local text = require("tascabile/util/text")
+
+local SeriesSources = {}
+SeriesSources.__index = SeriesSources
+
+local MAX_PER_SOURCE = 3
+
+function SeriesSources.new(app, series_screen)
+    local self = setmetatable({ app = app, series = series_screen, key = series_screen.key, page = 1,
+        found = nil, searching = false, query = nil }, SeriesSources)
+    self.title = "Fonti di «" .. (series_screen.entry.title or "") .. "»"
+    return self
+end
+
+function SeriesSources:top_bar()
+    return { title = self.title }
+end
+
+function SeriesSources:on_enter()
+    if not self.found and not self.searching then self:search() end
+end
+
+--- Al ritorno nella scheda della serie: fonti e intestazione da rimisurare.
+function SeriesSources:on_leave()
+    local series = self.series
+    if series then
+        local lib = self.app.ctx.library
+        -- the series page shows a source that is still part of the work (or itself)
+        local members = lib:members(series.key)
+        local still = false
+        for _, k in ipairs(members) do if k == series.key then still = true end end
+        if not still then series:switch_source(members[1]) end
+        series.entry = lib:get(series.key) or series.entry
+        series.header_cache = nil
+    end
+    self.app.ctx:save()
+end
+
+--- Fonti di manga attive dove cercare, l'italiano prima (decisione dell'utente:
+-- «La priorità va sui manga in italiano»).
+function SeriesSources.search_sources(ctx)
+    local list = {}
+    for _, source in ipairs(ctx:enabled_sources()) do
+        if source.kind ~= "comic" and source.search then list[#list + 1] = source end
+    end
+    table.sort(list, function(a, b)
+        if (a.lang == "it") ~= (b.lang == "it") then return a.lang == "it" end
+        return a.id < b.id
+    end)
+    return list
+end
+
+--- Titolo da cercare: quello della serie, senza le parentesi («Berserk (Deluxe)»).
+function SeriesSources.query_for(entry)
+    local title = text.trim((entry.title or ""):gsub("%b()", ""):gsub("%b[]", ""))
+    return title ~= "" and title or (entry.title or "")
+end
+
+function SeriesSources:search(query)
+    local app = self.app
+    local lib = app.ctx.library
+    query = query or self.query or SeriesSources.query_for(lib:get(lib:primary_key(self.key)) or self.series.entry)
+    self.query = query
+    self.searching, self.found, self.error = true, nil, nil
+    local sources = SeriesSources.search_sources(app.ctx)
+    app:online(function()
+        app:task(self, function()
+            local found, errors = {}, {}
+            for _, source in ipairs(sources) do
+                local res, err = source:search(query, 1, {}, { show_adult = app.ctx.settings:get("show_adult") })
+                if res then
+                    local n = 0
+                    for _, item in ipairs(res.items or {}) do
+                        if n >= MAX_PER_SOURCE then break end
+                        found[#found + 1] = item
+                        n = n + 1
+                    end
+                else
+                    errors[#errors + 1] = source.name .. ": " .. C.error_title(err)
+                end
+            end
+            return { items = found, errors = errors }
+        end, function(result, err)
+            self.searching = false
+            if result then
+                self.found = result.items
+                self.error = #result.errors > 0 and table.concat(result.errors, " · ") or nil
+            else
+                self.found, self.error = {}, C.error_title(err)
+            end
+            app:refresh_if_current(self)
+        end)
+    end, function(err)
+        self.searching, self.found, self.error = false, {}, C.error_title(err)
+    end)
+    app:refresh()
+end
+
+--- Collega un risultato: legge la scheda nella sua fonte (capitoli compresi), poi
+-- la unisce all'opera della serie.
+function SeriesSources:link(item)
+    local app, ctx = self.app, self.app.ctx
+    local source = ctx:source(item.source)
+    if not source then return app:notice("Fonte non attiva") end
+    self.linking = item.key
+    app:refresh()
+    app:online(function()
+        app:task(self, function() return source:series(item.id) end, function(result, err)
+            self.linking = nil
+            if not result then
+                app:alert(C.error_title(err), "Collegamento non riuscito")
+                return app:refresh_if_current(self)
+            end
+            local lib = ctx.library
+            local chapters = result.chapters
+            result.chapters = nil
+            lib:upsert(result)
+            if chapters then lib:set_chapters(result.key, chapters) end
+            local ok, why = lib:link(lib:primary_key(self.key), result.key)
+            if not ok then
+                app:alert(tostring(why), "Collegamento non riuscito")
+            else
+                lib:save()
+                app:notice("Collegata: " .. (source.name or item.source))
+            end
+            app:refresh_if_current(self)
+        end)
+    end, function(err)
+        self.linking = nil
+        app:alert(C.error_title(err), "Collegamento non riuscito")
+    end)
+end
+
+function SeriesSources:confirm_unlink(key)
+    local app, lib = self.app, self.app.ctx.library
+    local entry = lib:get(key)
+    local source = app.ctx:source(entry.source)
+    app:confirm("Scollegare " .. (source and source.name or entry.source) .. " da questa serie?\n" ..
+        "Capitoli letti, progressi e download di questa fonte restano salvati; la fonte esce dalla Libreria.",
+        "Scollega", function()
+            lib:unlink(key)
+            lib:save()
+            app:refresh()
+        end)
+end
+
+--- Descrizione di una fonte collegata: lingua, capitoli, ultimo aggiornamento.
+function SeriesSources:describe(entry)
+    local parts = {}
+    if entry.lang == "it" then parts[#parts + 1] = "Italiano" elseif entry.lang == "en" then parts[#parts + 1] = "Inglese" end
+    local listed = #self.app.ctx.library:chapter_data(entry.key).chapters
+    local n = listed > 0 and listed or (entry.chapter_count or 0)
+    parts[#parts + 1] = text.thousands(n) .. " " .. text.units(entry.kind, n)
+    local fetched = self.app.ctx.library:chapter_data(entry.key).fetched_at
+    if fetched and os.date("%Y%m%d", fetched) == os.date("%Y%m%d") then parts[#parts + 1] = "aggiornata oggi" end
+    return table.concat(parts, " · ")
+end
+
+function SeriesSources:on_page(delta)
+    local target = self.page + delta
+    if target >= 1 and target <= (self.pages or 1) then
+        self.page = target
+        self.app:refresh("flip")
+    end
+end
+
+function SeriesSources:build(w, h)
+    local app, theme, lib = self.app, self.app.theme, self.app.ctx.library
+    local inner = C.group_inner_w(w)
+    local blocks = {}
+    blocks[#blocks + 1] = C.note(theme, w,
+        "Le letture valgono per numero di capitolo su tutte le fonti. La fonte principale è quella che vedi in Libreria.")
+    local members = lib:members(self.key)
+    local linked = {}
+    local rows = {}
+    for i, k in ipairs(members) do
+        local entry = lib:get(k)
+        linked[k] = true
+        local source = app.ctx:source(entry.source)
+        local name = source and source.name or Logos.info(entry.source).name
+        local primary = i == 1
+        local trailing
+        if primary then
+            trailing = C.text(theme, "Principale", 15, { bold = true })
+        else
+            local bw = C.px(170)
+            trailing = C.hgroup({
+                C.button(theme, "Rendi principale", bw, function()
+                    lib:make_primary(k) lib:save() app:refresh()
+                end, { height = C.px(38), size = 14 }),
+                C.hspace(C.px(8)),
+                C.button(theme, "Scollega", C.px(38), function() self:confirm_unlink(k) end,
+                    { height = C.px(38), size = 14, icon = "close" }),
+            }, "center")
+        end
+        rows[#rows + 1] = C.row(theme, inner, {
+            title = name, subtitle = self:describe(entry), bold = true,
+            leading = Logos.widget(theme, entry.source, 30, name), leading_w = C.px(44),
+            trailing = trailing, height = C.px(64),
+            hold = (#members > 1) and function() self:confirm_unlink(k) end or nil,
+        })
+    end
+    blocks[#blocks + 1] = C.vgroup({ C.group_header(theme, w, "Collegate"), C.group(theme, w, rows) })
+
+    local others = {}
+    local status
+    if self.searching then
+        status = "Cerco «" .. (self.query or "") .. "» nelle altre fonti…"
+    elseif self.found then
+        for _, item in ipairs(self.found) do
+            if not linked[item.key] and Works.linkable(item) then others[#others + 1] = item end
+        end
+        if #others == 0 then status = "Nessun'altra fonte trovata per «" .. (self.query or "") .. "»." end
+    end
+    local found_rows = {}
+    for _, item in ipairs(others) do
+        local source = app.ctx:source(item.source)
+        local name = source and source.name or item.source
+        local lang = item.lang == "it" and "Italiano" or (item.lang == "en" and "Inglese" or nil)
+        local sub = { name }
+        if lang then sub[#sub + 1] = lang end
+        if item.subtitle and item.subtitle ~= "" then sub[#sub + 1] = item.subtitle end
+        local busy = self.linking == item.key
+        found_rows[#found_rows + 1] = C.row(theme, inner, {
+            title = item.title, subtitle = table.concat(sub, " · "),
+            leading = Logos.widget(theme, item.source, 30, name), leading_w = C.px(44),
+            trailing = C.button(theme, busy and "Collego…" or "+ Collega", C.px(130), function()
+                if not self.linking then self:link(item) end
+            end, { height = C.px(38), size = 14, disabled = busy }),
+            height = C.px(64),
+        })
+    end
+    local found_block = { C.group_header(theme, w, "Trovata anche in · italiano prima") }
+    if #found_rows > 0 then found_block[#found_block + 1] = C.group(theme, w, found_rows) end
+    if status then found_block[#found_block + 1] = C.note(theme, w, status) end
+    if self.error then found_block[#found_block + 1] = C.note(theme, w, self.error) end
+    blocks[#blocks + 1] = C.vgroup(found_block)
+    blocks[#blocks + 1] = C.group(theme, w, { C.row(theme, inner, {
+        title = "Cerca in un'altra fonte…", subtitle = "Un altro titolo, se il nome è diverso",
+        callback = function()
+            app:prompt("Cerca la serie", self.query or "", "Titolo", "Cerca", function(value)
+                value = text.trim(value or "")
+                if value ~= "" then self:search(value) end
+            end)
+        end,
+    }) })
+
+    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("flip") end)
+end
+
+return SeriesSources

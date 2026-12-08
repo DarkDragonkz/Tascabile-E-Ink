@@ -10,6 +10,11 @@ Contratto (docs/NETWORK_GATEWAY.md del progetto Tascabile, PR #28):
   12 MiB), oppure `{"error"}` in JSON. Per le fonti con `images: true` in
   `/v1/status` (stato ricordato nelle impostazioni, `gateway_images`) e per gli
   indirizzi del registro del server; senza stato noto vale `gateway_images` della fonte.
+- Accesso ad AniList con codice QR (proposta del 08/12/2026, da aggiungere al
+  server: docs/GATEWAY.md): `POST /v1/anilist/login` → `{"code","url","expiresIn"}`;
+  il telefono apre `url`, accede ad AniList e approva; `GET /v1/anilist/login/{code}`
+  → `{"status":"pending"|"done"|"expired","accessToken"}` (il token una volta sola).
+  Un gateway senza queste strade risponde 404: si usa `anilist.txt`.
 
 Regole (decise dall'utente il 30/11/2026):
 - facoltativo: senza indirizzo e token salvati nelle impostazioni non si contatta
@@ -197,6 +202,43 @@ MESSAGES.TLS_INVALID = "Il certificato del Network Gateway non è valido per que
 MESSAGES.TIMEOUT = "Il Network Gateway non ha risposto entro 60 secondi."
 MESSAGES.NETWORK = "Network Gateway non raggiungibile: controlla la connessione e l'indirizzo."
 MESSAGES.INVALID_RESPONSE = "Risposta non valida dal Network Gateway."
+
+MESSAGES.ANILIST_NOT_SUPPORTED = "Il tuo Network Gateway non ha ancora l'accesso ad AniList: usa il file anilist.txt."
+MESSAGES.ANILIST_EXPIRED = "Il codice è scaduto: chiedine uno nuovo."
+
+--- POST /v1/anilist/login: un codice per collegare AniList dal telefono.
+-- Restituisce { code, url, expires_in } oppure nil, errore (ANILIST_NOT_SUPPORTED
+-- se il gateway non ha questa strada).
+function Gateway:anilist_login()
+    local data, err = self:_call("POST", "/v1/anilist/login", "{}", true)
+    if not data then
+        if type(err) == "table" and (err.status == 404 or err.code == "NOT_FOUND") then
+            return nil, gw_error("ANILIST_NOT_SUPPORTED", { status = 404 })
+        end
+        return nil, err
+    end
+    local code = type(data.code) == "string" and data.code:match("^[%w%-]+$") and data.code or nil
+    local link = type(data.url) == "string" and data.url:match("^https://") and data.url or nil
+    if not code or not link then return nil, gw_error("INVALID_RESPONSE") end
+    return { code = code, url = link, expires_in = tonumber(data.expiresIn) or 600 }
+end
+
+--- GET /v1/anilist/login/{code}: { status = "pending"|"done"|"expired", token }.
+function Gateway:anilist_poll(code)
+    local data, err = self:_call("GET", "/v1/anilist/login/" .. tostring(code), nil, true)
+    if not data then
+        if type(err) == "table" and err.status == 404 then return { status = "expired" } end
+        return nil, err
+    end
+    local status = data.status
+    if status ~= "pending" and status ~= "done" and status ~= "expired" then return nil, gw_error("INVALID_RESPONSE") end
+    if status == "done" then
+        local token = data.accessToken
+        if type(token) ~= "string" or token == "" then return nil, gw_error("INVALID_RESPONSE") end
+        return { status = "done", token = token }
+    end
+    return { status = status }
+end
 
 --- GET /healthz (pubblico).
 function Gateway:health()

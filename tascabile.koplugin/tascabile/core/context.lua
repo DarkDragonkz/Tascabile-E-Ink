@@ -60,6 +60,11 @@ function Context.new(opts)
     self.download_override = opts.download_dir
     self.covers = require("tascabile/network/covers").new(self)
     self.queue = require("tascabile/downloads/queue").new(self, { schedule = opts.schedule })
+    -- AniList: account and queue in their own files, outside the library and its backups
+    self.tracker = require("tascabile/core/tracker").new({
+        library = self.library, http = self.http, dir = data_dir,
+        online = opts.online, client = opts.anilist_client, soon = opts.soon,
+    })
     return self
 end
 
@@ -144,6 +149,15 @@ function Context:import_gateway_file()
     return message .. "\n\nProvalo in impostazioni di Tascabile › Network Gateway › Verifica il Network Gateway."
 end
 
+--- Importazione una tantum del token AniList da `anilist.txt` (stessa cartella di
+-- gateway.txt): il file si elimina prima di salvare il token. Messaggio o nil.
+function Context:import_anilist_file()
+    local AniList = require("tascabile/network/anilist")
+    local message = self.tracker.account:import_file(self.data_dir, AniList.valid_token)
+    if message and self.tracker:logged_in() then self.tracker.data.pulled_at = nil end
+    return message
+end
+
 --- (Ri)crea il client del Network Gateway dalle impostazioni e lo collega alle fonti.
 function Context:reload_gateway()
     self.gateway = require("tascabile/network/gateway").from_settings(self.settings, self.http)
@@ -175,6 +189,7 @@ function Context:save()
     local ok1, e1 = self.library:save()
     local ok2, e2 = self.settings:save()
     local ok3, e3 = self.queue:save()
+    if self.tracker then self.tracker.store:save() end
     if not ok1 then return nil, e1 end
     if not ok2 then return nil, e2 end
     if not ok3 then return nil, e3 end
