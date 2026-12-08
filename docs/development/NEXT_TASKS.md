@@ -1,38 +1,71 @@
 # Prossimi passi
 
-Aggiornato l'08/12/2026 con la 0.28.0. Lo sviluppo è chiuso: restano solo prove sul dispositivo.
-Nessuna richiesta a LibriMela resta aperta. Lo stato per requisito è in [FINALIZATION_MATRIX.md](FINALIZATION_MATRIX.md),
-la sintesi in [FINAL_AUDIT.md](FINAL_AUDIT.md). La storia delle versioni è nel `CHANGELOG.md`; le
-voci storiche di questo file (design «Mela» della 0.13.0, revisione definitiva 0.14–0.19) sono
-tutte chiuse e restano nella cronologia di Git.
+Lavori decisi ma non ancora fatti. Le regole dell'utente sono in `AGENTS.md`; cosa guardare nelle
+prove sul Kindle in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md); la storia nel `CHANGELOG.md`.
+Nessuna richiesta a LibriMela è aperta (lo storico è in `docs/archivio/LIBRIMELA_API_REQUESTS.md`).
 
-## 1. Prove sul Kindle (K1–K13)
+## 1. Matrice dei dispositivi unica
 
-Nessuna versione dalla 0.12.0 alla 0.28.0 è stata provata sul dispositivo. L'elenco completo, con
-cosa guardare in ogni prova, è in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), sezione «Da
-verificare sul Kindle». In breve:
+Decisione dell'utente (08/12/2026): Tascabile deve funzionare su **tutti i Kindle Paperwhite** e sul
+**Colorsoft**. Oggi le misure non concordano:
 
-- aggiornamento dall'app alla release più recente e riavvio di KOReader (K1);
-- HTTPS con la verifica dei certificati: dalla 0.27.0, senza il bundle di KOReader nessuna
-  richiesta parte; se compare l'avviso su `data/ca-bundle.crt`, annotare la versione di KOReader
-  (K2);
-- download dalle fonti reali, Wi-Fi che cade, riposo e risveglio, fonte irraggiungibile (K3–K5);
-- Network Gateway vero, lettore, resa del Kaleido, Paperwhite fisico (K6–K9);
-- LibriMela 4.10.10, tastiera, tempi e batteria, backup della Libreria (K10–K13); nel menu di una
-  serie della Libreria di LibriMela le azioni nuove della 0.28.0 («Segna tutto come letto», «Elimina
-  capitoli scaricati», con conferma) e il ritorno C3 da Alfa.
+| Dove | Colorsoft | Paperwhite |
+|---|---|---|
+| `scripts/emulatore.sh` (`colorsoft`, `paperwhite`, `paperwhite5`) | 1264×1680 | 1072×1448 e 1236×1648 |
+| `scripts/emu-iso.sh` (`device_size`) | 1272×1696 | 1236×1648 (chiamato `paperwhite`) |
+| `tests/stubs/koreader.lua` (`S.SCREEN_W/H`) e `docs/DESIGN.md` (test «tre stili ×») | 1264×1680 | 1072×1448 |
+| `AGENTS.md` e la documentazione di LibriMela | 1264×1680 e 1272×1696 | — |
 
-## 2. LibriMela
+Da fare: una tabella sola (nome, risoluzione, colore sì/no, dpi) per PW3/PW4 (1072×1448), PW5
+(1236×1648), Paperwhite 2024 e Colorsoft, verificata sulle specifiche o su `frontend/device/kindle`
+di KOReader. Poi i due script degli emulatori e lo stub la leggono dalla stessa fonte, e la stessa
+tabella va concordata con LibriMela. Fino ad allora gli script restano come sono.
 
-Nessuna richiesta aperta in nessuna delle due direzioni (`LIBRIMELA_API_REQUESTS.md`, sezione
-«Riconciliazione finale»). Sul Kindle, in orizzontale, guardare solo:
+## 2. Stile «Kindle» (nuovo, in Tascabile e in LibriMela)
 
-- Libreria (Segnalazione 14, corretta in LibriMela 4.10.10), Altro e Cerca (Segnalazione 13);
-- la barra delle schede: una sola «Esplora» (INV-060 / K-12 di LibriMela, mai riprodotta).
+Decisione dell'utente (08/12/2026): gli stili attuali restano tutti (Mela, Scaffale, Indice); se ne
+aggiunge uno, **«Kindle»**, con i colori dell'interfaccia di sistema Amazon: bianco, nero, pochi
+grigi, **nessun colore d'accento**. Va anche in LibriMela: i due plugin condividono Mela e Kindle,
+quindi conviene definirli una volta sola nella UI API di LibriMela.
 
-## 3. Limiti accettati
+Aperti prima di implementare:
+- i grigi esatti (sfondi, separatori, testo secondario), da confrontare nell'emulatore o con una foto
+  del Kindle;
+- sul Colorsoft, se le copertine restano a colori con l'interfaccia in grigio (ipotesi: sì; da
+  confermare con l'utente).
+
+## 3. Accento di Mela solo sul Colorsoft
+
+Decisione dell'utente (08/12/2026): l'arancio di Mela compare solo sugli schermi a colori; sul
+Paperwhite diventa grigio scuro. Serve una regola unica «accento se lo schermo ha i colori». Oggi
+il riconoscimento del bianco e nero è ripetuto in `ui/app.lua`, `ui/sheet.lua`, `ui/screens/more.lua`
+e `ui/simpleui_modules.lua`, e lo stub dei test risponde sempre «colori»: unificarlo e provarlo con
+lo stub in bianco e nero.
+
+## 4. «Segna tutto come letto» senza conferma
+
+Decisione dell'utente (08/12/2026): l'azione è reversibile, quindi **mai** con conferma. La scheda
+della serie (`ui/screens/series.lua`) è già così; nella Libreria di LibriMela la conferma aggiunta
+nella 0.28.0 (`ui/simpleui_library.lua`, azione `mark_read`) va tolta, aggiornando il test
+«LibriMela 1.1» e avvisando LibriMela, che l'aveva chiesta come T-04.
+
+## 5. Versioni di KOReader supportate
+
+Decisione dell'utente (08/12/2026): le **release stabili degli ultimi 12 mesi**. Da fare: scriverlo
+dove oggi c'è solo il riferimento v2026.07.1 (`README.md`, `docs/SIMPLEUI.md`). Da valutare un job
+di CI che carichi il plugin con KOReader al tag stabile più vecchio e più recente della finestra
+(LibriMela ne ha bisogno per i metodi privati che aggancia).
+
+## 6. Altro
+
+- Le segnalazioni private di vulnerabilità sono disattivate nelle impostazioni del repository su
+  GitHub: attivarle è una scelta dell'utente (`SECURITY.md` prevede il caso).
+- Nei documenti di LibriMela le richieste T-01…T-07 a Tascabile risultavano ancora aperte dopo la
+  0.28.0: da verificare con la sessione di LibriMela, insieme all'avviso del §4.
+
+## 7. Limiti accettati
 
 Non pianificati; motivazioni in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) e `SECURITY.md`:
 aggiornamenti senza firma oltre lo sha256, DNS che cambia risposta tra controllo e connessione,
 aggiornamento interrotto proprio tra le due rinomine (ripristino a mano), download dalle fonti
-reali non provati dalla 0.13 per scelta del progetto.
+reali non provati nello sviluppo per scelta del progetto.
