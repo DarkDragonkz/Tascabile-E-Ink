@@ -14,6 +14,7 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
 | Comandi dei test e tipi di prova | `docs/TEST.md` |
 | Controlli, regole per test e screenshot, release | `CONTRIBUTING.md` |
 | Network Gateway | `docs/GATEWAY.md` · SimpleUI: `docs/SIMPLEUI.md` · sicurezza: `SECURITY.md` |
+| Regole condivise con LibriMela (stili, palette, dispositivi, bianco e nero, refresh, API) | skill `.claude/skills/koreader-eink-mela` |
 | Storia | `CHANGELOG.md`; report e diari chiusi in `docs/archivio/` |
 
 ## 1. Identità
