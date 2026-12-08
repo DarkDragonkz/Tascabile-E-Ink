@@ -7,6 +7,8 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
 - **Sviluppo:** finalizzazione chiusa con la 0.28.0 (riconciliazione con LibriMela 4.10.10); la
   0.28.1 (08/12/2026) porta le correzioni di stabilità decise dopo. I lavori ancora aperti sono in
   [NEXT_TASKS.md](NEXT_TASKS.md).
+- **In corso (08/12/2026):** AniList e serie con più fonti (NEXT_TASKS §7) su `main`, non ancora
+  in una release: pacchetti di prova dalla CI; release unica a fine lavoro.
 - **Limiti aperti e cosa guardare sul dispositivo:** [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ## Prove sul Kindle

@@ -16,6 +16,13 @@ Controlli (file in DIR, letti a ogni richiesta):
   down503      ogni rotta /v1 risponde 503 {"error":"UPSTREAM_UNAVAILABLE"}
   broken       elenco di URL d'immagine (uno per riga) che rispondono 404
 Registro delle richieste (senza token) in DIR/requests.log.
+
+AniList di prova (nessuna richiesta esce verso AniList):
+  POST /v1/anilist/login, GET /v1/anilist/login/{code}: il QR (contratto proposto in
+  docs/GATEWAY.md); il codice risulta approvato alla seconda domanda, oppure subito se
+  esiste DIR/anilist_approve. Il token di prova è in DIR/anilist_token.
+  graphql.anilist.co arriva qui (provagw.c): Viewer, MediaListCollection, MediaList,
+  SaveMediaListEntry, ricerca e Media; la lista sta in DIR/anilist.json.
 Anche readcomicsonline.ru e cdn.readcomicsonline.ru arrivano qui (provagw.c): una
 richiesta diretta alla fonte riceve 403 con `cf-mitigated: challenge`, come il sito
 vero, e nessuna richiesta raggiunge la fonte reale.
@@ -47,10 +54,24 @@ SERIES = [
     ("prova-epsilon", "Epsilon di prova", "Completed", "Studio Prova", ["Humor"]),
     ("prova-zeta", "Zeta di prova", "Ongoing", "Redazione Test", ["Mystery"]),
 ]
+ANILIST_HOST = "graphql.anilist.co"
+ANILIST_MEDIA = {
+    30002: {"title": "Berserk", "chapters": None, "format": "MANGA"},
+    30013: {"title": "One Piece", "chapters": None, "format": "MANGA"},
+    30656: {"title": "Vagabond", "chapters": 327, "format": "MANGA"},
+    85486: {"title": "Romanzo di prova", "chapters": None, "format": "NOVEL"},
+}
+ANILIST_LIST = {
+    "30002": {"status": "CURRENT", "progress": 3},
+    "30013": {"status": "PLANNING", "progress": 0},
+    "30656": {"status": "PAUSED", "progress": 12},
+    "85486": {"status": "CURRENT", "progress": 1},
+}
+QR_CODES = {}
 CHAPTERS = 6
 PAGES = 8
 DATES = ["Dec 1, 2026", "Dec 2, 2026", "Dec 3, 2026", "Dec 4, 2026", "Dec 5, 2026", "Dec 6, 2026"]
-LOCK = threading.Lock()
+LOCK = threading.RLock()
 
 
 def log(line):
@@ -76,6 +97,16 @@ def setup():
     if not os.path.exists(tok):
         with open(tok, "w") as f:
             f.write(secrets.token_hex(32))
+    atok = os.path.join(DIR, "anilist_token")
+    if not os.path.exists(atok):
+        with open(atok, "w") as f:
+            f.write("eyJhbGciOiJub25lIn0.eyJzdWIiOiJwcm92YSJ9." + secrets.token_hex(24))
+    if not os.path.exists(os.path.join(DIR, "anilist.json")):
+        with open(os.path.join(DIR, "anilist.json"), "w") as f:
+            json.dump(ANILIST_LIST, f)
+    ext = os.path.join(DIR, "ext.cnf")
+    if os.path.exists(ext) and ANILIST_HOST not in open(ext).read():
+        os.remove(os.path.join(DIR, "server.crt"))  # certificate from before AniList: made again
     if not os.path.exists(os.path.join(DIR, "server.crt")):
         run = lambda *a: subprocess.run(a, cwd=DIR, check=True, capture_output=True)
         run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30",
@@ -83,7 +114,7 @@ def setup():
         run("openssl", "req", "-newkey", "rsa:2048", "-nodes", "-keyout", "server.key",
             "-out", "server.csr", "-subj", "/CN=" + HOST)
         with open(os.path.join(DIR, "ext.cnf"), "w") as f:
-            f.write("subjectAltName=DNS:%s,DNS:readcomicsonline.ru,DNS:cdn.readcomicsonline.ru\n"
+            f.write("subjectAltName=DNS:%s,DNS:readcomicsonline.ru,DNS:cdn.readcomicsonline.ru,DNS:graphql.anilist.co\n"
                     "basicConstraints=CA:FALSE\n" % HOST)
         run("openssl", "x509", "-req", "-in", "server.csr", "-CA", "ca.crt", "-CAkey", "ca.key",
             "-CAcreateserial", "-out", "server.crt", "-days", "30", "-extfile", "ext.cnf")
@@ -166,6 +197,57 @@ def fetch_site(target):
     return 404, "not found"
 
 
+def anilist_media(mid):
+    m = ANILIST_MEDIA.get(int(mid))
+    if not m:
+        return None
+    return {"id": int(mid), "format": m["format"], "status": "RELEASING", "chapters": m["chapters"],
+            "countryOfOrigin": "JP", "startDate": {"year": 1990},
+            "title": {"romaji": m["title"], "english": m["title"], "native": None, "userPreferred": m["title"]},
+            "synonyms": [], "coverImage": {"medium": None}}
+
+
+def anilist_graphql(req):
+    """Fake GraphQL: only the queries Tascabile E-Ink sends."""
+    q = req.get("query") or ""
+    v = req.get("variables") or {}
+    with LOCK:
+        with open(os.path.join(DIR, "anilist.json")) as f:
+            lst = json.load(f)
+        if "Viewer" in q:
+            return {"data": {"Viewer": {"id": 4242, "name": "lettore-prova"}}}
+        if "MediaListCollection" in q:
+            entries = [{"id": int(k), "mediaId": int(k), "status": e["status"], "progress": e["progress"],
+                        "updatedAt": 0, "media": anilist_media(k)} for k, e in lst.items()]
+            return {"data": {"MediaListCollection": {"lists": [{"entries": entries}]}}}
+        if "SaveMediaListEntry" in q:
+            k = str(v.get("mediaId"))
+            e = lst.get(k, {"status": "CURRENT", "progress": 0})
+            if "progress" in v:
+                e["progress"] = v["progress"]
+            if "status" in v:
+                e["status"] = v["status"]
+            lst[k] = e
+            with open(os.path.join(DIR, "anilist.json"), "w") as f:
+                json.dump(lst, f)
+            log("ANILIST salva %s: %s cap. %s" % (k, e["status"], e["progress"]))
+            return {"data": {"SaveMediaListEntry": {"id": int(k), "mediaId": int(k), "status": e["status"],
+                                                    "progress": e["progress"], "updatedAt": int(time.time())}}}
+        if "MediaList(" in q:
+            e = lst.get(str(v.get("mediaId")))
+            if not e:
+                return {"data": {"MediaList": None}, "errors": [{"message": "Not Found.", "status": 404}]}
+            return {"data": {"MediaList": {"id": 1, "mediaId": v.get("mediaId"), "status": e["status"],
+                                           "progress": e["progress"], "updatedAt": 0}}}
+        if "Page" in q:
+            text = (v.get("search") or "").lower()
+            found = [anilist_media(k) for k, m in ANILIST_MEDIA.items() if text in m["title"].lower()]
+            return {"data": {"Page": {"media": found}}}
+        if "Media(" in q:
+            return {"data": {"Media": anilist_media(v.get("id") or 0)}}
+    return {"errors": [{"message": "query di prova sconosciuta", "status": 400}]}
+
+
 def image_for(target):
     u = urllib.parse.urlparse(target)
     if target in read_flag("broken").splitlines():
@@ -227,6 +309,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.wfile.write(body)
         if self.path == "/healthz":
             return self.send(200, {"ok": True})
+        m = re.match(r"^/v1/anilist/login/([\w-]+)$", self.path)
+        if m:
+            if not self.authorized():
+                return
+            code = m.group(1)
+            if code not in QR_CODES:
+                return self.send(404, {"error": "NOT_FOUND"})
+            QR_CODES[code] += 1
+            if QR_CODES[code] < 2 and not flag("anilist_approve"):
+                return self.send(200, {"status": "pending"})
+            del QR_CODES[code]
+            return self.send(200, {"status": "done", "accessToken": read_flag("anilist_token")})
         if self.path == "/v1/status":
             if not self.authorized():
                 return
@@ -237,6 +331,21 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "NOT_FOUND"})
 
     def do_POST(self):
+        host = (self.headers.get("Host") or "").split(":")[0]
+        if host == ANILIST_HOST:
+            req = self.body()
+            log("ANILIST " + " ".join((req.get("query") or "").split())[:60])
+            if self.headers.get("Authorization") != "Bearer " + read_flag("anilist_token"):
+                return self.send(401, {"errors": [{"message": "Invalid token", "status": 401}]})
+            out = anilist_graphql(req)
+            return self.send(404 if out.get("errors") and not out.get("data") else 200, out)
+        if self.path == "/v1/anilist/login":
+            log("POST /v1/anilist/login")
+            if not self.authorized():
+                return
+            code = "PROVA-" + secrets.token_hex(2).upper()
+            QR_CODES[code] = 0
+            return self.send(200, {"code": code, "url": "https://%s:%d/a/%s" % (HOST, PORT, code), "expiresIn": 600})
         m = re.match(r"^/v1/sources/([\w-]+)/(fetch|image)$", self.path)
         if not m:
             return self.send(404, {"error": "NOT_FOUND"})

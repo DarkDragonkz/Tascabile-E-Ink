@@ -23,8 +23,16 @@ voci si vedono solo sul dispositivo.
 | K11 | Tastiera a schermo nei campi (ricerca, «Vai al numero», token) | Colorsoft | Il campo del token resta mascherato |
 | K12 | Tempi (apertura di Libreria, scheda e capitolo; salvataggio della libreria sulla memoria del Kindle), memoria di KOReader con la coda attiva e con la Libreria di LibriMela aperta, batteria in un download lungo, costo del controllo DNS con le fonti reali | Entrambi | Misure del modello sul PC: `luajit tests/bench.lua` (non sono tempi del Kindle) |
 | K13 | Backup e ripristino della Libreria con capitoli letti online | Colorsoft | Il backup riesce con i percorsi relativi del Kindle; il ripristino ritrova i file |
+| K14 | AniList: accesso con `anilist.txt`, capitolo inviato a fine lettura, domanda quando AniList torna indietro, importazione della lista, capsule delle fonti e «Gestisci fonti» | Colorsoft e Paperwhite | Nessun token nei registri; la riga delle fonti non spinge i capitoli fuori dalla prima pagina |
 
 ## Limiti di funzionamento
+
+- **Accesso ad AniList con il QR:** il Network Gateway attuale non ha le rotte
+  `/v1/anilist/login` (proposte in [GATEWAY.md](../GATEWAY.md), da fare nel suo progetto):
+  fino ad allora Tascabile lo dice e propone il file `anilist.txt`, che richiede un client
+  AniList creato dall'utente.
+- **AniList:** solo manga (non romanzi, non comics); una serie entra nella lista di AniList al
+  primo capitolo letto, non al collegamento. Il token dura un anno e non si rinnova da solo.
 
 - **Download dalle fonti reali non provati nello sviluppo dalla 0.13.** È una scelta del progetto:
   le prove usano il gateway di prova e le fixture locali.

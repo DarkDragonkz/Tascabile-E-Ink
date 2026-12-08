@@ -83,6 +83,13 @@ Deciso dall'utente l'08/12/2026, con il mockup approvato:
 (sei schermate). Arriva in **una sola release**, con pacchetti di prova intermedi (ZIP della CI,
 non release) per le parti più pesanti.
 
+**Stato (08/12/2026):** fatti i punti 1–6 della proposta tecnica (commit `09520f9` e
+`2594512`): opere con più fonti, client AniList, motore di sincronizzazione, schermate Tracking,
+Gestisci fonti e Altro → AniList, importazione con riepilogo in Libreria; 295 test superati.
+Restano: AniList finto in `scripts/fake_gateway.py`, prove nell'emulatore (Colorsoft e
+Paperwhite), le rotte QR nel progetto del gateway (contratto in [GATEWAY.md](../GATEWAY.md)) e
+la release. I loghi sono sigle su un quadrato colorato (niente marchi dei servizi).
+
 ### Regole scelte dall'utente
 
 - **Solo manga**, anche quelli letti fuori dalla Libreria. I comics restano come oggi.

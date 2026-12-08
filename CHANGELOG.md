@@ -4,6 +4,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- **Più fonti per una serie** (come Paperback): nella scheda le fonti sono capsule con il logo
+  (quella mostrata ha il bordo, un tocco passa all'altra) e «+ Gestisci» apre *Fonti di «…»*:
+  collegate (principale, «Rendi principale», «Scollega»), la stessa serie trovata nelle altre
+  fonti (italiano prima) e la ricerca libera. Le letture valgono per **numero di capitolo** su
+  tutte le fonti; la stessa serie con lo stesso id AniList si unisce da sola.
+- **Tracking AniList** (solo manga): capsula «AniList · Cap. N» nella scheda e sezione
+  *Tracking AniList* (Kindle, AniList, stato, «Sincronizza ora», «Scollega»). Avanti in
+  automatico a fine capitolo (offline in coda); indietro **sempre con conferma**, dai due lati;
+  in caso di conflitto vince il più avanti; rileggere un capitolo vecchio non cambia nulla;
+  stati nei due sensi; AniList si legge all'apertura di Tascabile.
+- **Altro → AniList**: accesso con il QR del Network Gateway (rotte proposte in
+  `docs/GATEWAY.md`: il gateway attuale non le ha ancora) oppure con il file `anilist.txt`;
+  «Importa dalla lista» aggiunge da sole le liste In lettura, Da leggere e In pausa, cercandole
+  prima in italiano (MangaWorld) poi in inglese (WeebCentral), con il riepilogo in Libreria.
+- Stato «In pausa» nella Libreria.
+
 ### Corretto
 - Una serie segnata come letta senza averla mai aperta non dice più «Da leggere» nella Libreria
   e nella Home di LibriMela: la didascalia diventa «N di M letti» (per esempio «12 di 12 letti»,
