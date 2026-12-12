@@ -186,9 +186,7 @@ end
 
 --- «In Libreria» per un risultato già nella Libreria, altrimenti nil.
 function Search:library_mark(item, source)
-    local model = require("tascabile/core/model")
-    local entry = item.id and self.app.ctx.library:get(model.series_key(item.source or source.id, item.id))
-    return entry and entry.in_library and "In Libreria" or nil
+    return Grid.library_mark(self.app.ctx, item, source.id)
 end
 
 function Search:_mela_groups(w, inner, row_h, thumb_w, thumb_h, per_of, compact)

@@ -180,7 +180,9 @@ function Catalog:build(w, h)
     end
     return (C.paged(theme, w, h, function(body_h)
         self.layout_per_page = Grid.layout(w, body_h, cols).per_page
-        local grid = Grid.build(app, self, self.items, self.page, w, body_h, cols, {
+        local items = self.items
+        if self.query then items = Grid.mark_library(app.ctx, items, self.source and self.source.id) end
+        local grid = Grid.build(app, self, items, self.page, w, body_h, cols, {
             on_tap = function(item) app:open_series(item) end,
         })
         return grid, self:page_count()

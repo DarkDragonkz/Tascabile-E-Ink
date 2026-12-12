@@ -2658,6 +2658,13 @@ T.test("Ricerca: i risultati segnano le serie già in Libreria", function()
         local txt = S.render(s:build(1264, 1400))
         local _, marks = txt:gsub("In Libreria", "")
         T.eq(marks, 1, id .. ": solo la serie già in Libreria è segnata (" .. txt:gsub("\n", " | ") .. ")")
+        -- «Mostra tutti»: the catalogue of the search marks it too
+        local Catalog = require("tascabile/ui/screens/catalog")
+        local cat = Catalog.new(app, { source = ctx:source("mangaworld"), query = "berserk" })
+        cat.items, cat.has_more = s.groups[1].result.items, false
+        txt = S.render(cat:build(1264, 1400))
+        _, marks = txt:gsub("In Libreria", "")
+        T.eq(marks, 1, id .. ": catalogo della ricerca (" .. txt:gsub("\n", " | ") .. ")")
     end
     C.set_style(previous)
 end)

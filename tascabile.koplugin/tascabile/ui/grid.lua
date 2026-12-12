@@ -41,6 +41,30 @@ function Grid.columns(w, wanted, h)
     return math.max(1, math.min(wanted, fit))
 end
 
+--- «In Libreria» per un risultato di una fonte già nella Libreria, altrimenti nil.
+function Grid.library_mark(ctx, item, source_id)
+    local model = require("tascabile/core/model")
+    local src = item.source or source_id
+    local entry = src and item.id and ctx.library:get(model.series_key(src, item.id))
+    return entry and entry.in_library and "In Libreria" or nil
+end
+
+--- Copie dei risultati con «In Libreria» nella didascalia (sotto il titolo).
+function Grid.mark_library(ctx, items, source_id)
+    local out = {}
+    for i, item in ipairs(items) do
+        local mark = Grid.library_mark(ctx, item, source_id)
+        if mark then
+            local copy = {}
+            for k, v in pairs(item) do copy[k] = v end
+            copy.subtitle = (item.subtitle and item.subtitle ~= "") and (mark .. " · " .. item.subtitle) or mark
+            item = copy
+        end
+        out[i] = item
+    end
+    return out
+end
+
 --- Calcola colonne, misure e elementi per pagina.
 function Grid.layout(w, h, cols, opts)
     opts = opts or {}
