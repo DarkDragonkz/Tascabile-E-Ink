@@ -14,7 +14,7 @@ I numeri di riga valgono per i commit indicati sopra. Se il codice cambia, cerca
 | Tascabile | Elenchi della Libreria con molte serie | circa 30 volte più rapidi (chiave di ordinamento calcolata una volta) | da verificare (il CHANGELOG non lo dice) | `CHANGELOG.md`, 0.23.0 |
 | Tascabile | Serie di 3000 capitoli: apertura, pagine, filtri, Vai a, ritorno | 0–2 ms per operazione | test automatico, stub senza disegno | `CHANGELOG.md`; test «§31» di `tests/test_ui_smoke.lua` (2493) |
 | Tascabile | One Piece (1203 capitoli) | circa 0,45 s fino allo schermo fermo per ogni operazione | emulatore | `CHANGELOG.md` |
-| Tascabile | Parser MangaDot, lista capitoli di One Piece (2,9 MB di JSON) | 0,2 s e circa 9 MB | PC | `KNOWN_LIMITATIONS.md`, K15 |
+| Tascabile | Parser MangaDot (tolta il 12/12/2026), lista capitoli di One Piece (2,9 MB di JSON) | 0,2 s e circa 9 MB | PC | `KNOWN_LIMITATIONS.md`, K15 (prima versione) |
 
 D73 e il rapporto G3 danno numeri diversi per lo stesso caso: sono serie diverse (4.9 contro
 4.10.7) e il rapporto G3 spiega che la sua «prima scansione» non è una misura a freddo. Nessuno
@@ -40,7 +40,7 @@ dei due vale per il Kindle.
 | K-09 | LibriMela | Home e Statistiche rileggono `statistics.sqlite3` a ogni apertura, senza cache | — |
 | A-12 | LibriMela | `data.lua` e `main.lua` restano grandi | si spezzano a pezzi, quando si tocca quella parte |
 | K3, K12 | Tascabile | Tempi di Libreria, scheda, capitolo e salvataggio; memoria con la coda attiva e con la Libreria di LibriMela aperta; batteria; costo del controllo DNS: non misurati | prove dell'utente sul Kindle |
-| K15 | Tascabile | Scheda di una serie lunga di MangaDot: tempo e memoria sul Kindle | prove dell'utente |
+| K15 | Tascabile | Atsumaru (al posto di MangaDot dal 12/12/2026): scheda di una serie lunga (`allChapters` di One Piece, 282 KB), tempo e memoria sul Kindle | prove dell'utente |
 | ADR-002 | Tascabile | Dati in file Lua, non SQLite | la libreria supera qualche migliaio di serie |
 | — | Tascabile | Moduli grandi (`ui/screens/series.lua`, `ui/components.lua`) | si dividono solo insieme a prove sul dispositivo (`docs/ARCHITETTURA.md`) |
 
