@@ -119,8 +119,10 @@ function Sources:build(w, h)
     if C.style.mela then return self:build_mela(w, h) end
     local app, theme = self.app, self.app.theme
     local s = app.ctx.settings
-    local items = { C.vspace(C.px(8)) }
+    -- one block per source, on pages (§1.2: every screen within its height)
+    local blocks = { C.vspace(C.px(8)) }
     for _, source in ipairs(app.ctx:all_sources()) do
+        local items = {}
         local enabled = s:source_enabled(source.id)
         local check = self.checks[source.id]
         local status
@@ -153,12 +155,12 @@ function Sources:build(w, h)
         })
         items[#items + 1] = C.vspace(C.px(12))
         items[#items + 1] = C.separator(theme, w)
+        blocks[#blocks + 1] = C.vgroup(items)
     end
-    items[#items + 1] = C.vspace(C.px(8))
-    items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.textbox(theme,
+    blocks[#blocks + 1] = C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(C.px(16)), C.textbox(theme,
         "Tascabile legge solo pagine pubbliche delle fonti, non aggira paywall o DRM e non esegue codice dei siti. Le verifiche anti-bot passano solo dal tuo Network Gateway, se lo imposti.",
-        w - C.px(32), 14, { color = theme.text2 }) })
-    return C.vgroup(items)
+        w - C.px(32), 14, { color = theme.text2 }) }) })
+    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("flip") end)
 end
 
 return Sources

@@ -96,22 +96,23 @@ end
 
 --- Dentro LibriMela 1.2: didascalia e gruppi costruiti da LibriMela (come «Altro» e
 -- «Cerca»); nil se un mattone manca, e allora si usano quelli di Tascabile.
-function Explore:lm_groups(w, sources)
+function Explore:lm_groups(w, sources, list)
     local lm = C.lm_blocks()
     if not lm or #sources == 0 then return nil end
     local app = self.app
-    local margin = C.px(16)
+    -- LibriMela's page margin (its `lengths.margin` token), as in its own groups
+    local margin = app.theme.margin or C.px(16)
     local gw = w - margin * 2
     local scope = lm.group({ width = gw, rows = { { label = "Cerca in", value = self:scope_label(),
         callback = function() self:choose_scope() end } } })
     local caption = lm.groupCaption(Explore.sources_caption(), gw)
     local rows = {}
-    for _, source in ipairs(sources) do
+    for _, source in ipairs(list or sources) do
         rows[#rows + 1] = { label = source.name, icon = Explore.source_icon(source), value = self:source_value(source),
             callback = function() Explore.open_source(app, source) end }
     end
-    local list = lm.group({ width = gw, rows = rows })
-    if not (scope and caption and list) then return nil end
+    local group = lm.group({ width = gw, rows = rows })
+    if not (scope and caption and group) then return nil end
     local function inset(wd) return C.hgroup({ C.hspace(margin), wd }) end
     local out = { inset(scope), C.vspace(C.px(18)) }
     local src_at
@@ -129,7 +130,7 @@ function Explore:lm_groups(w, sources)
     end
     src_at = #out + 1
     out[#out + 1] = inset(caption)
-    out[#out + 1] = inset(list)
+    out[#out + 1] = inset(group)
     return out, src_at
 end
 
@@ -157,26 +158,51 @@ function Explore:source_subtitle(source)
         or (source.gateway and source.gateway_id and " · via gateway" or ""))
 end
 
+--- Le fonti a pagine sotto `head` (§1.2: Esplora sta nell'altezza che riceve, anche
+-- dentro LibriMela con tutte le fonti attive). `parts(cw, list)`: le parti della
+-- schermata con le sole fonti `list`, e dove cominciano.
+function Explore:paged_sources(w, h, head, parts)
+    local sources = self.app.ctx:enabled_sources()
+    local function chunk(i, j)
+        local list = {}
+        for k = i, j do list[#list + 1] = sources[k] end
+        local items, at = parts(w, list)
+        local out = {}
+        for k = at, #items do out[#out + 1] = items[k] end
+        return C.vgroup(out)
+    end
+    return C.chunk_pages(self.app.theme, w, h, head, #sources, chunk, self,
+        function(pg) self.page = pg self.app:refresh("flip") end)
+end
+
 --- Mela: search capsule, then «Cerca in» and the sources as rounded groups.
--- In orizzontale, se non ci sta in altezza: ricerca e sezioni a sinistra, fonti a destra.
+-- Se non ci sta in altezza: in orizzontale ricerca e sezioni a sinistra, fonti a
+-- destra; le fonti vanno a pagine se ancora non ci stanno.
 function Explore:build_mela(w, h)
     local items, src_at = self:mela_parts(w)
     local one = C.vgroup(items)
-    if not h or not src_at or w <= h * 1.15 or one:getSize().h <= h then return one end
+    if not h or not src_at or one:getSize().h <= h then return one end
+    local function parts(cw, list) return self:mela_parts(cw, list) end
+    if w <= h * 1.15 then
+        local head = {}
+        for i = 1, src_at - 1 do head[#head + 1] = items[i] end
+        return self:paged_sources(w, h, C.vgroup(head), parts)
+    end
     -- the sources (name and kind on one row) get the wider column
     local lw = math.floor(w * 0.42)
     local left = self:mela_parts(lw)
-    local right, r_at = self:mela_parts(w - lw)
-    local top, list = {}, { C.vspace(C.px(4)) }
+    local top = {}
     for i = 1, src_at - 1 do top[#top + 1] = left[i] end
-    for i = r_at, #right do list[#list + 1] = right[i] end
-    return C.hgroup({ C.top(lw, h, C.vgroup(top)), C.top(w - lw, h, C.vgroup(list)) }, "top")
+    return C.hgroup({ C.top(lw, h, C.vgroup(top)),
+        self:paged_sources(w - lw, h, C.vspace(C.px(4)), parts) }, "top")
 end
 
 --- Le parti di Esplora (Mela) per la larghezza `w`, e dove cominciano le fonti.
-function Explore:mela_parts(w)
+-- `list`: solo queste fonti (una pagina), altrimenti tutte quelle attive.
+function Explore:mela_parts(w, list)
     local app, theme = self.app, self.app.theme
-    local pad = C.px(18)
+    -- inside LibriMela: its page margin, so the field lines up with its groups
+    local pad = theme.margin or C.px(18)
     local inner = C.group_inner_w(w)
     local items = {
         C.vspace(C.px(4)),
@@ -185,7 +211,7 @@ function Explore:mela_parts(w)
         C.vspace(C.px(8)),
     }
     local sources = app.ctx:enabled_sources()
-    local lm, lm_src = self:lm_groups(w, sources)
+    local lm, lm_src = self:lm_groups(w, sources, list)
     if lm then
         for _, wd in ipairs(lm) do items[#items + 1] = wd end
         return items, lm_src and (lm_src + 3)
@@ -211,7 +237,7 @@ function Explore:mela_parts(w)
     local src_at = #items + 1
     items[#items + 1] = C.group_header(theme, w, Explore.sources_caption())
     local rows = {}
-    for _, source in ipairs(sources) do
+    for _, source in ipairs(list or sources) do
         rows[#rows + 1] = C.row(theme, inner, { title = source.name, subtitle = self:source_subtitle(source),
             leading = C.icon(theme, Explore.source_icon(source), C.px(22)), leading_w = C.px(38),
             callback = function() Explore.open_source(app, source) end })
@@ -235,30 +261,33 @@ function Explore:build(w, h)
         }),
     }), function() Explore.global_search(app, self.scope) end, nil, w, C.px(60))
 
-    local items = { C.vspace(C.px(12)), field }
-    items[#items + 1] = C.row(theme, w, { title = "Cerca in", right = self:scope_label(), height = C.px(52),
-        callback = function() self:choose_scope() end })
-    items[#items + 1] = C.separator(theme, w)
-    items[#items + 1] = C.vspace(C.px(8))
-    items[#items + 1] = C.section_title(theme, w, Explore.sources_caption())
-
+    local head = C.vgroup({ C.vspace(C.px(12)), field,
+        C.row(theme, w, { title = "Cerca in", right = self:scope_label(), height = C.px(52),
+            callback = function() self:choose_scope() end }),
+        C.separator(theme, w), C.vspace(C.px(8)) })
     local sources = app.ctx:enabled_sources()
-    for _, source in ipairs(sources) do
-        items[#items + 1] = C.row(theme, w, {
-            title = source.name,
-            subtitle = self:source_subtitle(source),
-            leading = C.icon(theme, Explore.source_icon(source), C.px(22)), leading_w = C.px(38),
-            callback = function() Explore.open_source(app, source) end,
-        })
-        items[#items + 1] = C.separator(theme, w)
-    end
     if #sources == 0 then
-        items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
+        return C.vgroup({ head, C.section_title(theme, w, Explore.sources_caption()),
+            C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
             "Attiva almeno una fonte in " .. app:settings_path("Fonti", "Gestione delle fonti") .. ".", "Gestisci fonti",
-            function() app:push(require("tascabile/ui/screens/sources").new(app)) end)
+            function() app:push(require("tascabile/ui/screens/sources").new(app)) end) })
     end
-    local _ = h
-    return C.vgroup(items)
+    -- the sources on pages under the search (§1.2: within the height, landscape too)
+    local function parts(cw, list)
+        local items = { C.section_title(theme, cw, Explore.sources_caption()) }
+        for _, source in ipairs(list) do
+            items[#items + 1] = C.row(theme, cw, {
+                title = source.name,
+                subtitle = self:source_subtitle(source),
+                leading = C.icon(theme, Explore.source_icon(source), C.px(22)), leading_w = C.px(38),
+                callback = function() Explore.open_source(app, source) end,
+            })
+            items[#items + 1] = C.separator(theme, cw)
+        end
+        return items, 1
+    end
+    if not h then return C.vgroup({ head, C.vgroup((parts(w, sources))) }) end
+    return self:paged_sources(w, h, head, parts)
 end
 
 return Explore

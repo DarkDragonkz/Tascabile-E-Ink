@@ -3210,3 +3210,130 @@ T.test("UI: spostamento con salvataggio non riuscito: il riepilogo lo dice", fun
     a:close()
     S.flush()
 end)
+
+T.test("§1.2: ogni schermata sta nell'altezza che riceve (stili, Paperwhite, orizzontale, dentro LibriMela)", function()
+    local Style = require("tascabile/ui/style")
+    local LM = require("tascabile/ui/librimela")
+    local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
+    local saved_lm = package.loaded[LM.MODULE]
+    local enabled = {}
+    for _, def in ipairs(require("tascabile/sources/registry").definitions()) do
+        enabled[def.id] = ctx.settings:source_enabled(def.id)
+        ctx.settings:set_source_enabled(def.id, true) -- every source: the longest Esplora
+    end
+    -- LibriMela 4 with its building blocks at their real heights (row_h 52, margin 28)
+    -- the source rows LibriMela's groups show on screen now
+    local function shown_rows(w, out)
+        out = out or {}
+        if type(w) ~= "table" then return out end
+        if w.lm_rows and w.lm_rows[1] and w.lm_rows[1].label ~= "Cerca in" and w.lm_rows[1].label ~= "Novità" then
+            for _, r in ipairs(w.lm_rows) do out[#out + 1] = r end
+        end
+        for _, child in ipairs(w) do shown_rows(child, out) end
+        return out
+    end
+    local function lm_api()
+        local function box(w, h) return C.box(w, h, app.theme.text) end
+        return {
+            API_VERSION = 1, MINOR = 2,
+            active = function() return true end,
+            attach = function()
+                local top, bottom = C.px(36), C.px(74)
+                return { x = 0, y = top, w = S.SCREEN_W, h = S.SCREEN_H - top - bottom }
+            end,
+            update = function() return true end,
+            setTab = function() return true end,
+            tokens = function() return { colors = {}, fonts = {}, lengths = { margin = C.px(28), radius_card = C.px(22) } } end,
+            menu = function() return {} end,
+            largeTitle = function() return box(S.SCREEN_W, C.px(56)) end,
+            groupCaption = function(_, w) return box(w or 100, C.px(40)) end,
+            searchField = function(o) return box(o.width or 100, C.px(52)) end,
+            group = function(o)
+                local g = box(o.width, #o.rows * C.px(52) + 2)
+                g.lm_rows = o.rows
+                return g
+            end,
+            segmented = function(o) return box(o.width or 100, C.px(44)) end,
+            roundButton = function() return box(C.px(48), C.px(48)) end,
+        }
+    end
+    local fails = {}
+    local function check(a, label)
+        local content = a[1][1][2] -- top bar, content, nav
+        local inner, room = content[1]:getSize().h, content:getSize().h
+        if inner > room + 2 then fails[#fails + 1] = string.format("%s: %d > %d", label, inner, room) end
+    end
+    local function screens(a, label)
+        local tabs = a.integrated and a.host == "librimela" and { "explore", "library", "updates", "more" }
+            or { "home", "library", "updates", "explore", "more" }
+        for _, tab in ipairs(tabs) do
+            a:switch(tab)
+            check(a, label .. " " .. tab)
+            -- every page of a paged screen
+            local cur = a:current()
+            for p = 2, math.min(cur.pages or 1, 5) do
+                cur.page = p
+                a:refresh()
+                check(a, label .. " " .. tab .. " pagina " .. p)
+            end
+            cur.page = 1
+        end
+        for _, item in ipairs({ { "downloads" }, { "history" }, { "sources" }, { "more", "fonti" }, { "more", "dati" },
+            { "more", "aspetto" }, { "more", "lettura" }, { "more", "archivio" }, { "more", "aggiornamenti" } }) do
+            a:push(require("tascabile/ui/screens/" .. item[1]).new(a, item[2]))
+            check(a, label .. " " .. table.concat(item, "/"))
+            a:pop()
+        end
+    end
+    local sizes = { { "Colorsoft", 1264, 1680 }, { "Paperwhite", 1236, 1648 }, { "orizzontale", 1680, 1264 } }
+    for _, size in ipairs(sizes) do
+        S.SCREEN_W, S.SCREEN_H = size[2], size[3]
+        for _, style in ipairs({ Style.DEFAULT, "scaffale", "indice" }) do
+            ctx.settings:set("style", style)
+            local a = App:new({ ctx = ctx })
+            a:show()
+            C.set_style(style)
+            a:refresh()
+            screens(a, size[1] .. " " .. style)
+            a:close()
+        end
+        package.loaded[LM.MODULE] = lm_api()
+        local a = App:new({ ctx = ctx, origin = "explore" })
+        a:show()
+        T.ok(a.integrated and a.host == "librimela", "dentro LibriMela")
+        if size[1] == "Colorsoft" then
+            -- the case seen in LibriMela's Home: the last source (BatCave) under its bar
+            T.eq(a.theme.margin, C.px(28), "margine dal token lengths.margin di LibriMela")
+            -- title row and search field start at LibriMela's margin, as its own pages
+            local bar = a[1][1][1]
+            T.eq(bar[2][1].width, C.px(28), "titolo al margine di LibriMela")
+            local all = ctx:enabled_sources()
+            local last = all[#all]
+            a:switch("explore")
+            local e = a:current()
+            T.ok((e.pages or 1) > 1, "le fonti vanno su più pagine")
+            local lm_rows = shown_rows(a[1])
+            T.ok(#lm_rows > 0 and lm_rows[#lm_rows].label ~= last.name, "la prima pagina non arriva all'ultima fonte")
+            T.ok(#S.find_taps(a, "next.svg") > 0, "barra delle pagine con «avanti»")
+            S.tap(a, "next.svg")
+            T.eq(e.page, 2)
+            lm_rows = shown_rows(a[1])
+            T.eq(lm_rows[#lm_rows].label, last.name, "l'ultima fonte nella pagina 2")
+            check(a, "LibriMela Esplora pagina 2")
+            lm_rows[#lm_rows].callback()
+            T.eq(a:current().source.id, last.id, "e si apre")
+            a:pop()
+            e.page = 1
+        end
+        screens(a, size[1] .. " LibriMela")
+        a:close()
+        package.loaded[LM.MODULE] = saved_lm
+    end
+    S.SCREEN_W, S.SCREEN_H = saved_w, saved_h
+    for id, on in pairs(enabled) do ctx.settings:set_source_enabled(id, on) end
+    ctx.settings:set("style", nil)
+    C.set_style(Style.DEFAULT)
+    app:refresh()
+    S.flush()
+    T.eq(#fails, 0, "schermate che sforano:\n" .. table.concat(fails, "\n"))
+end)

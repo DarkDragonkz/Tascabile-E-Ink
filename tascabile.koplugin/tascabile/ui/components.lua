@@ -846,7 +846,9 @@ end
 -- tondi a destra; sotto, facoltativi, un controllo segmentato (`segments`) e una
 -- riga di testo grigio (`subtitle`). Come «Libreria» e «Home» di LibriMela.
 function C.large_header(theme, w, opts)
-    local pad = C.px(18)
+    -- root screen inside LibriMela (Esplora): its page margin (`lengths.margin`), like
+    -- its own titles (§1.2); pages with a back button keep Tascabile's, as their content
+    local pad = (not opts.back and theme.margin) or C.px(18)
     -- no title (a series page: its title is in the page): just the round buttons
     -- `keep_height`: the same height with and without a title (series page: the
     -- title appears from page 2, and a different height changed the rows per page,
@@ -1143,6 +1145,40 @@ function C.block_pages(theme, w, h, blocks, screen, on_change)
         end
         if #cur > 0 then pages[#pages + 1] = cur end
         if #pages == 0 then pages[1] = {} end
+        return pages
+    end
+    local pages = paginate(h)
+    local ph = C.px(48)
+    if #pages > 1 then pages = paginate(h - ph) end
+    screen.pages = #pages
+    screen.page = math.max(1, math.min(screen.page or 1, screen.pages))
+    local body = C.top(w, #pages > 1 and h - ph or h, C.vgroup(pages[screen.page]))
+    if #pages == 1 then return body end
+    return C.vgroup({ body, C.pager(theme, w, screen.page, screen.pages, on_change) })
+end
+
+--- Elenco a pagine sotto un'intestazione (Esplora: ricerca e «Cerca in», poi le
+-- fonti). `head`: widget in cima alla prima pagina, o nil; `chunk(i, j)`: il widget
+-- con le voci da i a j (didascalia compresa, ripetuta su ogni pagina). Ogni pagina
+-- prende tutte le voci che ci stanno, almeno una; la barra delle pagine solo se serve.
+-- `screen.page` è la pagina mostrata; `screen.pages` diventa il numero di pagine.
+function C.chunk_pages(theme, w, h, head, n, chunk, screen, on_change)
+    local function paginate(avail)
+        local pages, i = {}, 1
+        repeat
+            local items, used = {}, 0
+            if #pages == 0 and head then items[1] = head used = head:getSize().h end
+            local best, j = nil, i - 1
+            while j < n do
+                local cand = chunk(i, j + 1)
+                -- the first entry of a page goes in anyway (nothing smaller to show)
+                if used + cand:getSize().h > avail and (best or #items > 0) then break end
+                best, j = cand, j + 1
+            end
+            if best then items[#items + 1] = best end
+            pages[#pages + 1] = items
+            i = j + 1
+        until i > n
         return pages
     end
     local pages = paginate(h)

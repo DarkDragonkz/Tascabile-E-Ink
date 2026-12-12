@@ -170,6 +170,8 @@ function App:_load_theme()
         self.theme.screen_inverted = Screen.night_mode and true or false
         -- inherited task 8: the groups as round as LibriMela's (its radius_card token)
         self.theme.card_radius = LM.card_radius(tokens)
+        -- §1.2: LibriMela's page margin (its `lengths.margin` token) for Esplora
+        self.theme.margin = LM.margin(tokens)
         -- LibriMela's orange (colour rendering only), pre-inverted under the night mode.
         -- UI API 1.5 (request 10): the colour and when to use it come from its tokens
         local hl_hex, hl_on = LM.highlight(tokens)

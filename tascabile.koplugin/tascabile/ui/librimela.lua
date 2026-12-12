@@ -194,6 +194,14 @@ function M.card_radius(tokens)
     return nil
 end
 
+--- Margine delle pagine di LibriMela (`lengths.margin`, px già scalati), oppure nil.
+function M.margin(tokens)
+    local l = type(tokens) == "table" and type(tokens.lengths) == "table" and tokens.lengths or {}
+    local m = tonumber(l.margin)
+    if m and m > 0 and m < 200 then return math.floor(m) end
+    return nil
+end
+
 --- Carattere dei titoli di LibriMela (serif in grassetto), oppure nil.
 function M.title_font(tokens)
     local f = type(tokens) == "table" and type(tokens.fonts) == "table" and tokens.fonts.serif_bold
