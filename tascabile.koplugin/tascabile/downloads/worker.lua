@@ -213,6 +213,10 @@ function Worker.download(job)
                     if not removed then return nil, { kind = "fs", message = tostring(remove_err) } end
                 end
             end
+            -- revisione della 0.34.0: the margin is protected page by page too; a
+            -- chapter bigger than the margin would fill the disk before the zip check
+            local ok_space, space_err = check_space(max_image)
+            if not ok_space then return failed(space_err) end
             local part = fs.join(work, string.format("%04d.part", i))
             local kind, derr = source:download_image(page_url, part, {
                 headers = headers,

@@ -21,6 +21,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   della serie. Prima la serie compariva senza letture né download, senza spiegazione (T-06).
 - Con la Libreria in sola lettura, chi legge partendo da LibriMela, da SimpleUI o dalla
   cronologia riceve un avviso, una volta per sessione: i progressi non vengono salvati (T-06).
+- Il margine di spazio libero si controlla prima di ogni pagina, non solo all'inizio e prima
+  del CBZ: un capitolo più grande del margine non riempie più il disco (T-14).
 
 ## [0.35.0] — 2026-12-13
 

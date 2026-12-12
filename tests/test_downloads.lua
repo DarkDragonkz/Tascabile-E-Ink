@@ -1183,9 +1183,10 @@ T.test("T-14: prima di scrivere il CBZ servono il margine più il capitolo; spaz
     local page = T.JPEG .. string.rep("z", 300 * 1024)
     -- enough at the start, then the pages took the room: margin + chapter no longer fit
     local calls = 0
+    local npages = #MangaWorld.parse_pages(T.fixture("mangaworld/reader-berserk-list-2026-11.html"))
     local job = job_for(routes_with_images(page), { free_space = function()
         calls = calls + 1
-        if calls == 1 then return 500 * MB end
+        if calls <= 1 + npages then return 500 * MB end -- the start and every page
         return 200 * MB + 100 * 1024 -- the margin, and less than one chapter more
     end })
     local info, err = Worker.download(job)
@@ -1203,6 +1204,28 @@ T.test("T-14: prima di scrivere il CBZ servono il margine più il capitolo; spaz
     job = job_for(routes_with_images(T.JPEG), { free_space = function() return nil end })
     T.ok(Worker.download(job))
     T.ok(Log.has("spazio libero"), "spazio illeggibile nel registro")
+end)
+
+T.test("T-14: il margine si controlla prima di ogni pagina, non solo all'inizio e prima dello zip", function()
+    local MB = 1024 * 1024
+    local page = T.JPEG .. string.rep("z", 300 * 1024)
+    local calls = 0
+    -- room at the start and for two pages, then the disk fills (another program, big pages)
+    local job, log = job_for(routes_with_images(page), { free_space = function()
+        calls = calls + 1
+        if calls <= 3 then return 500 * MB end
+        return 200 * MB + 10 * MB -- margin + less than one page at most (30 MB)
+    end })
+    local info, err = Worker.download(job)
+    T.eq(info, nil)
+    T.eq(err and err.kind, "space", "fermo prima della pagina che non ci starebbe")
+    local images = 0
+    for _, req in ipairs(log) do if req.url ~= READER then images = images + 1 end end
+    T.eq(images, 2, "scaricate solo le pagine con spazio")
+    local work = Worker.work_path(job.work_root, SERIES.key, CHAPTER.id)
+    local kept = 0
+    for _, name in ipairs(fs.list(work)) do if name:match("^%d+%.%a+$") then kept = kept + 1 end end
+    T.eq(kept, 2, "le due pagine restano per la ripresa")
 end)
 
 T.test("T-11: un download rimasto da prima del riavvio si ferma prima di ripartire", function()
