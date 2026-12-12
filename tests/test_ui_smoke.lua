@@ -3107,12 +3107,16 @@ T.test("Conferme: solo per cancellare file; «Togli dalla Libreria» subito con 
         T.ok(m["Segna tutto come letto"], "Segna tutto come letto")
         T.ok(m["Elimina capitoli scaricati (1)…"], "Elimina capitoli scaricati")
         T.eq(m["Segna tutto come non letto"], nil, "niente da segnare non letto")
+        -- marking is a state (D87): no confirmation, nothing deleted
+        asked = nil
         m["Segna tutto come letto"].callback()
         T.eq(lib:get(key).completed_count, 2)
+        T.eq(asked, nil, "«Segna tutto come letto» senza conferma")
         m = menu()
         T.ok(m["Segna tutto come non letto"])
         m["Segna tutto come non letto"].callback()
         T.eq(lib:get(key).completed_count, 0)
+        T.eq(asked, nil, "«Segna tutto come non letto» senza conferma")
         -- deleting files asks, with a title and an explanation
         asked = nil
         menu()["Elimina capitoli scaricati (1)…"].callback()
