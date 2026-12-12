@@ -1082,8 +1082,8 @@ local function hold_worker(ctx, fn)
     assert(ok, err)
 end
 
-T.test("T-12: annulla, svuota e pausa tolgono il .cbz.part e il CBZ non registrato", function()
-    for _, action in ipairs({ "cancel", "clear", "pause" }) do
+T.test("T-12: annulla e svuota tolgono il .cbz.part e il CBZ non registrato", function()
+    for _, action in ipairs({ "cancel", "clear" }) do
         local ctx = queue_context()
         hold_worker(ctx, function()
             ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
@@ -1100,6 +1100,46 @@ T.test("T-12: annulla, svuota e pausa tolgono il .cbz.part e il CBZ non registra
             T.ok(not fs.exists(dest), action .. ": CBZ non registrato tolto")
         end)
     end
+end)
+
+T.test("T-12: la pausa toglie il CBZ a metà ma tiene quello finito: si registra, poi la coda si ferma", function()
+    -- the zip being written: removed, the pages stay for the resume
+    local ctx = queue_context()
+    hold_worker(ctx, function()
+        ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+        local dest = ctx.queue.current.dest
+        fs.mkdirp(dest:match("^(.*)/[^/]+$"))
+        T.ok(fs.write_atomic(dest .. ".part", "zip a metà"))
+        ctx.queue:pause()
+        T.ok(not fs.exists(dest .. ".part"), ".part tolto")
+        T.eq(ctx.queue.current, nil, "capitolo fermato")
+    end)
+    -- the final rename already done (complete and verified by the worker): kept
+    ctx = queue_context()
+    hold_worker(ctx, function(started)
+        local cancelled = false
+        local Async = require("tascabile/network/async")
+        local run = Async.run
+        Async.run = function(fn, callback)
+            local h = run(fn, callback)
+            h.cancel = function() cancelled = true end
+            return h
+        end
+        ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+        Async.run = run
+        local dest = ctx.queue.current.dest
+        fs.mkdirp(dest:match("^(.*)/[^/]+$"))
+        T.ok(fs.write_atomic(dest, "CBZ finito, non ancora registrato"))
+        ctx.queue:pause()
+        T.ok(not cancelled, "il worker finisce")
+        T.ok(fs.is_file(dest), "CBZ tenuto")
+        T.ok(ctx.queue.paused, "coda in pausa")
+        started[#started]({ path = dest, size = fs.size(dest), pages = 1 })
+        local info = ctx.library:download(SERIES.key, CHAPTER.id)
+        T.eq(info and info.path, dest, "capitolo registrato")
+        T.eq(ctx.queue.current, nil)
+        T.ok(ctx.queue.paused, "la coda resta in pausa, nessun capitolo dopo")
+    end)
 end)
 
 T.test("T-12: un CBZ già registrato non si tocca all'annullamento", function()

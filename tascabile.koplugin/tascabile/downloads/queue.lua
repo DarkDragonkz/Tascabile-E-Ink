@@ -708,8 +708,16 @@ function Queue:pause()
     self.paused = true
     self.store.data.paused = true
     -- a chapter being prepared for reading goes on: only background downloads stop
-    if self.current and not self.current.job.interactive then
-        local job = self.current.job
+    local current = self.current
+    if current and not current.job.interactive and current.dest and fs.is_file(current.dest)
+        and not self.ctx.library:find_by_path(current.dest) then
+        -- revisione della 0.34.0: the final rename is done, so the CBZ is complete and
+        -- verified by the worker; its result arrives within a second. Stopping now would
+        -- throw it away (and the pages are already gone): it finishes, is registered, and
+        -- then the queue stays paused (_next_job gives nothing more).
+        require("tascabile/util/log").info("pausa: il capitolo in corso è già finito, si registra prima di fermarsi")
+    elseif current and not current.job.interactive then
+        local job = current.job
         -- the pages already fetched stay in the work folder and are reused on resume
         -- (Worker.download): remember how far it got, for the Download screen (§27)
         job.partial = self:_partial(self.current.progress_path) or job.partial

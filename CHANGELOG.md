@@ -23,6 +23,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   cronologia riceve un avviso, una volta per sessione: i progressi non vengono salvati (T-06).
 - Il margine di spazio libero si controlla prima di ogni pagina, non solo all'inizio e prima
   del CBZ: un capitolo più grande del margine non riempie più il disco (T-14).
+- Una pausa nell'ultimo istante di un download non butta più il CBZ già finito, con le pagine
+  già cancellate: il capitolo si registra e poi la coda si ferma (T-12).
 
 ## [0.35.0] — 2026-12-13
 
