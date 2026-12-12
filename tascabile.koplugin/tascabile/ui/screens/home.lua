@@ -154,7 +154,7 @@ function Home:build_library_wide(w, h, cont)
         on_tap = function(item) self:resume(item.entry) end,
         on_hold = function(item) app:open_series(item.entry) end,
     })
-    return C.hgroup({ C.vgroup({ title, grid }), C.hspace(gap), right })
+    return C.hgroup({ C.vgroup({ title, grid }), C.hspace(gap), right }, "top")
 end
 
 function Home:build_library(w, h)
