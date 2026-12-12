@@ -28,6 +28,11 @@ local MAX_COVER = 2 * 1024 * 1024
 Covers.MAX_SIDE = 10000
 Covers.MAX_PIXELS = 16 * 1000 * 1000
 Covers.STATUS_RETRY = 300
+-- T-22: after a passing error (timeout, server, 429, Cloudflare) the cover is asked
+-- again after this many seconds, not excluded until KOReader restarts
+Covers.TRANSIENT_RETRY = 300
+local TRANSIENT = { offline = true, network = true, timeout = true, server = true, rate_limited = true,
+    cloudflare = true }
 local EXTS = { "jpg", "png", "webp", "gif" }
 
 function Covers.new(ctx)
@@ -37,6 +42,8 @@ function Covers.new(ctx)
         queue = {},
         queued = {},
         failed = {},
+        retry_at = {}, -- url -> when a cover that hit a passing error may be asked again
+        clock = os.time,
         running = false,
         status_tried = {}, -- source id -> when /v1/status was last asked for its covers
     }, Covers)
@@ -58,6 +65,8 @@ function Covers:request(cover_url, referer, on_ready)
     if not cover_url or cover_url == "" or self.failed[cover_url] then return nil end
     local p = self:path(cover_url)
     if p then return p end
+    local again = self.retry_at[cover_url]
+    if again and self.clock() < again then return nil end
     -- N-14: offline, no request at all (it would fail and the cover would stay
     -- marked as missing after the network comes back)
     if require("tascabile/network/status").offline() then return nil end
@@ -137,7 +146,12 @@ function Covers:_pump()
         end
         local final = base .. "." .. kind
         os.remove(final)
-        os.rename(part, final)
+        local renamed, rename_err = os.rename(part, final)
+        if not renamed then
+            -- T-22: never a path that does not exist to the screen
+            os.remove(part)
+            return done(nil, { kind = "fs", message = "Copertina non salvata: " .. tostring(rename_err) })
+        end
         return done(final)
     end, function(path, err)
         local gateway_status = (type(path) == "table" and path.gateway_status) or (type(err) == "table" and err.gateway_status)
@@ -150,12 +164,21 @@ function Covers:_pump()
         self.running = false
         self.queued[entry.url] = nil
         if path then
+            self.retry_at[entry.url] = nil
             for _, cb in ipairs(entry.callbacks) do
                 if cb then pcall(cb, path) end
             end
-        elseif not (type(err) == "table" and (err.kind == "offline" or err.kind == "network")) then
-            -- a missing network is not a missing cover: asked again once back online
+        elseif type(err) == "table" and TRANSIENT[err.kind or ""] then
+            -- a missing network or a busy site is not a missing cover: asked again later
+            -- (offline: as soon as the network is back, N-14)
+            if err.kind ~= "offline" and err.kind ~= "network" then
+                self.retry_at[entry.url] = self.clock() + Covers.TRANSIENT_RETRY
+            end
+        else
             self.failed[entry.url] = true
+            if type(err) == "table" and err.kind == "fs" then
+                require("tascabile/util/log").warn("copertina:", tostring(err.message))
+            end
         end
         self:_pump()
     end)

@@ -263,3 +263,59 @@ T.test("copertine: limite in pixel letto dall'intestazione prima della decodific
     T.eq(ok, nil, "oltre 16 milioni di pixel")
     T.eq(check("broken.png", "\137PNG\r\n\26\nrotto"), true, "intestazione illeggibile: decide KOReader")
 end)
+
+T.test("T-22: copertine, un errore passeggero non le esclude fino al riavvio; rinomina fallita = errore", function()
+    local Covers = require("tascabile/network/covers")
+    local Async = require("tascabile/network/async")
+    local fs = require("tascabile/util/fs")
+    local dir = T.tmpdir("t22")
+    fs.mkdirp(dir .. "/covers")
+    local answer = { nil, { kind = "timeout", message = "tempo scaduto" } }
+    local calls = 0
+    local http = { download_image = function(_, _, part)
+        calls = calls + 1
+        if answer[1] then fs.write_atomic(part, answer[1]) return "jpg" end
+        return nil, answer[2]
+    end }
+    local run = Async.run
+    Async.run = function(work, cb) cb(work()) return { cancel = function() end } end
+    local now = 1000
+    local saved_time = os.time
+    local ok, err = pcall(function()
+        local covers = Covers.new({ data_dir = dir, http = http })
+        covers.clock = function() return now end
+        local url = "https://esempio.test/copertina.jpg"
+        for _, kind in ipairs({ "timeout", "server", "rate_limited", "cloudflare" }) do
+            answer = { nil, { kind = kind, message = kind } }
+            covers.retry_at = {}
+            covers:request(url)
+            T.ok(not covers.failed[url], kind .. ": non esclusa per la sessione")
+            -- not at once again (no hammering), but later yes
+            local before = calls
+            covers:request(url)
+            T.eq(calls, before, kind .. ": non subito")
+            now = now + Covers.TRANSIENT_RETRY + 1
+            answer = { T.JPEG }
+            local got
+            covers:request(url, nil, function(p) got = p end)
+            T.ok(got and fs.is_file(got), kind .. ": arrivata al tentativo dopo")
+            os.remove(got)
+        end
+        -- a real «not found» stays excluded
+        answer = { nil, { kind = "not_found", message = "404" } }
+        local url2 = "https://esempio.test/manca.jpg"
+        covers:request(url2)
+        T.ok(covers.failed[url2], "404: esclusa")
+        -- the final rename fails: no callback with a path that does not exist
+        answer = { T.JPEG }
+        local url3 = "https://esempio.test/rinomina.jpg"
+        local rename = os.rename
+        os.rename = function(a, b) if a:find("%.part$") then return nil, "permesso negato" end return rename(a, b) end
+        local got
+        covers:request(url3, nil, function(p) got = p end)
+        os.rename = rename
+        T.eq(got, nil, "nessun percorso inesistente alla schermata")
+    end)
+    Async.run, os.time = run, saved_time
+    assert(ok, err)
+end)
