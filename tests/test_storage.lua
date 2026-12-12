@@ -210,6 +210,24 @@ T.test("T-10: un elenco vuoto non cancella quello salvato", function()
     T.eq(#lib:chapter_data(b).chapters, 0)
 end)
 
+T.test("T-16: riaprire un capitolo segnato «non letto» non lo segna di nuovo letto", function()
+    local lib = new_library(T.tmpdir("lib-unread"))
+    local a = lib:upsert({ source = "weebcentral", id = "A", title = "Alfa" }).key
+    lib:add(a)
+    lib:set_chapters(a, sample_chapters())
+    lib:set_progress(a, "c1", 10, 10)
+    lib:set_progress(a, "c2", 4, 10)
+    T.ok(lib:is_read(a, "c1"))
+    lib:set_read_upto(a, nil, false)
+    T.ok(not lib:is_read(a, "c1"))
+    T.eq(lib:progress(a, "c1"), nil, "letto fino in fondo: riparte dall'inizio")
+    T.eq(lib:progress(a, "c2").page, 4, "un capitolo a metà tiene il segno")
+    -- reopening, as the reader bridge does: from the saved page, or the first
+    local p = lib:progress(a, "c1") or {}
+    lib:set_progress(a, "c1", p.page or 1, 10)
+    T.ok(not lib:is_read(a, "c1"), "riaperto, non di nuovo letto")
+end)
+
 T.test("library: persistenza, download e ricerca per percorso", function()
     local dir = T.tmpdir("lib-persist")
     local lib = new_library(dir)

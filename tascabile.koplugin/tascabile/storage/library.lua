@@ -504,6 +504,10 @@ function Library:set_read_upto(key, upto_order, value)
             if (data.read[ch.id] == true) ~= (value and true or false) then changed[#changed + 1] = ch.id end
             data.read[ch.id] = value and true or nil
             if value then seen[#seen + 1] = ch.id else unread[ch.id] = true end
+            -- read to the end and now unread: back to the first page, or reopening it at
+            -- the last page would mark it read again (and push AniList, T-16)
+            local p = not value and data.progress[ch.id]
+            if p and (tonumber(p.percent) or 0) >= 1 then data.progress[ch.id] = nil end
         end
     end
     if not value then self:_unread_last(key, data, unread) end
