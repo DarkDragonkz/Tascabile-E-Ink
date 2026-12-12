@@ -233,7 +233,8 @@ end
 
 --- Numeri dei capitoli letti di una fonte (solo i capitoli numerati).
 function Methods:_read_numbers(key, into)
-    local data = self:chapter_data(key)
+    -- only reads: a series not opened yet is not kept in memory (T-19, pull)
+    local data = self:peek_chapter_data(key)
     into = into or {}
     for _, ch in ipairs(data.chapters) do
         if ch.number and data.read[ch.id] then into[ch.number] = true end

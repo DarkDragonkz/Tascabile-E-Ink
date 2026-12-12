@@ -233,6 +233,17 @@ local function count(set)
     return n
 end
 
+--- Dati dei capitoli solo da leggere (T-19): quelli già aperti, altrimenti letti dal
+-- file senza tenerli in memoria e senza toccare il disco (`preserve_files`). Mai da
+-- modificare: per cambiare qualcosa serve `chapter_data`.
+function Library:peek_chapter_data(key)
+    local store = self.chapter_stores[key]
+    if store then return store.data end
+    local data = self:_open_chapter_store(key, true).data
+    data.read, data.chapters = data.read or {}, data.chapters or {}
+    return data
+end
+
 --- Dati dei capitoli di una serie (caricati alla prima richiesta).
 function Library:chapter_data(key)
     local store = self.chapter_stores[key]

@@ -413,3 +413,22 @@ T.test("T-21: dopo un cambio della fonte principale coda e domande seguono la se
     env.tracker.data.pending = { { kind = "local_back", key = env.mw, from = 6, to = 3 } }
     T.ok(env.tracker:question(env.tracker.data.pending[1]), "la domanda resta")
 end)
+
+T.test("T-19: pull non tiene in memoria i capitoli di tutte le serie collegate", function()
+    local env = setup("t19")
+    env.lib:set_read_upto(env.mw, 5, true)
+    drain(env)
+    T.ok(env.lib:save())
+    env.lib.chapter_stores = {} -- a new session: nothing opened yet
+    env.tracker:pull({ force = true })
+    T.eq(next(env.lib.chapter_stores), nil, "nessun file dei capitoli tenuto aperto")
+    T.eq(env.lib:work_progress(env.mw), 5, "l'avanzamento si legge lo stesso")
+    T.eq(#env.questions, 0)
+    -- AniList further on: the forward still writes the reads
+    env.server.list[30002].progress = 7
+    env.tracker:pull({ force = true })
+    T.ok(env.lib:is_read(env.mw, "mw7"))
+    T.ok(env.lib:save())
+    local again = Library.open(env.dir .. "/library")
+    T.ok(again:is_read(env.mw, "mw7"), "letture salvate su disco")
+end)
