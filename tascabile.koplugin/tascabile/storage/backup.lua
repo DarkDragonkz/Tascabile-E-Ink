@@ -171,14 +171,26 @@ end
 -- non c'era nulla da fare, "rolled_back" se i file sono tornati com'erano prima del
 -- ripristino, "completed" se era finita e mancava solo la pulizia, oppure
 -- "failed", messaggio se qualche file non è tornato al suo posto.
+-- Un annullamento si tenta una volta sola (revisione della 0.34.0): se non riesce, il
+-- giornale va da parte con la data e all'avvio dopo non si riprova. Riprovare più tardi
+-- rimetterebbe la Libreria di prima del ripristino sopra il lavoro fatto nel frattempo.
+local function set_journal_aside(journal_path)
+    local target = journal_path .. ".failed-" .. os.date("%Y%m%d-%H%M%S")
+    local n, final = 1, target
+    while fs.exists(final) do n = n + 1 final = target .. "-" .. n end
+    if not fs.replace(journal_path, final) then os.remove(journal_path) end
+    return final
+end
+
 function Backup.recover(journal_path)
     if not fs.is_file(journal_path) then return nil end
     local Log = require("tascabile/util/log")
     local text = fs.read(journal_path)
     local journal = text and serialize.decode(text)
     if type(journal) ~= "table" or type(journal.files) ~= "table" then
-        Log.warn("giornale del ripristino illeggibile, lasciato com'è:", journal_path)
-        return "failed", "giornale del ripristino illeggibile: " .. journal_path
+        local aside = set_journal_aside(journal_path)
+        Log.warn("giornale del ripristino illeggibile, messo da parte:", aside)
+        return "failed", "giornale del ripristino illeggibile, conservato in " .. aside
     end
     local failures = {}
     for i = #journal.files, 1, -1 do
@@ -199,8 +211,12 @@ function Backup.recover(journal_path)
         end
     end
     if #failures > 0 then
-        Log.warn("ripristino interrotto, annullamento incompleto:", table.concat(failures, ", "))
-        return "failed", "annullamento incompleto: " .. table.concat(failures, ", ")
+        local copies = {}
+        for _, path in ipairs(failures) do copies[#copies + 1] = path .. ".restore-old" end
+        local aside = set_journal_aside(journal_path)
+        Log.warn("ripristino interrotto, annullamento incompleto; copie di prima in", table.concat(copies, ", "),
+            "; giornale in", aside)
+        return "failed", "le copie di prima del ripristino sono in " .. table.concat(copies, ", ")
     end
     os.remove(journal_path)
     if journal.state == "done" then return "completed" end

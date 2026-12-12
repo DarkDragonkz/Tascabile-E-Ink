@@ -636,8 +636,10 @@ function App:_store_problems()
         lib.interrupted_restore_shown = true
         lines[#lines + 1] = lib.interrupted_restore == "rolled_back"
             and "Un ripristino era rimasto a metà ed è stato annullato: la Libreria è com'era prima del ripristino. Puoi ripeterlo da Altro › Backup e dati."
-            or ("Un ripristino era rimasto a metà e non è stato possibile annullarlo del tutto ("
-                .. tostring(lib.interrupted_restore_error) .. "). Prova a ripristinare di nuovo da Altro › Backup e dati.")
+            or ("Un ripristino era rimasto a metà e non è stato possibile annullarlo del tutto: "
+                .. tostring(lib.interrupted_restore_error) .. ". Tascabile non riprova da solo, per non"
+                .. " toccare quello che salvi da ora in poi. Controlla la Libreria; se serve, ripristina"
+                .. " un backup da Altro › Backup e dati.")
     end
     if #lines > 0 then
         UIManager:nextTick(function() self:alert(table.concat(lines, "\n\n"), "Dati di Tascabile") end)

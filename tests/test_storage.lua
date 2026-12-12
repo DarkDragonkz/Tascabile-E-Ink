@@ -900,3 +900,78 @@ T.test("T-08: resti di un ripristino di una versione vecchia (senza giornale) me
     T.ok(kept, "la copia vecchia è conservata con la data")
     T.eq(fs.read(dir .. "/" .. kept), "copia vecchia")
 end)
+
+T.test("T-08: un annullamento non riuscito si tenta una volta sola e non tocca i dati scritti dopo", function()
+    local dir = T.tmpdir("t08c")
+    local lib = new_library(dir)
+    local key = lib:upsert({ source = "mangaworld", id = "1/x", title = "X" }).key
+    lib:add(key)
+    lib:set_chapters(key, sample_chapters())
+    lib:set_progress(key, "c1", 2, 10)
+    local path = dir .. "/backup.lua"
+    T.ok(lib:backup_to(path))
+    lib:set_progress(key, "c1", 7, 10)
+    T.ok(lib:save())
+    local replace, n = replace_target[replace_field], 0
+    with_override(replace_target, replace_field, function(from, to)
+        if from:find("%.restore%-new$") then
+            n = n + 1
+            if n == 2 then error("KOReader chiuso") end
+        end
+        return replace(from, to)
+    end, function() pcall(lib.restore_from, lib, path) end)
+    -- next start: putting a file back fails (an I/O error)
+    with_override(replace_target, replace_field, function(from, to)
+        if from:find("%.restore%-old$") then return nil, "errore di I/O" end
+        return replace(from, to)
+    end, function() lib = new_library(dir) end)
+    T.eq(lib.interrupted_restore, "failed")
+    T.contains(lib.interrupted_restore_error or "", "restore-old", "dice dove sono le copie di prima")
+    -- the user goes on: reads, adds a series again, saves
+    lib:set_progress(key, "c1", 9, 10)
+    local y = lib:upsert({ source = "mangaworld", id = "2/y", title = "Y" }).key
+    lib:add(y)
+    lib:set_chapters(y, sample_chapters())
+    lib:set_progress(y, "c4", 8, 10)
+    T.ok(lib:save())
+    local y_file = lib:_chapter_path(y)
+    -- the start after: no second attempt, nothing written meanwhile goes back
+    lib = new_library(dir)
+    T.eq(lib.interrupted_restore, nil, "nessun secondo annullamento")
+    T.eq(lib:progress(key, "c1").page, 9)
+    T.ok(lib:get(y) and lib:get(y).in_library, "la serie riaggiunta resta")
+    T.ok(fs.is_file(y_file), "il suo file dei capitoli resta")
+    T.eq(lib:progress(y, "c4").page, 8)
+    local kept = false
+    for _, name in ipairs(fs.list(dir)) do if name:find("restore%-journal%.lua%.failed") then kept = true end end
+    T.ok(kept, "il giornale resta da parte, con la data")
+    -- a new restore is possible again
+    T.ok(lib:restore_from(path))
+end)
+
+T.test("T-08: recover, un ripristino finito si completa; all'annullamento i file nati dal ripristino si tolgono", function()
+    local Backup = require("tascabile/storage/backup")
+    local serialize = require("tascabile/util/serialize")
+    local dir = T.tmpdir("t08d")
+    local a, b = dir .. "/a.lua", dir .. "/b.lua"
+    local function journal(state)
+        T.ok(fs.write_atomic(dir .. "/j.lua", serialize.encode({ state = state,
+            files = { { path = a, existed = true }, { path = b, existed = false } } }, false)))
+    end
+    -- interrupted while installing: a goes back, b (new with the restore) goes away
+    T.ok(fs.write_atomic(a, "ripristinato")) T.ok(fs.write_atomic(a .. ".restore-old", "di prima"))
+    T.ok(fs.write_atomic(b, "nato dal ripristino"))
+    journal("installing")
+    T.eq(Backup.recover(dir .. "/j.lua"), "rolled_back")
+    T.eq(fs.read(a), "di prima")
+    T.ok(not fs.exists(b), "il file nato dal ripristino si toglie")
+    -- finished, only the cleanup missing: the restored files stay
+    T.ok(fs.write_atomic(a, "ripristinato")) T.ok(fs.write_atomic(a .. ".restore-old", "di prima"))
+    T.ok(fs.write_atomic(b, "nato dal ripristino"))
+    journal("done")
+    T.eq(Backup.recover(dir .. "/j.lua"), "completed")
+    T.eq(fs.read(a), "ripristinato", "un ripristino finito non si annulla")
+    T.eq(fs.read(b), "nato dal ripristino")
+    T.ok(not fs.exists(a .. ".restore-old"), "solo la pulizia")
+    T.ok(not fs.exists(dir .. "/j.lua"))
+end)
