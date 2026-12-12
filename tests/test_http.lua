@@ -336,3 +336,49 @@ T.test("http: i nomi che risolvono verso la rete locale sono rifiutati, il gatew
     T.eq(lookups, before + 1)
     T.eq(#log > 0, true)
 end)
+
+T.test("T-07: il limite di tempo totale vale anche per le risposte tenute in memoria", function()
+    local name = "tascabile/network/transport_koreader"
+    local total = -1 -- KOReader's default, put back by reset_timeout after every request
+    local function request(req)
+        for _ = 1, 20 do
+            local ok, err = req.sink("x")
+            if not ok then return nil, err end
+        end
+        req.sink(nil)
+        return 1, 200, {}
+    end
+    local original, stubs = {}, {
+        ["socket.http"] = { request = request },
+        ["ssl.https"] = { request = request },
+        ssl = { get_system_ca = function() return "/etc/ssl/ca.pem" end },
+        socketutil = {
+            SINK_TIMEOUT_CODE = "sink timeout",
+            set_timeout = function(_, _, t) total = t end,
+            reset_timeout = function() total = -1 end,
+            -- like KOReader: reads total_timeout when created (-1: no limit of its own)
+            table_sink = function(t)
+                T.ok(total >= 0, "creato dopo set_timeout")
+                return function(chunk)
+                    if chunk then t[#t + 1] = chunk end
+                    return 1
+                end
+            end,
+        },
+    }
+    for module, stub in pairs(stubs) do
+        original[module], package.loaded[module] = package.loaded[module], stub
+    end
+    local loaded_transport = package.loaded[name]
+    package.loaded[name] = nil
+    local time, now = os.time, 1000
+    os.time = function() now = now + 10 return now end -- a server that sends a byte every 10 s
+    local ok, response = pcall(function()
+        return require(name)({ url = "https://example.test/pagina" })
+    end)
+    os.time = time
+    package.loaded[name] = loaded_transport
+    for module in pairs(stubs) do package.loaded[module] = original[module] end
+    assert(ok, response)
+    T.eq(response.error, "timeout", "fermata dopo il limite totale")
+end)

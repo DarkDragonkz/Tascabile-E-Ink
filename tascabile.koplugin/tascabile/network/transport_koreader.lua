@@ -56,7 +56,7 @@ return function(req)
         fh, err = io.open(req.sink_path, "wb")
         if not fh then return { error = "file: " .. tostring(err) } end
     end
-    local table_sink = not fh and socketutil.table_sink(chunks)
+    local table_sink -- created after set_timeout: KOReader reads the limit when it is made (T-07)
     local too_large = false
     local function limited_sink(chunk, err)
         if chunk then
@@ -66,17 +66,19 @@ return function(req)
                 return nil, "too_large"
             end
         end
+        -- T-07: the total limit for pages kept in memory too, not only for files
+        if chunk and total_timeout >= 0 and os.time() - started > total_timeout then
+            return nil, socketutil.SINK_TIMEOUT_CODE
+        end
         if not fh then return table_sink(chunk, err) end
         -- Keep the file open until the request returns, so a failed flush/close is observable.
         if not chunk then return 1 end
-        if total_timeout >= 0 and os.time() - started > total_timeout then
-            return nil, socketutil.SINK_TIMEOUT_CODE
-        end
         return fh:write(chunk)
     end
 
     -- the Network Gateway may take up to 75 s to renew its cookies: longer timeouts on request
     socketutil:set_timeout(req.block_timeout or BLOCK_TIMEOUT, total_timeout)
+    if not fh then table_sink = socketutil.table_sink(chunks) end
     local client = req.url:match("^https://") and https or http
     local ok, res, code, headers = pcall(function()
         local r, c, h = client.request({
