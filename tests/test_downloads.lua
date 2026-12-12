@@ -1176,3 +1176,31 @@ T.test("T-13: «Togli i non riusciti» cancella anche le pagine già scaricate",
     T.ok(not fs.exists(failed_work), "pagine del capitolo non riuscito cancellate")
     T.ok(fs.is_file(queued_work .. "/0001.jpg"), "il capitolo ancora in coda tiene le sue pagine")
 end)
+
+T.test("T-14: prima di scrivere il CBZ servono il margine più il capitolo; spazio illeggibile nel registro", function()
+    local Log = require("tascabile/util/log")
+    local MB = 1024 * 1024
+    local page = T.JPEG .. string.rep("z", 300 * 1024)
+    -- enough at the start, then the pages took the room: margin + chapter no longer fit
+    local calls = 0
+    local job = job_for(routes_with_images(page), { free_space = function()
+        calls = calls + 1
+        if calls == 1 then return 500 * MB end
+        return 200 * MB + 100 * 1024 -- the margin, and less than one chapter more
+    end })
+    local info, err = Worker.download(job)
+    T.eq(info, nil)
+    T.eq(err and err.kind, "space", "spazio insufficiente prima dello zip")
+    T.contains(err and err.message or "", "Spazio insufficiente")
+    T.ok(calls >= 2, "controllato di nuovo prima dello zip")
+    local dest = Worker.chapter_path(job.root, SERIES, CHAPTER)
+    T.ok(not fs.exists(dest .. ".part") and not fs.exists(dest), "nessun CBZ a metà")
+    -- the pages stay for a later resume
+    local work = Worker.work_path(job.work_root, SERIES.key, CHAPTER.id)
+    T.ok(#fs.list(work) > 0, "pagine tenute per la ripresa")
+    -- free space unknown: the download goes on, with a line in the log
+    Log.recent = {}
+    job = job_for(routes_with_images(T.JPEG), { free_space = function() return nil end })
+    T.ok(Worker.download(job))
+    T.ok(Log.has("spazio libero"), "spazio illeggibile nel registro")
+end)

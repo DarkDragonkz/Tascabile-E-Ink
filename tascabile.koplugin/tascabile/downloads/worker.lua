@@ -139,11 +139,24 @@ function Worker.download(job)
     if not dest then return nil, { kind = "path", message = "Percorso di destinazione non valido." } end
 
     local free_space = job.free_space or fs.free_space
-    local free = free_space(job.root)
     local min_free = (settings.min_free_mb or 200) * MB
-    if free and free < min_free then
-        return nil, { kind = "space", message = string.format(
-            "Spazio insufficiente: liberi %d MB, ne servono almeno %d.", math.floor(free / MB), math.floor(min_free / MB)) }
+    -- T-14: `needed` more bytes must fit and still leave the margin
+    local function check_space(needed)
+        local free = free_space(job.root)
+        if not free then
+            require("tascabile/util/log").warn("spazio libero non leggibile in", job.root, "· controllo saltato")
+            return true
+        end
+        if free - (needed or 0) < min_free then
+            return nil, { kind = "space", message = string.format(
+                "Spazio insufficiente: liberi %d MB, ne servono almeno %d.", math.floor(free / MB),
+                math.ceil((min_free + (needed or 0)) / MB)) }
+        end
+        return true
+    end
+    do
+        local ok_space, space_err = check_space(0)
+        if not ok_space then return nil, space_err end
     end
 
     -- the gateway's image route can change on the server: read /v1/status again
@@ -273,6 +286,12 @@ function Worker.download(job)
     end
     entries[#entries + 1] = { name = "ComicInfo.xml", data = Worker.comic_info(series, chapter, #files, job.rtl) }
 
+    -- T-14: pages and CBZ live together until the zip is written: the chapter must
+    -- fit once more above the margin (the pages stay for a later resume)
+    do
+        local ok_space, space_err = check_space(final_bytes + 64 * 1024)
+        if not ok_space then return nil, space_err end
+    end
     local dir = dest:match("^(.*)/[^/]+$")
     local ok, merr = fs.mkdirp(dir)
     if not ok then return nil, { kind = "fs", message = "Impossibile creare la cartella: " .. tostring(merr) } end
