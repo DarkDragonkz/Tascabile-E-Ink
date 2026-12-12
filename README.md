@@ -4,10 +4,10 @@ Lettore di **manga e comics** per **KOReader**, pensato per il **Kindle Colorsof
 cerca, organizza, scarica e leggi direttamente dall'e-reader, senza computer,
 smartphone o server sempre acceso.
 
-- **Fonti:** MangaWorld (italiano), MangaDot e WeebCentral (inglese), BatCave (inglese,
+- **Fonti:** MangaWorld (italiano), Atsumaru e WeebCentral (inglese), BatCave (inglese,
   tramite il tuo Network Gateway), Read Comics Online (inglese,
   oggi bloccata da Cloudflare: vedi sotto).
-- **Una serie, più fonti** (come Paperback): la stessa serie su MangaWorld, MangaDot e
+- **Una serie, più fonti** (come Paperback): la stessa serie su MangaWorld, Atsumaru e
   WeebCentral, letture per numero di capitolo su tutte le fonti.
 - **Tracking AniList** (manga): avanti in automatico a fine capitolo, indietro solo con
   conferma, stati nei due sensi, importazione delle liste In lettura / Da leggere / In pausa.
@@ -29,7 +29,9 @@ smartphone o server sempre acceso.
 > aggiunge AniList (accesso con `anilist.txt`; il QR del Network Gateway attende le rotte
 > descritte in [`docs/GATEWAY.md`](docs/GATEWAY.md)) e le serie con più fonti; la 0.29.1 mostra le copertine in Gestisci fonti e legge
 > `anilist.txt` anche a Tascabile già aperto; la 0.29.2 tiene la lista dei manga non trovati
-> dall'importazione (toccando il riepilogo in Libreria); la 0.30.0 aggiunge la fonte MangaDot.
+> dall'importazione (toccando il riepilogo in Libreria); la 0.30.0 aggiunge la fonte MangaDot. Dopo la
+> 0.30.0 (non ancora rilasciato) Atsumaru prende il posto di MangaDot, con lo spostamento delle
+> serie offerto all'apertura.
 > Il design e i download veri (con un Network Gateway di prova) sono stati provati
 > nell'emulatore di KOReader. Le prove sul Kindle sono registrate in
 > [`docs/development/CHECKPOINT.md`](docs/development/CHECKPOINT.md); i limiti noti in
@@ -140,7 +142,8 @@ automatico non vede finché non viene resa «latest» a mano su GitHub. Passi co
 | Fonte | Lingua | Stato (28/11/2026) |
 | --- | --- | --- |
 | MangaWorld | Italiano | Raggiungibile da client HTTP semplice; il sito ora è su `mangaworld.me` ed è HTML puro (i parser sono nuovi). |
-| MangaDot | Inglese | Raggiungibile (08/12/2026), API JSON con l'id AniList in ogni scheda. Per le serie lunghe la lista dei capitoli è grande (One Piece: 2,9 MB). Il sito può attivare una firma delle richieste: Tascabile non la imita e mostra un errore. |
+| Atsumaru (`atsu.moe`) | Inglese | Raggiungibile (12/12/2026) senza gateway: API JSON con l'id AniList in ogni scheda, solo fumetti (i romanzi del sito si scartano), copertine WebP/JPG. Lista dei capitoli leggera (One Piece: 282 KB). L'id di un capitolo è il suo numero: il gruppo di traduttori si sceglie al download. |
+| MangaDot | Inglese | **Tolta il 12/12/2026** (più lingue, capitoli che cambiavano identità con il gruppo). Le serie restano in Libreria «non più disponibili», con letture e download; lo spostamento su Atsumaru è offerto una volta all'apertura, oppure a mano da «Gestisci fonti». |
 | WeebCentral | Inglese | Raggiungibile; Tascabile distanzia le richieste (≥ 2 s) e scarica un capitolo alla volta. |
 | Read Comics Online | Inglese | **Verifica Cloudflare** su ogni pagina per i client non browser: KOReader non può completarla e Tascabile **non la aggira**. La fonte è visibile con l'avviso. Se il tuo Network Gateway ha la fonte nel suo registro, le pagine passano dal gateway e, quando dichiara `images: true`, anche tavole e copertine (dalla 0.21.0). |
 | BatCave | Inglese | Solo tramite il **tuo Network Gateway** (dal 30/11/2026): pagine, copertine e immagini passano dal tuo server. Senza gateway la fonte mostra un errore esplicito. Vedi [`docs/GATEWAY.md`](docs/GATEWAY.md). |

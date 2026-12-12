@@ -37,9 +37,14 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
   Niente force push. L'installazione sul Kindle la fa solo l'utente.
 
 **Fonti e rete**
-- Fonti approvate: **MangaWorld** (priorità: è la fonte italiana), **MangaDot** (dall'08/12/2026,
-  prima fonte inglese), **WeebCentral**, **Read Comics Online** e **BatCave** (queste due tramite
-  il Network Gateway). comix.to scartato: token anti-bot sull'API. Nessuna nuova fonte senza
+- Fonti approvate: **MangaWorld** (priorità: è la fonte italiana), **Atsumaru** (`atsu.moe`, dal
+  12/12/2026, prima fonte inglese, al posto di MangaDot), **WeebCentral**, **Read Comics Online** e
+  **BatCave** (queste due tramite il Network Gateway). comix.to scartato: token anti-bot sull'API.
+  MangaDot tolta il 12/12/2026 (più lingue, id dei capitoli legati al gruppo di traduttori): è in
+  `Registry.RETIRED`, le sue serie restano «non più disponibili» con tutti i dati e si spostano
+  con `core/source_move.lua`. Una fonte tolta va in `Registry.RETIRED`, mai cancellata dai dati.
+  Una fonte con più versioni dello stesso capitolo (gruppi) usa il **numero** come id del
+  capitolo e sceglie la versione solo al download (vedi `sources/atsu.lua`). Nessuna nuova fonte senza
   autorizzazione. Estensioni delle fonti solo descrittive in JSON (indirizzi, selettori, filtri):
   mai codice Lua scaricato ed eseguito.
 - Non aggirare DRM, paywall, CAPTCHA o verifiche. Unica eccezione approvata: il **Network Gateway

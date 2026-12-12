@@ -182,6 +182,18 @@ Stati: ● non letto · ◐ parziale (con %) · ✓ letto · "Scaricato" · "In 
 "↓ 12/24" in download · ☐/☑ in selezione multipla. Pagine successive: solo elenco
 (più capitoli per pagina). Ordine crescente/decrescente da ⋯.
 
+**Fonte non più disponibile** (MangaDot, tolta il 12/12/2026; elenco in
+`Registry.RETIRED`): la riga della fonte dice «MangaDot · non più disponibile», anche in
+Home, nel filtro della Libreria e in Gestisci fonti; quando il capitolo da leggere non è
+scaricato il pulsante grande è «Collega un'altra fonte» (apre Gestisci fonti); i capitoli
+non scaricati dicono «Non scaricato» (non «Nessun file»: non è una cartella locale);
+«Scarica…» spiega il motivo invece di aprire il menu. Capitoli letti, progressi e capitoli
+scaricati restano e si aprono. Aggiornamenti non le salta: una riga «N serie da fonti non
+più disponibili» con «Apri».
+All'apertura dopo l'aggiornamento una conferma («MangaDot non c'è più», «Annulla» /
+«Sposta») offre una sola volta lo spostamento su Atsumaru, poi un avviso riepiloga le
+serie spostate e quelle da collegare a mano.
+
 ### Lettura
 Il lettore è quello di KOReader (barre nascoste, menu con tap in alto). Nel menu ☰
 compare **Tascabile**: apri Tascabile, capitolo successivo/precedente, conserva il
