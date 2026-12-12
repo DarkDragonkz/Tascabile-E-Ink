@@ -8,6 +8,8 @@ local tmp = arg and arg[2] or (os.getenv("TMPDIR") or "/tmp") .. "/tascabile-tes
 package.path = root .. "/tascabile.koplugin/?.lua;" .. root .. "/tests/?.lua;" .. root .. "/tests/lib/?.lua;" .. package.path
 
 local T = require("t")
+-- a failed check inside a network callback must fail its test, not end up in the log (T-02)
+require("tascabile/network/async").raise_callback_errors = true
 T.root = root
 T.tmp = tmp
 math.randomseed(os.time())

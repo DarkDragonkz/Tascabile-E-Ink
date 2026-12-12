@@ -32,6 +32,8 @@ local function subprocess_api()
 end
 
 Async.force_sync = false
+-- tests only: an error in a callback goes up again (a failed check there must fail the test)
+Async.raise_callback_errors = false
 
 --- Avvia `task`. `on_done(result, err)` viene chiamato nel processo principale.
 -- @return handle con `:cancel()` e `.done`
@@ -57,7 +59,16 @@ function Async.run(task, on_done, opts)
     local function finish(result, err)
         if handle.done or handle.cancelled then return end
         handle.done = true
-        if on_done then on_done(result, err) end
+        if not on_done then return end
+        -- the callback runs in a UIManager task, which KOReader does not protect: an
+        -- error here would close KOReader (T-02). Kept on the handle and logged.
+        local ok, why = xpcall(function() on_done(result, err) end, debug.traceback)
+        if not ok then
+            handle.error = tostring(why)
+            local has_logger, logger = pcall(require, "logger")
+            if has_logger and logger then logger.err("Tascabile: errore in una callback di rete:", handle.error) end
+            if Async.raise_callback_errors then error(why, 0) end
+        end
     end
 
     if not ffiutil or not UIManager then

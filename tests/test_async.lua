@@ -23,3 +23,15 @@ T.test("Async: errore di fork senza eseguire il lavoro nella UI", function()
     T.eq(handle.done, true)
     handle:cancel()
 end)
+
+T.test("T-02: un errore nella callback non risale fino a KOReader", function()
+    local before, raise = Async.force_sync, Async.raise_callback_errors
+    Async.force_sync, Async.raise_callback_errors = true, false
+    local ok, handle = pcall(Async.run, function() return "risultato" end, function()
+        error("callback rotta")
+    end)
+    Async.force_sync, Async.raise_callback_errors = before, raise
+    T.ok(ok, "Async.run non propaga l'errore della callback: " .. tostring(handle))
+    T.eq(handle.done, true)
+    T.contains(handle.error, "callback rotta", "l'errore resta sull'handle (e nel log)")
+end)
