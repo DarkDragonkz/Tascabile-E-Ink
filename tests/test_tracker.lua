@@ -313,3 +313,103 @@ T.test("T-18: accodare dentro un ciclo non scrive a ogni voce; un salvataggio no
     T.contains(err or "", "disco pieno")
     T.ok(Log.has("AniList"), "nel registro")
 end)
+
+--- Async.run che trattiene i lavori: `run(i)` esegue il lavoro, `deliver(i)` la risposta.
+local function held_async()
+    local Async = require("tascabile/network/async")
+    local h = { tasks = {}, real = Async.run }
+    Async.run = function(work, cb)
+        h.tasks[#h.tasks + 1] = { work = work, cb = cb }
+        return { cancel = function() end }
+    end
+    function h.run(i) local t = h.tasks[i] t.result = { n = 2, t.work() } end
+    function h.deliver(i) local t = h.tasks[i] t.cb(t.result[1], t.result[2]) end
+    function h.restore() Async.run = h.real end
+    return h
+end
+
+T.test("T-04: una lista letta prima di un invio non fa chiedere «tornato indietro»", function()
+    local env = setup("t04")
+    env.lib:set_read_upto(env.mw, 10, true)
+    T.eq(env.server.list[30002].progress, 10)
+    drain(env)
+    local h = held_async()
+    local ok, err = pcall(function()
+        env.tracker:pull({ force = true })
+        h.run(1) -- the collection is read now: AniList says 10
+        env.lib:set_read_upto(env.mw, 11, true) -- meanwhile the Kindle reads 11
+        T.eq(#h.tasks, 2, "l'invio parte")
+        h.run(2) h.deliver(2)
+        T.eq(env.server.list[30002].progress, 11)
+        h.deliver(1) -- the (old) collection arrives after the push
+    end)
+    h.restore()
+    assert(ok, err)
+    T.eq(#env.questions, 0, "nessuna domanda")
+    T.ok(env.lib:is_read(env.mw, "mw11"), "il capitolo 11 resta letto")
+    T.eq(env.lib:get(env.mw).tracking.synced, 11)
+end)
+
+T.test("T-15: dopo un invio del solo stato il Kindle va avanti con AniList", function()
+    local env = setup("t15")
+    env.lib:set_read_upto(env.mw, 10, true)
+    drain(env)
+    env.server.list[30002].progress = 15 -- read on the phone
+    env.lib:set_status(env.mw, "paused")
+    T.eq(env.server.list[30002].status, "PAUSED")
+    T.ok(env.lib:is_read(env.mw, "mw15"), "il Kindle va a 15")
+    T.eq(env.lib:get(env.mw).tracking.synced, 15)
+end)
+
+T.test("T-17: dopo un 429 l'invio si ferma; un errore permanente non resta in coda per sempre", function()
+    local calls = 0
+    local client = { list_entry = function()
+        calls = calls + 1
+        return nil, { kind = "rate_limited", message = AniList.MESSAGES.rate_limited }
+    end }
+    local out = Tracker.push(client, { id = 7 }, { { media = 1, key = "a", seq = 1, progress = 2 },
+        { media = 2, key = "b", seq = 1, progress = 2 }, { media = 3, key = "c", seq = 1, progress = 2 } })
+    T.eq(calls, 1, "una richiesta sola dopo il 429")
+    T.ok(out.rate_limited)
+    -- a permanent error: given up after a few tries, with a line in the log
+    local env = setup("t17")
+    env.net.online = false
+    env.lib:set_read_upto(env.mw, 4, true)
+    T.eq(env.tracker:queue_size(), 1)
+    env.net.online = true
+    env.server.fail = { kind = "timeout", message = "tempo scaduto" }
+    for _ = 1, 5 do env.tracker:flush() end
+    T.eq(env.tracker:queue_size(), 1, "un errore passeggero resta in coda")
+    local Log = require("tascabile/util/log")
+    Log.recent = {}
+    env.server.fail = { kind = "api", message = "AniList: media non valido" }
+    for _ = 1, Tracker.MAX_FAILURES do env.tracker:flush() end
+    T.eq(env.tracker:queue_size(), 0, "tolto dopo gli errori permanenti")
+    T.contains(env.tracker.last_error or "", "media non valido")
+    T.ok(Log.has("AniList"), "nel registro")
+end)
+
+T.test("T-21: dopo un cambio della fonte principale coda e domande seguono la serie", function()
+    local env = setup("t21")
+    local wc = env.lib:upsert({ source = "weebcentral", id = "berserk", title = "Berserk", lang = "en", kind = "manga" }).key
+    env.lib:set_chapters(wc, chapters("wc", 1, 20))
+    T.ok(env.lib:link(env.mw, wc))
+    env.net.online = false
+    env.lib:set_read_upto(env.mw, 6, true)
+    T.eq(env.tracker:queue_size(), 1)
+    T.ok(env.lib:make_primary(wc))
+    T.ok(env.lib:get(wc).tracking, "il tracciamento passa alla nuova principale")
+    env.net.online = true
+    local before = #env.server.calls
+    env.tracker:flush()
+    T.eq(env.server.list[30002].progress, 6)
+    T.eq(env.lib:get(wc).tracking.synced, 6, "synced aggiornato sulla nuova principale")
+    T.eq(env.tracker:queue_size(), 0)
+    local after = #env.server.calls
+    env.tracker:flush()
+    T.eq(#env.server.calls, after, "nessun invio superfluo")
+    T.ok(after > before)
+    -- a pending question survives the change of primary source
+    env.tracker.data.pending = { { kind = "local_back", key = env.mw, from = 6, to = 3 } }
+    T.ok(env.tracker:question(env.tracker.data.pending[1]), "la domanda resta")
+end)

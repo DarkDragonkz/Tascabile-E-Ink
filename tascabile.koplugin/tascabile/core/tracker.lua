@@ -40,6 +40,7 @@ function Tracker.new(opts)
         clock = opts.clock or os.time, online_probe = opts.online,
         make_client = opts.client, soon = opts.soon,
         listeners = {},
+        pushed_at = {}, -- media id -> push_gen of the last saved push (T-04), this session only
     }, Tracker)
     self.account = Account.open(opts.dir)
     self.store = Store.open({
@@ -317,6 +318,8 @@ function Tracker.push(client, user, ops)
             r.err = err
             out.results[#out.results + 1] = r
             if type(err) == "table" and err.kind == "unauthorized" then out.unauthorized = true break end
+            -- T-17: AniList asks to slow down: the others wait for the next occasion
+            if type(err) == "table" and err.kind == "rate_limited" then out.rate_limited = true break end
         else
             r.remote = remote
             local rp = remote and remote.progress or 0
@@ -331,11 +334,12 @@ function Tracker.push(client, user, ops)
             if next(fields) then
                 local saved, serr = client:save(op.media, fields)
                 if saved then
-                    r.saved = saved
+                    r.saved, r.sent = saved, fields
                 else
                     r.err = serr
-                    if type(serr) == "table" and serr.kind == "unauthorized" then
-                        out.unauthorized = true
+                    local kind = type(serr) == "table" and serr.kind
+                    if kind == "unauthorized" or kind == "rate_limited" then
+                        out[kind] = true
                         out.results[#out.results + 1] = r
                         break
                     end
@@ -367,6 +371,26 @@ function Tracker:flush(on_done)
     end)
 end
 
+--- Errori che un nuovo tentativo non cambia (media unito o tolto, richiesta rifiutata).
+local PERMANENT = { api = true, not_found = true, invalid = true }
+Tracker.MAX_FAILURES = 3
+
+--- T-17: un invio non riuscito resta in coda; dopo `MAX_FAILURES` errori permanenti
+-- si toglie, con il motivo nella schermata AniList e nel registro.
+function Tracker:_push_failed(id, op, r)
+    local msg = type(r.err) == "table" and r.err.message or tostring(r.err)
+    self.last_error = msg
+    local kind = type(r.err) == "table" and r.err.kind
+    if not (op and op.seq == r.seq and PERMANENT[kind or ""]) then return end
+    op.failures = (tonumber(op.failures) or 0) + 1
+    if op.failures < Tracker.MAX_FAILURES then return end
+    self.data.queue[id] = nil
+    local e = self:entry(r.key)
+    local title = e and e.title or ("manga " .. id)
+    self.last_error = "Invio ad AniList annullato per «" .. title .. "»: " .. msg
+    require("tascabile/util/log").warn("AniList: invio annullato dopo", op.failures, "errori:", title, msg)
+end
+
 function Tracker:_unauthorized()
     self.account:mark_expired()
     self.last_error = AniList.MESSAGES.unauthorized
@@ -389,17 +413,24 @@ function Tracker:_after_push(result, err)
         if r.err then failed = true end
         if not r.err then
             if op and op.seq == r.seq then self.data.queue[id] = nil end
-            local e = self.library:get(r.key)
+            -- T-21: the series may have changed primary source since the enqueue
+            local e, p = self:entry(r.key)
             local t = e and e.tracking
             if t and t.media == r.media then
                 if r.saved then
-                    t.synced, t.synced_status = r.saved.progress, r.saved.status
-                    t.hold, t.status_hold = nil, nil
+                    -- T-15: synced only for what was really sent; the rest (AniList
+                    -- further on) is the reconcile's job
+                    local sent_fields = r.sent or {}
+                    if sent_fields.progress ~= nil then t.synced, t.hold = r.saved.progress, nil end
+                    if sent_fields.status ~= nil then t.synced_status, t.status_hold = r.saved.status, nil end
+                    -- T-04: a list read before this moment is old for this manga
+                    self.push_gen = (self.push_gen or 0) + 1
+                    self.pushed_at[id] = self.push_gen
                 end
-                self:_reconcile(r.key, r.saved or r.remote)
+                self:_reconcile(p, r.saved or r.remote)
             end
         else
-            self.last_error = type(r.err) == "table" and r.err.message or tostring(r.err)
+            self:_push_failed(id, op, r)
         end
     end
     self.store:mark_dirty()
@@ -416,6 +447,12 @@ function Tracker:_after_push(result, err)
 end
 
 -- ------------------------------------------------------- da AniList --
+
+--- T-04: vero se un invio per questo manga è finito dopo `gen` (la lettura della
+-- lista partita prima è vecchia: `synced` viene già dalla risposta dell'invio).
+function Tracker:_pushed_since(media, gen)
+    return (self.pushed_at[tostring(media)] or 0) > gen
+end
 
 --- Confronta la voce di AniList (`remote`: { progress, status } o false se il
 -- manga non è nella lista) con il Kindle e applica le regole.
@@ -503,6 +540,7 @@ function Tracker:pull(opts)
         return done(nil)
     end
     self.pulling = true
+    local started = self.push_gen or 0
     local client, user = self:client(), self.account:user()
     Async.run(function()
         local out = {}
@@ -529,7 +567,7 @@ function Tracker:pull(opts)
         self.collection = result.collection
         self.last_error = nil
         for key, e in pairs(self.library.data.series) do
-            if e.tracking and not self.library:is_secondary(key) then
+            if e.tracking and not self.library:is_secondary(key) and not self:_pushed_since(e.tracking.media, started) then
                 local remote = result.collection[e.tracking.media] or result.collection[tostring(e.tracking.media)]
                 self:_reconcile(key, remote or false)
             end
@@ -553,6 +591,7 @@ function Tracker:sync(key, on_done)
     local _, p = self:entry(key)
     local client, user = self:client(), self.account:user()
     local media = t.media
+    local started = self.push_gen or 0
     Async.run(function()
         local out = {}
         local u = user
@@ -574,7 +613,7 @@ function Tracker:sync(key, on_done)
             if result.user then self.account:set_user(result.user) end
             self.last_error = nil
             local e = self.library:get(p)
-            if e and e.tracking and e.tracking.media == media then
+            if e and e.tracking and e.tracking.media == media and not self:_pushed_since(media, started) then
                 if result.info then
                     e.tracking.title = e.tracking.title or result.info.title
                     e.tracking.chapters = e.tracking.chapters or result.info.chapters
@@ -651,7 +690,7 @@ end
 
 --- Testo della domanda: { title, text, buttons = { { id, text } … } }.
 function Tracker:question(item)
-    local e = self.library:get(item.key)
+    local e = self:entry(item.key)
     if not (e and e.tracking) then return nil end
     local title = e.title or "La serie"
     if item.kind == "remote_back" then
@@ -696,9 +735,10 @@ end
 --- Applica la risposta (nil: «Annulla»).
 function Tracker:answer(item, choice)
     local lib = self.library
-    local e = lib:get(item.key)
+    local e, p = self:entry(item.key)
     local t = e and e.tracking
     if not t then return end
+    item.key = p
     if item.kind == "local_back" then
         if choice == "lower" then
             self:_enqueue(item.key, { progress = item.to, force_progress = true })
