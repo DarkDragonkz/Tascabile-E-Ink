@@ -13,6 +13,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   traduttori da cui scaricarlo si sceglie solo al download, così un cambio di gruppo sul sito
   non fa tornare «non letti» i capitoli letti né «non scaricati» quelli scaricati (il difetto
   T-01 di MangaDot).
+- **Spostamento delle serie MangaDot su Atsumaru**, offerto una volta sola all'apertura dopo
+  l'aggiornamento: ogni serie si cerca su Atsumaru per id AniList, si collega, diventa la
+  principale (stato, preferito, raccolte, tracciamento) e MangaDot si scollega. I capitoli letti
+  e quello in corso (con la pagina) passano per numero; i capitoli già scaricati restano dove
+  sono e si aprono da Download. Le serie non trovate restano come prima e si collegano a mano da
+  «Gestisci fonti»; un riepilogo dice quali. Senza rete la domanda torna all'apertura dopo.
+
+### Corretto
+- Unione automatica per id AniList: una fonte tolta non diventa mai la principale, anche se
+  letta più di recente.
 
 ### Rimosso
 - **Fonte MangaDot**, su richiesta dell'utente (più lingue nella stessa serie e capitoli con

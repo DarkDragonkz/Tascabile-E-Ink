@@ -25,6 +25,8 @@ local function route(u)
     end
     if u:find("^https://weebcentral%.com/search/data") then return { fixture = "weebcentral/search-berserk-2026-11.html" } end
     if u:find("^https://atsu%.moe/collections/manga/documents/search%?") then return { fixture = "atsu/search-sintetico.json" } end
+    if u == "https://atsu.moe/api/manga/page?id=aB3dE" then return { fixture = "atsu/series-sintetico.json" } end
+    if u == "https://atsu.moe/api/manga/allChapters?mangaId=aB3dE" then return { fixture = "atsu/chapters-sintetico.json" } end
     if u:find("readcomicsonline%.ru") then
         return { status = 403, headers = { ["cf-mitigated"] = "challenge" }, body = "<title>Just a moment...</title>" }
     end
@@ -3008,6 +3010,75 @@ T.test("UI: le serie di una fonte tolta (MangaDot) restano, «non più disponibi
     T.eq(#u.gone, 1, "la serie non si salta in silenzio")
     T.eq(u.gone[1].key, key)
     T.contains(S.render(a), "1 serie da una fonte non più disponibile")
+    a:close()
+    S.flush()
+end)
+
+T.test("UI: spostamento da MangaDot ad Atsumaru offerto una volta all'apertura", function()
+    local root = T.tmpdir("ui-move")
+    local test_ctx = new_context(root)
+    local lib = test_ctx.library
+    local model = require("tascabile/core/model")
+    local md = lib:upsert({ source = "mangadot", id = "501", title = "Lanterna del Porto", kind = "manga", lang = "en",
+        anilist_id = 424242 }).key
+    lib:set_chapters(md, model.normalize_chapters({ { id = "u1", number = 1 }, { id = "u2", number = 2 },
+        { id = "u3", number = 3 } }, "asc", "manga"))
+    lib:add(md)
+    lib:set_read(md, "u1", true)
+    lib:set_progress(md, "u2", 2, 3)
+    local lone = lib:upsert({ source = "mangadot", id = "77", title = "Senza AniList", kind = "manga", lang = "en" }).key
+    lib:add(lone)
+
+    local Move = require("tascabile/ui/source_move")
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    local alerted
+    a.alert = function(_, t) alerted = t end
+    T.ok(Move.offer(a), "c'è qualcosa da spostare: la domanda compare")
+    local box = S.last("confirm")
+    T.contains(box.text, "MangaDot")
+    T.contains(box.text, "Atsumaru")
+    T.contains(box.text, "2 serie")
+    T.eq(box.ok_text, "Sposta")
+    T.eq(Move.offer(a), false, "una volta sola")
+    box.ok_callback()
+    S.flush()
+    local new_key = "atsu:aB3dE"
+    T.eq(lib:get(new_key).in_library, true)
+    T.ok(lib:is_read(new_key, "1"), "letto per numero")
+    T.eq(lib:resume(new_key).chapter.id, "2", "il capitolo in corso passa")
+    T.eq(lib:get(md).in_library, false)
+    T.eq(lib:get(lone).in_library, true, "non trovata: resta in Libreria come prima")
+    T.contains(alerted, "1 serie spostata")
+    T.contains(alerted, "Senza AniList")
+    T.contains(alerted, "Gestisci fonti")
+    a:close()
+    S.flush()
+
+    -- reopened: nothing more to ask, even with a series left behind
+    local b = App:new({ ctx = test_ctx })
+    b:show()
+    T.eq(Move.offer(b), false)
+    b:close()
+    S.flush()
+end)
+
+T.test("UI: spostamento rifiutato («Annulla»): le serie restano, la domanda non torna", function()
+    local root = T.tmpdir("ui-move-no")
+    local test_ctx = new_context(root)
+    local lib = test_ctx.library
+    local md = lib:upsert({ source = "mangadot", id = "501", title = "Lanterna del Porto", kind = "manga", lang = "en",
+        anilist_id = 424242 }).key
+    lib:add(md)
+    local Move = require("tascabile/ui/source_move")
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    T.ok(Move.offer(a))
+    local box = S.last("confirm")
+    T.ok(box.text:find("Gestisci fonti", 1, true), "dice come farlo dopo, a mano")
+    if box.cancel_callback then box.cancel_callback() end
+    T.eq(lib:get(md).in_library, true)
+    T.eq(Move.offer(a), false)
     a:close()
     S.flush()
 end)

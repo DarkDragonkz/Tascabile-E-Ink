@@ -349,8 +349,12 @@ function Methods:mark_unread_above_number(key, n)
 end
 
 --- Fonte principale scelta per l'unione automatica: quella dell'opera già esistente,
--- poi la più letta di recente, poi quella in Libreria, poi quella in italiano.
+-- poi una fonte che Tascabile ha ancora (MangaDot, tolta, non torna principale), poi
+-- la più letta di recente, poi quella in Libreria, poi quella in italiano.
 local function better_primary(a, b)
+    local Registry = require("tascabile/sources/registry")
+    local gone_a, gone_b = Registry.gone(a.source) ~= nil, Registry.gone(b.source) ~= nil
+    if gone_a ~= gone_b then return gone_b end
     if (a.last_read_at or 0) ~= (b.last_read_at or 0) then return (a.last_read_at or 0) > (b.last_read_at or 0) end
     if (a.in_library and 1 or 0) ~= (b.in_library and 1 or 0) then return a.in_library and true or false end
     if (a.lang == "it") ~= (b.lang == "it") then return a.lang == "it" end

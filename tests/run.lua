@@ -28,6 +28,7 @@ local files = {
     "test_gateway",
     "test_batcave",
     "test_atsu",
+    "test_source_move",
     "test_gateway_images",
     "test_update",
     "test_ui_smoke",
