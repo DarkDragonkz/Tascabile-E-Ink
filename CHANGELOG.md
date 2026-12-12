@@ -4,6 +4,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- «Contenuti per adulti» per ogni fonte che ne ha (Atsumaru, MangaWorld, WeebCentral), in
+  «Gestione delle fonti», spento di partenza e acceso solo dopo una conferma. Tolta la scelta
+  unica in Altro › Fonti: chi l'aveva su «Mostra» la tiene finché non cambia la fonte.
+- Atsumaru considera per adulti anche i titoli con tag o genere «Hentai» o «Smut», che il sito
+  spesso non segna. Non il tag «Adult» da solo né la classificazione «Erotica», che toccano anche
+  manga maturi come Berserk, Vagabond e GANTZ: quelli restano visibili. Ricerca ed elenchi li
+  tolgono (gli elenchi con una richiesta di verifica in più; senza risposta l'elenco non si
+  mostra).
+- Cache delle copertine entro 60 MB, senza mai togliere quelle delle serie in Libreria e in
+  «Continua a leggere»: una volta per sessione, due minuti dopo l'avvio, e a fine «Ultimi
+  aggiornamenti».
+- Con LibriMela 4.10.14 o più nuovo (UI API MINOR 6) i fogli dentro il libro, come «Capitolo
+  finito», sono quelli di LibriMela.
+
+### Corretto
+- Una pagina dei capitoli cambiata su WeebCentral, MangaWorld o Read Comics Online è un errore,
+  non «0 capitoli»; un elenco vuoto non cancella più quello salvato (T-10).
+- «Segna tutto come non letto» riporta all'inizio i capitoli letti fino in fondo: riaprirli non
+  li segna di nuovo letti né manda l'avanzamento ad AniList (T-16).
+- Un errore in una risposta di rete non chiude più KOReader: resta nel registro (T-02).
+- Quando torna la rete parte anche la coda AniList, non solo quella dei download (T-03).
+- Un salvataggio non riuscito si vede ovunque («Salvataggio non riuscito: …») e va nel registro;
+  in SimpleUI e LibriMela un'azione non annuncia più la riuscita se non è stata salvata
+  (TS-UI-05).
+
 ## [0.31.0] — 2026-12-12
 
 Atsumaru al posto di MangaDot, con lo spostamento delle serie MangaDot; Esplora a pagine dentro
