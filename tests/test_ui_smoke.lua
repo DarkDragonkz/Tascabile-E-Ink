@@ -779,6 +779,40 @@ T.test("Catalogo: una pagina tutta filtrata (18+) non chiude l'elenco se il sito
     app:pop()
 end)
 
+T.test("Catalogo: dopo una pagina tutta filtrata (18+) carica da solo la successiva", function()
+    local Catalog = require("tascabile/ui/screens/catalog")
+    local calls = {}
+    local fake = setmetatable({ catalog = function(_, _, page)
+        calls[#calls + 1] = page
+        if page == 1 then return { items = {}, has_more = true, site_count = 24 } end
+        return { items = { { key = "mangaworld:p2", source = "mangaworld", id = "p2", title = "Titolo di pagina due" } },
+            has_more = false, site_count = 1 }
+    end }, { __index = ctx:source("mangaworld") })
+    local cat = Catalog.new(app, { source = fake, listing = { id = "latest" } })
+    app:push(cat)
+    S.flush()
+    S.flush()
+    T.same(calls, { 1, 2 }, "pagina 2 chiesta senza tocchi")
+    T.eq(#cat.items, 1)
+    T.contains(screen_text(), "Titolo di pagina due")
+    T.ok(not screen_text():find("Caricamento", 1, true), "non resta su «Caricamento…»")
+    app:pop()
+    -- many filtered pages in a row: after 3 it stops and offers «Carica altri»
+    calls = {}
+    fake.catalog = function(_, _, page)
+        calls[#calls + 1] = page
+        return { items = {}, has_more = true, site_count = 24 }
+    end
+    cat = Catalog.new(app, { source = fake, listing = { id = "latest" } })
+    app:push(cat)
+    for _ = 1, 6 do S.flush() end
+    T.eq(#calls, 3, "al massimo 3 pagine di fila")
+    local text = screen_text()
+    T.ok(not text:find("Caricamento", 1, true), "non resta su «Caricamento…»")
+    T.contains(text, "Carica altri")
+    app:pop()
+end)
+
 T.test("TS-UI-05: un avviso di riuscita solo dopo un salvataggio riuscito", function()
     -- «Salvataggio non riuscito» then «Aggiunto alla libreria» on top of it: never
     local bad = {}

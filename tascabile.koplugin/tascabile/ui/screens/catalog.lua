@@ -58,6 +58,7 @@ function Catalog:reset()
     self.app:cancel_tasks(self)
     self.items, self.seen = {}, {}
     self.site_page, self.has_more, self.page, self.error, self.loading = 0, true, 1, nil, false
+    self.empty_run, self.stalled = 0, false
     self:load_more()
 end
 
@@ -65,6 +66,9 @@ function Catalog:per_page()
     local cols = self.app.ctx.settings:get("library_columns")
     return self.layout_per_page or cols * 3, cols
 end
+
+-- site pages the 18+ filter emptied, asked in a row without a tap
+Catalog.MAX_EMPTY_RUN = 3
 
 --- Carica la pagina successiva del sito.
 function Catalog:load_more()
@@ -92,11 +96,23 @@ function Catalog:load_more()
                 self.site_page = site_page
                 -- a page the 18+ filter emptied (site_count) is not the end of the list
                 self.has_more = result.has_more and (#result.items > 0 or (result.site_count or 0) > 0)
+                local added = 0
                 for _, item in ipairs(result.items) do
                     if not self.seen[item.key] then
                         self.seen[item.key] = true
                         self.items[#self.items + 1] = item
+                        added = added + 1
                     end
+                end
+                -- nothing to show from this page: ask the next one at once, a few times,
+                -- then stop and offer «Carica altri» (never «Caricamento…» with no request)
+                self.empty_run = added > 0 and 0 or (self.empty_run or 0) + 1
+                self.stalled = false
+                if added == 0 and self.has_more and not self.left then
+                    if self.empty_run < Catalog.MAX_EMPTY_RUN then
+                        return self:load_more()
+                    end
+                    self.stalled = true
                 end
             end
             app:refresh_if_current(self)
@@ -171,6 +187,14 @@ function Catalog:build(w, h)
                 end,
                 library = function() app:open_section("library") end,
             })
+        end
+        if self.stalled and not self.loading then
+            return C.empty_state(theme, w, h, "Nessun titolo in queste pagine",
+                "Le ultime pagine del sito avevano solo titoli nascosti dal filtro per adulti.",
+                "Carica altri", function()
+                    self.empty_run, self.stalled = 0, false
+                    self:load_more()
+                end)
         end
         if self.loading or self.has_more then
             return C.empty_state(theme, w, h, "Caricamento…", self.source.name)
