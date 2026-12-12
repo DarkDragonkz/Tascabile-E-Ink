@@ -41,8 +41,9 @@ Una funzione si usa solo se valgono tutte e tre le condizioni:
 Per la UI API conta anche `api.active()` («Come trovarla» di `UI_API.md`): vale `false` in modo
 nativo, con SimpleUI al comando, con LibriMela spento e, dalla 4.10.14, **dentro un libro**
 (FileManager chiuso). Serve per `attach` e per le barre. Per i soli mattoni (fogli, token, icone)
-dalla MINOR 6 basta `api.available()`, che resta `true` anche nel lettore. Tascabile controlla
-`active()` in `M.api`, da cui passano tutti i cancelli. Il controllo della funzione oltre alla MINOR il documento lo chiede
+dalla MINOR 6 basta `api.available()`, che resta `true` anche nel lettore. In Tascabile
+(`ui/librimela.lua`) `M.api` controlla `active()` ed è il cancello di `attach`, barre e cassetto;
+`M.bricks_api` usa `available()` con MINOR ≥ 6 (prima `active()`) ed è il cancello dei mattoni. Il controllo della funzione oltre alla MINOR il documento lo chiede
 esplicitamente dalla MINOR 3; Tascabile lo fa in `M.blocks`, `M.v13` e `M.v14` (`M.v15` guarda
 solo la MINOR).
 

@@ -25,7 +25,7 @@ UI Integration API (`UI_API.md`; commento di `API.MINOR` in `integration/ui.lua:
 | 4 | 4.2.0 | `isTopDrawerGesture`, `openTopDrawer`, `enableTopDrawer`, `currentTab`; «Altro» porta sempre ad Altro di LibriMela | `M.v14(name)` |
 | 5 | 4.10.0 | `colors.highlight` e `highlight_on` nei `tokens()`; `badge_outside` e conteggi stringa in `roundButton`; `checked` nelle voci di `menu` | `M.v15()` (solo booleano) |
 | (nessuna) | 4.10.1 | icona `download`: si chiede a `iconFile("download")` | `M.LATER_ICONS`, `M.has_icon` |
-| 6 | 4.10.14 | `available()`: mattoni disponibili anche dentro un libro; `active()` diventa falso nel lettore | da adottare in `M.api` per i mattoni (al 12/12/2026 non ancora) |
+| 6 | 4.10.14 | `available()`: mattoni disponibili anche dentro un libro; `active()` diventa falso nel lettore | `M.bricks_api()` in `ui/librimela.lua:43` (Tascabile 0.32.0): mattoni, `Sheet.menu`, icone, `v15`; `attach` resta su `M.api()` |
 
 Content Provider API (`CONTENT_API.md`):
 
