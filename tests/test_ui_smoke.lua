@@ -3330,6 +3330,40 @@ T.test("UI: spostamento con salvataggio non riuscito: il riepilogo lo dice", fun
     S.flush()
 end)
 
+T.test("Gestione delle fonti (Mela): l'interruttore 18+ non aggiunge pagine (al massimo 3)", function()
+    local Style = require("tascabile/ui/style")
+    local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
+    local saved_style = ctx.settings:get("style")
+    local enabled = {}
+    for _, def in ipairs(require("tascabile/sources/registry").definitions()) do
+        enabled[def.id] = ctx.settings:source_enabled(def.id)
+        ctx.settings:set_source_enabled(def.id, true)
+    end
+    local ok, err = pcall(function()
+        for _, size in ipairs({ { "Colorsoft", 1264, 1680 }, { "Paperwhite", 1236, 1648 }, { "Paperwhite 7", 1072, 1448 } }) do
+            S.SCREEN_W, S.SCREEN_H = size[2], size[3]
+            Style.apply_preset(ctx.settings, Style.DEFAULT)
+            ctx.settings:set("style", Style.DEFAULT)
+            local a = App:new({ ctx = ctx })
+            a:switch("more")
+            a:push(require("tascabile/ui/screens/sources").new(a))
+            S.render(a)
+            local screen = a:current()
+            local all = S.render(a)
+            for _ = 2, screen.pages or 1 do screen:on_page(1) all = all .. S.render(a) end
+            T.ok((screen.pages or 1) <= 3, size[1] .. ": " .. tostring(screen.pages) .. " pagine")
+            local _, n = all:gsub("Contenuti per adulti", "")
+            T.eq(n, 3, size[1] .. ": un interruttore per fonte con titoli 18+")
+            a:close()
+        end
+    end)
+    for id, on in pairs(enabled) do ctx.settings:set_source_enabled(id, on) end
+    ctx.settings:set("style", saved_style)
+    Style.apply_preset(ctx.settings, saved_style)
+    S.SCREEN_W, S.SCREEN_H = saved_w, saved_h
+    assert(ok, err)
+end)
+
 T.test("§1.2: ogni schermata sta nell'altezza che riceve (stili, Paperwhite, orizzontale, dentro LibriMela)", function()
     local Style = require("tascabile/ui/style")
     local LM = require("tascabile/ui/librimela")

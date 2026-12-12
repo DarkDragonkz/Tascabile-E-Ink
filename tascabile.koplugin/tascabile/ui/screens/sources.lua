@@ -57,11 +57,13 @@ function Sources:build_mela(w, h)
     for _, source in ipairs(app.ctx:all_sources()) do
         local enabled = s:source_enabled(source.id)
         local function toggle() s:set_source_enabled(source.id, not enabled) app:save_data(s) app:refresh() end
+        -- language, kind and address under «Attiva»: one row less, so the 18+ switch
+        -- does not push a source onto a page of its own
         local rows = {
-            C.row(theme, inner, { title = "Attiva", trailing = C.switch(theme, enabled, toggle), height = C.px(52),
+            C.row(theme, inner, { title = "Attiva", trailing = C.switch(theme, enabled, toggle), height = C.px(60),
+                subtitle = (source.lang == "it" and "Italiano" or "Inglese") .. " · " .. (source.kind == "comic" and "Comics" or "Manga")
+                    .. " · " .. (source.base_url or ""):gsub("^https://", ""),
                 callback = toggle }),
-            C.row(theme, inner, { title = (source.lang == "it" and "Italiano" or "Inglese") .. " · " .. (source.kind == "comic" and "Comics" or "Manga"),
-                subtitle = (source.base_url or ""):gsub("^https://", ""), chevron = false }),
         }
         if source.adult_content then
             local function adult() self:toggle_adult(source) end
