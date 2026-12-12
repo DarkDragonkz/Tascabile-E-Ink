@@ -87,7 +87,8 @@ end
 
 local function write_progress(path, done, total)
     if not path then return end
-    fs.write_atomic(path, serialize.encode({ done = done, total = total }))
+    -- only a counter for the screen: no fsync (T-05)
+    fs.write_atomic(path, serialize.encode({ done = done, total = total }), { sync = false })
 end
 
 local function page_files(dir)
@@ -243,7 +244,8 @@ function Worker.download(job)
                 return nil, { kind = "fs", message = tostring(rename_err) }
             end
             fingerprint.url = url_hash
-            local saved, save_err = fs.write_atomic(metadata_path, serialize.encode(fingerprint))
+            -- page notes of a chapter still in progress: lost, the page is downloaded again
+            local saved, save_err = fs.write_atomic(metadata_path, serialize.encode(fingerprint), { sync = false })
             if not saved then
                 os.remove(final)
                 return nil, { kind = "fs", message = tostring(save_err) }
@@ -289,11 +291,14 @@ function Worker.download(job)
         os.remove(part)
         return nil, { kind = "path", message = "La destinazione del CBZ è già occupata." }
     end
+    -- T-05: the finished CBZ on disk before its name, the name before «scaricato»
+    fs.sync_file(part)
     local rok, rerr = fs.replace(part, dest)
     if not rok then
         os.remove(part)
         return nil, { kind = "fs", message = tostring(rerr) }
     end
+    fs.sync_dir(dest)
     local strip = Worker.is_strip(files)
     fs.remove_tree(work, job.work_root)
     return { path = dest, size = fs.size(dest), pages = #files, split = split_count > 0 and split_count or nil,

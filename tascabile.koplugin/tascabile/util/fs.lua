@@ -109,13 +109,40 @@ local function write_chunk(file, data)
     return true
 end
 
-local function write_then_replace(path, write)
+-- T-05: on the Kindle the data live on vfat, where a rename can reach the disk
+-- before the content: after a hard power-off the new file could be empty. As
+-- KOReader's util.writeToFile: fsync the file before the rename, the folder after.
+-- `ffi/util` exists only inside KOReader; tests replace `M.sync`.
+M.sync = {}
+do
+    local ok, ffiutil = pcall(require, "ffi/util")
+    if ok and type(ffiutil) == "table" and type(ffiutil.fsyncOpenedFile) == "function"
+        and type(ffiutil.fsyncDirectory) == "function" then
+        M.sync.file = function(f) return ffiutil.fsyncOpenedFile(f) end
+        M.sync.dir = function(path) return ffiutil.fsyncDirectory(path) end
+    end
+end
+
+-- A failed fsync does not undo the write (the data are in the system buffers):
+-- it goes to the log, as KOReader does not even check it.
+local function do_sync(kind, arg, path)
+    local fn = M.sync[kind]
+    if not fn then return end
+    local ok, done, err = pcall(fn, arg)
+    if not ok or done == false then
+        require("tascabile/util/log").warn("fsync non riuscito (" .. kind .. "):", path, tostring(err or done))
+    end
+end
+
+local function write_then_replace(path, write, opts)
+    local durable = not (opts and opts.sync == false)
     local tmp = path .. ".tmp"
     if nofollow_mode(tmp) == "link" then return nil, "file temporaneo non valido: " .. tmp end
     local f, err = io.open(tmp, "wb")
     if not f then return nil, err end
     local ok, write_err = write(f)
     if ok then ok, write_err = f:flush() end
+    if ok and durable then do_sync("file", f, path) end
     local closed, close_err = f:close()
     if ok and not closed then ok, write_err = nil, close_err end
     if ok then ok, write_err = M.replace(tmp, path) end
@@ -123,12 +150,28 @@ local function write_then_replace(path, write)
         os.remove(tmp)
         return nil, write_err or "salvataggio del file non riuscito"
     end
+    if durable then do_sync("dir", path, path) end
     return true
 end
 
 --- Scrive un nuovo file nella stessa cartella e lo installa solo a scrittura completata.
-function M.write_atomic(path, data)
-    return write_then_replace(path, function(f) return write_chunk(f, data) end)
+-- opts.sync = false: niente fsync (file che si possono perdere: avanzamento, orari).
+function M.write_atomic(path, data, opts)
+    return write_then_replace(path, function(f) return write_chunk(f, data) end, opts)
+end
+
+--- Rende durevole un file già scritto e chiuso (CBZ finito) prima di rinominarlo.
+function M.sync_file(path)
+    if not M.sync.file then return end
+    local f = io.open(path, "rb")
+    if not f then return end
+    do_sync("file", f, path)
+    f:close()
+end
+
+--- Rende durevole una rinomina (la cartella che contiene `path`).
+function M.sync_dir(path)
+    do_sync("dir", path, path)
 end
 
 function M.copy(src, dst)

@@ -127,7 +127,7 @@ local function reserve_turn(self, path, interval)
     -- If the system clock went backwards, begin a new interval.
     local wait = last and last <= now and math.max(0, last + interval - now) or 0
     local saved = true
-    if wait == 0 then saved, err = fs.write_atomic(path, string.format("%.6f", now)) end
+    if wait == 0 then saved, err = fs.write_atomic(path, string.format("%.6f", now), { sync = false }) end
     lock:close()
     if not saved then return nil, err end
     return wait

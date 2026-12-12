@@ -171,3 +171,46 @@ T.test("testo: stato della fonte ed etichette generiche in italiano, titoli inta
     T.eq(text.units("manga", 1), "capitolo")
     T.eq(text.units("manga", nil), "capitoli")
 end)
+
+T.test("T-05: scrittura atomica con fsync del file prima della rinomina e della cartella dopo", function()
+    local fs = require("tascabile/util/fs")
+    local Log = require("tascabile/util/log")
+    local dir = T.tmpdir("fsync")
+    local path = dir .. "/dati.lua"
+    local saved = fs.sync
+    local calls = {}
+    fs.sync = {
+        file = function(f)
+            calls[#calls + 1] = "file"
+            T.ok(io.type(f) == "file", "file ancora aperto")
+            T.ok(not fs.is_file(path), "prima della rinomina")
+            return true
+        end,
+        dir = function(p)
+            calls[#calls + 1] = "dir"
+            T.ok(fs.is_file(path), "dopo la rinomina")
+            T.eq(p, path)
+            return true
+        end,
+    }
+    local ok, err = pcall(function()
+        T.ok(fs.write_atomic(path, "return {}"))
+        T.same(calls, { "file", "dir" })
+        T.eq(fs.read(path), "return {}")
+        -- copy too (daily .bak)
+        calls = {}
+        T.ok(fs.copy(path, path .. ".bak"))
+        T.same(calls, { "file", "dir" })
+        -- files that need no durability (progress, rate stamps): no fsync
+        calls = {}
+        T.ok(fs.write_atomic(dir .. "/progresso.lua", "return {}", { sync = false }))
+        T.same(calls, {})
+        -- a failed fsync does not lose the write, and goes to the log
+        fs.sync.file = function() return false, "Input/output error" end
+        T.ok(fs.write_atomic(path, "return { 1 }"))
+        T.eq(fs.read(path), "return { 1 }")
+        T.ok(Log.has("fsync"), "fsync non riuscito nel registro")
+    end)
+    fs.sync = saved
+    assert(ok, err)
+end)
