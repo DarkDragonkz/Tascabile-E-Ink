@@ -2475,6 +2475,10 @@ T.test("Colore di richiamo: arancione solo con i colori, in grigio niente (inchi
     T.eq(t.highlight.r, 0xE8)
     T.eq(Theme.new("mela", false, Blitbuffer, false).highlight, nil, "bianco e nero")
     T.eq(Theme.new("contrast", true, Blitbuffer, false).highlight, nil, "High Contrast")
+    -- TS-UI-04: at night the chosen theme keeps its own (absent) accent, not Scuro's green
+    T.eq(Theme.new("contrast", true, Blitbuffer, true).highlight, nil, "High Contrast di notte")
+    T.eq(Theme.new("simpleui", true, Blitbuffer, true).highlight, nil, "SimpleUI di notte")
+    T.ok(Theme.new("dark", true, Blitbuffer, true).highlight ~= nil, "Scuro scelto: il suo accento anche di notte")
     local night = Theme.new("mela", true, Blitbuffer, true)
     T.eq(night.highlight.r, 255 - 0xE8, "notte: dipinto già invertito, appare arancione")
     -- C.tint without a colour gives back the widget itself

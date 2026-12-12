@@ -166,8 +166,9 @@ function Theme.new(name, color_enabled, Blitbuffer, night)
     t.accent_text = gray(palette.accent) -- accent as text: gray for crisp glyphs
     t.progress_track = rgb(palette.track or palette.separator)
     t.progress_fill = rgb(palette.accent)
-    -- night: the palette is already Scuro's, inverted (Theme.new above)
-    t.highlight = Theme.highlight_color(Theme.HIGHLIGHTS[chosen] and chosen or t.id, color_enabled, Blitbuffer, night)
+    -- night: the palette is already Scuro's, inverted (Theme.new above), but the
+    -- accent stays the chosen theme's, none for High Contrast and SimpleUI (TS-UI-04)
+    t.highlight = Theme.highlight_color(Theme.PALETTES[chosen] and chosen or "paper", color_enabled, Blitbuffer, night)
     return t
 end
 
