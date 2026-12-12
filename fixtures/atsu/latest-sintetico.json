@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"id": "aB3dE", "title": "Lanterna del Porto", "image": "posters/finto1.jpg", "smallImage": "posters/finto1-small.avif", "isAdult": false, "type": "Manga", "medium": "Comic", "updatedAt": 1796515200000},
+    {"id": "aD1lT", "title": "Lanterna Rossa", "image": "posters/finto4.jpg", "smallImage": "posters/finto4-small.avif", "isAdult": true, "type": "Manga", "medium": "Comic", "updatedAt": 1796428800000}
+  ]
+}

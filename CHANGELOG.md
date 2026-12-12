@@ -4,6 +4,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Aggiunto
+- **Fonte Atsumaru** (`atsu.moe`, inglese), al posto di MangaDot e prima di WeebCentral tra le
+  fonti inglesi: ricerca, Ultimi aggiornamenti, Più letti, Più votati, Aggiunti di recente,
+  scheda con l'id AniList, capitoli e pagine dalla sua API JSON, senza Network Gateway. Solo
+  fumetti (il sito ha anche romanzi); i titoli per adulti seguono l'impostazione 18+; copertine
+  in JPG o WebP, mai AVIF. **L'id di un capitolo è il suo numero** («7», «7.1»): il gruppo di
+  traduttori da cui scaricarlo si sceglie solo al download, così un cambio di gruppo sul sito
+  non fa tornare «non letti» i capitoli letti né «non scaricati» quelli scaricati (il difetto
+  T-01 di MangaDot).
+
+### Rimosso
+- **Fonte MangaDot**, su richiesta dell'utente (più lingue nella stessa serie e capitoli con
+  un'identità che cambiava con il gruppo di traduttori). Le serie MangaDot restano in Libreria
+  con letture, progressi e capitoli scaricati (che si aprono ancora): la scheda dice «MangaDot ·
+  non più disponibile» e il pulsante principale porta a «Gestisci fonti»; Novità le segnala
+  invece di saltarle in silenzio; un download in coda spiega cosa fare.
+
 ## [0.30.0] — 2026-12-08
 
 ### Aggiunto

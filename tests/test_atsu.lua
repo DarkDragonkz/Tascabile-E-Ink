@@ -1,0 +1,225 @@
+-- Atsumaru (atsu.moe) on synthetic API answers (fixtures/atsu/*-sintetico.json: invented
+-- titles, no real pages or covers), through a fake transport.
+local T = require("t")
+local Atsu = require("tascabile/sources/atsu")
+local Http = require("tascabile/network/http")
+local Import = require("tascabile/core/anilist_import")
+local Registry = require("tascabile/sources/registry")
+
+local BASE = "https://atsu.moe"
+local CDN = "https://cdn.atsu.moe"
+
+T.test("Atsu: ricerca solo fumetti, copertine WebP al posto di AVIF", function()
+    local res = Atsu.parse_search(T.fixture("atsu/search-sintetico.json"))
+    T.eq(#res.items, 3, "il romanzo e la riga senza id si scartano")
+    T.eq(res.has_more, true, "30 risultati, pagina 1 da 24")
+    local a = res.items[1]
+    T.eq(a.id, "aB3dE")
+    T.eq(a.title, "Lanterna del Porto")
+    T.eq(a.cover_url, CDN .. "/static/posters/finto1-small.webp", "mai AVIF: Tascabile non lo decodifica")
+    T.eq(a.status, "In corso")
+    T.eq(a.subtitle, "Manga · 2019")
+    T.eq(a.adult, false)
+    local b = res.items[2]
+    T.eq(b.cover_url, nil)
+    T.eq(b.status, "Completato")
+    T.eq(res.items[3].adult, true)
+    T.eq(res.items[3].status, "In pausa")
+    T.eq(Atsu.parse_search("<html>cambiato</html>"), nil)
+    T.eq(Atsu.parse_search('{"message":"x"}'), nil)
+    T.eq(#Atsu.parse_search('{"found":0,"page":1,"hits":[]}').items, 0)
+
+    local latest = Atsu.parse_items(T.fixture("atsu/latest-sintetico.json"), 24)
+    T.eq(#latest.items, 2)
+    T.eq(latest.has_more, false, "meno voci del limite: ultima pagina")
+    T.eq(latest.items[1].cover_url, CDN .. "/static/posters/finto1-small.webp")
+    T.eq(os.date("!%Y-%m-%d", latest.items[1].updated_at), "2026-12-06")
+    T.eq(Atsu.parse_items('{"items":[{"id":"q","title":"Q","medium":"Novel"}]}', 1).items[1], nil, "niente romanzi")
+    T.eq(Atsu.parse_items('{"error":1}', 24), nil)
+end)
+
+T.test("Atsu: scheda con id AniList, autori, disegnatori e titoli alternativi", function()
+    local s = Atsu.parse_series(T.fixture("atsu/series-sintetico.json"), "aB3dE")
+    T.eq(s.key, "atsu:aB3dE")
+    T.eq(s.title, "Lanterna del Porto")
+    T.eq(s.anilist_id, 424242, "l'id arriva come stringa")
+    T.eq(s.author, "Autrice Finta")
+    T.eq(s.artist, "Disegnatore Finto")
+    T.same(s.alt_titles, { "Harbor Lantern", "Minato no Tourou", "港の灯籠" })
+    T.same(s.genres, { "Adventure", "Drama" })
+    T.eq(s.type_label, "Manga")
+    T.eq(s.status, "In corso")
+    T.eq(s.year, 2019)
+    T.eq(s.cover_url, CDN .. "/static/posters/finto1.jpg", "la copertina grande è JPG")
+    T.eq(s.url, BASE .. "/manga/aB3dE")
+    T.eq(s.lang, "en")
+    T.contains(s.description, "inventata")
+    T.eq(Atsu.parse_series('{"mangaPage":null}', "x"), nil)
+    T.eq(Atsu.parse_series("<html></html>", "x"), nil)
+    T.eq(Atsu.parse_series('{"mangaPage":{"id":"n","title":"N","medium":"Novel"}}', "n"), nil, "un romanzo non è una serie")
+    local bare = Atsu.parse_series('{"mangaPage":{"id":"b","title":"B","anilistId":null,"authors":null,"poster":null}}', "b")
+    T.eq(bare.anilist_id, nil)
+    T.eq(bare.author, nil)
+    T.eq(bare.cover_url, nil)
+end)
+
+T.test("Atsu: l'id del capitolo è il numero, qualunque gruppo vinca (T-01)", function()
+    local list = Atsu.parse_chapters(T.fixture("atsu/chapters-sintetico.json"))
+    local ids = {}
+    for _, ch in ipairs(list) do ids[#ids + 1] = ch.id end
+    T.eq(table.concat(ids, ","), "1,2,2.5,3,4,5,7.1,xoS1", "numeri in ordine, poi le righe senza numero")
+    T.eq(list[1].number, 1)
+    T.eq(list[3].label, "Capitolo 2.5 – Il faro")
+    T.eq(list[4].label, "Capitolo 3 – La tempesta")
+    T.eq(list[1].title, nil, "«Chapter 1» è solo il numero")
+    T.eq(list[7].number, 7.1)
+    T.eq(list[8].label, "Oneshot speciale")
+    T.eq(list[8].number, nil)
+    T.eq(os.date("!%Y-%m-%d", list[1].date), "2026-12-02", "data della versione scelta (gruppo A)")
+
+    -- the same chapters with the other group ahead keep exactly the same ids
+    local doc = require("tascabile/util/json").decode(T.fixture("atsu/chapters-sintetico.json"))
+    for _, row in ipairs(doc.chapters) do
+        if row.scanlationMangaId == "grpB" then row.scanlationMangaId = "grpZ" end
+    end
+    for i = 1, 3 do
+        doc.chapters[#doc.chapters + 1] = { id = "extra" .. i, number = 100 + i, scanlationMangaId = "grpZ" }
+    end
+    local other = Atsu.parse_chapters(require("tascabile/util/json").encode(doc))
+    local same = {}
+    for _, ch in ipairs(other) do same[ch.id] = true end
+    for _, id in ipairs(ids) do T.ok(same[id], "id stabile anche se cambia il gruppo: " .. id) end
+
+    T.eq(Atsu.parse_chapters("non json"), nil)
+    T.eq(#Atsu.parse_chapters('{"chapters":[]}'), 0)
+end)
+
+T.test("Atsu: versione da scaricare per numero, dal gruppo con più capitoli", function()
+    local rows = Atsu.versions(T.fixture("atsu/chapters-sintetico.json"))
+    T.eq(rows["1"], "c1A", "gruppo A (5 righe) batte gruppo B (4)")
+    T.eq(rows["2.5"], "c25B", "solo il gruppo B ce l'ha")
+    T.eq(rows["7.1"], "c71A")
+    T.eq(rows.xoS1, "oS1")
+end)
+
+T.test("Atsu: pagine solo dal CDN", function()
+    local pages = Atsu.parse_pages(T.fixture("atsu/read-sintetico.json"))
+    T.eq(#pages, 3, "l'URL senza schema si scarta")
+    T.eq(pages[1], CDN .. "/static/pages/aB3dE/c2A/0.webp", "atsu.moe/static risponde 410: si usa il CDN")
+    T.eq(pages[3], CDN .. "/static/pages/aB3dE/c2A/2.webp")
+    T.eq(Atsu.parse_pages('{"readChapter":null}'), nil)
+end)
+
+local function client(routes)
+    local transport = T.fake_transport(routes)
+    return Http.new({ transport = transport, sleep = function() end }), transport
+end
+
+local function search_url(q, safe)
+    return BASE .. "/collections/manga/documents/search?q=" .. q
+        .. "&query_by=title%2CenglishTitle%2CotherNames&filter_by=medium%3A%3DComic%20%26%26%20hidden%3A%3Dfalse"
+        .. (safe and "%20%26%26%20isAdult%3A%3Dfalse" or "") .. "&per_page=24&page=1"
+end
+local CHAPTERS = BASE .. "/api/manga/allChapters?mangaId=aB3dE"
+
+T.test("Atsu: rete (ricerca, elenchi, scheda, capitoli, pagine)", function()
+    local seen, asked = {}, 0
+    local function json_route(fixture)
+        return function(req)
+            seen[#seen + 1] = req
+            return { status = 200, fixture = fixture }
+        end
+    end
+    local http = client({
+        [search_url("lanterna%20del%20porto", true)] = json_route("atsu/search-sintetico.json"),
+        [search_url("lanterna%20del%20porto", false)] = json_route("atsu/search-sintetico.json"),
+        [BASE .. "/api/home2/recentlyUpdated?offset=0&limit=24&mediums=Comic"] = json_route("atsu/latest-sintetico.json"),
+        [BASE .. "/api/home2/popular?offset=48&limit=24&mediums=Comic&timeframe=weekly&adult=1"] = json_route("atsu/latest-sintetico.json"),
+        [BASE .. "/api/manga/page?id=aB3dE"] = json_route("atsu/series-sintetico.json"),
+        [CHAPTERS] = function(req)
+            asked = asked + 1
+            return json_route("atsu/chapters-sintetico.json")(req)
+        end,
+        [BASE .. "/api/read/chapter?mangaId=aB3dE&chapterId=c2A"] = json_route("atsu/read-sintetico.json"),
+        [BASE .. "/api/read/chapter?mangaId=aB3dE&chapterId=oS1"] = json_route("atsu/read-sintetico.json"),
+        [BASE .. "/api/read/chapter?mangaId=aB3dE&chapterId=c3A"] = json_route("atsu/read-sintetico.json"),
+    })
+    local src = Registry.instance("atsu", http)
+    T.eq(src.name, "Atsumaru")
+
+    local found = assert(src:search("  lanterna del porto ", 1))
+    T.eq(#found.items, 2, "senza 18+ resta fuori il titolo per adulti")
+    T.eq(found.items[1].key, "atsu:aB3dE")
+    T.eq(found.items[1].lang, "en")
+    T.eq(seen[#seen].headers.Accept, "application/json")
+    found = assert(src:search("lanterna del porto", 1, {}, { show_adult = true }))
+    T.eq(#found.items, 3)
+    T.same(src:search("   ", 1), { items = {}, has_more = false })
+
+    local latest = assert(src:catalog("latest", 1))
+    T.eq(#latest.items, 1, "senza 18+")
+    local popular = assert(src:catalog("popular", 3, {}, { show_adult = true }))
+    T.eq(#popular.items, 2)
+
+    local s = assert(src:series("aB3dE"))
+    T.eq(s.anilist_id, 424242)
+    T.eq(s.chapter_count, 8)
+    T.eq(s.chapters[1].order, 1)
+    T.eq(s.chapters[1].id, "1")
+    T.eq(asked, 1)
+
+    local info = assert(src:series_info("aB3dE"))
+    T.eq(info.chapters, nil, "la scheda leggera non chiede i capitoli")
+
+    -- download: the number becomes the site's chapter id; the versions are asked once
+    local pages = assert(src:pages("aB3dE", "2"))
+    T.eq(#pages, 3)
+    T.eq(#assert(src:pages("aB3dE", "xoS1")), 3, "riga senza numero: la sua versione")
+    T.eq(asked, 1, "le versioni lette con la scheda bastano per scaricare")
+    local _, err = src:pages("aB3dE", "99")
+    T.eq(err.kind, "parse", "numero che il sito non ha più")
+    T.contains(err.message, "99")
+    T.eq(asked, 2, "un numero sconosciuto rilegge la lista una volta")
+    local fresh = Registry.instance("atsu", http)
+    assert(fresh:pages("aB3dE", "2"))
+    assert(fresh:pages("aB3dE", "3"))
+    T.eq(asked, 3, "senza la scheda: una lista per serie, poi in memoria")
+    _, err = src:pages("aB3dE", "../x")
+    T.eq(err.kind, "parse")
+    _, err = src:series("aB3dE/../../x")
+    T.eq(err.kind, "parse")
+
+    T.ok(require("tascabile/util/url").validate(pages[1], src.image_hosts))
+    T.ok(require("tascabile/util/url").validate(s.cover_url, src.image_hosts))
+    T.ok(not require("tascabile/util/url").validate("https://altro.example.org/1.webp", src.image_hosts))
+end)
+
+T.test("Atsu: l'importazione AniList chiede i capitoli solo della serie giusta", function()
+    local asked = {}
+    local http = client({
+        [search_url("Lanterna%20del%20Porto", false)] = { status = 200, fixture = "atsu/search-sintetico.json" },
+        [BASE .. "/api/manga/page?id=aB3dE"] = { status = 200, fixture = "atsu/series-sintetico.json" },
+        [BASE .. "/api/manga/page?id=zZ9yY"] = { status = 200, body = '{"mangaPage":{"id":"zZ9yY","title":"Extra","medium":"Comic","anilistId":"1"}}' },
+        [CHAPTERS] = function()
+            asked[#asked + 1] = "aB3dE"
+            return { status = 200, fixture = "atsu/chapters-sintetico.json" }
+        end,
+        [BASE .. "/api/manga/allChapters?mangaId=zZ9yY"] = function()
+            asked[#asked + 1] = "zZ9yY"
+            return { status = 200, body = '{"chapters":[]}' }
+        end,
+    })
+    local src = Registry.instance("atsu", http)
+    local item = { media = 424242, status = "CURRENT", progress = 2, info = { title = "Lanterna del Porto", titles = { "Lanterna del Porto" } } }
+    local found = Import.find({ src }, item)
+    T.eq(found.source, "atsu")
+    T.eq(found.series.id, "aB3dE")
+    T.eq(#found.series.chapters, 8)
+    T.eq(table.concat(asked, ","), "aB3dE", "nessuna lista capitoli per i candidati con un altro id")
+end)
+
+T.test("Atsu: registrata al posto di MangaDot, prima tra le fonti inglesi", function()
+    local ids = {}
+    for _, def in ipairs(Registry.definitions()) do ids[#ids + 1] = def.id end
+    T.eq(table.concat(ids, ","), "mangaworld,atsu,weebcentral,readcomicsonline,batcave")
+end)

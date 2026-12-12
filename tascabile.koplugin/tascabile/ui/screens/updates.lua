@@ -11,7 +11,7 @@ local Updates = {}
 Updates.__index = Updates
 
 function Updates.new(app)
-    return setmetatable({ app = app, title = app.integrated and "Novità" or "Aggiornamenti", running = false, done = 0, total = 0, page = 1, errors = {} }, Updates)
+    return setmetatable({ app = app, title = app.integrated and "Novità" or "Aggiornamenti", running = false, done = 0, total = 0, page = 1, errors = {}, gone = {} }, Updates)
 end
 
 function Updates:top_bar()
@@ -25,14 +25,19 @@ function Updates:start(only)
     if self.running then return end
     local app = self.app
     local lib = app.ctx.library
-    local queue = {}
+    local queue, gone = {}, {}
     for _, entry in ipairs(lib:list("all", "title")) do
-        if entry.source ~= "local" and app.ctx:source(entry.source) and entry.reading_status ~= "dropped"
-            and (not only or only[entry.key]) then
-            queue[#queue + 1] = entry
+        if entry.source ~= "local" and entry.reading_status ~= "dropped" and (not only or only[entry.key]) then
+            if app.ctx:source(entry.source) then
+                queue[#queue + 1] = entry
+            elseif app.ctx:gone(entry.source) then
+                -- a source Tascabile no longer has: said, not skipped in silence
+                gone[#gone + 1] = entry
+            end
         end
     end
     self.running, self.done, self.total, self.errors, self.offline = true, 0, #queue, {}, nil
+    if not only then self.gone = gone end
     local function next_one()
         local entry = table.remove(queue, 1)
         if not entry or app.closed then
@@ -89,9 +94,21 @@ function Updates:error_rows(w)
                 .. (n > 1 and string.format(" (e altre %d)", n - 1) or ""),
             right = "Riprova", height = C.px(72), callback = function() self:retry_failed() end })
     end
+    if not self.running and #self.gone > 0 then
+        local first, n = self.gone[1], #self.gone
+        local gone = self.app.ctx:gone(first.source)
+        rows[#rows + 1] = C.row(theme, row_w, {
+            title = n == 1 and "1 serie da una fonte non più disponibile"
+                or (n .. " serie da fonti non più disponibili"),
+            subtitle = first.title .. " (" .. (gone and gone.name or first.source) .. "): collegala da «Gestisci fonti»"
+                .. (n > 1 and string.format(" (e altre %d)", n - 1) or ""),
+            right = "Apri", height = C.px(72), callback = function() self.app:open_series(first) end })
+    end
     if #rows == 0 then return nil end
     if mela then return C.vgroup({ C.group(theme, w, rows), C.vspace(C.px(12)) }) end
-    return C.vgroup({ rows[1], C.separator(theme, w) })
+    local list = {}
+    for _, r in ipairs(rows) do list[#list + 1] = r list[#list + 1] = C.separator(theme, w) end
+    return C.vgroup(list)
 end
 
 function Updates:on_page(delta)

@@ -81,6 +81,11 @@ function Context:online_dir()
 end
 
 --- Istanza (memorizzata) di una fonte.
+--- La fonte è stata tolta da Tascabile? { name, successor } oppure nil.
+function Context:gone(id)
+    return Registry.gone(id)
+end
+
 function Context:source(id)
     if not self.sources[id] then
         self.sources[id] = Registry.instance(id, self.http, self.gateway)

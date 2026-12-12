@@ -95,7 +95,9 @@ end
 
 local function source_name(ctx, entry)
     local src = entry.source and ctx:source(entry.source)
-    return src and src.name or "File locali"
+    if src then return src.name end
+    local gone = ctx:gone(entry.source)
+    return gone and (gone.name .. " · non più disponibile") or "File locali"
 end
 
 local function new_label(n)

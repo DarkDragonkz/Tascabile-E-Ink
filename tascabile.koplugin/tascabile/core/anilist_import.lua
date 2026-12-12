@@ -3,7 +3,7 @@ Importazione dalla lista AniList (decisioni dell'utente dell'08/12/2026):
 - le liste «In lettura», «Da leggere» e «In pausa» (In rilettura conta come In
   lettura); solo manga;
 - ogni manga si cerca prima nelle fonti in italiano (MangaWorld), poi in inglese
-  (MangaDot e WeebCentral, «prende l'inglese»): la serie giusta è quella con lo
+  (Atsumaru e WeebCentral, «prende l'inglese»): la serie giusta è quella con lo
   stesso id AniList nella sua pagina;
 - trovato: aggiunto alla Libreria con lo stato di AniList, collegato al tracciamento,
   capitoli letti fino al capitolo di AniList;
@@ -85,7 +85,7 @@ function M.find(sources, item)
             for _, r in ipairs(order) do
                 if not checked[r.id] then
                     checked[r.id] = true
-                    -- a source with a light card (`series_info`, MangaDot) is checked
+                    -- a source with a light card (`series_info`, Atsumaru) is checked
                     -- without its chapter list, fetched only for the right series
                     local info = source.series_info and source:series_info(r.id) or source:series(r.id)
                     if info and tonumber(info.anilist_id) == item.media then

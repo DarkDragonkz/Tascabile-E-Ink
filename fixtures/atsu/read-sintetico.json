@@ -1,0 +1,14 @@
+{
+  "readChapter": {
+    "id": "c2A",
+    "number": 2,
+    "title": "Chapter 2",
+    "scanlationMangaId": "grpA",
+    "pages": [
+      {"id": "c2A-0", "image": "/static/pages/aB3dE/c2A/0.webp", "number": 0, "width": 800, "height": 1200},
+      {"id": "c2A-1", "image": "/static/pages/aB3dE/c2A/1.webp", "number": 1, "width": 800, "height": 1200},
+      {"id": "c2A-2", "image": "https://cdn.atsu.moe/static/pages/aB3dE/c2A/2.webp", "number": 2, "width": 800, "height": 1200},
+      {"id": "c2A-3", "image": "pagina-senza-schema.webp", "number": 3}
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "mangaPage": {
+    "id": "aB3dE",
+    "title": "Lanterna del Porto",
+    "englishTitle": "Harbor Lantern",
+    "otherNames": ["Lanterna del Porto", "Minato no Tourou", "港の灯籠"],
+    "authors": [
+      {"id": "a1", "name": "Autrice Finta", "slug": "autrice-finta", "type": "Author"},
+      {"id": "a2", "name": "Disegnatore Finto", "slug": "disegnatore-finto", "type": "Artist"}
+    ],
+    "genres": [{"id": "37", "name": "Adventure"}, {"id": "31", "name": "Drama"}],
+    "tags": [{"id": "1", "name": "Sea"}],
+    "status": "Ongoing",
+    "type": "Manga",
+    "medium": "Comic",
+    "isAdult": false,
+    "anilistId": "424242",
+    "malId": "1",
+    "released": 1546300800000,
+    "poster": {"id": "posters/finto1.jpg", "image": "posters/finto1.jpg", "smallImage": "posters/finto1-small.avif", "mediumImage": "posters/finto1-medium.avif"},
+    "synopsis": "Una storia inventata per i test: un faro, un porto, nessun contenuto reale.",
+    "chapters": [{"id": "c6A", "number": 5, "title": "Chapter 5", "scanlationMangaId": "grpB", "createdAt": 1796515200000, "pageCount": 3, "progress": null}],
+    "hasMoreChapters": true,
+    "lockedChapters": [],
+    "scanlators": [{"id": "grpA", "name": "Gruppo A", "chapterCount": 4}, {"id": "grpB", "name": "Gruppo B", "chapterCount": 3}]
+  },
+  "moments": []
+}

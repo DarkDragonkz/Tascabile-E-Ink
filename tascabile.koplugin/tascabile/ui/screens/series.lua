@@ -17,6 +17,7 @@ local Logos = require("tascabile/ui/logos")
 local Works = require("tascabile/storage/works")
 local ChapterStatus = require("tascabile/ui/chapter_status")
 local NetStatus = require("tascabile/network/status")
+local Registry = require("tascabile/sources/registry")
 local Resume = require("tascabile/ui/resume")
 local fs = require("tascabile/util/fs")
 local text = require("tascabile/util/text")
@@ -44,6 +45,7 @@ function Series.new(app, item)
     app.chapter_filter = nil
     self.title = entry.title
     self.source = entry.source ~= "local" and ctx:source(entry.source) or nil
+    self.gone = ctx:gone(entry.source)
     return self
 end
 
@@ -367,6 +369,7 @@ function Series:enqueue(ids)
 end
 
 function Series:download_menu()
+    if self.gone then return self.app:notice(Registry.gone_message(self.entry.source)) end
     if not self.source then return self.app:notice("Serie locale: i file sono già sul dispositivo") end
     local lib = self.app.ctx.library
     local data = lib:chapter_data(self.key)
@@ -623,7 +626,8 @@ function Series:header_data()
     local app, entry = self.app, self.entry
     local d = { entry = entry }
     d.cover_path = app:cover_path(self, entry.cover_url, Grid.referer_for(entry.source))
-    d.source_name = self.source and self.source.name or "File locali"
+    d.source_name = self.source and self.source.name
+        or (self.gone and (self.gone.name .. " · non più disponibile")) or "File locali"
     d.meta = {}
     if entry.author and entry.author ~= "" then d.meta[#d.meta + 1] = entry.author end
     if entry.artist and entry.artist ~= "" and entry.artist ~= entry.author then d.meta[#d.meta + 1] = "Disegni: " .. entry.artist end
@@ -639,6 +643,9 @@ function Series:header_data()
     if not d.resume.enabled and not self.loading then
         if entry.source == "local" then
             d.read_label, d.read = "Ricontrolla la cartella", function() self:rescan() end
+            d.resume = { text = d.read_label, short = d.read_label, enabled = true }
+        elseif self.gone then
+            d.read_label, d.read = "Collega un'altra fonte", function() self:manage_sources() end
             d.resume = { text = d.read_label, short = d.read_label, enabled = true }
         elseif self.source and #self.app.ctx.library:chapter_data(self.key).chapters == 0 then
             d.read_label, d.read = "Carica i capitoli", function() self:fetch() self.app:refresh() end
@@ -937,6 +944,7 @@ function Series:switch_source(key)
     if not entry then return end
     self.key, self.entry, self.title = key, entry, entry.title
     self.source = entry.source ~= "local" and ctx:source(entry.source) or nil
+    self.gone = ctx:gone(entry.source)
     self.page, self.anchor_id, self.goto_id, self.highlight = 1, nil, nil, nil
     self.selecting, self.selected = false, {}
     self.header_cache, self.error, self.loading = nil, nil, false

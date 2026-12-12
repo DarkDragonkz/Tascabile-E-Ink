@@ -1,0 +1,474 @@
+--[[--
+Atsumaru (`atsu.moe`, inglese: manga, manhwa, manhua). Prende il posto di MangaDot su
+richiesta dell'utente (12/12/2026): una sola lingua e capitoli con un'identità stabile.
+
+Verificato il 12/12/2026 con un client HTTP semplice:
+- API JSON pubblica, dietro Cloudflare ma senza verifica, anche con lo User-Agent di
+  KOReader; il Network Gateway non serve;
+- ricerca: l'indice Typesense del sito, `/collections/manga/documents/search`;
+- elenchi: `/api/home2/<recentlyUpdated|popular|topRated|recentlyAdded>?offset&limit`;
+- scheda: `/api/manga/page?id=<id>` con `anilistId` (stringa);
+- capitoli: `/api/manga/allChapters?mangaId=<id>`, tutti insieme: una riga per gruppo
+  di traduttori (One Piece: 1505 righe per 1201 numeri, 282 KB);
+- pagine: `/api/read/chapter?mangaId=<id>&chapterId=<id del sito>`, immagini WebP su
+  `cdn.atsu.moe` (`atsu.moe/static/pages/…` risponde 410);
+- il catalogo contiene anche romanzi (`medium` diverso da `Comic`): si scartano.
+
+ID serie: quello del sito (`aB3dE`). ID capitolo: il **numero** in forma canonica
+(«7», «7.1»): la versione da scaricare (quale gruppo) si sceglie solo al momento del
+download. Così cambiare gruppo non cambia l'identità del capitolo: letture, progressi
+e download restano (il difetto T-01 di MangaDot). Le rare righe senza numero hanno
+l'ID `x<id del sito>`.
+]]
+
+local Base = require("tascabile/sources/base")
+local json = require("tascabile/util/json")
+local model = require("tascabile/core/model")
+local text = require("tascabile/util/text")
+local url = require("tascabile/util/url")
+
+local BASE = "https://atsu.moe"
+local CDN = "https://cdn.atsu.moe"
+local LIST_PAGE = 24
+local VERSIONS_TTL = 600 -- seconds: chapter versions kept in memory for downloads
+
+local Atsu = Base.extend({
+    id = "atsu",
+    name = "Atsumaru",
+    lang = "en",
+    kind = model.KIND_MANGA,
+    base_url = BASE,
+    hosts = { "atsu.moe" },
+    image_hosts = { "cdn.atsu.moe" },
+    reading_direction = "rtl",
+    chapter_order = "asc",
+    min_interval = 1,
+    listings = {
+        { id = "latest", title = "Ultimi aggiornamenti" },
+        { id = "popular", title = "Più letti" },
+        { id = "top_rated", title = "Più votati" },
+        { id = "recent", title = "Aggiunti di recente" },
+    },
+    filters = {},
+})
+
+local SECTIONS = {
+    latest = "recentlyUpdated", popular = "popular", top_rated = "topRated", recent = "recentlyAdded",
+}
+
+local STATUS = {
+    Ongoing = "In corso", Completed = "Completato", Hiatus = "In pausa", Cancelled = "Cancellato",
+    Releasing = "In corso", Finished = "Completato",
+}
+
+-- JSON null comes back as json.null: treat it as missing
+local function val(v)
+    if v == json.null then return nil end
+    return v
+end
+
+local function str(v)
+    v = val(v)
+    if type(v) == "number" then return tostring(v) end
+    if type(v) ~= "string" then return nil end
+    v = text.trim(v)
+    return v ~= "" and v or nil
+end
+
+local function decode(body)
+    local data = json.decode(body or "")
+    if type(data) ~= "table" then return nil end
+    return data
+end
+
+local function is_comic(m)
+    local medium = str(m.medium)
+    return medium == nil or medium == "Comic"
+end
+
+--- Immagine del CDN da un percorso del sito («posters/x.jpg», «/static/posters/x.jpg»
+-- o già assoluto). AVIF diventa WebP: Tascabile non decodifica AVIF, il sito ha
+-- entrambe le varianti.
+function Atsu.image(path)
+    path = str(path)
+    if not path then return nil end
+    path = path:gsub("%.avif$", ".webp")
+    if path:find("^https://cdn%.atsu%.moe/") then return path end
+    if path:find("^https://atsu%.moe/static/") then return CDN .. path:sub(#BASE + 1) end
+    if path:find("^/static/") then return CDN .. path end
+    if path:find("^[%w_%-]+/[^/]") and not path:find("^https?:") then return CDN .. "/static/" .. path end
+    return nil
+end
+
+local function year_of(m)
+    local y = tonumber(val(m.releaseYear)) or tonumber(val(m.year))
+    if not y then
+        local ms = tonumber(val(m.released))
+        if ms then y = tonumber(os.date("!%Y", math.floor(ms / 1000))) end
+    end
+    return y
+end
+
+local function summary_of(m)
+    local id = str(m.id)
+    local title = str(m.title)
+    if not id or not title or not is_comic(m) then return nil end
+    local parts = {}
+    local typ, year = str(m.type), year_of(m)
+    if typ then parts[#parts + 1] = typ end
+    if year then parts[#parts + 1] = string.format("%d", year) end
+    local updated = tonumber(val(m.updatedAt))
+    return {
+        source = "atsu",
+        id = id,
+        title = title,
+        cover_url = Atsu.image(m.posterSmall or m.smallImage or m.poster or m.image),
+        status = STATUS[str(m.status) or ""] or str(m.status),
+        subtitle = #parts > 0 and table.concat(parts, " · ") or nil,
+        adult = val(m.isAdult) == true,
+        updated_at = updated and math.floor(updated / 1000) or nil,
+    }
+end
+
+--- Risultati della ricerca (risposta Typesense): { items, has_more } oppure nil.
+function Atsu.parse_search(body)
+    local data = decode(body)
+    if not data or type(val(data.hits)) ~= "table" then return nil end
+    local items = {}
+    for _, hit in ipairs(data.hits) do
+        local doc = type(hit) == "table" and val(hit.document)
+        local item = type(doc) == "table" and summary_of(doc)
+        if item then items[#items + 1] = item end
+    end
+    local params = type(val(data.request_params)) == "table" and data.request_params or {}
+    local per_page = tonumber(val(params.per_page)) or LIST_PAGE
+    local page, found = tonumber(val(data.page)) or 1, tonumber(val(data.found)) or 0
+    return { items = items, has_more = page * per_page < found }
+end
+
+--- Un elenco (`home2`): { items, has_more } oppure nil. Il sito non dice se ci sono
+-- altre pagine: un elenco pieno (`limit` voci) ne ha probabilmente un'altra.
+function Atsu.parse_items(body, limit)
+    local data = decode(body)
+    if not data or type(val(data.items)) ~= "table" then return nil end
+    local items = {}
+    for _, m in ipairs(data.items) do
+        local item = type(m) == "table" and summary_of(m)
+        if item then items[#items + 1] = item end
+    end
+    return { items = items, has_more = #data.items >= (limit or LIST_PAGE) }
+end
+
+local function people(list, kind)
+    local out = {}
+    for _, p in ipairs(type(val(list)) == "table" and list or {}) do
+        local name = type(p) == "table" and str(p.name)
+        local typ = type(p) == "table" and str(p.type) or "Author"
+        if name and ((kind == "Artist") == (typ == "Artist")) then out[#out + 1] = name end
+    end
+    return #out > 0 and table.concat(out, ", ") or nil
+end
+
+local function names(list)
+    local out = {}
+    for _, v in ipairs(type(val(list)) == "table" and list or {}) do
+        local s = type(v) == "table" and str(v.name) or str(v)
+        if s then out[#out + 1] = s end
+    end
+    return out
+end
+
+--- Scheda della serie (senza capitoli). nil per un romanzo o una risposta diversa.
+function Atsu.parse_series(body, series_id)
+    local data = decode(body)
+    local m = data and val(data.mangaPage)
+    if type(m) ~= "table" or not is_comic(m) then return nil end
+    local title = str(m.title)
+    if not title then return nil end
+    local id = tostring(series_id or str(m.id) or "")
+    local alt, seen = {}, { [title] = true }
+    local others = names(m.otherNames)
+    table.insert(others, 1, str(m.englishTitle) or "")
+    for _, t in ipairs(others) do
+        if t ~= "" and not seen[t] then seen[t] = true alt[#alt + 1] = t end
+    end
+    local anilist = tonumber(str(m.anilistId))
+    local poster = val(m.poster)
+    return {
+        source = "atsu",
+        id = id,
+        key = model.series_key("atsu", id),
+        title = title,
+        alt_titles = alt,
+        cover_url = type(poster) == "table" and Atsu.image(poster.image) or Atsu.image(poster),
+        author = people(m.authors, "Author"),
+        artist = people(m.authors, "Artist"),
+        genres = names(m.genres),
+        type_label = str(m.type),
+        status = STATUS[str(m.status) or ""] or str(m.status),
+        year = year_of(m),
+        adult = val(m.isAdult) == true,
+        description = str(m.synopsis) or "",
+        lang = "en",
+        kind = model.KIND_MANGA,
+        anilist_id = anilist and math.floor(anilist) or nil,
+        url = BASE .. "/manga/" .. id,
+    }
+end
+
+--- ID di Tascabile di una riga: il numero in forma canonica, `x<id>` senza numero.
+local function chapter_key(row)
+    local number = tonumber(val(row.number))
+    if number then return text.number_label(number), number end
+    local id = str(row.id)
+    return id and ("x" .. id) or nil, nil
+end
+
+-- One version per chapter: the group with the most rows wins (a tie: the newest
+-- upload). Returns { [key] = row } and the keys in first-seen order.
+local function choose(rows)
+    local per_group = {}
+    for _, row in ipairs(rows) do
+        if type(row) == "table" and str(row.id) then
+            local g = str(row.scanlationMangaId) or "?"
+            per_group[g] = (per_group[g] or 0) + 1
+        end
+    end
+    local best, keys = {}, {}
+    for _, row in ipairs(rows) do
+        if type(row) == "table" and str(row.id) then
+            local key = chapter_key(row)
+            local rank = per_group[str(row.scanlationMangaId) or "?"] or 0
+            local cur = best[key]
+            if not cur then
+                keys[#keys + 1] = key
+                best[key] = { row = row, rank = rank }
+            elseif rank > cur.rank or (rank == cur.rank
+                    and (tonumber(val(row.createdAt)) or 0) > (tonumber(val(cur.row.createdAt)) or 0)) then
+                best[key] = { row = row, rank = rank }
+            end
+        end
+    end
+    return best, keys
+end
+
+local function rows_of(body)
+    local data = decode(body)
+    local rows = data and val(data.chapters)
+    if type(rows) ~= "table" then return nil end
+    return rows
+end
+
+--- Capitoli della serie: uno per numero, in ordine; poi le righe senza numero.
+function Atsu.parse_chapters(body)
+    local rows = rows_of(body)
+    if not rows then return nil end
+    local best, keys = choose(rows)
+    local numbered, extra = {}, {}
+    for _, key in ipairs(keys) do
+        local row = best[key].row
+        local number = tonumber(val(row.number))
+        local title = str(row.title)
+        -- "Chapter 12: Title" → "Title"; "Chapter 12" alone is just the number
+        if title and number then
+            title = title:gsub("^[Cc]hapter%s*[%d.]+%s*", ""):gsub("^[:%-]%s*", ""):gsub("^–%s*", "")
+            if title == "" then title = nil end
+        end
+        local created = tonumber(val(row.createdAt))
+        local ch = {
+            id = key,
+            number = number,
+            title = title,
+            date = created and math.floor(created / 1000) or nil,
+        }
+        if number then
+            if title then ch.label = "Capitolo " .. text.number_label(number) .. " – " .. title end
+            numbered[#numbered + 1] = ch
+        else
+            ch.label = title or ("Extra " .. key:sub(2))
+            extra[#extra + 1] = ch
+        end
+    end
+    table.sort(numbered, function(a, b) return a.number < b.number end)
+    for _, ch in ipairs(extra) do numbered[#numbered + 1] = ch end
+    return numbered
+end
+
+--- Per ogni ID di Tascabile, l'ID del sito della versione da scaricare.
+function Atsu.versions(body)
+    local rows = rows_of(body)
+    if not rows then return nil end
+    local best = choose(rows)
+    local out = {}
+    for key, b in pairs(best) do out[key] = str(b.row.id) end
+    return out
+end
+
+--- Immagini del capitolo, nell'ordine di lettura, sempre dal CDN.
+function Atsu.parse_pages(body)
+    local data = decode(body)
+    local rc = data and val(data.readChapter)
+    local list = type(rc) == "table" and val(rc.pages)
+    if type(list) ~= "table" then return nil end
+    local pages = {}
+    for _, p in ipairs(list) do
+        local path = type(p) == "table" and str(p.image) or str(p)
+        local u = path and (path:find("^/") or path:find("^https://")) and Atsu.image(path)
+        if u then pages[#pages + 1] = u end
+    end
+    return pages
+end
+
+-- ------------------------------------------------------------------ rete --
+
+function Atsu:get(target)
+    return self:fetch(target, { headers = { Accept = "application/json" } })
+end
+
+local function same_title(a, b)
+    local function norm(s) return (text.sort_key(s or ""):gsub("[^%w]", "")) end
+    return norm(a) ~= "" and norm(a) == norm(b)
+end
+
+--- Risultati con il titolo uguale alla ricerca in cima, gli altri nell'ordine del sito.
+function Atsu.exact_first(items, query)
+    if not query then return items end
+    local first, rest = {}, {}
+    for _, item in ipairs(items) do
+        local list = same_title(item.title, query) and first or rest
+        list[#list + 1] = item
+    end
+    for _, item in ipairs(rest) do first[#first + 1] = item end
+    return first
+end
+
+function Atsu:_result(parsed, show_adult, query)
+    local items = {}
+    for _, item in ipairs(Atsu.exact_first(parsed.items, query)) do
+        if show_adult or not item.adult then items[#items + 1] = self:summary(item) end
+    end
+    return self:list_result(items, parsed.has_more, true)
+end
+
+function Atsu:catalog(listing, page, filters, opts)
+    local _ = filters
+    opts = opts or {}
+    page = math.max(1, tonumber(page) or 1)
+    local section = SECTIONS[listing] or SECTIONS.latest
+    local body, err = self:get(BASE .. "/api/home2/" .. section .. "?" .. url.query({
+        { "offset", tostring((page - 1) * LIST_PAGE) }, { "limit", tostring(LIST_PAGE) },
+        { "mediums", "Comic" }, { "timeframe", section == "popular" and "weekly" or nil },
+        { "adult", opts.show_adult and "1" or nil },
+    }))
+    if not body then return nil, err end
+    local parsed = Atsu.parse_items(body, LIST_PAGE)
+    if not parsed then return nil, self:changed("risposta dell'elenco") end
+    return self:_result(parsed, opts.show_adult)
+end
+
+function Atsu:search(query, page, filters, opts)
+    local _ = filters
+    opts = opts or {}
+    page = math.max(1, tonumber(page) or 1)
+    query = text.trim(query or "")
+    if query == "" then return { items = {}, has_more = false } end
+    local filter = "medium:=Comic && hidden:=false" .. (opts.show_adult and "" or " && isAdult:=false")
+    local body, err = self:get(BASE .. "/collections/manga/documents/search?" .. url.query({
+        { "q", query }, { "query_by", "title,englishTitle,otherNames" }, { "filter_by", filter },
+        { "per_page", tostring(LIST_PAGE) }, { "page", tostring(page) },
+    }))
+    if not body then return nil, err end
+    local parsed = Atsu.parse_search(body)
+    if not parsed then return nil, self:changed("risposta della ricerca") end
+    return self:_result(parsed, opts.show_adult, query)
+end
+
+local function valid_id(series_id)
+    return tostring(series_id or ""):match("^[%w]+$")
+end
+
+--- Scheda senza capitoli (per l'importazione da AniList, che scarta i candidati con
+-- un altro id prima di chiedere i capitoli).
+function Atsu:series_info(series_id)
+    local id = valid_id(series_id)
+    if not id then return nil, { kind = "parse", message = "ID Atsumaru non valido." } end
+    local body, err = self:get(BASE .. "/api/manga/page?" .. url.query({ { "id", id } }))
+    if not body then return nil, err end
+    local s = Atsu.parse_series(body, id)
+    if not s then return nil, { kind = "parse", message = "Scheda Atsumaru non riconosciuta." } end
+    return s
+end
+
+function Atsu:series(series_id)
+    local s, err = self:series_info(series_id)
+    if not s then return nil, err end
+    local chapters, cerr = self:chapters(s.id)
+    if not chapters then return nil, cerr end
+    s.chapters = chapters
+    s.chapter_count = #chapters
+    return s
+end
+
+function Atsu:_all_chapters(id)
+    local body, err = self:get(BASE .. "/api/manga/allChapters?" .. url.query({ { "mangaId", id } }))
+    if not body then return nil, err end
+    return body
+end
+
+function Atsu:chapters(series_id)
+    local id = valid_id(series_id)
+    if not id then return nil, { kind = "parse", message = "ID Atsumaru non valido." } end
+    local body, err = self:_all_chapters(id)
+    if not body then return nil, err end
+    local list = Atsu.parse_chapters(body)
+    if not list then return nil, { kind = "parse", message = "Capitoli Atsumaru non riconosciuti." } end
+    self:_remember(id, Atsu.versions(body))
+    return model.normalize_chapters(list, self.chapter_order, self.kind)
+end
+
+-- the versions of a series' chapters, kept for a few minutes: a series downloaded
+-- chapter by chapter asks the site for its list once
+function Atsu:_remember(id, versions)
+    self._versions = self._versions or {}
+    self._versions[id] = versions and { at = os.time(), map = versions } or nil
+end
+
+function Atsu:_version(id, chapter_id)
+    local cached = self._versions and self._versions[id]
+    if not cached or os.time() - cached.at > VERSIONS_TTL or not cached.map[chapter_id] then
+        local body, err = self:_all_chapters(id)
+        if not body then return nil, err end
+        local map = Atsu.versions(body)
+        if not map then return nil, { kind = "parse", message = "Capitoli Atsumaru non riconosciuti." } end
+        self:_remember(id, map)
+        cached = self._versions[id]
+    end
+    return cached.map[chapter_id]
+end
+
+function Atsu:pages(series_id, chapter_id)
+    local id = valid_id(series_id)
+    chapter_id = tostring(chapter_id or "")
+    if not id or not (chapter_id:match("^%d+$") or chapter_id:match("^%d+%.%d+$") or chapter_id:match("^x[%w]+$")) then
+        return nil, { kind = "parse", message = "Capitolo Atsumaru non valido." }
+    end
+    local site_id, err = self:_version(id, chapter_id)
+    if not site_id then
+        if err then return nil, err end
+        return nil, { kind = "parse", message = "Atsumaru non ha più il capitolo " .. chapter_id .. "." }
+    end
+    local body
+    body, err = self:get(BASE .. "/api/read/chapter?" .. url.query({ { "mangaId", id }, { "chapterId", site_id } }))
+    if not body then return nil, err end
+    local pages = Atsu.parse_pages(body)
+    if not pages or #pages == 0 then
+        return nil, { kind = "parse", message = "Atsumaru: nessuna pagina trovata per questo capitolo." }
+    end
+    return pages
+end
+
+function Atsu:image_headers()
+    return { Referer = BASE .. "/" }
+end
+
+return Atsu

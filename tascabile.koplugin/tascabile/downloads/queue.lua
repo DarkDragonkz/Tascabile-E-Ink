@@ -451,7 +451,8 @@ function Queue:start()
     if downloaded then return self:_complete(job, downloaded, self:_take_callback(job)) end
     local source = ctx:source(entry.source)
     if not source then
-        return self:_fail(job, { message = "Fonte non disponibile." }, self:_take_callback(job))
+        local message = require("tascabile/sources/registry").gone_message(entry.source) or "Fonte non disponibile."
+        return self:_fail(job, { message = message }, self:_take_callback(job))
     end
     job.state = "running"
     job.error = nil

@@ -13,6 +13,7 @@ Logos.INFO = {
     mangaworld = { initials = "MW", color = "#B45309", name = "MangaWorld" },
     weebcentral = { initials = "WC", color = "#1E3A8A", name = "WeebCentral" },
     mangadot = { initials = "MD", color = "#0F766E", name = "MangaDot" },
+    atsu = { initials = "AT", color = "#9D174D", name = "Atsumaru" },
     batcave = { initials = "BC", color = "#374151", name = "BatCave" },
     readcomicsonline = { initials = "RC", color = "#7C2D12", name = "ReadComicsOnline" },
     anilist = { initials = "AL", color = "#1F2937", name = "AniList" },

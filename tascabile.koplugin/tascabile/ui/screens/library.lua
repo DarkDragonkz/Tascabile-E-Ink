@@ -35,7 +35,8 @@ function Screen:filter_label(id)
     if id:match("^collection:") then return id:sub(12) end
     if id:match("^source:") then
         local s = self.app.ctx:source(id:sub(8))
-        return s and s.name or (id:sub(8) == "local" and "File locali" or id:sub(8))
+        local gone = not s and self.app.ctx:gone(id:sub(8))
+        return s and s.name or (gone and gone.name) or (id:sub(8) == "local" and "File locali" or id:sub(8))
     end
     return "Tutti"
 end

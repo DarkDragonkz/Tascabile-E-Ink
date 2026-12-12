@@ -161,7 +161,7 @@ function Search:build_mela(w, h)
         end
     end
     local per_of = Search.share_rows(self.groups, math.floor((h - fixed) / row_h), PER_GROUP)
-    -- the estimate above is only a start: with five sources (MangaDot) it came out
+    -- the estimate above is only a start: with five sources (MangaDot, 0.30.0) it came out
     -- ~200 px too tall. Measure: take a row from the group with the most; with one row
     -- each, the compact form («Tutti» in the caption, errors on one line).
     local compact = false

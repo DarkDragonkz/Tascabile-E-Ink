@@ -9,10 +9,17 @@ local Registry = {}
 
 Registry.MODULES = {
     "tascabile/sources/mangaworld",
-    "tascabile/sources/mangadot",
+    "tascabile/sources/atsu",
     "tascabile/sources/weebcentral",
     "tascabile/sources/readcomicsonline",
     "tascabile/sources/batcave",
+}
+
+--- Fonti tolte (12/12/2026: MangaDot, sostituita da Atsumaru). Le loro serie restano
+-- in Libreria con letture, progressi e download; la scheda le mostra «non più
+-- disponibili» e lo spostamento le collega alla fonte che le sostituisce.
+Registry.RETIRED = {
+    mangadot = { name = "MangaDot", successor = "atsu" },
 }
 
 local definitions
@@ -32,6 +39,22 @@ function Registry.definition(id)
         if def.id == id then return def end
     end
     return nil
+end
+
+--- Fonte tolta (o sconosciuta, per esempio da un backup di una versione più nuova):
+-- { name, successor } oppure nil per una fonte esistente e per le serie locali.
+function Registry.gone(id)
+    if id == nil or id == "local" or Registry.definition(id) then return nil end
+    local retired = Registry.RETIRED[id]
+    return { name = retired and retired.name or tostring(id), successor = retired and retired.successor or nil }
+end
+
+--- Messaggio per una serie di una fonte tolta.
+function Registry.gone_message(id)
+    local gone = Registry.gone(id)
+    if not gone then return nil end
+    return gone.name .. " non è più disponibile: collega la serie a un'altra fonte da «Gestisci fonti»."
+        .. " Letture e capitoli scaricati restano."
 end
 
 --- Client HTTP condiviso con gli intervalli minimi dichiarati dalle fonti.

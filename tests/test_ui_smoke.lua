@@ -24,7 +24,7 @@ local function route(u)
         return { body = T.JPEG }
     end
     if u:find("^https://weebcentral%.com/search/data") then return { fixture = "weebcentral/search-berserk-2026-11.html" } end
-    if u:find("^https://mangadot%.net/api/search%?") then return { fixture = "mangadot/search-sintetico.json" } end
+    if u:find("^https://atsu%.moe/collections/manga/documents/search%?") then return { fixture = "atsu/search-sintetico.json" } end
     if u:find("readcomicsonline%.ru") then
         return { status = 403, headers = { ["cf-mitigated"] = "challenge" }, body = "<title>Just a moment...</title>" }
     end
@@ -122,7 +122,7 @@ T.test("UI: ricerca globale raggruppata per fonte, errore esplicito per RCO", fu
     T.ok(txt:lower():find("mangaworld", 1, true), "fonte MangaWorld")
     T.contains(txt, "Berserk")
     T.ok(txt:lower():find("weebcentral", 1, true), "fonte WeebCentral")
-    T.ok(txt:lower():find("mangadot", 1, true), "fonte MangaDot")
+    T.ok(txt:lower():find("atsumaru", 1, true), "fonte Atsumaru")
     T.contains(txt, "verifica anti-bot")
     T.contains(txt, "Verifica anti-bot richiesta", "errore come riga del gruppo, con titolo per tipo")
     T.contains(txt, "Riprova", "con «Riprova»")
@@ -868,7 +868,7 @@ T.test("UI: tre stili × Colorsoft e Paperwhite, a colori e in bianco e nero: tu
                 T.ok(sc.first_rows >= 3, label .. " scheda: capitoli in prima pagina " .. tostring(sc.first_rows))
                 local txt = S.render(a)
                 T.contains(txt, "Berserk", label)
-                -- global search over all five sources (MangaDot made it too tall)
+                -- global search over all five sources (a fifth source made it too tall)
                 S.next_input = "berserk"
                 require("tascabile/ui/screens/explore").global_search(a)
                 S.last("input").buttons[1][2].callback()
@@ -876,7 +876,7 @@ T.test("UI: tre stili × Colorsoft e Paperwhite, a colori e in bianco e nero: tu
                 local search = a[1][1][2]
                 T.ok(search[1]:getSize().h <= search:getSize().h + 2,
                     label .. " ricerca: troppo alta " .. search[1]:getSize().h .. " > " .. search:getSize().h)
-                T.ok(S.render(a):lower():find("mangadot", 1, true), label .. " ricerca: MangaDot")
+                T.ok(S.render(a):lower():find("atsumaru", 1, true), label .. " ricerca: Atsumaru")
                 a:close()
             end
         end
@@ -2965,6 +2965,49 @@ T.test("AniList: anilist.txt copiato a finestra aperta si importa aprendo la sch
     a:push(require("tascabile/ui/screens/anilist").new(a))
     T.eq(test_ctx.tracker:logged_in(), true, "token importato all'apertura della schermata")
     T.eq(require("tascabile/util/fs").exists(test_ctx.data_dir .. "/anilist.txt.txt"), false, "file eliminato")
+    a:close()
+    S.flush()
+end)
+
+T.test("UI: le serie di una fonte tolta (MangaDot) restano, «non più disponibile» e segnalate", function()
+    local root = T.tmpdir("ui-retired")
+    local test_ctx = new_context(root)
+    local lib = test_ctx.library
+    local model = require("tascabile/core/model")
+    local key = lib:upsert({ source = "mangadot", id = "501", title = "Lanterna del Porto", kind = "manga", lang = "en" }).key
+    lib:add(key)
+    lib:set_chapters(key, model.normalize_chapters({ { id = "u9001", number = 1 }, { id = "u9002", number = 2 } }, "asc", "manga"))
+    lib:set_read(key, "u9001", true)
+    T.eq(test_ctx:source("mangadot"), nil, "MangaDot non è più nel registro")
+    T.eq(test_ctx:gone("mangadot").name, "MangaDot")
+    T.eq(test_ctx:gone("mangadot").successor, "atsu")
+    T.eq(test_ctx:gone("mangaworld"), nil)
+    T.eq(test_ctx:gone("local"), nil)
+    T.eq(test_ctx:gone("sconosciuta").name, "sconosciuta", "un id sconosciuto è una fonte tolta, non una serie locale")
+
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    a:open_series(lib:get(key))
+    local txt = S.render(a)
+    T.contains(txt, "MangaDot · non più disponibile")
+    T.ok(not txt:find("File locali", 1, true), "non è una serie locale")
+    T.ok(lib:is_read(key, "u9001"), "le letture restano")
+    local said
+    a.notice = function(_, t) said = t end
+    a:current():download_menu()
+    T.contains(said, "MangaDot non è più disponibile")
+    T.contains(said, "Gestisci")
+    a.notice = nil
+    a:pop()
+
+    local Updates = require("tascabile/ui/screens/updates")
+    local u = Updates.new(a)
+    a:push(u)
+    u:start()
+    S.flush()
+    T.eq(#u.gone, 1, "la serie non si salta in silenzio")
+    T.eq(u.gone[1].key, key)
+    T.contains(S.render(a), "1 serie da una fonte non più disponibile")
     a:close()
     S.flush()
 end)
