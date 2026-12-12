@@ -369,6 +369,7 @@ function Sheet.confirm(text, ok_text, on_ok, opts)
         end)
         if ok and box then
             box.kind, box.text, box.ok_text, box.ok_callback = box.kind or "confirm", box.text or text, ok_text, box.ok_callback or on_ok
+            box.cancel_callback = box.cancel_callback or opts.on_cancel
             return box
         end
     end
@@ -378,6 +379,7 @@ function Sheet.confirm(text, ok_text, on_ok, opts)
             { text = ok_text, bold = true, callback = on_ok },
         }, { on_cancel = opts.on_cancel })
         alert.kind, alert.text, alert.ok_text, alert.ok_callback = "confirm", text, ok_text, on_ok
+        alert.cancel_callback = opts.on_cancel
         return require("tascabile/ui/present").show(alert)
     end
     local ConfirmBox = require("ui/widget/confirmbox")

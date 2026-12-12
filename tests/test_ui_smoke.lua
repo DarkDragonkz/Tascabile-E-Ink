@@ -3047,7 +3047,8 @@ T.test("UI: spostamento da MangaDot ad Atsumaru offerto una volta all'apertura",
     T.contains(box.text, "Atsumaru")
     T.contains(box.text, "2 serie")
     T.eq(box.ok_text, "Sposta")
-    T.eq(Move.offer(a), false, "una volta sola")
+    T.eq(Move.offer(a), false, "una domanda alla volta")
+    T.eq(lib.data.source_moves and lib.data.source_moves.mangadot, nil, "nessuno stato salvato prima della risposta")
     box.ok_callback()
     S.flush()
     local new_key = "atsu:aB3dE"
@@ -3062,6 +3063,7 @@ T.test("UI: spostamento da MangaDot ad Atsumaru offerto una volta all'apertura",
     a:close()
     S.flush()
 
+    T.eq(lib.data.source_moves.mangadot, "done", "fatto solo a giro finito")
     -- reopened: nothing more to ask, even with a series left behind
     local b = App:new({ ctx = test_ctx })
     b:show()
@@ -3083,9 +3085,117 @@ T.test("UI: spostamento rifiutato («Annulla»): le serie restano, la domanda no
     T.ok(Move.offer(a))
     local box = S.last("confirm")
     T.ok(box.text:find("Gestisci fonti", 1, true), "dice come farlo dopo, a mano")
-    if box.cancel_callback then box.cancel_callback() end
+    T.eq(Move.offer(a), false, "domanda aperta: non se ne apre un'altra")
+    T.ok(box.cancel_callback, "«Annulla» si può toccare")
+    box.cancel_callback()
     T.eq(lib:get(md).in_library, true)
     T.eq(Move.offer(a), false)
+    a:close()
+    S.flush()
+    -- remembered on disk: a new start does not ask again
+    local again = require("tascabile/storage/library").open(lib.dir)
+    T.eq(again.data.source_moves.mangadot, "declined")
+end)
+
+-- two MangaDot series with an AniList id: the first is found on Atsumaru (synthetic
+-- answers), the second one too by default; `find` can be replaced per test
+local function two_to_move(name)
+    local test_ctx = new_context(T.tmpdir(name))
+    local lib = test_ctx.library
+    local model = require("tascabile/core/model")
+    local keys = {}
+    for i, t in ipairs({ { "501", "Alfa del Porto" }, { "502", "Beta del Porto" } }) do
+        local key = lib:upsert({ source = "mangadot", id = t[1], title = t[2], kind = "manga", lang = "en",
+            anilist_id = 424242 + i - 1 }).key
+        lib:set_chapters(key, model.normalize_chapters({ { id = "u1", number = 1 } }, "asc", "manga"))
+        lib:add(key)
+        keys[i] = key
+    end
+    return test_ctx, lib, keys
+end
+
+T.test("UI: spostamento interrotto (Tascabile chiuso a metà): la domanda torna per le serie rimaste", function()
+    local test_ctx, lib, keys = two_to_move("ui-move-closed")
+    local Import = require("tascabile/core/anilist_import")
+    local find = Import.find
+    local Move = require("tascabile/ui/source_move")
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    local notices = {}
+    a.notice = function(_, t) notices[#notices + 1] = t end
+    a.alert = function() end
+    local calls = 0
+    Import.find = function(...)
+        calls = calls + 1
+        if calls == 2 then
+            a:close() -- the user leaves while the second series is searched
+            return nil
+        end
+        return find(...)
+    end
+    T.ok(Move.offer(a))
+    S.last("confirm").ok_callback()
+    S.flush()
+    Import.find = find
+    T.contains(table.concat(notices, " | "), "Sposto: 1 di 2", "si vede a che punto è")
+    T.eq(lib:get(keys[1]).in_library, false, "la prima è spostata")
+    -- saved one by one: a crash here keeps the first one moved
+    local disk = require("tascabile/storage/library").open(lib.dir)
+    T.eq(disk:get(keys[1]).moved_to, "atsu:aB3dE", "la serie spostata è già salvata")
+    T.eq(disk.data.source_moves and disk.data.source_moves.mangadot, nil, "nessuno stato «fatto»")
+
+    local b = App:new({ ctx = test_ctx })
+    b:show()
+    T.ok(Move.offer(b), "alla riapertura la domanda torna")
+    T.contains(S.last("confirm").text, "1 serie", "solo per quella rimasta")
+    b:close()
+    S.flush()
+end)
+
+T.test("UI: spostamento senza rete a metà: niente «fatto», la domanda torna", function()
+    local test_ctx, lib, keys = two_to_move("ui-move-offline")
+    local Import = require("tascabile/core/anilist_import")
+    local find = Import.find
+    Import.find = function() return { unreachable = true } end
+    local Move = require("tascabile/ui/source_move")
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    local alerted
+    a.alert = function(_, t) alerted = t end
+    T.ok(Move.offer(a))
+    S.last("confirm").ok_callback()
+    S.flush()
+    Import.find = find
+    T.contains(alerted, "Non riuscite")
+    T.contains(alerted, "torna alla prossima apertura")
+    T.eq(lib:get(keys[1]).in_library, true)
+    T.eq(lib.data.source_moves.mangadot, nil)
+    a:close()
+    S.flush()
+    local b = App:new({ ctx = test_ctx })
+    b:show()
+    T.ok(Move.offer(b), "la domanda torna")
+    T.contains(S.last("confirm").text, "2 serie")
+    b:close()
+    S.flush()
+end)
+
+T.test("UI: spostamento con salvataggio non riuscito: il riepilogo lo dice", function()
+    local test_ctx, lib = two_to_move("ui-move-save")
+    local save = lib.save
+    lib.save = function() return nil, "disco pieno" end
+    local Move = require("tascabile/ui/source_move")
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    local alerted
+    a.alert = function(_, t) alerted = t end
+    T.ok(Move.offer(a))
+    S.last("confirm").ok_callback()
+    S.flush()
+    lib.save = save
+    T.contains(alerted, "non salvato")
+    T.contains(alerted, "disco pieno")
+    T.eq(lib.data.source_moves.mangadot, nil, "non «fatto»: la domanda torna se il salvataggio fallisce")
     a:close()
     S.flush()
 end)
