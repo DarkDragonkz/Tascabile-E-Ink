@@ -279,3 +279,44 @@ T.test("Importazione: la stessa serie in un'altra fonte si unisce, quella già i
     T.eq(summary.merged[1], "Berserk")
     T.eq(summary.added, 0)
 end)
+
+T.test("T-20: importazione, un errore su un manga si vede e va nel registro; finestra chiusa: niente avvisi", function()
+    local env = import_env("t20")
+    local coll = { [11] = item(11, "CURRENT", 2, "Primo"), [12] = item(12, "CURRENT", 1, "Secondo") }
+    local ctx = { library = env.library, tracker = {
+        logged_in = function() return true end,
+        pull = function(_, opts) opts.on_done(coll) end,
+        data = {}, store = { mark_dirty = function() end },
+    } }
+    function ctx.enabled_sources() return { fake_source("mangaworld", "it", {}) } end
+    function ctx.save() return true end
+    local alerts = {}
+    local app = { ctx = ctx }
+    function app.alert(_, text) alerts[#alerts + 1] = text end
+    function app.notice() end
+    function app.refresh() end
+    function app.online(_, fn) fn() end
+    local apply, find = Import.apply, Import.find
+    Import.find = function() return { missing = false } end
+    Import.apply = function(_, it, _, summary)
+        if it.media == 12 then error("dati inattesi") end
+        summary.added = summary.added + 1
+    end
+    local Log = require("tascabile/util/log")
+    Log.recent = {}
+    local ok, err = pcall(Import.start, app)
+    Import.apply, Import.find = apply, find
+    assert(ok, err)
+    T.eq(#alerts, 1)
+    T.contains(alerts[1], "Secondo", "il manga con l'errore è nel riepilogo")
+    T.ok(Log.has("Secondo"), "e nel registro")
+    T.eq(Import.running, false)
+    -- the window is closed while searching: no alert on a closed window
+    alerts = {}
+    Import.find = function() app.closed = true return { missing = true } end
+    ok, err = pcall(Import.start, app)
+    Import.find = find
+    assert(ok, err)
+    T.eq(#alerts, 0, "nessun avviso a finestra chiusa")
+    T.eq(Import.running, false)
+end)

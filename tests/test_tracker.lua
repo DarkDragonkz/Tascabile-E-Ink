@@ -432,3 +432,22 @@ T.test("T-19: pull non tiene in memoria i capitoli di tutte le serie collegate",
     local again = Library.open(env.dir .. "/library")
     T.ok(again:is_read(env.mw, "mw7"), "letture salvate su disco")
 end)
+
+T.test("T-20a: una lettura chiesta mentre ne gira già una riceve il suo risultato", function()
+    local env = setup("t20a")
+    env.lib:set_read_upto(env.mw, 3, true)
+    drain(env)
+    local h = held_async()
+    local got, got_err, called
+    local ok, err = pcall(function()
+        env.tracker:pull({ force = true }) -- the automatic one, at the opening
+        env.tracker:pull({ force = true, on_done = function(c, e) called, got, got_err = true, c, e end })
+        T.eq(called, nil, "aspetta la lettura in corso")
+        h.run(1) h.deliver(1)
+    end)
+    h.restore()
+    assert(ok, err)
+    T.ok(called, "risposta arrivata")
+    T.ok(got and got[30002], "con la lista")
+    T.eq(got_err, nil)
+end)

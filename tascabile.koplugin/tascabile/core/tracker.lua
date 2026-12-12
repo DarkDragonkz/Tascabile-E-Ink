@@ -40,6 +40,7 @@ function Tracker.new(opts)
         clock = opts.clock or os.time, online_probe = opts.online,
         make_client = opts.client, soon = opts.soon,
         listeners = {},
+        pull_waiters = {}, -- on_done of the requests that arrived during a pull (T-20)
         pushed_at = {}, -- media id -> push_gen of the last saved push (T-04), this session only
     }, Tracker)
     self.account = Account.open(opts.dir)
@@ -531,8 +532,19 @@ end
 -- se c'è già rete). Poi gli invii in coda. `opts.force`: subito («Sincronizza ora»).
 function Tracker:pull(opts)
     opts = opts or {}
-    local function done(...) if opts.on_done then opts.on_done(...) end end
-    if self.pulling or not self:logged_in() then return done(nil) end
+    local function done(...)
+        if opts.on_done then opts.on_done(...) end
+        local waiters = self.pull_waiters
+        self.pull_waiters = {}
+        for _, fn in ipairs(waiters) do pcall(fn, ...) end
+    end
+    if self.pulling then
+        -- T-20: one is running already (the automatic one at the opening): its
+        -- result serves this request too
+        if opts.on_done then self.pull_waiters[#self.pull_waiters + 1] = opts.on_done end
+        return
+    end
+    if not self:logged_in() then return done(nil) end
     if not self:_online() then return done(nil, { kind = "offline" }) end
     local now = self.clock()
     if not opts.force and self.data.pulled_at and now - self.data.pulled_at < Tracker.PULL_EVERY then

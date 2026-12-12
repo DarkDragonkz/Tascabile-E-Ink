@@ -109,6 +109,7 @@ end
 -- in Libreria) toglie quelli aggiunti dopo.
 function M.note_skipped(summary, kind, item)
     local title = item.info.title or ("AniList " .. item.media)
+    summary[kind] = summary[kind] or {}
     local list = summary[kind]
     list[#list + 1] = title
     summary.media = summary.media or {}
@@ -240,7 +241,8 @@ function M.start(app)
                 return app:alert(err and (type(err) == "table" and err.message or tostring(err)) or "Lista AniList non letta.", "Importa dalla lista")
             end
             local known = M.known(ctx.library)
-            local summary = { added = 0, english = 0, merged = {}, missing = {}, unreachable = {}, linked = 0, at = os.time() }
+            local summary = { added = 0, english = 0, merged = {}, missing = {}, unreachable = {}, failed = {}, linked = 0,
+                at = os.time() }
             summary.linked = M.link_known(ctx, collection, known)
             local todo = M.wanted(collection, known)
             local total, done = #todo, 0
@@ -249,8 +251,11 @@ function M.start(app)
                 tracker.data.last_import = summary
                 tracker.store:mark_dirty()
                 ctx:save()
+                -- T-20: the window was closed meanwhile: the data is saved, no alert on it
+                if app.closed then return end
                 app:alert(M.summary_text(summary) .. (#summary.missing > 0 and ("\n\nNon trovati: " .. table.concat(summary.missing, ", ")) or "")
                     .. (#summary.unreachable > 0 and ("\n\nDa riprovare con la rete: " .. table.concat(summary.unreachable, ", ")) or "")
+                    .. (#summary.failed > 0 and ("\n\nNon aggiunti per un errore: " ..table.concat(summary.failed, ", ") .. ".") or "")
                     .. (summary.error and ("\n\nRicerca interrotta: " .. summary.error .. ". Riprova più tardi: i manga già aggiunti restano.") or "")
                     .. ((#summary.missing + #summary.unreachable) > 0 and "\n\nLa lista resta nel riepilogo in Libreria: toccalo per cercarli." or ""),
                     "Importa dalla lista")
@@ -258,6 +263,12 @@ function M.start(app)
             end
             local function next_batch()
                 if #todo == 0 then return finish() end
+                if app.closed then
+                    -- T-20: no searches for a closed window; the rest is retried next time
+                    for _, item in ipairs(todo) do M.note_skipped(summary, "unreachable", item) end
+                    todo = {}
+                    return finish()
+                end
                 local batch = {}
                 while #todo > 0 and #batch < M.BATCH do batch[#batch + 1] = table.remove(todo, 1) end
                 app:notice(string.format("Cerco nelle fonti: %d di %d…", done + #batch, total), 3)
@@ -275,7 +286,13 @@ function M.start(app)
                         return finish()
                     end
                     for i, item in ipairs(batch) do
-                        pcall(M.apply, ctx, item, results[i], summary)
+                        local ok, aerr = pcall(M.apply, ctx, item, results[i], summary)
+                        if not ok then
+                            -- T-20: never lost in silence: in the summary and in the log
+                            M.note_skipped(summary, "failed", item)
+                            require("tascabile/util/log").warn("AniList: importazione di",
+                                item.info and item.info.title or item.media, "non riuscita:", tostring(aerr))
+                        end
                     end
                     done = done + #batch
                     ctx.library:save()
