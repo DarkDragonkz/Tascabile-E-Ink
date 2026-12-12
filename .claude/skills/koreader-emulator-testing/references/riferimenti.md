@@ -28,10 +28,10 @@ Che cosa provano i file di test di Tascabile, file per file: `docs/TEST.md`, «T
 | Plugin | Suite | Valore registrato | Fonte |
 |---|---|---|---|
 | LibriMela | 3.x | 415/415 | `CHECKPOINT.md`, «Test» (4.10.13) |
-| LibriMela | 4.x | 1083/1083 | idem |
+| LibriMela | 4.x | 1083/1083 in `CHECKPOINT.md`; 1085/1085 il 09/12/2026 (`e9c4772`) | idem |
 | LibriMela | sintassi e globali | 50 file, 0 errori | idem |
 | LibriMela | luacheck `src`, `tools` | 0 avvisi | idem |
-| Tascabile | test in CI | 265 in `docs/TEST.md`; 295 in `NEXT_TASKS.md` §7, prima delle release 0.29–0.30. Il numero di oggi è **da verificare** | — |
+| Tascabile | test in CI | 304 (0.30.0) | `docs/TEST.md` |
 | Tascabile | luacheck | 0 avvisi | `docs/TEST.md` |
 
 ## Controlli della CI
@@ -88,9 +88,10 @@ Il profilo nuovo riceve `settings.reader.lua` con `quickstart_shown_version`, `l
 | `NOSYNC=1` | non copia il plugin |
 | `KO_HOME_LM`, `BOOKS`, `OUT`, `SHOTS`, `DISP`, `INST` | percorsi e display |
 
-Variabili che `env.sh` deve fornire, a giudicare dagli script: `KODEV`, `KOREADER`, `PLUGINS_DIR`.
-Il file `$KODEV/link-plugins.sh` è chiamato da `sync`. Il contenuto originale di entrambi è
-**da verificare**.
+`env.sh` (ricreato il 09/12/2026) esporta `KODEV=~/koreader-dev`, `KOREADER=~/koreader` e
+`PLUGINS_DIR=~/koplugins`. `$KODEV/link-plugins.sh`, chiamato da `sync`, collega ogni
+`~/koplugins/*.koplugin` in `$KOREADER/plugins` e sostituisce solo link, mai cartelle vere.
+Nessuno dei due file è nei repository.
 
 ### Gateway di prova (`scripts/fake_gateway.py`)
 
@@ -106,10 +107,12 @@ Il file `$KODEV/link-plugins.sh` è chiamato da `sync`. Il contenuto originale d
 
 | Elemento | Stato documentato | Fonte |
 |---|---|---|
-| `~/koreader-dev` (profili, `lm-inst`, `env.sh`, librerie finte) | cancellato l'08/12/2026 | `NEXT_TASKS.md` di LibriMela, punto 3 |
-| `~/koreader` (sorgente e build dell'emulatore) | presente | idem |
-| `$KODEV/emu-iso/koreader`, profili `ko_home_iso_*` | ricreabili con `emu-iso.sh setup` e `start`. La prova 0.30.0 registrata dopo la cancellazione fa pensare che esistano; **da verificare** | `CHECKPOINT.md` di Tascabile |
-| `env.sh`, `link-plugins.sh`, `~/koplugins`, `lm-inst` | da ricreare; contenuto **da verificare** | `NEXT_TASKS.md` di LibriMela |
+| `~/koreader-dev` | cancellato l'08/12/2026, ricreato il 09/12/2026 | `NEXT_TASKS.md` di LibriMela, punto 3 |
+| `~/koreader` (sorgente e build dell'emulatore) | presente, non ricompilato | idem |
+| `env.sh`, `link-plugins.sh`, `~/koplugins` | presenti dal 09/12/2026; in `~/koplugins` c'è solo `librimela.koplugin` | idem |
+| `ko_home_librimela`, `books_librimela` (vuota), `librimela_fonts`, `out/librimela` | creati dal primo `start` di `tools/emulatore.sh` | idem |
+| `$KODEV/emu-iso/koreader`, profili `ko_home_iso_md` e `ko_home_iso_mdpw` | presenti (di Tascabile, `emu-iso.sh`) | `CHECKPOINT.md` di Tascabile |
+| `lm-inst`, `kindle_us`, libri di prova, SimpleUI e Tascabile in `~/koplugins` | non ancora creati: si creano quando servono | `NEXT_TASKS.md` di LibriMela |
 | Prova E-3 di LibriMela 4.10.13 | fatta su un'installazione temporanea, «non `~/koreader-dev`»; lo script non è nel repository | `CHECKPOINT.md` di LibriMela |
 | `gcc`, `python3`, ImageMagick, `xdotool`, `Xvfb`, `luajit`, `luacheck` in WSL | usati dagli script; presenza **da verificare** | intestazioni degli script |
 

@@ -63,18 +63,19 @@ la simulazione dei grigi, non lo schermo vero.
 
 ## L'ambiente in WSL: controlla prima di avviare
 
-`~/koreader-dev` è stato cancellato l'08/12/2026 su richiesta dell'utente; resta `~/koreader`,
-cioè il sorgente e la build dell'emulatore (`NEXT_TASKS.md` di LibriMela, punto 3).
+`~/koreader-dev` è stato cancellato l'08/12/2026 e ricreato il 09/12/2026 con `env.sh`,
+`link-plugins.sh` e `~/koplugins` (`NEXT_TASKS.md` di LibriMela, punto 3). `~/koreader` è il
+sorgente e la build dell'emulatore.
 
 - `tools/emulatore.sh` di LibriMela e `scripts/emulatore.sh` di Tascabile leggono
-  `~/koreader-dev/env.sh` e chiamano `link-plugins.sh`. Finché quei file mancano non partono.
+  `~/koreader-dev/env.sh` e chiamano `link-plugins.sh`; senza quei file non partono.
 - `scripts/emu-iso.sh` non legge `env.sh`: gli basta la build in `~/koreader` e ricrea da solo
-  la copia (`setup`) e i profili `ko_home_iso_*`. Il `CHECKPOINT.md` di Tascabile registra una
-  prova nell'emulatore dopo la cancellazione (0.30.0).
+  la copia (`setup`) e i profili `ko_home_iso_*`.
+- Lo `stop` di `tools/emulatore.sh` (senza `SEP=1`) uccide ogni `luajit.*reader`, anche gli
+  emulatori di Tascabile e la shell che l'ha lanciato: usalo con un solo emulatore acceso.
 
-Che cosa esista oggi in WSL è **da verificare**. Controlla i percorsi elencati in
-`references/riferimenti.md` prima di avviare, e chiedi all'utente prima di ricreare `env.sh`.
-Il suo contenuto non è documentato nei repository.
+Prima di avviare controlla i percorsi elencati in `references/riferimenti.md`: libri di prova,
+copia del Kindle e altri plugin in `~/koplugins` si creano solo quando servono.
 
 ## Prove sul Kindle: le fa l'utente
 

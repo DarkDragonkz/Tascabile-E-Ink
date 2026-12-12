@@ -122,7 +122,8 @@ Fonte: intestazione di `tools/emulatore.sh`, `CLAUDE.md`.
 
 1. Controlla che esista `~/koreader-dev/env.sh`: lo script lo legge alla riga `source`. Senza
    quel file e senza `$KODEV/link-plugins.sh` lo script non parte (`NEXT_TASKS.md`, punto 3).
-   Fermati e chiedi all'utente come ricrearlo.
+   Se mancano, fermati e chiedi all'utente prima di ricrearli. Controlla anche che nessun
+   emulatore di Tascabile sia acceso: lo `stop` senza `SEP=1` lo chiuderebbe.
 2. Avvio (resta in primo piano finché l'emulatore gira):
    ```text
    tools/emulatore.sh start               # Colorsoft 1272x1696, 300 dpi, display :78
