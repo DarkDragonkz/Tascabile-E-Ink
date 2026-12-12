@@ -122,11 +122,47 @@ end
 
 -- ------------------------------------------------------------ A · Libreria --
 
+--- Orizzontale con letture in corso e senza novità: due colonne, le copertine a
+-- sinistra e «Esplora» a destra con tutte le voci, cataloghi delle fonti compresi
+-- (in una colonna sola l'altezza bassa li toglieva).
+function Home:build_library_wide(w, h, cont)
+    local app, theme = self.app, self.app.theme
+    local ctx = app.ctx
+    local gap = C.px(16)
+    local right_w = math.max(C.px(360), math.floor(w * 0.42))
+    local left_w = w - right_w - gap
+    local links = self:links()
+    local head = C.section_title(theme, right_w, "Esplora")
+    -- every link in the column height: rows a little lower when there are many sources
+    local row_h = math.max(C.px(44), math.min(C.px(60), math.floor((h - head:getSize().h - C.px(12)) / #links) - 2))
+    local rows = {}
+    for _, l in ipairs(links) do
+        local r = {}
+        for k, v in pairs(l) do r[k] = v end
+        r.height = row_h
+        rows[#rows + 1] = C.row(theme, C.group_inner_w(right_w), r)
+    end
+    local right = C.vgroup({ head, C.group(theme, right_w, rows) })
+    local title = C.section_title(theme, left_w, "Continua a leggere",
+        #ctx.library:history(1) > 0 and "Cronologia" or nil,
+        function() app:push(require("tascabile/ui/screens/history").new(app)) end)
+    local list = {}
+    for _, e in ipairs(cont) do list[#list + 1] = continue_item(e, ctx.library) end
+    local grid = Grid.build(app, self, list, 1, left_w, h - title:getSize().h - C.px(8), 3, {
+        rows = 1,
+        progress = true,
+        on_tap = function(item) self:resume(item.entry) end,
+        on_hold = function(item) app:open_series(item.entry) end,
+    })
+    return C.hgroup({ C.vgroup({ title, grid }), C.hspace(gap), right })
+end
+
 function Home:build_library(w, h)
     local app, theme = self.app, self.app.theme
     local ctx = app.ctx
     local cont = ctx.library:continue_reading(3)
     local updated = self:updated()
+    if w > h and #cont > 0 and #updated == 0 then return self:build_library_wide(w, h, cont) end
 
     -- bottom part first: its real height decides how large the covers can be
     local bottom = { C.vspace(C.px(4)) }

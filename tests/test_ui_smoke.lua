@@ -3192,6 +3192,38 @@ T.test("Menu «…» della serie: foglio Mela anche in orizzontale, nessuna voce
     assert(ok, err)
 end)
 
+T.test("Home in orizzontale: con letture in corso restano anche i cataloghi delle fonti", function()
+    local key = "mangaworld:2278/berserk"
+    local lib = ctx.library
+    local saved = {}
+    for k, e in pairs(lib.data.series) do saved[k] = e.new_chapters e.new_chapters = 0 end
+    local chapters = lib:chapter_data(key).chapters
+    lib:set_progress(key, chapters[2].id, 1, 10)
+    local W, H = S.SCREEN_W, S.SCREEN_H
+    local ok, err = pcall(function()
+        for _, size in ipairs({ { "Colorsoft", 1680, 1264 }, { "Paperwhite", 1448, 1072 } }) do
+            S.SCREEN_W, S.SCREEN_H = size[2], size[3]
+            local a = App:new({ ctx = ctx })
+            a:show()
+            a:switch("home")
+            local txt = S.render(a)
+            T.contains(txt, "Continua a leggere", size[1])
+            T.ok(#lib:continue_reading(3) > 0, "una lettura in corso")
+            for _, needle in ipairs({ "Manga in italiano", "Comics in inglese", "Ultimi aggiornamenti", "Download", "Gestione delle fonti" }) do
+                T.contains(txt, needle, size[1] .. ": " .. needle)
+            end
+            local content = a[1][1][2]
+            T.ok(content[1]:getSize().h <= content:getSize().h + 2, size[1] .. ": entra nello schermo")
+            a:close()
+            S.flush()
+        end
+    end)
+    S.SCREEN_W, S.SCREEN_H = W, H
+    for k, n in pairs(saved) do if lib.data.series[k] then lib.data.series[k].new_chapters = n end end
+    S.flush()
+    assert(ok, err)
+end)
+
 T.test("UI: in orizzontale Esplora, Download, Libreria, catalogo e scheda serie entrano nello schermo", function()
     local Grid = require("tascabile/ui/grid")
     T.eq(Grid.columns(1264, 3, 1500), 3, "verticale: la scelta dell'utente")
