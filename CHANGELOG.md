@@ -4,10 +4,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.32.0] — 2026-12-12
+
+Contenuti per adulti scelti fonte per fonte, con hentai e smut nascosti su Atsumaru; foglio
+«Capitolo finito» nello stile di LibriMela; correzioni del gruppo 2 del controllo di qualità.
+
+### Da provare sul Kindle
+- «Gestione delle fonti»: l'interruttore «Contenuti per adulti» di ogni fonte, spento di
+  partenza; acceso su Atsumaru mostra i titoli 18+, spento li toglie da ricerca ed elenchi
+  (Berserk resta visibile).
+- Dentro il libro, a fine capitolo con LibriMela 4.10.14 o più nuovo: il foglio «Capitolo
+  finito» è quello di LibriMela.
+- Cache delle copertine entro 60 MB: le copertine della Libreria restano dopo la pulizia.
+- «Ultimi aggiornamenti» con una fonte che restituisce un elenco vuoto: errore segnalato,
+  capitoli salvati intatti.
+
 ### Aggiunto
 - «Contenuti per adulti» per ogni fonte che ne ha (Atsumaru, MangaWorld, WeebCentral), in
   «Gestione delle fonti», spento di partenza e acceso solo dopo una conferma. Tolta la scelta
-  unica in Altro › Fonti: chi l'aveva su «Mostra» la tiene finché non cambia la fonte.
+  unica in Altro › Fonti: chi l'aveva su «Mostra» la tiene finché non cambia la fonte. Lingua,
+  tipo e indirizzo stanno sotto «Attiva», così le pagine delle fonti restano tre.
 - Atsumaru considera per adulti anche i titoli con tag o genere «Hentai» o «Smut», che il sito
   spesso non segna. Non il tag «Adult» da solo né la classificazione «Erotica», che toccano anche
   manga maturi come Berserk, Vagabond e GANTZ: quelli restano visibili. Ricerca ed elenchi li

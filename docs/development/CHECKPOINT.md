@@ -40,12 +40,12 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   giorno del backup); nessuna `tascabile.koplugin.old` né `.update` (LibriMela tiene di proposito
   la sua `.old`); dopo l'aggiornamento la domanda di spostamento compare e sposta la serie con id
   AniList, e il CBZ MangaDot si apre nel lettore da Download.
-- **Dopo la 0.31.0 (12/12/2026), gruppo 2 del controllo di qualità:** T-10, T-16, T-02, T-03,
+- **0.32.0 (12/12/2026), gruppo 2 del controllo di qualità:** T-10, T-16, T-02, T-03,
   TS-UI-05, cache delle copertine (60 MB, Libreria tenuta), UI API MINOR 6 di LibriMela, più
   «Contenuti per adulti» per fonte con hentai e smut nascosti su Atsumaru (richiesta
-  dell'utente). Ogni difetto con il test prima della correzione; 332 test. Schermate prima e dopo
+  dell'utente). Ogni difetto con il test prima della correzione; 333 test. Schermate prima e dopo
   nell'emulatore (Colorsoft, LibriMela 4.10.15): interruttori per fonte e «Capitolo finito» nello
-  stile di LibriMela. Nessuna release: attende la revisione del gruppo.
+  stile di LibriMela; «Gestione delle fonti» di nuovo a 3 pagine (Colorsoft e Paperwhite).
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

@@ -17,7 +17,7 @@ temporanea). Regole per test e fixture: `CONTRIBUTING.md`.
 
 ## Stato attuale
 
-In CI (LuaJIT, Linux) passano **332 test** (dopo la 0.31.0: gruppo 2 del controllo di qualità, contenuti per adulti per fonte, cache delle copertine e UI API MINOR 6 di LibriMela); `luacheck` dà 0 avvisi. Nei file ci sono 333 `T.test`:
+In CI (LuaJIT, Linux) passano **333 test** (0.32.0: gruppo 2 del controllo di qualità, contenuti per adulti per fonte, cache delle copertine e UI API MINOR 6 di LibriMela); `luacheck` dà 0 avvisi. Nei file ci sono 334 `T.test`:
 quello che prova l'estensione vera di SimpleUI parte solo con `TASCABILE_SUI_DIR` impostata
 (checkout di SimpleUI con la patch, vedi `docs/SIMPLEUI.md`). Con `lupa` su Windows alcuni test di
 `test_storage` e `test_downloads` falliscono per percorsi e rinomine di Windows: fa fede la CI.
