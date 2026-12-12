@@ -723,8 +723,10 @@ function Series:header_mela(w)
     local pill_gap = C.px(10)
     local small = { height = C.px(36), size = 15 }
     local second
-    if self.source or self.gone then
+    if self.source then
         second = { "Scarica…", function() self:download_menu() end }
+    elseif self.gone then
+        second = nil -- a source taken out of Tascabile: nothing to download (two capsules)
     elseif d.read_label ~= "Ricontrolla la cartella" then
         second = { "Ricontrolla", function() self:rescan() end }
     end
@@ -787,7 +789,8 @@ function Series:header_simpleui(w)
         C.button(theme, entry.in_library and "In libreria" or "+ Libreria", third, d.status,
             { height = small.height, size = small.size, hold = d.toggle, dropdown = entry.in_library }),
         C.hspace(gap),
-        C.button(theme, "Scarica", third, function() self:download_menu() end, { height = small.height, size = small.size, dropdown = true }),
+        C.button(theme, "Scarica", third, function() self:download_menu() end,
+            { height = small.height, size = small.size, dropdown = true, disabled = self.gone ~= nil }),
         C.hspace(gap),
         C.button(theme, "Dettagli ›", third, function() self:show_details() end, small),
     })
@@ -821,7 +824,8 @@ function Series:header_library(w)
     items[#items + 1] = C.hgroup({ C.hspace(pad),
         C.button(theme, d.read_label, inner - (sq + C.px(8)) * 2, d.read, { primary = true, disabled = not d.resume.enabled, height = sq }),
         C.hspace(C.px(8)),
-        C.button(theme, "Scarica", sq, function() self:download_menu() end, { height = sq, size = 22, icon = "download" }),
+        C.button(theme, "Scarica", sq, function() self:download_menu() end,
+            { height = sq, size = 22, icon = "download", disabled = self.gone ~= nil }),
         C.hspace(C.px(8)),
         C.button(theme, entry.in_library and "✓" or "+", sq, d.status, { height = sq, size = 22, hold = d.toggle, icon = entry.in_library and "check" or nil }),
     })
@@ -857,6 +861,11 @@ function Series:header_shelf(w)
         -- the sources and AniList where the source chip was: no extra row in this dense style
         self._links_inline = true
         info[#info + 1] = self:links_row(info_w, C.px(30))
+        -- the source chips only name it: a source taken out of Tascabile says so
+        if self.gone then
+            info[#info + 1] = C.vspace(C.px(4))
+            info[#info + 1] = C.text(theme, d.source_name, 14, { color = theme.text2, max_width = info_w })
+        end
     else
         info[#info + 1] = C.hgroup(chips)
     end
@@ -871,7 +880,8 @@ function Series:header_shelf(w)
         C.hspace(C.px(8)),
         C.button(theme, entry.in_library and "✓" or "+", sq, d.status, { height = sq, size = 22, hold = d.toggle, icon = entry.in_library and "check" or nil }),
         C.hspace(C.px(8)),
-        C.button(theme, "Scarica", sq, function() self:download_menu() end, { height = sq, size = 22, icon = "download" }),
+        C.button(theme, "Scarica", sq, function() self:download_menu() end,
+            { height = sq, size = 22, icon = "download", disabled = self.gone ~= nil }),
     })
     local group = C.vgroup({ top, C.vspace(C.px(12)), actions })
     return group, group:getSize().h
@@ -910,6 +920,8 @@ function Series:header_index(w)
         -- sources and AniList in the «Fonte» line: no extra row in this style
         self._links_inline = true
         facts[2] = { "Fonti", self:links_row(inner - key_w, C.px(30)), widget = true }
+        -- a source taken out of Tascabile: said in a line of its own
+        if self.gone then table.insert(facts, 3, { "Stato fonte", "non più disponibile" }) end
     end
     -- the plot is one tap away from "Mostra trama" under the header
     local items = { head, C.vspace(C.px(12)), C.hgroup({ C.hspace(pad), C.separator(theme, inner) }) }
@@ -929,11 +941,14 @@ function Series:header_index(w)
     local link_h = C.px(44)
     local dl = C.text(theme, "Scarica…", 16, { bold = true })
     local st = C.text(theme, d.status_label, 16, { bold = true })
-    items[#items + 1] = C.hgroup({ C.hspace(pad),
-        C.tap(C.left(dl:getSize().w, link_h, dl), function() self:download_menu() end, nil, dl:getSize().w, link_h),
-        C.hspace(C.px(28)),
-        C.tap(C.left(st:getSize().w, link_h, st), d.status, d.toggle, st:getSize().w, link_h),
-    })
+    local links = { C.hspace(pad) }
+    -- a source taken out of Tascabile: nothing to download, only the library state
+    if not self.gone then
+        links[#links + 1] = C.tap(C.left(dl:getSize().w, link_h, dl), function() self:download_menu() end, nil, dl:getSize().w, link_h)
+        links[#links + 1] = C.hspace(C.px(28))
+    end
+    links[#links + 1] = C.tap(C.left(st:getSize().w, link_h, st), d.status, d.toggle, st:getSize().w, link_h)
+    items[#items + 1] = C.hgroup(links)
     local group = C.vgroup(items)
     return group, group:getSize().h
 end

@@ -2997,6 +2997,17 @@ T.test("UI: le serie di una fonte tolta (MangaDot) restano, «non più disponibi
     T.ok(not txt:find("Ricontrolla", 1, true), "niente «Ricontrolla»: non è una cartella")
     T.ok(not txt:find("Nessun file", 1, true), "i capitoli non sono file locali dimenticati")
     T.contains(txt, "Non scaricato")
+    -- no source, nothing to download: «Scarica» hidden or off in every style
+    local C = require("tascabile/ui/components")
+    for _, style in ipairs({ require("tascabile/ui/style").DEFAULT, "scaffale", "indice" }) do
+        C.set_style(style)
+        a:refresh()
+        T.contains(S.render(a), "non più disponibile", "stile " .. style)
+        T.eq(#S.find_taps(a, "Scarica"), 0, "nessun «Scarica» da toccare nello stile " .. style)
+        T.eq(#S.find_taps(a, "download.svg"), 0, "nessuna icona di download da toccare nello stile " .. style)
+    end
+    C.set_style(require("tascabile/ui/style").DEFAULT)
+    a:refresh()
     a:current():manage_sources()
     T.contains(S.render(a), "non più disponibile", "anche in Gestisci fonti")
     a:pop()
