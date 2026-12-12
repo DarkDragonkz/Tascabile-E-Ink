@@ -2662,6 +2662,45 @@ T.test("Ricerca: i risultati segnano le serie già in Libreria", function()
     C.set_style(previous)
 end)
 
+T.test("Cambiare stile da Aspetto resta in Aspetto, con lo stile nuovo", function()
+    local More = require("tascabile/ui/screens/more")
+    local previous = ctx.settings:get("style")
+    app:switch("more")
+    app:push(More.new(app, "aspetto"))
+    T.eq(app:current().category, "aspetto")
+    app:set_style("scaffale")
+    S.flush()
+    T.eq(C.style.id, "scaffale", "stile applicato")
+    T.eq(app:current().category, "aspetto", "ancora in Aspetto, non nella radice di Altro")
+    T.eq(#app:stack(), 2, "la radice di Altro sotto, per tornare indietro")
+    app:set_style(previous)
+    S.flush()
+    T.eq(app:current().category, "aspetto")
+    app:pop()
+    app:switch("home")
+    S.flush()
+end)
+
+T.test("Scaffale: copertine grandi quanto la colonna e titoli interi in Libreria", function()
+    local Grid = require("tascabile/ui/grid")
+    local previous = C.style.id
+    local items = {}
+    for i, name in ipairs({ "Alfa di prova", "Beta di prova", "Gamma di prova" }) do
+        items[i] = { title = name, subtitle = "6 numeri", source = "mangaworld", id = "x" .. i }
+    end
+    for _, case in ipairs({ { "scaffale", 4 }, { "libreria", 3 } }) do
+        C.set_style(case[1])
+        local w, h = 1264, 1300
+        local cols = Grid.columns(w, case[2], h)
+        local grid, L = Grid.build(app, app:current(), items, 1, w, h, cols, { on_tap = function() end })
+        local col_w = math.floor((w - C.px(16) * 2 - C.px(14) * (cols - 1)) / cols)
+        T.ok(L.cell_w >= col_w * 0.85, case[1] .. ": copertina " .. L.cell_w .. " su colonna " .. col_w)
+        local txt = S.render(grid)
+        for _, it in ipairs(items) do T.contains(txt, it.title, case[1] .. ": titolo intero") end
+    end
+    C.set_style(previous)
+end)
+
 T.test("§30: cartelle, file, testo e QR in finestre di Tascabile invece di quelle di KOReader", function()
     local fs = require("tascabile/util/fs")
     local Files = require("tascabile/ui/screens/files")

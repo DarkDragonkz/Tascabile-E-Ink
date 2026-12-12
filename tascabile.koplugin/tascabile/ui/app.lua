@@ -202,16 +202,31 @@ function App:set_theme(id)
 end
 
 --- Cambia stile e applica le sue proposte (tema, vista della libreria).
--- Le schermate già aperte vengono ricostruite da capo.
+-- Le schermate già aperte vengono ricostruite da capo; nella scheda attuale si
+-- riaprono quelle che sanno farlo (`reopen`): si resta in Aspetto.
 function App:set_style(id)
     local s = self.ctx.settings
     s:set("style", id)
     require("tascabile/ui/style").apply_preset(s, id)
     self:save_data(s)
     self:_load_theme()
+    local path = {}
+    for i, screen in ipairs(self.stacks[self.tab] or {}) do
+        if i > 1 then
+            if type(screen.reopen) ~= "function" then break end
+            path[#path + 1] = screen
+        end
+    end
     for tab, stack in pairs(self.stacks) do
         for i = #stack, 1, -1 do self:_leave(stack[i]) end
         self.stacks[tab] = nil
+    end
+    local stack = self:stack()
+    for _, screen in ipairs(path) do
+        local fresh = screen:reopen()
+        if not fresh then break end
+        stack[#stack + 1] = fresh
+        if fresh.on_enter then fresh:on_enter() end
     end
     self:refresh("full")
 end

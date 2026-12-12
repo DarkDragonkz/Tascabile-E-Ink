@@ -49,9 +49,10 @@ function Grid.layout(w, h, cols, opts)
     local caption_h = C.px(opts.subtitle == false and 30 or 50) + (opts.progress and C.px(10) or 0)
     local max_cell_w = math.floor((w - side * 2 - gap * (cols - 1)) / cols)
     local full_h = math.floor(max_cell_w * 1.5) + C.px(8) + caption_h
-    -- rows: as many as fit with covers at >= 75% of the full width; a 2-column
-    -- grid still shows two rows when there is room for readable covers
-    local rows = opts.rows or math.max(1, math.floor(h / (full_h * 0.75)))
+    -- rows: as many as fit with covers at >= 90% of the column width (at 75% the
+    -- 4 columns of Scaffale got a third row of small covers and cut titles); a
+    -- 2-column grid still shows two rows when there is room for readable covers
+    local rows = opts.rows or math.max(1, math.floor(h / (full_h * 0.9)))
     if not opts.rows and cols == 2 and rows < 2 and h >= 2 * (caption_h + gap + C.px(150)) then rows = 2 end
     local cover_h = math.min(math.floor(max_cell_w * 1.5),
         math.floor((h - gap * rows) / rows) - C.px(8) - caption_h)

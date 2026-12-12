@@ -35,6 +35,11 @@ function More.new(app, cat)
     return setmetatable({ app = app, title = c and c.title or "Altro", category = c and c.id or nil, page = 1 }, More)
 end
 
+--- La stessa pagina, nuova (dopo un cambio di stile).
+function More:reopen()
+    return More.new(self.app, self.category)
+end
+
 --- Inside LibriMela «Altro» is LibriMela's own screen (I-05): here these are
 -- Tascabile's settings. Decided at drawing time: the window joins LibriMela in `show`.
 function More:top_bar()
