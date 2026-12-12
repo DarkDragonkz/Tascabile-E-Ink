@@ -594,8 +594,9 @@ end
 
 --- Menu di scelte: `items` = { { text, callback, enabled } … } uno per riga. Foglio
 -- d'azioni di LibriMela, foglio Mela o ButtonDialog di KOReader (ui/sheet.lua).
-function App:menu(title, items)
-    return Sheet.menu(title, items, { app = self })
+--- Menu. `opts.split`: menu di azioni (vedi Sheet.split); senza, elenco di scelte.
+function App:menu(title, items, opts)
+    return Sheet.menu(title, items, { app = self, split = opts and opts.split })
 end
 
 --- Richiesta di testo (ricerca, nome raccolta).

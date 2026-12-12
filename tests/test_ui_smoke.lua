@@ -3315,6 +3315,88 @@ T.test("Menu «…» della serie: foglio Mela anche in orizzontale, nessuna voce
     assert(ok, err)
 end)
 
+T.test("Elenchi di scelte (31 generi) in orizzontale: un solo elenco, niente «Altre azioni»", function()
+    local Style = require("tascabile/ui/style")
+    local W, H = S.SCREEN_W, S.SCREEN_H
+    local style = ctx.settings:get("style")
+    local ok, err = pcall(function()
+        local choices = {}
+        for i = 1, 31 do choices[i] = { text = "Genere " .. i, callback = function() end } end
+        for _, size in ipairs({ { "Mela Colorsoft", 1680, 1264 }, { "Mela Paperwhite", 1448, 1072 },
+            { "Scaffale Colorsoft", 1680, 1264, "scaffale" } }) do
+            S.SCREEN_W, S.SCREEN_H = size[2], size[3]
+            Style.apply_preset(ctx.settings, size[4] or Style.DEFAULT)
+            ctx.settings:set("style", size[4] or Style.DEFAULT)
+            local a = App:new({ ctx = ctx })
+            a:show()
+            S.shown = {}
+            a:menu("Generi", choices)
+            S.flush()
+            local w = S.last("buttons")
+            T.ok(w, size[1] .. ": elenco mostrato")
+            local texts = {}
+            for _, row in ipairs(w and w.buttons or {}) do texts[#texts + 1] = row[1].text end
+            T.eq(#texts, 31, size[1] .. ": tutte le scelte nello stesso elenco")
+            T.ok(not table.concat(texts, "|"):find("Altre azioni", 1, true), size[1] .. ": niente «Altre azioni»")
+            a:close()
+            S.flush()
+        end
+    end)
+    S.SCREEN_W, S.SCREEN_H = W, H
+    ctx.settings:set("style", style)
+    Style.apply_preset(ctx.settings, style)
+    assert(ok, err)
+end)
+
+T.test("Menu «…» della serie dentro LibriMela: foglio di LibriMela, ultime voci in «Altre azioni»", function()
+    local Series = require("tascabile/ui/screens/series")
+    local Sheet = require("tascabile/ui/sheet")
+    local LM = require("tascabile/ui/librimela")
+    local key = "mangaworld:2278/berserk"
+    ctx.library:add(key)
+    local W, H = S.SCREEN_W, S.SCREEN_H
+    local saved = package.loaded[LM.MODULE]
+    local specs = {}
+    local api = { API_VERSION = 1, MINOR = 2, active = function() return true end, attach = function() return {} end,
+        menu = function(spec) specs[#specs + 1] = spec return {} end }
+    for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented", "roundButton" }) do
+        api[f] = function() return nil end
+    end
+    local ok, err = pcall(function()
+        S.SCREEN_W, S.SCREEN_H = 1680, 1264
+        package.loaded[LM.MODULE] = api
+        -- Tascabile opened inside LibriMela (only the menu, nothing drawn)
+        local a = App:new({ ctx = ctx })
+        a.host = "librimela"
+        local s = Series.new(a, { key = key, source = "mangaworld", id = "2278/berserk", title = "Berserk" })
+        s.entry = ctx.library:get(key)
+        s:more_menu()
+        S.flush()
+        local seen, pages = {}, 0
+        while specs[#specs] and pages < 4 do
+            pages = pages + 1
+            local spec = specs[#specs]
+            T.ok(#spec.items <= Sheet.capacity(true, true), "foglio " .. pages .. ": " .. #spec.items .. " voci")
+            local more
+            for _, it in ipairs(spec.items) do
+                if it.text:match("^Altre azioni") then more = it else seen[it.text] = true end
+            end
+            if not more then break end
+            local n = #specs
+            more.callback()
+            S.flush()
+            T.ok(#specs > n, "«Altre azioni» apre un altro foglio di LibriMela")
+        end
+        T.ok(pages >= 1, "foglio di LibriMela mostrato")
+        for _, label in ipairs({ "Aggiorna informazioni", "Stato di lettura…", "Seleziona capitoli…", "Togli dalla Libreria" }) do
+            T.ok(seen[label], "voce raggiungibile: " .. label)
+        end
+    end)
+    package.loaded[LM.MODULE] = saved
+    S.SCREEN_W, S.SCREEN_H = W, H
+    assert(ok, err)
+end)
+
 T.test("Home in orizzontale: con letture in corso restano anche i cataloghi delle fonti", function()
     local key = "mangaworld:2278/berserk"
     local lib = ctx.library

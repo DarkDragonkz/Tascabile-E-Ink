@@ -506,7 +506,7 @@ function Series:more_menu()
         require("tascabile/ui/sheet").qr("Pagina della serie sulla fonte", entry.url, { app = app })
     end, entry.url ~= nil)
     add(entry.in_library and "Togli dalla Libreria" or "Aggiungi alla Libreria", function() self:toggle_library() end)
-    app:menu(entry.title, items)
+    app:menu(entry.title, items, { split = true })
 end
 
 --- Menu del capitolo (pressione lunga): le azioni dipendono dallo stato del file
@@ -566,7 +566,7 @@ function Series:chapter_menu(ch)
     end)
     local label = ChapterStatus.short(state, { offline = NetStatus.offline(), local_series = self.source == nil and not self.gone,
         gone = self.gone ~= nil })
-    app:menu(text.chapter_label(ch.label) .. (label and (" · " .. label) or ""), items)
+    app:menu(text.chapter_label(ch.label) .. (label and (" · " .. label) or ""), items, { split = true })
 end
 
 --- Serie importata: rilegge la cartella (file spostati, aggiunti, dimenticati).

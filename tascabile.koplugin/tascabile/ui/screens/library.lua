@@ -194,7 +194,7 @@ function Screen:entry_menu(entry)
     items[#items + 1] = { text = "Togli dalla Libreria", callback = function()
         Bulk.remove_from_library(app, entry.key)
     end }
-    app:menu(entry.title, items)
+    app:menu(entry.title, items, { split = true })
 end
 
 function Screen:on_page(delta)

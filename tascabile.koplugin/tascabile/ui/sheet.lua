@@ -213,8 +213,9 @@ function Sheet.capacity(lm, has_title)
     return math.max(4, math.floor((H * 0.86 - fixed) / C.px(42)))
 end
 
---- Un menu più lungo dello schermo non scorre e non nasconde voci: le ultime
--- passano a un secondo foglio, aperto dalla riga «Altre azioni (n)…».
+--- Un menu di azioni più lungo dello schermo non scorre e non nasconde voci: le
+-- ultime passano a un secondo foglio, aperto dalla riga «Altre azioni (n)…». Solo per
+-- i menu di azioni (`opts.split`): un elenco di scelte resta un elenco che scorre.
 function Sheet.split(title, items, cap, opts)
     if #items <= cap then return items end
     local head, rest = {}, {}
@@ -222,13 +223,15 @@ function Sheet.split(title, items, cap, opts)
         if i < cap then head[#head + 1] = item else rest[#rest + 1] = item end
     end
     head[#head + 1] = { text = "Altre azioni (" .. #rest .. ")…", callback = function()
-        Sheet.menu(title, rest, { app = opts.app, theme = opts.theme, settings = opts.settings, name = opts.name })
+        Sheet.menu(title, rest, { app = opts.app, theme = opts.theme, settings = opts.settings, name = opts.name,
+            split = true })
     end }
     return head
 end
 
 --- Menu di scelte. items = { { text, callback, enabled, icon, bold } … }.
--- opts: { app, theme, on_close, now } — `now`: mostra subito (non al giro dopo).
+-- opts: { app, theme, on_close, now, split } — `now`: mostra subito (non al giro dopo);
+-- `split`: menu di azioni, le voci che non entrano vanno in «Altre azioni (n)…».
 -- Restituisce il widget mostrato (o true per il foglio di LibriMela).
 function Sheet.menu(title, items, opts)
     opts = opts or {}
@@ -236,8 +239,11 @@ function Sheet.menu(title, items, opts)
     local LM = require("tascabile/ui/librimela")
     local api = LM.bricks_api()
     local lm = api and type(api.menu) == "function" and (mode == "librimela" or (opts.app and opts.app.host == "librimela"))
-    -- also KOReader's dialog (Scaffale, Indice): in landscape it scrolled and hid the last items
-    items = Sheet.split(title, items, Sheet.capacity(lm, title and title ~= ""), opts)
+    -- action menus, also in KOReader's dialog (Scaffale, Indice): in landscape it scrolled
+    -- and hid the last items. Lists of choices (31 genres) keep one scrolling list.
+    if opts.split then
+        items = Sheet.split(title, items, Sheet.capacity(lm, title and title ~= ""), opts)
+    end
     if lm then
         UIManager:nextTick(function()
             -- T-01 (LM-020): the whole title. LibriMela's sheet keeps a short one in
