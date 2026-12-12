@@ -277,6 +277,8 @@ function App:push(screen)
     stack[#stack + 1] = screen
     if screen.on_enter then screen:on_enter() end
     self:refresh("flip")
+    -- a series opened now may have found its chapter file damaged
+    if self.shown then self:_store_problems() end
 end
 
 --- Schermata d'ingresso aperta da fuori (Library o Home di SimpleUI): "indietro"
@@ -613,16 +615,16 @@ end
 
 -- T-06: what the user must know about the data files, once per session
 local STORE_PROBLEMS = {
-    recovered = "%s era danneggiata ed è stata ripresa dalla copia di backup: le modifiche più recenti potrebbero mancare.",
-    reset = "%s era illeggibile e senza backup: riparte vuota. Il file guasto è conservato accanto (.corrupt).",
-    read_only = "%s viene da una versione più recente di Tascabile: è aperta in sola lettura e le modifiche non verranno salvate. Aggiorna Tascabile.",
+    recovered = "%s era danneggiato ed è stato ripreso dalla copia di backup: le modifiche più recenti potrebbero mancare.",
+    reset = "%s era illeggibile e senza backup: si riparte da vuoto. Il file guasto è conservato accanto (.corrupt).",
+    read_only = "%s viene da una versione più recente di Tascabile: è aperto in sola lettura e le modifiche non verranno salvate. Aggiorna Tascabile.",
 }
 
 function App:_store_problems()
     local ctx = self.ctx
     local lines = {}
-    for _, it in ipairs({ { ctx and ctx.library, "La Libreria" }, { ctx and ctx.settings, "Le impostazioni" },
-        { ctx and ctx.queue, "La coda dei download" }, { ctx and ctx.tracker, "La coda di AniList" } }) do
+    for _, it in ipairs({ { ctx and ctx.library, "Il file della Libreria" }, { ctx and ctx.settings, "Il file delle impostazioni" },
+        { ctx and ctx.queue, "Il file della coda dei download" }, { ctx and ctx.tracker, "Il file della coda di AniList" } }) do
         local store = it[1] and it[1].store
         local kind = store and type(store.problem) == "function" and store:problem()
         if kind and STORE_PROBLEMS[kind] and not store.problem_shown then
@@ -630,8 +632,20 @@ function App:_store_problems()
             lines[#lines + 1] = STORE_PROBLEMS[kind]:format(it[2])
         end
     end
-    -- T-08: a restore interrupted halfway, undone at start
+    -- the chapter files, found damaged as they are opened (revisione della 0.34.0)
     local lib = ctx and ctx.library
+    if lib and type(lib.chapter_problems) == "function" then
+        lib.chapter_problems_shown = lib.chapter_problems_shown or {}
+        for key, kind in pairs(lib:chapter_problems()) do
+            if STORE_PROBLEMS[kind] and not lib.chapter_problems_shown[key] then
+                lib.chapter_problems_shown[key] = true
+                local entry = lib:get(key)
+                lines[#lines + 1] = STORE_PROBLEMS[kind]:format("Il file dei capitoli di «"
+                    .. tostring(entry and entry.title or key) .. "»")
+            end
+        end
+    end
+    -- T-08: a restore interrupted halfway, undone at start
     if lib and lib.interrupted_restore and lib.interrupted_restore ~= "completed" and not lib.interrupted_restore_shown then
         lib.interrupted_restore_shown = true
         lines[#lines + 1] = lib.interrupted_restore == "rolled_back"

@@ -68,7 +68,9 @@ function Store:load()
         local aside = not self.preserve_files and self:_set_aside() or nil
         data = self:_read(self.path .. ".bak")
         self.recovered = data ~= nil
-        -- T-06: never silent
+        -- T-06: never silent; the recovered data are written back at the next save,
+        -- otherwise the .bak stays the only copy and the notice comes back at every start
+        if data and not self.preserve_files then self.dirty = true end
         self.load_state = data and "recovered" or "reset"
         Log.warn(data and "file illeggibile, ripreso dal backup:" or "file illeggibile e senza backup, ripartito vuoto:",
             self.path, tostring(err), aside and ("· conservato in " .. aside) or "")
@@ -77,6 +79,7 @@ function Store:load()
         self.recovered = data ~= nil
         if data then
             self.load_state = "recovered"
+            if not self.preserve_files then self.dirty = true end
             Log.warn("file mancante, ripreso dal backup:", self.path)
         end
     end

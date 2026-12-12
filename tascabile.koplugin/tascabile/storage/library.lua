@@ -216,7 +216,23 @@ local CHAPTER_MIGRATIONS = {
 }
 Library.CHAPTER_SCHEMA = 2
 
+--- T-06: file dei capitoli ripresi dal backup, illeggibili o in sola lettura,
+-- per chiave della serie (si aprono quando servono, quindi si scoprono man mano).
+function Library:chapter_problems()
+    return self.chapter_problems_found or {}
+end
+
 function Library:_open_chapter_store(key, preserve_files)
+    local store = self:_open_chapter_store_raw(key, preserve_files)
+    local kind = store:problem()
+    if kind then
+        self.chapter_problems_found = self.chapter_problems_found or {}
+        self.chapter_problems_found[key] = self.chapter_problems_found[key] or kind
+    end
+    return store
+end
+
+function Library:_open_chapter_store_raw(key, preserve_files)
     return Store.open({
         path = self:_chapter_path(key),
         schema = Library.CHAPTER_SCHEMA,

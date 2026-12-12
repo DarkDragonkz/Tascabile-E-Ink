@@ -507,6 +507,13 @@ function Tascabile:save_progress()
     local saved, err = ctx.library:save()
     if not saved then
         logger.warn("Tascabile: salvataggio dei progressi non riuscito:", err)
+        -- T-06: reading from LibriMela, SimpleUI or the history never opens Tascabile,
+        -- so its notice at opening would never come: say it here, once per session
+        if not shared.progress_warned then
+            shared.progress_warned = true
+            UIManager:show(InfoMessage:new({ text = "Tascabile: i progressi di lettura non sono stati salvati ("
+                .. tostring(err) .. ").", timeout = 6 }))
+        end
     elseif err then
         logger.warn("Tascabile:", err)
     end

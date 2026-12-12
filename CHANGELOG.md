@@ -14,6 +14,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   alla fine, non uno per ogni scrittura. Il backup giornaliero si copia senza `fsync`. Su PC,
   con 50 serie da 300 capitoli: senza novità, da 204 `fsync` e circa 1 s a 2 `fsync` e 20 ms;
   con tutte le serie nuove, da 204 `fsync` e 1,0–1,9 s a 53 `fsync` e 0,5–0,7 s (T-05).
+- Un file ripreso dalla copia di backup si riscrive al salvataggio successivo: prima restava
+  solo il `.bak` e l'avviso tornava a ogni apertura. L'avviso ora dice «Il file delle
+  impostazioni era danneggiato…», con il soggetto giusto (T-06).
+- Un file dei capitoli guasto si dice, con il nome della serie, all'apertura di Tascabile o
+  della serie. Prima la serie compariva senza letture né download, senza spiegazione (T-06).
+- Con la Libreria in sola lettura, chi legge partendo da LibriMela, da SimpleUI o dalla
+  cronologia riceve un avviso, una volta per sessione: i progressi non vengono salvati (T-06).
 
 ## [0.35.0] — 2026-12-13
 

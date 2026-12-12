@@ -3318,7 +3318,7 @@ end)
 T.test("T-06: all'apertura, Libreria recuperata o in sola lettura: un avviso, una volta", function()
     local store = ctx.library.store
     local ok, err = pcall(function()
-        for _, case in ipairs({ { "recovered", "backup" }, { "reset", "vuota" }, { "read_only", "sola lettura" } }) do
+        for _, case in ipairs({ { "recovered", "backup" }, { "reset", "vuoto" }, { "read_only", "sola lettura" } }) do
             store.load_state, store.problem_shown = case[1], nil
             S.shown = {}
             local a = App:new({ ctx = ctx })
@@ -3342,6 +3342,36 @@ T.test("T-06: all'apertura, Libreria recuperata o in sola lettura: un avviso, un
         end
     end)
     store.load_state, store.problem_shown = nil, nil
+    assert(ok, err)
+end)
+
+T.test("T-06: impostazioni e file dei capitoli guasti: avviso con il soggetto giusto", function()
+    local lib = ctx.library
+    local key = "mangaworld:2278/berserk"
+    local ok, err = pcall(function()
+        ctx.settings.store.load_state, ctx.settings.store.problem_shown = "recovered", nil
+        lib.chapter_problems_found = { [key] = "reset" }
+        S.shown = {}
+        local a = App:new({ ctx = ctx })
+        a:show()
+        S.flush()
+        local box = S.last("info")
+        local text = box and box.text or ""
+        T.contains(text, "Il file delle impostazioni era danneggiato")
+        T.contains(text, "Il file dei capitoli di «" .. lib:get(key).title .. "» era illeggibile")
+        if box then require("ui/uimanager"):close(box) end
+        a:close()
+        S.flush()
+        S.shown = {}
+        a = App:new({ ctx = ctx })
+        a:show()
+        S.flush()
+        T.eq(S.last("info"), nil, "una volta sola")
+        a:close()
+        S.flush()
+    end)
+    ctx.settings.store.load_state, ctx.settings.store.problem_shown = nil, nil
+    lib.chapter_problems_found, lib.chapter_problems_shown = nil, nil
     assert(ok, err)
 end)
 
@@ -4196,4 +4226,37 @@ T.test("TS-UI-08: dopo la lettura AniList e Tracking si aggiornano ancora", func
     T.eq(#tracker.listeners, with_window, "di nuovo attaccate al tracker")
     b:close()
     S.flush()
+end)
+
+T.test("T-06: progressi non salvati leggendo da fuori (LibriMela, cronologia): un avviso, una volta", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local reader_ui = {
+        menu = { registerToMainMenu = function() end },
+        document = { getPageCount = function() return 24 end },
+        getCurrentPage = function() return 1 end,
+        handleEvent = function() end,
+    }
+    local store = ctx.library.store
+    local ok, err = pcall(function()
+        store.read_only = true
+        S.shown = {}
+        for i = 1, 2 do
+            local plugin = Plugin:new({ ui = reader_ui })
+            plugin.tracking = function() return { key = "mangaworld:2278/berserk", chapter = "x", page = 10 + i } end
+            plugin:save_progress()
+            S.flush()
+            if i == 1 then
+                local box = S.last("info")
+                T.ok(box, "avviso mostrato")
+                T.contains(box and box.text or "", "non sono stati salvati")
+                if box then require("ui/uimanager"):close(box) end
+                S.shown = {}
+            else
+                T.eq(S.last("info"), nil, "una volta per sessione")
+            end
+        end
+    end)
+    store.read_only = nil
+    assert(ok, err)
 end)
