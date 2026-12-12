@@ -86,8 +86,10 @@ per il resto vedi skill `koreader-emulator-testing`.
    restano senza conferma.
 4. **Confini.** In Tascabile ogni percorso da cancellare deve stare dentro la cartella del plugin
    (`text.is_inside`, `fs.remove_tree` con `guard_root`). I file importati non si toccano.
-5. **LibriMela.** La Libreria non offre azioni che cancellano o spostano file (EX-15): una
-   richiesta contraria va all'utente prima di scrivere codice.
+5. **LibriMela.** Nella Libreria l'unica azione che cancella è «Elimina…», con il dialogo di
+   KOReader (D87). «Da leggere» cambia solo lo stato. Spostare, rinominare o azzerare le
+   impostazioni del libro restano fuori (EX-15): una richiesta contraria va all'utente prima
+   di scrivere codice.
 
 ## E. Scrivere il test con guasti simulati
 

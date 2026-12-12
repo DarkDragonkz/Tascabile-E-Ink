@@ -107,8 +107,10 @@ valori originali dell'utente.
   cancella (`Library:forget_file`).
 - Cancellare file scaricati è distruttivo: conferma, e il testo dice cosa resta («Letture e
   progressi restano salvati»).
-- La Libreria di LibriMela non offre azioni che cancellano o spostano file (EX-15 di
-  `KNOWN_LIMITATIONS.md`).
+- La Libreria di LibriMela (D87): «Elimina…» cancella il file con il dialogo di KOReader, che
+  chiede conferma. «Da leggere» è uno stato (`summary.status = "new"`): non cancella nulla e non
+  chiede conferma. Non usare mai il Reset di KOReader per uno stato. Rinomina, sposta e azzera
+  impostazioni restano fuori (EX-15 di `KNOWN_LIMITATIONS.md`).
 
 ### 9. Si esce puliti
 
