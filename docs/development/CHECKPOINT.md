@@ -45,7 +45,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   «Contenuti per adulti» per fonte con hentai e smut nascosti su Atsumaru (richiesta
   dell'utente). Ogni difetto con il test prima della correzione; 333 test. Schermate prima e dopo
   nell'emulatore (Colorsoft, LibriMela 4.10.15): interruttori per fonte e «Capitolo finito» nello
-  stile di LibriMela; «Gestione delle fonti» di nuovo a 3 pagine (Colorsoft e Paperwhite).
+  stile di LibriMela; «Gestione delle fonti» di nuovo a 3 pagine (Colorsoft e Paperwhite). ZIP
+  della release controllato (SHA-256, versione, contenuto del tag più LICENSE e
+  THIRD_PARTY_NOTICES). Aggiornamento dall'app provato nell'emulatore nei due ordini con LibriMela
+  (0.31.0 → 0.32.0, 4.10.14 → 4.10.15), partendo dallo ZIP della 0.31.0 con dati inventati e un CBZ
+  MangaDot: capitoli, letture e CBZ identici (in `library.lua` cambia solo la risposta «Annulla»
+  alla domanda di spostamento); nessuna `tascabile.koplugin.old` né `.update`; il CBZ si apre da
+  Download.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
