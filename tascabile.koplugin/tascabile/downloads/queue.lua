@@ -694,7 +694,13 @@ end
 function Queue:clear_finished()
     local jobs = self.store.data.jobs
     for i = #jobs, 1, -1 do
-        if jobs[i].state == "failed" then table.remove(jobs, i) end
+        local job = jobs[i]
+        if job.state == "failed" then
+            table.remove(jobs, i)
+            -- T-13: the pages kept to resume it go too (up to a whole chapter)
+            local work = Worker.work_path(self.ctx:work_dir(), job.key, job.chapter)
+            if fs.is_dir(work) then fs.remove_tree(work, self.ctx:work_dir()) end
+        end
     end
     self:_notify({ type = "clear" })
 end

@@ -1156,3 +1156,23 @@ T.test("T-12: promozione con salvataggio non riuscito non lascia la copia", func
     T.ok(fs.is_file(tmp), "la copia online resta")
     T.eq(ctx.library:download(SERIES.key, CHAPTER.id).path, tmp, "registrazione com'era")
 end)
+
+T.test("T-13: «Togli i non riusciti» cancella anche le pagine già scaricate", function()
+    local ctx = queue_context()
+    local Worker = require("tascabile/downloads/worker")
+    local CH2 = { id = "c-2", label = "Capitolo 2", number = 2, order = 2, url = CHAPTER.url }
+    ctx.library:set_chapters(SERIES.key, { CHAPTER, CH2 })
+    ctx.queue:pause()
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id, CH2.id })
+    ctx.queue:jobs()[1].state = "failed"
+    local failed_work = Worker.work_path(ctx:work_dir(), SERIES.key, CHAPTER.id)
+    local queued_work = Worker.work_path(ctx:work_dir(), SERIES.key, CH2.id)
+    for _, w in ipairs({ failed_work, queued_work }) do
+        fs.mkdirp(w)
+        T.ok(fs.write_atomic(w .. "/0001.jpg", T.JPEG))
+    end
+    ctx.queue:clear_finished()
+    T.eq(#ctx.queue:jobs(), 1)
+    T.ok(not fs.exists(failed_work), "pagine del capitolo non riuscito cancellate")
+    T.ok(fs.is_file(queued_work .. "/0001.jpg"), "il capitolo ancora in coda tiene le sue pagine")
+end)
