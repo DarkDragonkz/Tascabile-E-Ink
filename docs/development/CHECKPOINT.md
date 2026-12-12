@@ -32,7 +32,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (K15). Dopo la revisione (correzioni/revisione-atsu.md): stato «fatto» solo a spostamento
   finito, versione di Atsumaru salvata con il capitolo, capitoli bloccati scartati, niente
   «Scarica…» senza fonte, nome di MangaDot in LibriMela; schermate su Paperwhite in bianco e nero
-  e in orizzontale.
+  e in orizzontale. Release: ZIP verificato (`sha256sum -c` OK, versione interna 0.31.0, stesso
+  contenuto del repository più LICENSE e THIRD_PARTY_NOTICES). Aggiornamento dall'app provato
+  nell'emulatore (Colorsoft) nei due ordini con LibriMela (0.30.0 → 0.31.0, 4.10.13 → 4.10.14),
+  partendo dallo ZIP della release 0.30.0 con dati inventati e un CBZ MangaDot: libreria, capitoli,
+  letture e CBZ identici (in `settings.lua` cambiano solo l'ora del controllo aggiornamenti e il
+  giorno del backup); nessuna `tascabile.koplugin.old` né `.update` (LibriMela tiene di proposito
+  la sua `.old`); dopo l'aggiornamento la domanda di spostamento compare e sposta la serie con id
+  AniList, e il CBZ MangaDot si apre nel lettore da Download.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
