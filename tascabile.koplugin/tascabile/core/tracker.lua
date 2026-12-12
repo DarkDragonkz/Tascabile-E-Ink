@@ -77,9 +77,28 @@ function Tracker:_changed()
     for _, fn in ipairs(self.listeners) do pcall(fn) end
 end
 
+--- Libreria e coda AniList su disco. nil, errore se una delle due non riesce (T-18):
+-- l'errore va nel registro (Store:save) e in `last_error`, che la schermata mostra.
 function Tracker:save()
-    self.library:save()
-    return self.store:save()
+    local ok1, e1 = self.library:save()
+    local ok2, e2 = self.store:save()
+    if not ok1 or not ok2 then
+        local err = (not ok1 and e1) or e2
+        self.last_error = "Salvataggio non riuscito: " .. tostring(err)
+        require("tascabile/util/log").warn("AniList: salvataggio non riuscito:", tostring(err))
+        return nil, err
+    end
+    return true
+end
+
+--- Solo la coda AniList, dopo un'azione singola; l'esito va nel registro.
+function Tracker:_save_queue()
+    local ok, err = self.store:save()
+    if not ok then
+        self.last_error = "Salvataggio non riuscito: " .. tostring(err)
+        require("tascabile/util/log").warn("AniList: coda non salvata:", tostring(err))
+    end
+    return ok, err
 end
 
 -- ------------------------------------------------------------ serie --
@@ -236,8 +255,12 @@ function Tracker:_enqueue(p, fields, no_flush)
     end
     self.data.queue[id] = op
     self.store:mark_dirty()
-    self.store:save()
-    if not no_flush then self:flush_soon() end
+    -- T-18: inside a loop (`no_flush`: the reconcile of pull and sync) only in
+    -- memory, the caller saves once at the end; a single action writes once
+    if not no_flush then
+        self:_save_queue()
+        self:flush_soon()
+    end
 end
 
 --- Invio tra un attimo: a fine capitolo la libreria finisce di salvare prima, e più
@@ -579,7 +602,7 @@ function Tracker:_ask(item)
     end
     self.data.pending[#self.data.pending + 1] = item
     self.store:mark_dirty()
-    self.store:save()
+    self:_save_queue()
     self:_show_pending()
 end
 

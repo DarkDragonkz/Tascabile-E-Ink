@@ -222,11 +222,17 @@ function Context:save()
     local ok1, e1 = self.library:save()
     local ok2, e2 = self.settings:save()
     local ok3, e3 = self.queue:save()
-    if self.tracker then self.tracker.store:save() end
+    -- T-18: the AniList queue too, its result no longer dropped
+    local ok4, e4 = true, nil
+    if self.tracker then
+        ok4, e4 = self.tracker.store:save()
+        if not ok4 then require("tascabile/util/log").warn("AniList: coda non salvata:", tostring(e4)) end
+    end
     if not ok1 then return nil, e1 end
     if not ok2 then return nil, e2 end
     if not ok3 then return nil, e3 end
-    return true, e1 or e2 or e3
+    if not ok4 then return nil, e4 end
+    return true, e1 or e2 or e3 or e4
 end
 
 return Context

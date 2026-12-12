@@ -280,3 +280,36 @@ T.test("anilist.txt: nomi di Windows accettati e controllo a finestra aperta", f
         T.eq(msg:find(TOKEN, 1, true), nil)
     end
 end)
+
+T.test("T-18: accodare dentro un ciclo non scrive a ogni voce; un salvataggio non riuscito si vede", function()
+    local env = setup("t18")
+    env.net.online = false
+    env.lib:set_progress(env.mw, "mw3", 10, 10)
+    T.ok(env.lib:get(env.mw).tracking, "serie collegata")
+    local store = env.tracker.store
+    local save, writes = store.save, 0
+    store.save = function(s, ...) writes = writes + 1 return save(s, ...) end
+    -- the reconcile of a pull: the caller saves once at the end
+    for n = 4, 8 do env.tracker:_enqueue(env.mw, { progress = n }, true) end
+    T.eq(writes, 0, "nessuna scrittura per ogni voce accodata nel ciclo")
+    T.ok(store.dirty, "in memoria, da scrivere")
+    -- a single user action: one write
+    env.tracker:_enqueue(env.mw, { progress = 9 })
+    T.eq(writes, 1)
+    store.save = save
+    -- a failing write of the AniList queue reaches Context:save and the log
+    local Log = require("tascabile/util/log")
+    local Context = require("tascabile/core/context")
+    local ctx = setmetatable({
+        library = env.lib, tracker = env.tracker,
+        settings = { save = function() return true end },
+        queue = { save = function() return true end },
+    }, { __index = Context })
+    store.save = function() return nil, "disco pieno" end
+    Log.recent = {}
+    local ok, err = ctx:save()
+    store.save = save
+    T.eq(ok, nil, "Context:save non riuscito")
+    T.contains(err or "", "disco pieno")
+    T.ok(Log.has("AniList"), "nel registro")
+end)
