@@ -101,6 +101,29 @@ T.test("Continua: in pari, serie completata, capitolo tolto dalla fonte", functi
     T.eq(Resume.describe(nil).enabled, false)
 end)
 
+T.test("Continua: segnato letto solo l'ultimo capitolo, il pulsante va al primo non letto", function()
+    local lib = new_library("resume-marked-last")
+    local key = series(lib, chapters(6))
+    lib:set_read(key, "c6", true)
+    local r = lib:resume(key)
+    T.eq(r.action, "unread")
+    T.eq(r.chapter.id, "c1", "il primo non letto, non «Sei in pari»")
+    local info = Resume.describe(r, lib:get(key))
+    T.eq(info.text, "Primo non letto · Cap. 1")
+    T.eq(info.enabled, true)
+    -- 1-3 marked too: the 4th
+    for i = 1, 3 do lib:set_read(key, "c" .. i, true) end
+    T.eq(lib:resume(key).chapter.id, "c4")
+    -- everything marked: caught up
+    for i = 4, 5 do lib:set_read(key, "c" .. i, true) end
+    T.eq(lib:resume(key).action, "caught_up")
+    -- a reading of the last chapter (not a mark) keeps «Sei in pari»: never back to 1
+    local lib2 = new_library("resume-read-last")
+    local key2 = series(lib2, chapters(6))
+    lib2:set_progress(key2, "c6", 10, 10)
+    T.eq(lib2:resume(key2).action, "caught_up")
+end)
+
 T.test("Continua: etichette brevi dei capitoli", function()
     T.eq(Resume.short_label("Capitolo 181"), "Cap. 181")
     T.eq(Resume.short_label("Chapter 12.5"), "Cap. 12.5")

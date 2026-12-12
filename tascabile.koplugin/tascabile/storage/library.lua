@@ -667,7 +667,17 @@ function Library:resume(key)
     for i, c in ipairs(chapters) do
         if data.read[c.id] then furthest = i end
     end
-    if furthest > 0 then return next_after(furthest) end
+    if furthest > 0 then
+        local r = next_after(furthest)
+        if r.action == "caught_up" then
+            -- only marks, no reading: the last chapter marked as read does not mean
+            -- caught up while earlier ones are still unread (the first of them)
+            for _, c in ipairs(chapters) do
+                if not data.read[c.id] then return { action = "unread", chapter = c } end
+            end
+        end
+        return r
+    end
     if chapters[1] then return { action = "start", chapter = chapters[1] } end
     return nil
 end

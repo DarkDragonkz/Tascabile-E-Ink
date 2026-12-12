@@ -6,6 +6,7 @@ parole:
 - "Riprendi · Cap. 181 · 10%"  capitolo iniziato e non finito;
 - "Leggi il successivo · Cap. 182"  l'ultimo aperto è finito;
 - "Inizia · Cap. 1"  nessuna lettura;
+- "Primo non letto · Cap. 1"  nessuna lettura, ma l'ultimo capitolo segnato come letto;
 - "Sei in pari"  letto l'ultimo capitolo uscito, la serie continua;
 - "Serie completata"  letto tutto e la serie è conclusa (o segnata come completata).
 ]]
@@ -63,6 +64,9 @@ function Resume.describe(r, entry)
                  chapter = r.chapter, action = r.action, percent = pct }
     elseif r.action == "next" then
         return { text = "Leggi il successivo · " .. cap, short = "Prossimo · " .. cap, enabled = true,
+                 chapter = r.chapter, action = r.action }
+    elseif r.action == "unread" then
+        return { text = "Primo non letto · " .. cap, short = "Non letto · " .. cap, enabled = true,
                  chapter = r.chapter, action = r.action }
     elseif r.action == "start" then
         return { text = "Inizia · " .. cap, short = "Inizia · " .. cap, enabled = true,
