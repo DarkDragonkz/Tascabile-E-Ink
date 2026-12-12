@@ -1695,6 +1695,18 @@ T.test("LibriMela MINOR 6: dentro un libro i fogli usano i mattoni con available
         Sheet.menu("Capitolo finito", { { text = "Capitolo successivo", callback = function() end } }, { now = true })
         S.flush()
         T.eq(menus, 1, "il foglio «Capitolo finito» è quello di LibriMela")
+        -- «Apri Tascabile» from the reader: a window of its own (not attached), in
+        -- Tascabile's style: its sheets are Tascabile's too, one look per window
+        local style = ctx.settings:get("style")
+        ctx.settings:set("style", "libreria")
+        local a = App:new({ ctx = ctx })
+        a:show()
+        T.ok(not a.integrated, "finestra non agganciata")
+        T.ok(Sheet.mode() ~= "librimela", "fogli nello stile della finestra")
+        a:close()
+        S.flush()
+        T.eq(Sheet.mode(), "librimela", "finestra chiusa: di nuovo i fogli di LibriMela")
+        ctx.settings:set("style", style)
         -- LibriMela 4.10.13 or older (MINOR 5): as before, nothing of LibriMela in the reader
         package.loaded[LM.MODULE] = fake(5)
         T.eq(LM.blocks(), nil)

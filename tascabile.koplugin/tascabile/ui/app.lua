@@ -590,6 +590,7 @@ end
 
 function App:show()
     self.shown = true
+    Sheet.window = self
     if not self.integrated then self:_attach_librimela() end
     UIManager:show(self, "full")
 end
@@ -637,6 +638,7 @@ function App:_teardown()
     if self.closed then return false end
     self.closed = true
     self.closing = true
+    if Sheet.window == self then Sheet.window = nil end
     for _, stack in pairs(self.stacks) do
         for i = #stack, 1, -1 do self:_leave(stack[i]) end
     end

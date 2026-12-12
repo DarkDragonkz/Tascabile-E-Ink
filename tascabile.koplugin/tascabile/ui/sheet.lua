@@ -32,10 +32,18 @@ local Screen = Device.screen
 
 local Sheet = {}
 
---- "librimela", "mela" o "native" (vedi l'intestazione).
+--- La finestra di Tascabile aperta, se c'è (App:show / App:_teardown).
+Sheet.window = nil
+
+--- "librimela", "mela" o "native" (vedi l'intestazione). I fogli di LibriMela
+-- (UI API MINOR 6, `available()`) valgono sopra il lettore e nelle finestre che
+-- hanno l'aspetto di LibriMela (agganciate o con lo stile «librimela»); una
+-- finestra di Tascabile da sola, nel suo stile, ha anche i suoi fogli: un aspetto
+-- solo per finestra.
 function Sheet.mode()
     local LM = require("tascabile/ui/librimela")
-    if LM.blocks() then return "librimela" end
+    local w = Sheet.window
+    if LM.blocks() and (not w or w.host == "librimela" or C.style.id == "librimela") then return "librimela" end
     if C.style.mela then return "mela" end
     return "native"
 end
