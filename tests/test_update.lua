@@ -347,3 +347,17 @@ T.test("aggiornamenti: all'avvio si tolgono i resti di un aggiornamento interrot
     T.eq(fs.read(q .. ".old/main.lua"), "-- main old")
     T.eq(Updater.cleanup(nil), 0)
 end)
+
+T.test("Aggiornamento: le novità non mostrano «Da provare sul Kindle»", function()
+    local Updater = require("tascabile/core/updater")
+    local notes = table.concat({
+        "## [0.35.0] — 2026-12-13", "", "Introduzione.", "",
+        "### Da provare sul Kindle", "- Spegni il Kindle a metà download.", "",
+        "### Corretto", "- La coda AniList si scrive una volta.", "  Seconda riga.", "",
+        "## [0.34.0] — 2026-12-12", "- vecchio",
+    }, "\n")
+    local text = Updater.excerpt(notes)
+    T.ok(not text:find("Spegni", 1, true), "le istruzioni di prova restano fuori")
+    T.contains(text, "• La coda AniList si scrive una volta. Seconda riga.")
+    T.ok(not text:find("vecchio", 1, true))
+end)

@@ -250,10 +250,18 @@ function Updater.excerpt(notes)
     local body = (notes or ""):gsub("\r", "")
     body = body:match("##%s*%[[^\n]*\n(.-)\n##%s*%[") or body:match("##%s*%[[^\n]*\n(.*)$") or body
     local items = {}
+    -- the test instructions for the Kindle are not news: left out of the dialog
+    local skipping, last_kept = false, false
     for line in (body .. "\n"):gmatch("([^\n]*)\n") do
-        if line:match("^%s*[-*]%s") then
+        if line:match("^%s*#") then
+            skipping = line:lower():find("da provare", 1, true) ~= nil
+            last_kept = false
+        elseif skipping then
+            last_kept = false
+        elseif line:match("^%s*[-*]%s") then
             items[#items + 1] = (line:gsub("^%s*[-*]%s+", ""))
-        elseif line:match("%S") and not line:match("^%s*#") and #items > 0 then
+            last_kept = true
+        elseif line:match("%S") and last_kept then
             items[#items] = items[#items] .. " " .. (line:gsub("^%s+", ""))
         end
     end
