@@ -58,7 +58,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   letto», «In Libreria» in ricerca, accento notturno (TS-UI-04), Scaffale e cambio di stile. Ogni
   difetto con il test prima della correzione; 345 test. Schermate prima (0.32.0) e dopo
   nell'emulatore, Colorsoft e Paperwhite, in verticale e in orizzontale, solo con il gateway di
-  prova (correzioni/screenshot/tascabile-g4).
+  prova (correzioni/screenshot/tascabile-g4). ZIP della release controllato (SHA-256, versione,
+  contenuto del tag più LICENSE e THIRD_PARTY_NOTICES). Aggiornamento dall'app provato
+  nell'emulatore nei due ordini con LibriMela (0.32.0 → 0.33.0, 4.10.16 → 4.10.17), partendo dallo
+  ZIP della 0.32.0 con dati inventati e un CBZ MangaDot: capitolo in corso, capitoli letti,
+  cronologia e CBZ identici (in `library.lua` cambiano solo l'indice del CBZ fatto al primo avvio,
+  il giorno del backup e la risposta «Annulla» alla domanda di spostamento); nessuna
+  `tascabile.koplugin.old` né `.update`.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
