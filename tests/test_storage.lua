@@ -775,3 +775,18 @@ T.test("importer N-06: «Ricontrolla la cartella» ricollega file dimenticati e 
     T.ok(lib:get(key).in_library)
     T.eq(select(2, Importer.rescan(lib, "mangaworld:1/x")), "Non è una serie importata.")
 end)
+
+T.test("T-09: Store:save con un valore non salvabile restituisce nil, errore e non lancia", function()
+    local dir = T.tmpdir("t09")
+    local store = Store.open({ path = dir .. "/dati.lua" })
+    store.data.rotto = function() end
+    store:mark_dirty()
+    local ok, res, err = pcall(store.save, store)
+    T.ok(ok, "nessuna eccezione: " .. tostring(res))
+    T.eq(res, nil, "salvataggio non riuscito")
+    T.ok(type(err) == "string" and err ~= "", "con il motivo")
+    T.ok(store.dirty, "i dati restano da salvare")
+    -- the value removed, the next save works
+    store.data.rotto = nil
+    T.ok(store:save())
+end)

@@ -114,8 +114,18 @@ function Store:save(force)
         -- Un errore del backup lascia riuscire il salvataggio principale. Un
         -- tentativo successivo può proteggere il file presente in quel momento.
         self.dirty = true
-        local ok, err = fs.write_atomic(self.path, serialize.encode(self.data, false))
-        if not ok then return nil, err end
+        -- T-09: a value that cannot be saved is an error to show, not an exception
+        local encoded_ok, encoded = pcall(serialize.encode, self.data, false)
+        if not encoded_ok then
+            local err = "dati non salvabili: " .. tostring(encoded)
+            require("tascabile/util/log").warn("salvataggio non riuscito:", self.path, err)
+            return nil, err
+        end
+        local ok, err = fs.write_atomic(self.path, encoded)
+        if not ok then
+            require("tascabile/util/log").warn("salvataggio non riuscito:", self.path, tostring(err))
+            return nil, err
+        end
         self.dirty = false
     end
     return true, warning
@@ -137,7 +147,9 @@ function Store:restore_from(src)
     local candidate = setmetatable({ data = data, schema = self.schema, migrations = self.migrations }, Store)
     candidate:_migrate()
     data._backup_day = nil
-    local ok, save_err = fs.write_atomic(self.path, serialize.encode(data, false))
+    local encoded_ok, encoded = pcall(serialize.encode, data, false)
+    if not encoded_ok then return nil, "dati non salvabili: " .. tostring(encoded) end
+    local ok, save_err = fs.write_atomic(self.path, encoded)
     if not ok then return nil, save_err end
     self.data = data
     self.dirty = false
