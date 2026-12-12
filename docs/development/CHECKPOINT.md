@@ -22,7 +22,7 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
 - **Dopo la 0.30.0, non rilasciato (12/12/2026):** fonte Atsumaru (`atsu.moe`) al posto di
   MangaDot, con l'id del capitolo uguale al numero (T-01 non si ripete); serie MangaDot «non più
   disponibili» con tutti i dati; spostamento su Atsumaru offerto una volta all'apertura (letture,
-  capitolo in corso, Libreria; CBZ lasciati sotto la vecchia chiave). 318 test in CI. Provato
+  capitolo in corso, Libreria; CBZ lasciati sotto la vecchia chiave). 319 test in CI (con §1.2: Esplora a pagine dentro la Home di LibriMela, margine dal suo token). Provato
   nell'emulatore (Colorsoft) con un server Atsumaru finto e dati sintetici, prima (0.30.0) e
   dopo: domanda, riepilogo, letture e capitolo in corso spostati, scheda «non più disponibile»,
   Gestisci fonti, Aggiornamenti. Prova dal vivo su atsu.moe (emulatore, rete vera): due serie

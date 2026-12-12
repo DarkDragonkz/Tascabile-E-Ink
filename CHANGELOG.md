@@ -28,6 +28,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 ### Corretto
 - Unione automatica per id AniList: una fonte tolta non diventa mai la principale, anche se
   letta più di recente.
+- **Esplora dentro la Home di LibriMela** usciva dall'area di circa 70 px: l'ultima fonte
+  (BatCave) finiva sotto la barra di LibriMela e non si poteva toccare. Ora le fonti vanno a
+  pagine quando non ci stanno (anche in orizzontale e negli stili Scaffale e Indice), e titolo,
+  ricerca e gruppi usano il margine di LibriMela (28, dal suo token). Anche «Gestione delle
+  fonti» negli stili Scaffale e Indice va a pagine. Un test apre ogni schermata in tutti gli
+  stili, sul Colorsoft, sul Paperwhite, in orizzontale e dentro LibriMela, e controlla che stia
+  nell'altezza ricevuta.
 
 ### Rimosso
 - **Fonte MangaDot**, su richiesta dell'utente (più lingue nella stessa serie e capitoli con
