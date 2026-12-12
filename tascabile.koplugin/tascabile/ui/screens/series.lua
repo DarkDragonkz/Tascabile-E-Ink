@@ -467,37 +467,46 @@ function Series:collections_menu()
     app:menu("Raccolte", items)
 end
 
+--- Menu «…» della scheda: un foglio (Mela o di LibriMela) con le sole voci che
+-- valgono per questa serie; quelle che non entrano vanno in «Altre azioni…».
 function Series:more_menu()
     local app, lib = self.app, self.app.ctx.library
     local entry = self.entry
-    app:menu(entry.title, {
-        { text = "Aggiorna informazioni", enabled = self.source ~= nil, callback = function() self:fetch() app:refresh() end },
-        { text = "Ricontrolla la cartella", enabled = self.source == nil and entry.source == "local", callback = function() self:rescan() end },
-        { text = "Rileggi dal primo capitolo", enabled = lib:chapter_data(self.key).chapters[1] ~= nil, callback = function()
-            -- re-reading is explicit: nothing is marked unread, Continua follows the new position
-            self:read(lib:chapter_data(self.key).chapters[1])
-        end },
-        { text = "Segna le novità come viste (" .. (entry.new_chapters or 0) .. ")", enabled = (entry.new_chapters or 0) > 0, callback = function()
-            lib:mark_new_seen(self.key)
-            app:save_data(lib)
-            app:refresh()
-        end },
-        { text = "Stato di lettura…", callback = function() self:status_menu() end },
-        { text = entry.favorite and "Togli dai preferiti" or "Aggiungi ai preferiti", callback = function()
-            lib:set_favorite(self.key, not entry.favorite)
-            app:save_data(lib)
-            app:refresh()
-        end },
-        { text = "Raccolte…", callback = function() self:collections_menu() end },
-        { text = "Segna tutto come letto", callback = function() lib:set_read_upto(self.key, nil, true) app:save_data(lib) app:refresh() end },
-        { text = "Segna tutto come non letto", callback = function() lib:set_read_upto(self.key, nil, false) app:save_data(lib) app:refresh() end },
-        { text = "Elimina capitoli scaricati…", enabled = self.source ~= nil, callback = function() self:delete_menu() end },
-        { text = "Seleziona capitoli…", callback = function() self.selecting = true app:refresh() end },
-        { text = "Riferimento alla fonte (QR)", enabled = entry.url ~= nil, callback = function()
-            require("tascabile/ui/sheet").qr("Pagina della serie sulla fonte", entry.url, { app = app })
-        end },
-        { text = entry.in_library and "Rimuovi dalla libreria" or "Aggiungi alla libreria", callback = function() self:toggle_library() end },
-    })
+    local chapters = lib:chapter_data(self.key).chapters
+    local total, done = tonumber(entry.chapter_count) or #chapters, tonumber(entry.completed_count) or 0
+    local items = {}
+    local function add(label, callback, when)
+        if when ~= false then items[#items + 1] = { text = label, callback = callback } end
+    end
+    add("Aggiorna informazioni", function() self:fetch() app:refresh() end, self.source ~= nil)
+    add("Ricontrolla la cartella", function() self:rescan() end, self.source == nil and entry.source == "local")
+    add("Rileggi dal primo capitolo", function()
+        -- re-reading is explicit: nothing is marked unread, Continua follows the new position
+        self:read(lib:chapter_data(self.key).chapters[1])
+    end, chapters[1] ~= nil)
+    add("Segna le novità come viste (" .. (entry.new_chapters or 0) .. ")", function()
+        lib:mark_new_seen(self.key)
+        app:save_data(lib)
+        app:refresh()
+    end, (entry.new_chapters or 0) > 0)
+    add("Stato di lettura…", function() self:status_menu() end)
+    add(entry.favorite and "Togli dai preferiti" or "Aggiungi ai preferiti", function()
+        lib:set_favorite(self.key, not entry.favorite)
+        app:save_data(lib)
+        app:refresh()
+    end)
+    add("Raccolte…", function() self:collections_menu() end)
+    add("Segna tutto come letto", function() lib:set_read_upto(self.key, nil, true) app:save_data(lib) app:refresh() end,
+        total > 0 and done < total)
+    add("Segna tutto come non letto", function() lib:set_read_upto(self.key, nil, false) app:save_data(lib) app:refresh() end,
+        done > 0)
+    add("Elimina capitoli scaricati…", function() self:delete_menu() end, self.source ~= nil)
+    add("Seleziona capitoli…", function() self.selecting = true app:refresh() end)
+    add("Riferimento alla fonte (QR)", function()
+        require("tascabile/ui/sheet").qr("Pagina della serie sulla fonte", entry.url, { app = app })
+    end, entry.url ~= nil)
+    add(entry.in_library and "Togli dalla Libreria" or "Aggiungi alla Libreria", function() self:toggle_library() end)
+    app:menu(entry.title, items)
 end
 
 --- Menu del capitolo (pressione lunga): le azioni dipendono dallo stato del file

@@ -3133,6 +3133,58 @@ T.test("Conferme: ogni dialogo di conferma ha un titolo, oltre alla spiegazione"
     T.eq(table.concat(bad, ", "), "", "conferme senza titolo")
 end)
 
+T.test("Menu «…» della serie: foglio Mela anche in orizzontale, nessuna voce nascosta", function()
+    local Series = require("tascabile/ui/screens/series")
+    local Style = require("tascabile/ui/style")
+    local lib = ctx.library
+    local key = "mangaworld:2278/berserk"
+    lib:add(key)
+    local W, H = S.SCREEN_W, S.SCREEN_H
+    local style = ctx.settings:get("style")
+    local ok, err = pcall(function()
+        for _, size in ipairs({ { "Colorsoft", 1680, 1264 }, { "Paperwhite", 1448, 1072 }, { "Colorsoft verticale", 1264, 1680 } }) do
+            S.SCREEN_W, S.SCREEN_H = size[2], size[3]
+            Style.apply_preset(ctx.settings, Style.DEFAULT)
+            ctx.settings:set("style", Style.DEFAULT)
+            local a = App:new({ ctx = ctx })
+            a:show()
+            local s = Series.new(a, { key = key, source = "mangaworld", id = "2278/berserk", title = "Berserk" })
+            a:push(s)
+            S.shown = {}
+            s:more_menu()
+            local seen, pages = {}, 0
+            local w = S.last("buttons")
+            while w do
+                pages = pages + 1
+                T.ok(w.card, size[1] .. ": foglio Mela, non il dialogo di KOReader")
+                T.ok(w.oy >= 0, size[1] .. ": il foglio entra nello schermo")
+                local more
+                for _, row in ipairs(w.buttons) do
+                    local b = row[1]
+                    if b.text:match("^Altre azioni") then more = b else seen[b.text] = true end
+                end
+                if not more then break end
+                S.shown = {}
+                more.callback()
+                S.flush()
+                w = S.last("buttons")
+                T.ok(pages < 4, size[1] .. ": al massimo 3 fogli")
+            end
+            for _, label in ipairs({ "Aggiorna informazioni", "Stato di lettura…", "Raccolte…", "Seleziona capitoli…",
+                "Togli dalla Libreria" }) do
+                T.ok(seen[label], size[1] .. ": voce raggiungibile: " .. label)
+            end
+            T.eq(seen["Ricontrolla la cartella"], nil, size[1] .. ": solo le voci che valgono per questa serie")
+            a:close()
+            S.flush()
+        end
+    end)
+    S.SCREEN_W, S.SCREEN_H = W, H
+    ctx.settings:set("style", style)
+    Style.apply_preset(ctx.settings, style)
+    assert(ok, err)
+end)
+
 T.test("UI: in orizzontale Esplora, Download, Libreria, catalogo e scheda serie entrano nello schermo", function()
     local Grid = require("tascabile/ui/grid")
     T.eq(Grid.columns(1264, 3, 1500), 3, "verticale: la scelta dell'utente")

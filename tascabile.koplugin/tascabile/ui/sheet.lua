@@ -202,6 +202,30 @@ function Sheet.lm_items(items, checked_api)
     return out
 end
 
+--- Voci che un foglio mostra senza scorrere: quello Mela stringe le righe fino a
+-- 42 px nell'86% dello schermo, quello di LibriMela le tiene leggibili nell'80%
+-- (Actions.rowHeight); in orizzontale entrano meno voci.
+function Sheet.capacity(lm, has_title)
+    local H = Screen:getHeight()
+    if lm then return math.max(4, math.floor((H * 0.8 - C.px(120)) / C.px(40))) end
+    local fixed = (has_title and C.px(56) or 0) + C.px(10) + C.px(56) + C.px(12) * 2
+    return math.max(4, math.floor((H * 0.86 - fixed) / C.px(42)))
+end
+
+--- Un menu più lungo dello schermo non scorre e non nasconde voci: le ultime
+-- passano a un secondo foglio, aperto dalla riga «Altre azioni (n)…».
+function Sheet.split(title, items, cap, opts)
+    if #items <= cap then return items end
+    local head, rest = {}, {}
+    for i, item in ipairs(items) do
+        if i < cap then head[#head + 1] = item else rest[#rest + 1] = item end
+    end
+    head[#head + 1] = { text = "Altre azioni (" .. #rest .. ")…", callback = function()
+        Sheet.menu(title, rest, { app = opts.app, theme = opts.theme, settings = opts.settings, name = opts.name })
+    end }
+    return head
+end
+
 --- Menu di scelte. items = { { text, callback, enabled, icon, bold } … }.
 -- opts: { app, theme, on_close, now } — `now`: mostra subito (non al giro dopo).
 -- Restituisce il widget mostrato (o true per il foglio di LibriMela).
@@ -210,7 +234,11 @@ function Sheet.menu(title, items, opts)
     local mode = Sheet.mode()
     local LM = require("tascabile/ui/librimela")
     local api = LM.bricks_api()
-    if api and type(api.menu) == "function" and (mode == "librimela" or (opts.app and opts.app.host == "librimela")) then
+    local lm = api and type(api.menu) == "function" and (mode == "librimela" or (opts.app and opts.app.host == "librimela"))
+    if lm or mode == "mela" then
+        items = Sheet.split(title, items, Sheet.capacity(lm, title and title ~= ""), opts)
+    end
+    if lm then
         UIManager:nextTick(function()
             -- T-01 (LM-020): the whole title. LibriMela's sheet keeps a short one in
             -- its title row and wraps a longer one in the card (Actions.splitTitle)
