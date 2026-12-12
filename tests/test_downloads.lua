@@ -1204,3 +1204,61 @@ T.test("T-14: prima di scrivere il CBZ servono il margine più il capitolo; spaz
     T.ok(Worker.download(job))
     T.ok(Log.has("spazio libero"), "spazio illeggibile nel registro")
 end)
+
+T.test("T-11: un download rimasto da prima del riavvio si ferma prima di ripartire", function()
+    local Queue = require("tascabile/downloads/queue")
+    local proc, killed = Queue.proc, {}
+    -- /proc/<pid>/stat: pid (comm) state ppid pgrp … field 22 = start time
+    local function stat_line(pid, pgrp, start)
+        local f = { tostring(pid), "(luajit)", "S", "1", tostring(pgrp) }
+        for _ = 6, 21 do f[#f + 1] = "0" end
+        f[#f + 1] = tostring(start)
+        return table.concat(f, " ")
+    end
+    local alive = {}
+    Queue.proc = {
+        stat = function(pid) return alive[pid] end,
+        kill_group = function(pid) killed[#killed + 1] = pid end,
+    }
+    local ok, err = pcall(function()
+        local ctx = queue_context()
+        local Async = require("tascabile/network/async")
+        local run = Async.run
+        Async.run = function() return { cancel = function() end, pid = 4242 } end
+        ctx.queue.schedule = function() end
+        alive[4242] = stat_line(4242, 4242, 777)
+        ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+        Async.run = run
+        local file = ctx.data_dir .. "/cache/download-worker.lua"
+        T.ok(fs.is_file(file), "il pid del download è annotato")
+        -- KOReader restarts while the download runs: the new queue stops the old one
+        local again = Queue.new(ctx, { schedule = function() end })
+        T.eq(killed[1], 4242, "processo rimasto fermato")
+        T.ok(not fs.is_file(file))
+        T.eq(again.store.data.jobs[1].state, "queued", "il capitolo riparte dalla coda")
+        -- same pid, another process (start time differs): never touched
+        killed = {}
+        T.ok(fs.write_atomic(file, 'return { pid = 4242, start = "111" }'))
+        Queue.new(ctx, { schedule = function() end })
+        T.eq(#killed, 0, "un processo estraneo con lo stesso pid non si tocca")
+        T.ok(not fs.is_file(file))
+        -- a process that is not the group leader: not ours either
+        alive[4243] = stat_line(4243, 1, 777)
+        T.ok(fs.write_atomic(file, 'return { pid = 4243, start = "777" }'))
+        Queue.new(ctx, { schedule = function() end })
+        T.eq(#killed, 0)
+        -- finished or stopped normally: the note goes away
+        local q = Queue.new(ctx, { schedule = function() end })
+        ctx.queue = q
+        Async.run = function() return { cancel = function() end, pid = 4244 } end
+        alive[4244] = stat_line(4244, 4244, 900)
+        q:enqueue(SERIES.key, { CHAPTER.id })
+        Async.run = run
+        T.ok(q.current, "il capitolo è partito")
+        T.ok(fs.is_file(file))
+        q:pause()
+        T.ok(not fs.is_file(file), "tolto alla pausa")
+    end)
+    Queue.proc = proc
+    assert(ok, err)
+end)

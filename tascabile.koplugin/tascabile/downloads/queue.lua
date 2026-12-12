@@ -65,6 +65,72 @@ function Queue.waits_for_network(err)
         or err.status == 502 or err.status == 503 or err.status == 504)
 end
 
+-- ------------------------------------------------- download rimasto --
+
+--- T-11: il sottoprocesso del download ha un suo gruppo di processi e sopravvive a un
+-- riavvio di KOReader. Il suo pid, con l'ora di avvio letta da /proc, sta in
+-- `cache/download-worker.lua`; alla ripartenza della coda, se lo stesso processo è
+-- ancora vivo (stesso pid, capo del suo gruppo, stessa ora di avvio: mai un processo
+-- estraneo che ha avuto lo stesso pid) si ferma prima di riprendere il capitolo.
+Queue.proc = {
+    stat = function(pid)
+        local f = io.open("/proc/" .. tostring(pid) .. "/stat", "rb")
+        if not f then return nil end
+        local line = f:read("*a")
+        f:close()
+        return line
+    end,
+    kill_group = function(pid)
+        local ok_ffi, ffi = pcall(require, "ffi")
+        if not ok_ffi then return false end
+        -- kill() is declared by KOReader's ffi/util (posix_h), loaded with the subprocesses
+        pcall(require, "ffi/util")
+        return pcall(function() return ffi.C.kill(-pid, 9) end)
+    end,
+}
+
+--- Ora di avvio (campo 22) e gruppo (campo 5) da una riga di /proc/<pid>/stat.
+local function proc_identity(stat)
+    if type(stat) ~= "string" then return nil end
+    local after = stat:match("^.*%)%s+(.*)$") -- the name may contain spaces and parentheses
+    if not after then return nil end
+    local fields = {}
+    for word in after:gmatch("%S+") do fields[#fields + 1] = word end
+    return fields[20], tonumber(fields[3])
+end
+
+function Queue:_worker_note()
+    return self.ctx.data_dir .. "/cache/download-worker.lua"
+end
+
+function Queue:_note_worker(pid)
+    local start = proc_identity(Queue.proc.stat(pid))
+    if not start then return end
+    fs.mkdirp(self.ctx.data_dir .. "/cache")
+    local ok, err = fs.write_atomic(self:_worker_note(),
+        string.format("return { pid = %d, start = %q }\n", pid, start), { sync = false })
+    if not ok then require("tascabile/util/log").warn("coda: pid del download non annotato:", tostring(err)) end
+end
+
+function Queue:_forget_worker()
+    os.remove(self:_worker_note())
+end
+
+function Queue:_stop_left_worker()
+    local path = self:_worker_note()
+    local chunk = loadfile(path)
+    if not chunk then return end
+    os.remove(path)
+    local ok, note = pcall(setfenv(chunk, {}))
+    local pid = ok and type(note) == "table" and tonumber(note.pid)
+    if not pid or pid <= 1 then return end
+    local start, group = proc_identity(Queue.proc.stat(pid))
+    if start and start == note.start and group == pid then
+        Queue.proc.kill_group(pid)
+        require("tascabile/util/log").warn("coda: fermato il download rimasto da prima del riavvio, pid", pid)
+    end
+end
+
 function Queue.new(ctx, opts)
     opts = opts or {}
     local self = setmetatable({
@@ -86,6 +152,8 @@ function Queue.new(ctx, opts)
         schema = 1,
         defaults = function() return { jobs = {} } end,
     })
+    -- T-11: the download of before the restart, if still alive, stops first
+    pcall(self._stop_left_worker, self)
     -- a job "running" when KOReader closed is simply queued again
     -- a request to read right away does not survive a restart (N-07)
     for _, job in ipairs(self.store.data.jobs) do
@@ -502,6 +570,7 @@ function Queue:start()
     current.handle = Async.run(function()
         return Worker.download(worker_job)
     end, function(info, err)
+        if self.current == current then self:_forget_worker() end
         -- /v1/status read again by the worker: remembered here, not in the chapter data
         local gateway_status = (type(info) == "table" and info.gateway_status) or (type(err) == "table" and err.gateway_status)
         if type(info) == "table" then info.gateway_status = nil end
@@ -532,6 +601,10 @@ function Queue:start()
         end
         self:_complete(job, info, cb)
     end)
+    -- a real subprocess (a pid): noted while it runs (in-process runs end before here)
+    if self.current == current and current.handle and current.handle.pid then
+        self:_note_worker(current.handle.pid)
+    end
 end
 
 --- Rete, gateway o fonte irraggiungibili: l'ambito colpito si ferma fino al prossimo
@@ -621,6 +694,7 @@ function Queue:_stop_current()
     local current = self.current
     if not current then return end
     if current.handle then current.handle:cancel() end
+    self:_forget_worker()
     os.remove(current.progress_path)
     if current.dest then
         os.remove(current.dest .. ".part")

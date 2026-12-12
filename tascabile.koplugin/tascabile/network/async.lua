@@ -86,6 +86,7 @@ function Async.run(task, on_done, opts)
         finish(nil, { kind = "crash", message = "Impossibile avviare il processo di rete." })
         return handle
     end
+    handle.pid = pid -- T-11: the download queue notes it, to stop it after a restart
 
     local interval = 0.1
     local checks = 0
