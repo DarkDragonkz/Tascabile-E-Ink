@@ -228,7 +228,7 @@ T.test("T-16: riaprire un capitolo segnato «non letto» non lo segna di nuovo l
     T.ok(not lib:is_read(a, "c1"), "riaperto, non di nuovo letto")
 end)
 
-T.test("copertine: oltre il limite si tolgono, mai quelle delle serie in Libreria", function()
+T.test("copertine: oltre il limite si tolgono, mai quelle di Libreria, letture e download", function()
     local Covers = require("tascabile/network/covers")
     local Context = require("tascabile/core/context")
     local hash = require("tascabile/util/hash")
@@ -246,11 +246,24 @@ T.test("copertine: oltre il limite si tolgono, mai quelle delle serie in Libreri
     local kept = lib:upsert({ source = "weebcentral", id = "A", title = "Alfa", cover_url = "https://x/a.jpg" }).key
     lib:add(kept)
     lib:upsert({ source = "weebcentral", id = "B", title = "Beta", cover_url = "https://x/b.jpg" })
+    -- read outside the Library («Continua a leggere») and downloaded outside it, never read
+    local read = lib:upsert({ source = "weebcentral", id = "R", title = "Letta", cover_url = "https://x/r.jpg" }).key
+    lib:set_chapters(read, sample_chapters())
+    lib:set_progress(read, "c1", 3, 10)
+    local dl = lib:upsert({ source = "weebcentral", id = "D", title = "Scaricata", cover_url = "https://x/d.jpg" }).key
+    lib:set_chapters(dl, sample_chapters())
+    local cbz = T.tmpdir("covers-dl") .. "/c1.cbz"
+    fs.write_atomic(cbz, "PK")
+    T.ok(lib:set_download(dl, "c1", { path = cbz, size = 2, pages = 3 }))
+    T.ok(not lib:get(read).in_library and not lib:get(dl).in_library, "fuori dalla Libreria")
     local pa, pb, pc = put("https://x/a.jpg"), put("https://x/b.jpg"), put("https://x/c.jpg")
+    local pr, pd = put("https://x/r.jpg"), put("https://x/d.jpg")
     T.eq(Covers.MAX_MB, 60, "limite di 60 MB")
-    -- 3 KB in the cache, limit 1.5 KB: the Library cover stays, the others go
+    -- 5 KB in the cache, limit 1.5 KB: Library, read and downloaded covers stay, the others go
     local removed = Context.trim_covers({ library = lib, covers = covers }, 1.5 / 1024)
     T.eq(removed, 2)
+    T.ok(fs.is_file(pr), "copertina di una serie letta fuori dalla Libreria")
+    T.ok(fs.is_file(pd), "copertina di una serie scaricata fuori dalla Libreria")
     T.ok(fs.is_file(pa), "copertina di una serie in Libreria")
     T.ok(not fs.is_file(pb))
     T.ok(not fs.is_file(pc))

@@ -202,13 +202,18 @@ function Context:all_sources()
     return list
 end
 
---- Cache delle copertine entro il limite, senza toccare quelle delle serie in Libreria
--- o in «Continua a leggere». Da chiamare in un momento tranquillo (avvio con ritardo,
--- fine di un giro di aggiornamenti), non a ogni copertina.
+--- Cache delle copertine entro il limite, senza toccare quelle delle serie in Libreria,
+-- in «Continua a leggere» o con capitoli sul dispositivo (Download e LibriMela le
+-- mostrano anche fuori dalla Libreria, e senza rete la copertina non tornerebbe).
+-- Da chiamare in un momento tranquillo (avvio con ritardo, fine di un giro di
+-- aggiornamenti), non a ogni copertina.
 function Context:trim_covers(max_mb)
     local keep = {}
     for _, entry in pairs(self.library.data.series or {}) do
-        if entry.cover_url and (entry.in_library or entry.last_chapter) then keep[entry.cover_url] = true end
+        local kind = Library.device_kind(entry)
+        if entry.cover_url and (entry.in_library or entry.last_chapter or (kind and kind ~= "cached")) then
+            keep[entry.cover_url] = true
+        end
     end
     return self.covers:trim(max_mb, keep)
 end
