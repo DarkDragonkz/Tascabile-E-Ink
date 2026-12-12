@@ -102,9 +102,13 @@ valori originali dell'utente.
 
 - «Segna tutto come letto» e «come non letto» sono reversibili: **mai** una conferma (decisione
   dell'utente, `AGENTS.md`).
-- «Togli dalla Libreria» di Tascabile tiene progressi e capitoli (`Library:remove`), ma chiede
-  conferma (`library_remove` è distruttiva per la Content API); dimenticare un file non lo
-  cancella (`Library:forget_file`).
+- «Togli dalla Libreria» di Tascabile tiene progressi e capitoli (`Library:remove`): **niente
+  conferma**, solo un avviso che dice cosa resta (decisione dell'utente del 12/12/2026). Per la
+  Content API l'azione `library_remove` va dichiarata `destructive = false`, altrimenti LibriMela
+  aggiunge la sua conferma generica. Se toglie anche i file scaricati, allora conferma.
+  Dimenticare un file non lo cancella (`Library:forget_file`).
+- Regola generale dei due plugin: chiede conferma **solo** chi cancella file dal Kindle; un'azione
+  che non ha nulla da fare non chiede nulla.
 - Cancellare file scaricati è distruttivo: conferma, e il testo dice cosa resta («Letture e
   progressi restano salvati»).
 - La Libreria di LibriMela (D87): «Elimina…» cancella il file con il dialogo di KOReader, che
