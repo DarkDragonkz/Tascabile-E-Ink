@@ -25,7 +25,11 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   capitolo in corso, Libreria; CBZ lasciati sotto la vecchia chiave). 313 test in CI. Provato
   nell'emulatore (Colorsoft) con un server Atsumaru finto e dati sintetici, prima (0.30.0) e
   dopo: domanda, riepilogo, letture e capitolo in corso spostati, scheda «non più disponibile»,
-  Gestisci fonti, Aggiornamenti. Da provare sul Kindle (K15). Nessuna release.
+  Gestisci fonti, Aggiornamenti. Prova dal vivo su atsu.moe (emulatore, rete vera): due serie
+  MangaDot con id AniList veri (One Piece, Berserk) spostate entrambe, letti 1-2 e capitolo 3 a
+  pagina 4 sulle chiavi nuove, MangaDot scollegata con i suoi dati; un capitolo di One Piece
+  scaricato dal CDN (22 pagine WebP, CRC integri) e aperto nel lettore. Da provare sul Kindle
+  (K15). Nessuna release.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
