@@ -2982,7 +2982,7 @@ T.test("UI: la pressione lunga nella Libreria autonoma ha le azioni della Librer
     T.contains(all, "Apri scheda")
     T.contains(all, "Scarica capitoli…")
     T.contains(all, "Raccolta: Da finire")
-    T.contains(all, "Rimuovi dalla libreria")
+    T.contains(all, "Togli dalla Libreria")
     -- a collection toggles from the menu, as in LibriMela
     for _, it in ipairs(captured.items) do
         if it.text == "Raccolta: Da finire" then it.callback() end
@@ -2990,6 +2990,147 @@ T.test("UI: la pressione lunga nella Libreria autonoma ha le azioni della Librer
     T.ok(lib:get(key).collections and lib:get(key).collections["Da finire"], "serie aggiunta alla raccolta")
     local _ = entry
     lib:delete_collection("Da finire")
+end)
+
+T.test("Conferme: solo per cancellare file; «Togli dalla Libreria» subito con un avviso", function()
+    local Screen = require("tascabile/ui/screens/library")
+    local Series = require("tascabile/ui/screens/series")
+    local SUILibrary = require("tascabile/ui/simpleui_library")
+    local lib = ctx.library
+    local key = lib:upsert({ source = "mangaworld", id = "g4/conferme", title = "Conferme", kind = "manga" }).key
+    lib:set_chapters(key, {
+        { id = "k1", number = 1, order = 1, label = "Capitolo 1" },
+        { id = "k2", number = 2, order = 2, label = "Capitolo 2" },
+    })
+    lib:add(key)
+    local cbz = T.tmpdir("g4-conferme") .. "/k1.cbz"
+    require("tascabile/util/fs").write_atomic(cbz, "PK")
+    T.ok(lib:set_download(key, "k1", { path = cbz, size = 2, pages = 3 }))
+    local UIManager = require("ui/uimanager")
+    local show, notices = UIManager.show, {}
+    UIManager.show = function(um, w, ...) if w.kind == "info" then notices[#notices + 1] = w.text end return show(um, w, ...) end
+    local Sheet = require("tascabile/ui/sheet")
+    local confirm, asked = Sheet.confirm, nil
+    Sheet.confirm = function(text, ok_text, on_ok, opts)
+        asked = { text = text, title = opts and opts.title }
+        return confirm(text, ok_text, on_ok, opts)
+    end
+    local ok, err = pcall(function()
+        -- long press in the Library: the same actions as LibriMela's unified Library (TS-UI-06)
+        local captured
+        local a = App:new({ ctx = ctx })
+        a.menu = function(_, title, items) captured = { title = title, items = items } end
+        local screen = Screen.new(a)
+        local function menu()
+            screen:entry_menu(lib:get(key))
+            local by = {}
+            for _, it in ipairs(captured.items) do by[it.text] = it end
+            return by
+        end
+        local m = menu()
+        T.ok(m["Segna tutto come letto"], "Segna tutto come letto")
+        T.ok(m["Elimina capitoli scaricati (1)…"], "Elimina capitoli scaricati")
+        T.eq(m["Segna tutto come non letto"], nil, "niente da segnare non letto")
+        m["Segna tutto come letto"].callback()
+        T.eq(lib:get(key).completed_count, 2)
+        m = menu()
+        T.ok(m["Segna tutto come non letto"])
+        m["Segna tutto come non letto"].callback()
+        T.eq(lib:get(key).completed_count, 0)
+        -- deleting files asks, with a title and an explanation
+        asked = nil
+        menu()["Elimina capitoli scaricati (1)…"].callback()
+        T.ok(asked, "conferma per cancellare i file")
+        T.eq(asked.title, "Elimina download")
+        T.contains(asked.text, "Si liberano")
+        -- removing from the Library deletes no file: at once, with a notice
+        asked, notices = nil, {}
+        menu()["Togli dalla Libreria"].callback()
+        S.flush()
+        T.eq(asked, nil, "nessuna conferma")
+        T.ok(not lib:get(key).in_library, "tolta")
+        T.contains(table.concat(notices, "|"), "Tolta dalla Libreria")
+        -- the same from the series page
+        lib:add(key)
+        local s = Series.new(a, { key = key, source = "mangaworld", id = "g4/conferme", title = "Conferme" })
+        asked, notices = nil, {}
+        s:toggle_library()
+        S.flush()
+        T.eq(asked, nil, "scheda: nessuna conferma")
+        T.ok(not lib:get(key).in_library)
+        T.contains(table.concat(notices, "|"), "Tolta dalla Libreria")
+        -- and in LibriMela/SimpleUI's unified Library
+        lib:add(key)
+        for _, act in ipairs(SUILibrary.item_actions(ctx, key)) do
+            if act.id == "library_remove" then
+                T.eq(act.confirm, nil, "LibriMela: nessuna conferma")
+                T.eq(act.text, "Togli dalla Libreria")
+            end
+        end
+        -- «Tutti»: asks only when something is left to download, with a title
+        s.entry = lib:get(key)
+        local items
+        a.menu = function(_, _, it) items = it end
+        s:download_menu()
+        local all
+        for _, it in ipairs(items) do if it.text:match("^Tutti %(") then all = it end end
+        asked = nil
+        all.callback()
+        T.ok(asked, "un capitolo da scaricare: conferma")
+        T.eq(asked.title, "Scarica tutti")
+        T.contains(asked.text, "1 capitolo")
+        local cbz2 = cbz:gsub("k1%.cbz$", "k2.cbz")
+        require("tascabile/util/fs").write_atomic(cbz2, "PK")
+        T.ok(lib:set_download(key, "k2", { path = cbz2, size = 2, pages = 3 }))
+        s:download_menu()
+        for _, it in ipairs(items) do if it.text:match("^Tutti %(") then all = it end end
+        asked, notices = nil, {}
+        all.callback()
+        S.flush()
+        T.eq(asked, nil, "tutto già scaricato: nessuna conferma")
+        T.contains(table.concat(notices, "|"), "Nessun capitolo da scaricare")
+    end)
+    UIManager.show = show
+    Sheet.confirm = confirm
+    lib:remove(key)
+    assert(ok, err)
+end)
+
+T.test("Conferme: ogni dialogo di conferma ha un titolo, oltre alla spiegazione", function()
+    local bad = {}
+    local root = T.root .. "/tascabile.koplugin/tascabile/"
+    for _, file in ipairs({ "ui/bulk.lua", "ui/screens/anilist.lua", "ui/screens/library.lua", "ui/screens/more.lua",
+        "ui/screens/series.lua", "ui/screens/series_sources.lua", "ui/screens/sources.lua", "ui/screens/tracking.lua",
+        "ui/source_move.lua", "reader/bridge.lua", "core/updater.lua" }) do
+        local f = assert(io.open(root .. file))
+        local src = f:read("*a")
+        f:close()
+        local pos = 1
+        while true do
+            local s, e = src:find("[%w_%.]+[:%.]confirm%(", pos)
+            if not s then break end
+            if not src:sub(math.max(1, s - 9), s - 1):find("function", 1, true) then
+                -- the call's text up to its closing parenthesis, skipping strings
+                local depth, i, quote = 1, e + 1, nil
+                while i <= #src and depth > 0 do
+                    local c = src:sub(i, i)
+                    if quote then
+                        if c == "\\" then i = i + 1 elseif c == quote then quote = nil end
+                    elseif c == '"' or c == "'" then quote = c
+                    elseif c == "(" then depth = depth + 1
+                    elseif c == ")" then depth = depth - 1 end
+                    i = i + 1
+                end
+                local call = src:sub(s, i)
+                if not call:find("title%s*=") then
+                    local line = select(2, src:sub(1, s):gsub("\n", "")) + 1
+                    bad[#bad + 1] = file .. ":" .. line
+                end
+            end
+            pos = e + 1
+        end
+    end
+    T.eq(table.concat(bad, ", "), "", "conferme senza titolo")
 end)
 
 T.test("UI: in orizzontale Esplora, Download, Libreria, catalogo e scheda serie entrano nello schermo", function()

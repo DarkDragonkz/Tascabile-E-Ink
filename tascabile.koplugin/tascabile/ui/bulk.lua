@@ -17,6 +17,17 @@ local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) 
 
 local KEEP = "Letture e progressi restano salvati."
 
+--- Toglie una serie dalla Libreria: nessun file cancellato, quindi subito, senza
+-- conferma, con un avviso (decisione dell'utente, gruppo 4). Stesso testo della
+-- Libreria unificata di LibriMela (simpleui_library).
+Bulk.REMOVED = "Tolta dalla Libreria · progressi e capitoli restano"
+function Bulk.remove_from_library(app, key)
+    local lib = app.ctx.library
+    lib:remove(key)
+    if app:save_data(lib) then app:notice(Bulk.REMOVED) end
+    app:refresh()
+end
+
 --- Svuota la cache della lettura online.
 function Bulk.clear_cache(app, on_done)
     local q = app.ctx.queue

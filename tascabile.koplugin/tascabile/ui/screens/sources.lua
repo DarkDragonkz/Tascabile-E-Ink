@@ -45,7 +45,7 @@ function Sources:toggle_adult(source)
     end
     app:confirm("Mostrare in " .. source.name .. " i titoli per adulti (segnalati 18+ o hentai)?", "Mostra", function()
         s:set_show_adult(source.id, true) app:save_data(s) app:refresh()
-    end)
+    end, { title = "Contenuti per adulti" })
 end
 
 function Sources:build_mela(w, h)

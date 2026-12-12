@@ -356,7 +356,7 @@ function Bridge.file_problem(ctx, key, chapter_id, state, info, reason, opts)
                     local ok, err = lib:forget_file(key, chapter_id)
                     if not ok and err then Sheet.message(err, nil, sheet_opts) end
                     refresh(opts)
-                end, sheet_opts)
+                end, { app = opts.app, settings = ctx.settings, title = "Dimentica il file" })
         end)
     end
     refresh(opts)

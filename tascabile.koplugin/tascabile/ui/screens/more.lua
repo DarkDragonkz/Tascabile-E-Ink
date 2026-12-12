@@ -136,7 +136,7 @@ function More:gateway_rows(row)
         row({ title = "Rimuovi indirizzo e token del Gateway", callback = function()
             app:confirm("Rimuovere indirizzo e token del Network Gateway?", "Rimuovi", function()
                 applied(s:clear_gateway())
-            end)
+            end, { title = "Network Gateway" })
         end })
     end
 end
@@ -359,7 +359,7 @@ function More:rows()
                     local ok, err = ctx.library:restore_from(file)
                     app:alert(ok and "Backup ripristinato." or ("Ripristino non riuscito: " .. tostring(err)))
                     app:refresh()
-                end)
+                end, { title = "Ripristina backup" })
             end,
         }))
     end })

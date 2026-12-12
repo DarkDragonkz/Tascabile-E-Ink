@@ -7,6 +7,7 @@ Funziona interamente offline.
 local C = require("tascabile/ui/components")
 local Grid = require("tascabile/ui/grid")
 local Library = require("tascabile/storage/library")
+local Bulk = require("tascabile/ui/bulk")
 
 local Screen = {}
 Screen.__index = Screen
@@ -121,7 +122,7 @@ function Screen:manage_collections()
                 if app.ctx.settings:get("library_filter") == "collection:" .. name then app.ctx.settings:set("library_filter", "all") end
                 app:save_data(lib)
                 app:refresh()
-            end)
+            end, { title = "Elimina raccolta" })
         end }
     end
     app:menu("Raccolte", items)
@@ -169,10 +170,29 @@ function Screen:entry_menu(entry)
             lib:set_status(entry.key, status) app:save_data(lib) app:refresh()
         end }
     end
-    items[#items + 1] = { text = "Rimuovi dalla libreria", callback = function()
-        app:confirm("Rimuovere “" .. entry.title .. "”?\nProgressi e file scaricati restano salvati.", "Rimuovi", function()
-            lib:remove(entry.key) app:save_data(lib) app:refresh()
-        end)
+    -- TS-UI-06: «Segna tutto come…» and «Elimina capitoli scaricati» as in LibriMela's
+    -- unified Library (simpleui_library.item_actions) and the series page; marking is
+    -- reversible (no confirmation), deleting files asks
+    local total, done = tonumber(entry.chapter_count) or 0, tonumber(entry.completed_count) or 0
+    if total > 0 and done < total then
+        items[#items + 1] = { text = "Segna tutto come letto", callback = function()
+            lib:set_read_upto(entry.key, nil, true) app:save_data(lib) app:refresh()
+        end }
+    end
+    if done > 0 then
+        items[#items + 1] = { text = "Segna tutto come non letto", callback = function()
+            lib:set_read_upto(entry.key, nil, false) app:save_data(lib) app:refresh()
+        end }
+    end
+    local n = entry.source ~= "local" and app.ctx.queue:count_downloads(entry.key) or 0
+    if n > 0 then
+        items[#items + 1] = { text = "Elimina capitoli scaricati (" .. n .. ")…", callback = function()
+            Bulk.delete_downloads(app, entry.key, nil)
+        end }
+    end
+    -- no file is deleted: at once, with a notice
+    items[#items + 1] = { text = "Togli dalla Libreria", callback = function()
+        Bulk.remove_from_library(app, entry.key)
     end }
     app:menu(entry.title, items)
 end

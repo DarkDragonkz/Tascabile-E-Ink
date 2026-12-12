@@ -170,7 +170,7 @@ function SeriesSources:confirm_unlink(key)
             lib:unlink(key)
             app:save_data(lib)
             app:refresh()
-        end)
+        end, { title = "Scollega fonte" })
 end
 
 --- Descrizione di una fonte collegata: lingua, capitoli, ultimo aggiornamento.

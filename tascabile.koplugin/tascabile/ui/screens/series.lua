@@ -337,12 +337,7 @@ end
 function Series:toggle_library()
     local lib = self.app.ctx.library
     if self.entry.in_library then
-        self.app:confirm("Rimuovere “" .. self.entry.title .. "” dalla libreria?\nProgressi e capitoli scaricati restano salvati.",
-            "Rimuovi", function()
-                lib:remove(self.key)
-                self.app:save_data(lib)
-                self.app:refresh()
-            end)
+        Bulk.remove_from_library(self.app, self.key)
     else
         lib:add(self.key)
         if self.app:save_data(lib) then self.app:notice("Aggiunto alla libreria") end
@@ -398,9 +393,13 @@ function Series:download_menu()
     for _, it in ipairs({
         { text = "Tutti i non letti", callback = function() self:enqueue(pick(function(ch) return not data.read[ch.id] end)) end },
         { text = "Tutti (" .. #data.chapters .. ")", callback = function()
-            self.app:confirm("Scaricare tutti i " .. #data.chapters .. " capitoli?", "Scarica", function()
-                self:enqueue(pick(function() return true end))
-            end)
+            -- asks only when something is left to download, saying how much
+            local ids = pick(function() return true end)
+            if #ids == 0 then return self:enqueue(ids) end
+            self.app:confirm("Scaricare " .. (#ids == 1 and "1 capitolo" or (#ids .. " capitoli")) .. " di «"
+                .. (self.entry.title or "") .. "»?\nOccupano spazio sul Kindle; si possono eliminare quando vuoi "
+                .. "da Download o dalla scheda.", "Scarica", function() self:enqueue(ids) end,
+                { title = "Scarica tutti" })
         end },
         { text = "Seleziona capitoli…", callback = function() self.selecting = true self.app:refresh() end },
     }) do items[#items + 1] = it end
@@ -529,7 +528,7 @@ function Series:chapter_menu(ch)
             app:confirm("Eliminare il CBZ di “" .. text.chapter_label(ch.label) .. "”?\nSi libera " .. text.bytes(fs.size(info.path)) ..
                 ". Il progresso di lettura resta salvato.", "Elimina", function()
                 done(queue:delete_download(self.key, ch.id))
-            end)
+            end, { title = "Elimina download" })
         end)
     elseif state == "cached" then
         -- a copy of the cache becomes a download: no network needed
@@ -546,7 +545,7 @@ function Series:chapter_menu(ch)
             app:confirm("Dimenticare il file di “" .. text.chapter_label(ch.label) .. "”?\nIl capitolo resta nella serie; letture e progressi restano salvati."
                 .. ((state == "damaged") and "\nIl file non viene cancellato." or ""), "Dimentica", function()
                 done(lib:forget_file(self.key, ch.id))
-            end)
+            end, { title = "Dimentica il file" })
         end)
     elseif self.source then
         add("Scarica", function() self:enqueue({ ch.id }) end)

@@ -107,7 +107,7 @@ function Tracking:choose(media)
     end
     if current and current.media ~= media.id then
         app:confirm("Collegare la serie a «" .. (media.title or "") .. "» invece della voce attuale?\nSu AniList la voce attuale resta com'è.",
-            "Collega", apply)
+            "Collega", apply, { title = "Cambia collegamento" })
     else
         apply()
     end
@@ -143,7 +143,7 @@ function Tracking:confirm_untrack()
         "Scollega", function()
             tracker_of(app):untrack(self.key)
             app:refresh()
-        end)
+        end, { title = "Scollega da AniList" })
 end
 
 function Tracking:open_account()

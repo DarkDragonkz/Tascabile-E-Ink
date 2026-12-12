@@ -135,7 +135,7 @@ function Account:confirm_logout()
         "Esci", function()
             tracker.account:clear()
             app:refresh()
-        end)
+        end, { title = "Esci da AniList" })
 end
 
 function Account:tracked_count()

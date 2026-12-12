@@ -302,12 +302,8 @@ function M.item_actions(tctx, key)
         out[#out + 1] = { id = "x_status", icon = "check",
             text = "Stato di lettura" .. (current and (" · " .. current) or "") .. "…" }
         if #tctx.library:collections() > 0 then out[#out + 1] = { id = "collections" } end
-        out[#out + 1] = { id = "library_remove", text = "Togli dalla Libreria", confirm = {
-            title = "Togli dalla Libreria",
-            text = "Togliere «" .. (entry.title or key) .. "» dalla Libreria di Tascabile?\n"
-                .. "Progressi e capitoli scaricati restano salvati.",
-            ok_label = "Togli",
-        } }
+        -- no file is deleted: at once, with a notice (owner's decision, group 4)
+        out[#out + 1] = { id = "library_remove", text = "Togli dalla Libreria" }
     else
         out[#out + 1] = { id = "library_add", text = "Aggiungi alla Libreria…" }
     end
@@ -374,7 +370,7 @@ function M.run(tctx, open, key, id, sctx, done)
             or "Tolta dai preferiti")
     elseif id == "library_remove" then
         library:remove(key)
-        return saved("Tolta dalla Libreria · progressi e capitoli restano")
+        return saved(require("tascabile/ui/bulk").REMOVED)
     elseif id == "mark_read" or id == "mark_unread" then
         library:set_read_upto(key, nil, id == "mark_read")
         return saved(id == "mark_read" and "Tutti i capitoli segnati come letti"
