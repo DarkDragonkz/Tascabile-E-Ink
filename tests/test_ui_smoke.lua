@@ -2993,7 +2993,7 @@ T.test("UI: le serie di una fonte tolta (MangaDot) restano, «non più disponibi
     local txt = S.render(a)
     T.contains(txt, "MangaDot · non più disponibile")
     T.ok(not txt:find("File locali", 1, true), "non è una serie locale")
-    T.contains(txt, "Collega un'altra fonte", "il capitolo da leggere non è scaricato: il pulsante porta a Gestisci fonti")
+    T.contains(txt, "Collega una fonte", "il capitolo da leggere non è scaricato: il pulsante porta a Gestisci fonti")
     T.ok(not txt:find("Ricontrolla", 1, true), "niente «Ricontrolla»: non è una cartella")
     T.ok(not txt:find("Nessun file", 1, true), "i capitoli non sono file locali dimenticati")
     T.contains(txt, "Non scaricato")

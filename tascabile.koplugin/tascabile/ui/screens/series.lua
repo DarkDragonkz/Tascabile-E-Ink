@@ -650,7 +650,7 @@ function Series:header_data()
             d.read_label, d.read = "Ricontrolla la cartella", function() self:rescan() end
             d.resume = { text = d.read_label, short = d.read_label, enabled = true }
         elseif self.gone then
-            d.read_label, d.read = "Collega un'altra fonte", function() self:manage_sources() end
+            d.read_label, d.read = "Collega una fonte", function() self:manage_sources() end
             d.resume = { text = d.read_label, short = d.read_label, enabled = true }
         elseif self.source and #self.app.ctx.library:chapter_data(self.key).chapters == 0 then
             d.read_label, d.read = "Carica i capitoli", function() self:fetch() self.app:refresh() end
@@ -702,7 +702,12 @@ function Series:header_mela(w)
     end
     local facts = { d.source_name }
     if entry.status and entry.status ~= "" then facts[#facts + 1] = text.status_label(entry.status) end
-    info[#info + 1] = C.text(theme, table.concat(facts, " · "), 15, { color = theme.text2, max_width = info_w })
+    if self.gone then
+        -- «… · non più disponibile» wraps instead of being cut (landscape column)
+        info[#info + 1] = C.textbox(theme, table.concat(facts, " · "), info_w, 15, { color = theme.text2 })
+    else
+        info[#info + 1] = C.text(theme, table.concat(facts, " · "), 15, { color = theme.text2, max_width = info_w })
+    end
     info[#info + 1] = C.vspace(C.px(2))
     -- the size of the series and its news, in the highlight colour (bold ink in grey)
     -- the chapters really listed (a local folder: only those), else the source's count
