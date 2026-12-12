@@ -348,7 +348,10 @@ end
 function WeebCentral:chapters(series_id)
     local body, err = self:fetch(BASE .. "/series/" .. series_id .. "/full-chapter-list")
     if not body then return nil, err end
-    return model.normalize_chapters(WeebCentral.parse_chapters(body), self.chapter_order, self.kind)
+    local raw = WeebCentral.parse_chapters(body)
+    -- no chapter but a real page (links): the site changed, not "0 chapters" (T-10)
+    if #raw == 0 and body:find("<a", 1, true) then return nil, self:changed("elenco dei capitoli") end
+    return model.normalize_chapters(raw, self.chapter_order, self.kind)
 end
 
 function WeebCentral:pages(series_id, chapter_id)

@@ -286,9 +286,11 @@ function Library:mark_new_seen(key)
 end
 
 --- Aggiorna l'elenco dei capitoli (già normalizzato, in ordine crescente).
+-- Un elenco vuoto non sostituisce uno salvato: restituisce `0, "empty"` (T-10).
 function Library:set_chapters(key, chapters)
     local data, store = self:chapter_data(key)
     local previous_count = #data.chapters
+    if #chapters == 0 and previous_count > 0 then return 0, "empty" end
     -- New = never listed before (known set, so a chapter that disappears and comes
     -- back, or a repeated update, is not counted twice), not on the very first list,
     -- and not already read (e.g. imported progress).

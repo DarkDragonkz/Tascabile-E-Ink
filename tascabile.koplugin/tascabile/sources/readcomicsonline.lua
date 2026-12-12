@@ -243,7 +243,10 @@ function ReadComicsOnline:series(series_id)
     if not body then return nil, err end
     local s = ReadComicsOnline.parse_series(body, series_id)
     if not s then return nil, { kind = "parse", message = "Scheda Read Comics Online non riconosciuta." } end
-    s.chapters = model.normalize_chapters(ReadComicsOnline.parse_chapters(body, series_id), self.chapter_order, self.kind)
+    local raw = ReadComicsOnline.parse_chapters(body, series_id)
+    -- no chapter and no "Chapters" heading: the site changed, not "0 chapters" (T-10)
+    if #raw == 0 and not body:find(">%s*Chapters") then return nil, self:changed("elenco dei capitoli") end
+    s.chapters = model.normalize_chapters(raw, self.chapter_order, self.kind)
     s.chapter_count = #s.chapters
     return s
 end

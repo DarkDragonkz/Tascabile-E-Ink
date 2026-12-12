@@ -349,7 +349,10 @@ function MangaWorld:series(series_id)
     if not body then return nil, err end
     local s = MangaWorld.parse_series(body, series_id)
     if not s then return nil, { kind = "parse", message = "Scheda MangaWorld non riconosciuta." } end
-    s.chapters = model.normalize_chapters(MangaWorld.parse_chapters(body), self.chapter_order, self.kind)
+    local raw = MangaWorld.parse_chapters(body)
+    -- no chapter and no chapter panel: the site changed, not "0 chapters" (T-10)
+    if #raw == 0 and not body:find("panel-capitoli", 1, true) then return nil, self:changed("elenco dei capitoli") end
+    s.chapters = model.normalize_chapters(raw, self.chapter_order, self.kind)
     s.chapter_count = #s.chapters
     return s
 end

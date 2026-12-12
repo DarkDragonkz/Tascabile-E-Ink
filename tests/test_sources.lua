@@ -302,3 +302,38 @@ T.test("Pagina della fonte cambiata: errore «parse», distinto da «nessun risu
     T.eq(#assert(rco:search("nulla", 1)).items, 0, "Read Comics Online: nessun risultato")
     changed("Read Comics Online: elenco senza schede né messaggio", rco:search("altro", 1))
 end)
+
+-- ------------------------------------------- T-10: elenco capitoli cambiato --
+
+T.test("T-10: una pagina dei capitoli cambiata è un errore, non «0 capitoli»", function()
+    local changed = "<html><body><nav><a href=\"/\">Home</a></nav><p>Nuovo sito</p></body></html>"
+    local wc = source_with(WeebCentral, { ["https://weebcentral.com/series/X1/full-chapter-list"] = { body = changed } })
+    local list, err = wc:chapters("X1")
+    T.eq(list, nil, "WeebCentral")
+    T.eq(err.kind, "parse")
+    local mw = source_with(MangaWorld, {
+        ["https://www.mangaworld.me/manga/1/a"] = { body = "<h1 class=\"manga-title\">Alfa</h1><p>Nuovo sito</p>" },
+    })
+    list, err = mw:series("1/a")
+    T.eq(list, nil, "MangaWorld")
+    T.eq(err.kind, "parse")
+    local rco = source_with(RCO, {
+        ["https://readcomicsonline.ru/comic/alfa"] = { body = "<h1>Alfa</h1><p>Nuovo sito</p>" },
+    })
+    list, err = rco:series("alfa")
+    T.eq(list, nil, "Read Comics Online")
+    T.eq(err.kind, "parse")
+end)
+
+T.test("T-10: una serie davvero senza capitoli resta un elenco vuoto", function()
+    local wc = source_with(WeebCentral, { ["https://weebcentral.com/series/X1/full-chapter-list"] = { body = "\n" } })
+    T.eq(#wc:chapters("X1"), 0)
+    local mw = source_with(MangaWorld, {
+        ["https://www.mangaworld.me/manga/1/a"] = { body = "<h1 class=\"manga-title\">Alfa</h1><div id=\"panel-capitoli\"></div>" },
+    })
+    T.eq(#mw:series("1/a").chapters, 0)
+    local rco = source_with(RCO, {
+        ["https://readcomicsonline.ru/comic/alfa"] = { body = "<h1>Alfa</h1><h2 class=\"rc-heading text-lg\">Chapters</h2>" },
+    })
+    T.eq(#rco:series("alfa").chapters, 0)
+end)

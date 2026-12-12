@@ -49,9 +49,12 @@ function Updates:start(only)
         local source = app.ctx:source(entry.source)
         app:task(self, function() return source:chapters(entry.id) end, function(chapters, err)
             self.done = self.done + 1
-            if chapters then
-                lib:set_chapters(entry.key, chapters)
-            else
+            local _, why
+            if chapters then _, why = lib:set_chapters(entry.key, chapters) end
+            if why == "empty" then
+                self.errors[#self.errors + 1] = { key = entry.key, title = entry.title or entry.key,
+                    err = { kind = "parse", message = "La fonte non ha restituito capitoli: resta l'elenco salvato." } }
+            elseif not chapters then
                 self.errors[#self.errors + 1] = { key = entry.key, title = entry.title or entry.key,
                     err = err or { message = "errore" } }
             end
