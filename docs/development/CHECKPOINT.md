@@ -84,6 +84,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   TS-UI-03, 07, 08, più le novità dell'aggiornamento senza «Da provare». Ogni difetto con il test
   prima della correzione; 376 test. Arresto del gruppo di processi e lettura di `/proc` provati in
   WSL su un processo vero. Memoria e riavvio durante un download vanno provati sul Kindle.
+  ZIP della release controllato (SHA-256, versione, contenuto del tag più LICENSE e
+  THIRD_PARTY_NOTICES). Aggiornamento dall'app provato nell'emulatore nei due ordini con LibriMela
+  (0.34.0 → 0.35.0, 4.10.21 → 4.10.22), partendo dallo ZIP della 0.34.0 con dati inventati e un CBZ
+  MangaDot: letture, capitoli e CBZ identici (in `library.lua` cambiano solo la risposta «Annulla»
+  allo spostamento e il giorno del backup); nessuna `tascabile.koplugin.old` né `.update`; Libreria
+  e schermata AniList si aprono senza errori. La finestra dell'aggiornamento la disegna la versione
+  installata: le novità senza «Da provare» si vedranno dall'aggiornamento 0.35.0 → 0.36.0.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
