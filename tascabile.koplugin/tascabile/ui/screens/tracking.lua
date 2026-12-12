@@ -45,6 +45,14 @@ function Tracking:on_enter()
     if not tracker:tracking(self.key) and not tracker:known_media(self.key) and not self.results then self:search() end
 end
 
+--- Ritorno dalla lettura (TS-UI-08): di nuovo il listener, senza rileggere AniList.
+function Tracking:on_restore()
+    if not self.listener then
+        self.listener = function() self.app:refresh_soon(self) end
+        tracker_of(self.app):on_change(self.listener)
+    end
+end
+
 function Tracking:on_leave()
     if self.listener then tracker_of(self.app):off_change(self.listener) self.listener = nil end
     self.app:save_ctx()

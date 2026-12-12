@@ -156,6 +156,7 @@ function SeriesSources:link(item)
         end)
     end, function(err)
         self.linking = nil
+        app:refresh_if_current(self) -- TS-UI-03: the alert alone repaints the old tree
         app:alert(C.error_title(err), "Collegamento non riuscito")
     end)
 end

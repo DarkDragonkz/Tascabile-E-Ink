@@ -273,6 +273,7 @@ end
 
 function App:push(screen)
     local stack = self:stack()
+    screen.left = nil
     stack[#stack + 1] = screen
     if screen.on_enter then screen:on_enter() end
     self:refresh("flip")
@@ -303,6 +304,7 @@ function App:pop()
 end
 
 function App:_leave(screen)
+    screen.left = true -- TS-UI-07: its late network work does not start (App:task)
     self:cancel_tasks(screen)
     if screen.on_leave then screen:on_leave() end
     self.ctx.covers:clear_pending()
@@ -508,6 +510,11 @@ end
 
 --- Esegue un lavoro di rete per `owner` (schermata). `on_done(result, err)`.
 function App:task(owner, fn, on_done)
+    -- TS-UI-07: a window closed or a screen left meanwhile (a Wi-Fi accepted after
+    -- leaving): nothing starts, the result would only be thrown away
+    if self.closed or (type(owner) == "table" and owner.left) then
+        return { done = true, cancelled = true, cancel = function() end }
+    end
     local list = self.tasks[owner] or {}
     self.tasks[owner] = list
     local handle

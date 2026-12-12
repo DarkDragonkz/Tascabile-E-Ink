@@ -131,6 +131,7 @@ function Sources:check(source)
         end)
     end, function(err)
         self.checks[source.id] = { ok = false, err = err }
+        app:refresh_if_current(self) -- TS-UI-03: not «in corso» after a refused Wi-Fi
     end)
 end
 

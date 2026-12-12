@@ -38,6 +38,16 @@ function Account:on_enter()
     end
 end
 
+--- Ritorno dalla lettura (TS-UI-08): di nuovo il listener, e l'attesa del codice QR.
+function Account:on_restore()
+    self.left = nil
+    if not self.listener then
+        self.listener = function() self.app:refresh_soon(self) end
+        self.app.ctx.tracker:on_change(self.listener)
+    end
+    if self.qr and self.qr.state == "waiting" then self:poll_later() end
+end
+
 function Account:on_leave()
     self.left = true
     if self.listener then self.app.ctx.tracker:off_change(self.listener) self.listener = nil end
@@ -74,6 +84,7 @@ function Account:start_qr()
         end)
     end, function(err)
         self.qr = { state = "error", message = C.error_title(err) }
+        app:refresh_if_current(self) -- TS-UI-03
     end)
 end
 

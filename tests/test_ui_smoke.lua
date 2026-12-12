@@ -4102,3 +4102,98 @@ T.test("§1.2: ogni schermata sta nell'altezza che riceve (stili, Paperwhite, or
     S.flush()
     T.eq(#fails, 0, "schermate che sforano:\n" .. table.concat(fails, "\n"))
 end)
+
+T.test("TS-UI-03: offline, rifiutato il Wi-Fi, verifica fonte, codice QR e collegamento non restano «in corso»", function()
+    local NetworkMgr = require("ui/network/manager")
+    local orig_run, orig_conn, orig_online = NetworkMgr.runWhenOnline, NetworkMgr.isConnected, NetworkMgr.isOnline
+    NetworkMgr.isConnected = function() return false end
+    NetworkMgr.isOnline = function() return false end
+    NetworkMgr.runWhenOnline = function() end -- the user says «No» to the Wi-Fi
+    local test_ctx = new_context(T.tmpdir("ts-ui-03"))
+    local a = App:new({ ctx = test_ctx })
+    local ok, err = pcall(function()
+        a:show()
+        -- the state seen by the last redraw of each screen
+        local seen = {}
+        local function watch(screen, read)
+            local refresh, refresh_if = a.refresh, a.refresh_if_current
+            a.refresh = function(self, ...) seen[screen] = read() return refresh(self, ...) end
+            a.refresh_if_current = function(self, s, ...) if s == screen then seen[screen] = read() end
+                return refresh_if(self, s, ...) end
+            return function() a.refresh, a.refresh_if_current = refresh, refresh_if end
+        end
+        local Sources = require("tascabile/ui/screens/sources")
+        local s = Sources.new(a)
+        a:push(s)
+        local source = test_ctx:source("mangaworld")
+        local stop = watch(s, function() return s.checks[source.id] and s.checks[source.id].running end)
+        s:check(source)
+        stop()
+        T.ok(not seen[s], "verifica fonte: ridisegnata dopo l'errore")
+        local Account = require("tascabile/ui/screens/anilist")
+        local acc = Account.new(a)
+        a:push(acc)
+        test_ctx.gateway = test_ctx.gateway or { anilist_login = function() error("rete inattesa") end }
+        stop = watch(acc, function() return acc.qr and acc.qr.state end)
+        acc:start_qr()
+        stop()
+        T.eq(seen[acc], "error", "codice QR: ridisegnato dopo l'errore")
+        local SeriesSources = require("tascabile/ui/screens/series_sources")
+        local ss = setmetatable({ app = a, key = "mangaworld:x" }, { __index = SeriesSources })
+        a.alert = function() end
+        stop = watch(ss, function() return ss.linking end)
+        a.current = function() return ss end
+        ss:link({ source = "mangaworld", id = "x", key = "mangaworld:x" })
+        stop()
+        T.eq(seen[ss], nil, "collegamento: ridisegnato senza «in corso»")
+    end)
+    NetworkMgr.runWhenOnline, NetworkMgr.isConnected, NetworkMgr.isOnline = orig_run, orig_conn, orig_online
+    a.current = nil
+    pcall(a.close, a)
+    S.flush()
+    assert(ok, err)
+end)
+
+T.test("TS-UI-07: nessun lavoro di rete parte per una schermata lasciata o una finestra chiusa", function()
+    local test_ctx = new_context(T.tmpdir("ts-ui-07"))
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    local Sources = require("tascabile/ui/screens/sources")
+    local s = Sources.new(a)
+    a:push(s)
+    a:pop()
+    T.ok(s.left, "ogni schermata lasciata lo sa")
+    local ran = 0
+    a:task(s, function() ran = ran + 1 return true end, function() ran = ran + 10 end)
+    T.eq(ran, 0, "schermata lasciata: niente lavoro")
+    -- pushed again (same object): it works again
+    a:push(s)
+    T.ok(not s.left)
+    a:task(s, function() ran = ran + 1 return true end, function() end)
+    T.eq(ran, 1)
+    a:close()
+    S.flush()
+    a:task({}, function() ran = ran + 1 return true end, function() end)
+    T.eq(ran, 1, "finestra chiusa: niente lavoro")
+end)
+
+T.test("TS-UI-08: dopo la lettura AniList e Tracking si aggiornano ancora", function()
+    local test_ctx = new_context(T.tmpdir("ts-ui-08"))
+    local tracker = test_ctx.tracker
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    local key = test_ctx.library:upsert({ source = "mangaworld", id = "1/b", title = "B", kind = "manga", lang = "it" }).key
+    a:push(require("tascabile/ui/screens/anilist").new(a))
+    a:push(require("tascabile/ui/screens/tracking").new(a, key))
+    local with_window = #tracker.listeners
+    local saved = a:snapshot()
+    a:close(true)
+    S.flush()
+    T.ok(#tracker.listeners < with_window, "alla chiusura i listener si tolgono")
+    local b = App:new({ ctx = test_ctx })
+    b:show()
+    T.ok(b:restore(saved))
+    T.eq(#tracker.listeners, with_window, "di nuovo attaccate al tracker")
+    b:close()
+    S.flush()
+end)
