@@ -3182,6 +3182,44 @@ T.test("UI: le serie di una fonte tolta (MangaDot) restano, «non più disponibi
     S.flush()
 end)
 
+T.test("Ultimi aggiornamenti: un errore su una serie non blocca il giro (resta l'errore, «Aggiorna» riparte)", function()
+    local Async = require("tascabile/network/async")
+    local test_ctx = new_context(T.tmpdir("ui-updates-err"))
+    local lib = test_ctx.library
+    for _, id in ipairs({ "a", "b" }) do lib:add(lib:upsert({ source = "mangaworld", id = id, title = "Serie " .. id }).key) end
+    local fake = { id = "mangaworld", chapters = function() return { { id = "c1", number = 1, order = 1 } } end }
+    test_ctx.source = function() return fake end
+    local set_chapters, calls = lib.set_chapters, 0
+    lib.set_chapters = function(l, key, ...)
+        calls = calls + 1
+        if key == "mangaworld:a" then error("guasto di prova") end
+        return set_chapters(l, key, ...)
+    end
+    local raise = Async.raise_callback_errors
+    Async.raise_callback_errors = false -- as on the device: the error goes to the log
+    local a = App:new({ ctx = test_ctx })
+    local ok, err = pcall(function()
+        a:show()
+        local u = require("tascabile/ui/screens/updates").new(a)
+        a:push(u)
+        u:start()
+        S.flush()
+        T.eq(u.running, false, "il giro finisce")
+        T.eq(u.done, 2)
+        T.eq(#u.errors, 1, "la serie non riuscita è fra gli errori")
+        T.eq(u.errors[1].key, "mangaworld:a")
+        T.eq(#lib:chapter_data("mangaworld:b").chapters, 1, "l'altra serie è aggiornata")
+        u:start()
+        S.flush()
+        T.eq(calls, 4, "«Aggiorna» riparte")
+    end)
+    Async.raise_callback_errors = raise
+    lib.set_chapters = set_chapters
+    a:close()
+    S.flush()
+    assert(ok, err)
+end)
+
 T.test("UI: spostamento da MangaDot ad Atsumaru offerto una volta all'apertura", function()
     local root = T.tmpdir("ui-move")
     local test_ctx = new_context(root)

@@ -4,6 +4,7 @@ richiesta, i nuovi capitoli delle serie salvate (niente controlli automatici
 in background che consumerebbero batteria e Wi-Fi).
 ]]
 
+local logger = require("logger")
 local C = require("tascabile/ui/components")
 local Grid = require("tascabile/ui/grid")
 
@@ -51,9 +52,18 @@ function Updates:start(only)
         local source = app.ctx:source(entry.source)
         app:task(self, function() return source:chapters(entry.id) end, function(chapters, err)
             self.done = self.done + 1
-            local _, why
-            if chapters then _, why = lib:set_chapters(entry.key, chapters) end
-            if why == "empty" then
+            -- the series' own work is protected: an error is that series' error,
+            -- never a run stuck «in corso» with «Aggiorna» doing nothing
+            local ok, why = true, nil
+            if chapters then
+                local done, result, reason = pcall(lib.set_chapters, lib, entry.key, chapters)
+                if done then why = reason else ok, why = false, result end
+            end
+            if not ok then
+                logger.warn("Tascabile: aggiornamento di", entry.key, "non riuscito:", why)
+                self.errors[#self.errors + 1] = { key = entry.key, title = entry.title or entry.key,
+                    err = { kind = "parse", message = "Errore nel salvare i capitoli: " .. tostring(why) } }
+            elseif why == "empty" then
                 self.errors[#self.errors + 1] = { key = entry.key, title = entry.title or entry.key,
                     err = { kind = "parse", message = "La fonte non ha restituito capitoli: resta l'elenco salvato." } }
             elseif not chapters then
