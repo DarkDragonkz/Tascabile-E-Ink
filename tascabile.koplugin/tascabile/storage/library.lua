@@ -38,6 +38,8 @@ local MIGRATIONS = {
     end,
 }
 
+Library.RESTORE_JOURNAL = "restore-journal.lua"
+
 function Library.open(dir, opts)
     opts = opts or {}
     local self = setmetatable({
@@ -47,6 +49,8 @@ function Library.open(dir, opts)
     }, Library)
     fs.mkdirp(dir)
     fs.mkdirp(dir .. "/chapters")
+    -- T-08: a restore interrupted halfway is undone before anything is read
+    self.interrupted_restore, self.interrupted_restore_error = Backup.recover(dir .. "/" .. Library.RESTORE_JOURNAL)
     self.store = Store.open({
         path = dir .. "/library.lua",
         schema = 1,
@@ -910,7 +914,7 @@ function Library:restore_from(path)
     end
     bundle.library._backup_day = nil
     files[#files + 1] = { path = self.store.path, data = bundle.library }
-    local ok, save_error = Backup.install(files)
+    local ok, save_error = Backup.install(files, { journal = self.dir .. "/" .. Library.RESTORE_JOURNAL })
     if not ok then return nil, save_error end
 
     -- chapters are reopened from the installed files, so an older backup goes through

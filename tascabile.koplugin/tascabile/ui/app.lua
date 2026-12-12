@@ -623,6 +623,15 @@ function App:_store_problems()
             lines[#lines + 1] = STORE_PROBLEMS[kind]:format(it[2])
         end
     end
+    -- T-08: a restore interrupted halfway, undone at start
+    local lib = ctx and ctx.library
+    if lib and lib.interrupted_restore and lib.interrupted_restore ~= "completed" and not lib.interrupted_restore_shown then
+        lib.interrupted_restore_shown = true
+        lines[#lines + 1] = lib.interrupted_restore == "rolled_back"
+            and "Un ripristino era rimasto a metà ed è stato annullato: la Libreria è com'era prima del ripristino. Puoi ripeterlo da Altro › Backup e dati."
+            or ("Un ripristino era rimasto a metà e non è stato possibile annullarlo del tutto ("
+                .. tostring(lib.interrupted_restore_error) .. "). Prova a ripristinare di nuovo da Altro › Backup e dati.")
+    end
     if #lines > 0 then
         UIManager:nextTick(function() self:alert(table.concat(lines, "\n\n"), "Dati di Tascabile") end)
     end

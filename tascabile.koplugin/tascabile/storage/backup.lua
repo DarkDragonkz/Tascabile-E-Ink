@@ -156,22 +156,107 @@ function Backup.validate(bundle)
     return true
 end
 
+-- T-08: the journal of an installation, next to the Library. KOReader closed
+-- halfway left `.restore-new` / `.restore-old` that blocked every later restore and a
+-- Library half old, half restored. With the journal the next start knows which files
+-- belong to the interrupted restore and puts the Library back as it was before it.
+local function write_journal(path, state, files)
+    if not path then return true end
+    local list = {}
+    for _, file in ipairs(files) do list[#list + 1] = { path = file.path, existed = file.existed and true or false } end
+    return fs.write_atomic(path, serialize.encode({ state = state, files = list }, false))
+end
+
+--- Annulla un'installazione rimasta a metà (giornale presente). Restituisce nil se
+-- non c'era nulla da fare, "rolled_back" se i file sono tornati com'erano prima del
+-- ripristino, "completed" se era finita e mancava solo la pulizia, oppure
+-- "failed", messaggio se qualche file non è tornato al suo posto.
+function Backup.recover(journal_path)
+    if not fs.is_file(journal_path) then return nil end
+    local Log = require("tascabile/util/log")
+    local text = fs.read(journal_path)
+    local journal = text and serialize.decode(text)
+    if type(journal) ~= "table" or type(journal.files) ~= "table" then
+        Log.warn("giornale del ripristino illeggibile, lasciato com'è:", journal_path)
+        return "failed", "giornale del ripristino illeggibile: " .. journal_path
+    end
+    local failures = {}
+    for i = #journal.files, 1, -1 do
+        local file = journal.files[i]
+        local path = type(file) == "table" and file.path
+        if type(path) == "string" then
+            local stage, previous = path .. ".restore-new", path .. ".restore-old"
+            if journal.state == "installing" then
+                if fs.exists(previous) then
+                    if not fs.replace(previous, path) then failures[#failures + 1] = path end
+                elseif not file.existed then
+                    os.remove(path)
+                end
+            elseif fs.exists(previous) then
+                os.remove(previous) -- staging: the active file was never touched
+            end
+            os.remove(stage)
+        end
+    end
+    if #failures > 0 then
+        Log.warn("ripristino interrotto, annullamento incompleto:", table.concat(failures, ", "))
+        return "failed", "annullamento incompleto: " .. table.concat(failures, ", ")
+    end
+    os.remove(journal_path)
+    if journal.state == "done" then return "completed" end
+    Log.warn("ripristino interrotto annullato: dati com'erano prima del ripristino")
+    return "rolled_back"
+end
+
+-- Resti di un ripristino di una versione senza giornale: `.restore-new` non era mai
+-- stato installato e si toglie; `.restore-old` può essere l'unica copia di dati di
+-- prima e resta, con la data nel nome.
+local function set_aside_leftovers(file)
+    local Log = require("tascabile/util/log")
+    if fs.exists(file.stage) then
+        os.remove(file.stage)
+        Log.warn("tolto il resto di un ripristino precedente:", file.stage)
+    end
+    if fs.exists(file.previous) then
+        local target = file.previous .. "-" .. os.date("%Y%m%d-%H%M%S")
+        local n = 1
+        while fs.exists(target .. (n > 1 and ("-" .. n) or "")) do n = n + 1 end
+        if n > 1 then target = target .. "-" .. n end
+        local ok = fs.replace(file.previous, target)
+        if not ok then return false end
+        Log.warn("copia di un ripristino precedente conservata in", target)
+    end
+    return true
+end
+
 --- Prepara tutti i file e copie dei precedenti prima di sostituire i file attivi.
 -- Le copie precedenti restano disponibili se anche il rollback fallisce.
-function Backup.install(files)
+-- opts.journal: percorso del giornale (T-08), per annullare all'avvio
+-- un'installazione interrotta.
+function Backup.install(files, opts)
+    local journal = opts and opts.journal
+    if journal and fs.is_file(journal) then
+        local state, why = Backup.recover(journal)
+        if state == "failed" then return nil, why end
+    end
     local prepared, paths = {}, {}
     local function clean()
         for _, file in ipairs(prepared) do
             os.remove(file.stage)
             if not file.keep_previous then os.remove(file.previous) end
         end
+        if journal then os.remove(journal) end
     end
 
     for _, file in ipairs(files) do
         file.stage, file.previous = file.path .. ".restore-new", file.path .. ".restore-old"
-        if paths[file.path] or fs.exists(file.stage) or fs.exists(file.previous) then
+        if paths[file.path] then
             clean()
-            return nil, "percorso duplicato o copie di un ripristino precedente presenti: " .. file.path
+            return nil, "percorso duplicato nel ripristino: " .. file.path
+        end
+        if (fs.exists(file.stage) or fs.exists(file.previous)) and not set_aside_leftovers(file) then
+            clean()
+            return nil, "copie di un ripristino precedente presenti e non spostabili: " .. file.path
         end
         paths[file.path] = true
         prepared[#prepared + 1] = file
@@ -188,6 +273,13 @@ function Backup.install(files)
                 return nil, err
             end
         end
+        if #prepared == 1 then
+            local ok_journal, journal_err = write_journal(journal, "staging", files)
+            if not ok_journal then
+                clean()
+                return nil, journal_err
+            end
+        end
         local encoded, contents = pcall(serialize.encode, file.data, file.pretty)
         if not encoded then
             clean()
@@ -200,6 +292,13 @@ function Backup.install(files)
         end
     end
 
+    do
+        local ok_journal, journal_err = write_journal(journal, "installing", prepared)
+        if not ok_journal then
+            clean()
+            return nil, journal_err
+        end
+    end
     for i, file in ipairs(prepared) do
         local ok, err = fs.replace(file.stage, file.path)
         if not ok then
@@ -229,6 +328,8 @@ function Backup.install(files)
             return nil, err
         end
     end
+    -- all in place: a crash from here on only leaves copies to clean up
+    write_journal(journal, "done", prepared)
     clean()
     return true
 end

@@ -3345,6 +3345,29 @@ T.test("T-06: all'apertura, Libreria recuperata o in sola lettura: un avviso, un
     assert(ok, err)
 end)
 
+T.test("T-08: all'apertura, un ripristino interrotto e annullato si dice", function()
+    local lib = ctx.library
+    local ok, err = pcall(function()
+        for _, case in ipairs({ { "rolled_back", "com'era prima" }, { "failed", "Backup e dati" } }) do
+            lib.interrupted_restore, lib.interrupted_restore_shown = case[1], nil
+            lib.interrupted_restore_error = case[1] == "failed" and "annullamento incompleto: x" or nil
+            S.shown = {}
+            local a = App:new({ ctx = ctx })
+            a:show()
+            S.flush()
+            local box = S.last("info")
+            T.ok(box, case[1] .. ": avviso")
+            T.contains(box and box.text or "", "ripristino")
+            T.contains(box and box.text or "", case[2])
+            if box then require("ui/uimanager"):close(box) end
+            a:close()
+            S.flush()
+        end
+    end)
+    lib.interrupted_restore, lib.interrupted_restore_error, lib.interrupted_restore_shown = nil, nil, nil
+    assert(ok, err)
+end)
+
 T.test("Elenchi di scelte (31 generi) in orizzontale: un solo elenco, niente «Altre azioni»", function()
     local Style = require("tascabile/ui/style")
     local W, H = S.SCREEN_W, S.SCREEN_H

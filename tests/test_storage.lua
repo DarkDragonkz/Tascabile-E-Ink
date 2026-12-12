@@ -832,3 +832,71 @@ T.test("T-06: Libreria recuperata, azzerata o in sola lettura: riga nel registro
     T.eq(s:problem(), "read_only")
     T.ok(Log.has("dati.lua"))
 end)
+
+T.test("T-08: un ripristino interrotto si annulla all'avvio e non blocca i successivi", function()
+    local dir = T.tmpdir("t08")
+    local lib = new_library(dir)
+    local key = lib:upsert({ source = "mangaworld", id = "1/x", title = "X" }).key
+    lib:add(key)
+    lib:set_chapters(key, sample_chapters())
+    lib:set_progress(key, "c1", 2, 10)
+    local path = dir .. "/backup.lua"
+    T.ok(lib:backup_to(path))
+    lib:set_progress(key, "c1", 7, 10)
+    T.ok(lib:save())
+    local index, chapter = dir .. "/library.lua", lib:_chapter_path(key)
+    local disk_index, disk_chapter = fs.read(index), fs.read(chapter)
+    -- KOReader closes halfway through the installation: the second file never arrives
+    local replace, n = replace_target[replace_field], 0
+    local crashed = false
+    with_override(replace_target, replace_field, function(from, to)
+        if from:find("%.restore%-new$") then
+            n = n + 1
+            if n == 2 then error("KOReader chiuso") end
+        end
+        return replace(from, to)
+    end, function()
+        crashed = not pcall(lib.restore_from, lib, path)
+    end)
+    T.ok(crashed, "installazione interrotta a metà")
+    local leftovers = 0
+    for _, name in ipairs(fs.list(dir)) do if name:find("restore%-") then leftovers = leftovers + 1 end end
+    T.ok(leftovers > 0, "restano i file del ripristino")
+    -- next start: the restore is undone, the Library is as before it
+    lib = new_library(dir)
+    T.eq(lib.interrupted_restore, "rolled_back", "ripristino interrotto annullato")
+    T.eq(fs.read(index), disk_index, "indice com'era prima del ripristino")
+    T.eq(fs.read(chapter), disk_chapter, "capitoli com'erano")
+    T.eq(lib:progress(key, "c1").page, 7)
+    for _, d in ipairs({ dir, dir .. "/chapters" }) do
+        for _, name in ipairs(fs.list(d)) do
+            T.ok(not name:find("restore%-"), "nessun resto: " .. name)
+        end
+    end
+    -- and a new restore works
+    T.ok(lib:restore_from(path), "ripristino di nuovo possibile")
+    T.eq(lib:progress(key, "c1").page, 2)
+end)
+
+T.test("T-08: resti di un ripristino di una versione vecchia (senza giornale) messi da parte, non bloccano", function()
+    local dir = T.tmpdir("t08b")
+    local lib = new_library(dir)
+    local key = lib:upsert({ source = "mangaworld", id = "1/x", title = "X" }).key
+    lib:add(key)
+    lib:set_progress(key, "c1", 2, 10)
+    T.ok(lib:save())
+    local path = dir .. "/backup.lua"
+    T.ok(lib:backup_to(path))
+    local index = dir .. "/library.lua"
+    T.ok(fs.write_atomic(index .. ".restore-old", "copia vecchia"))
+    T.ok(fs.write_atomic(index .. ".restore-new", "copia nuova"))
+    lib = new_library(dir)
+    T.ok(lib:restore_from(path), "il ripristino non è bloccato")
+    local kept
+    for _, name in ipairs(fs.list(dir)) do
+        if name:find("library%.lua%.restore%-old%-") then kept = name end
+        T.ok(name ~= "library.lua.restore-new" and name ~= "library.lua.restore-old", "resto tolto: " .. name)
+    end
+    T.ok(kept, "la copia vecchia è conservata con la data")
+    T.eq(fs.read(dir .. "/" .. kept), "copia vecchia")
+end)
