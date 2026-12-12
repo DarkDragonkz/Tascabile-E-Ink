@@ -225,17 +225,26 @@ end
 
 -- One version per chapter: the group with the most rows wins (a tie: the newest
 -- upload). Returns { [key] = row } and the keys in first-seen order.
+-- a locked chapter (not readable yet): the site makes these in the page from the
+-- series' `lockedChapters`, with ids "locked:…"; allChapters does not list them, and
+-- if it ever did they stay out (a "new" chapter that cannot be downloaded)
+local function usable(row)
+    if type(row) ~= "table" then return false end
+    local id = str(row.id)
+    return id ~= nil and not id:find("^locked:") and row.locked ~= true and row.isLocked ~= true
+end
+
 local function choose(rows)
     local per_group = {}
     for _, row in ipairs(rows) do
-        if type(row) == "table" and str(row.id) then
+        if usable(row) then
             local g = str(row.scanlationMangaId) or "?"
             per_group[g] = (per_group[g] or 0) + 1
         end
     end
     local best, keys = {}, {}
     for _, row in ipairs(rows) do
-        if type(row) == "table" and str(row.id) then
+        if usable(row) then
             local key = chapter_key(row)
             local rank = per_group[str(row.scanlationMangaId) or "?"] or 0
             local cur = best[key]

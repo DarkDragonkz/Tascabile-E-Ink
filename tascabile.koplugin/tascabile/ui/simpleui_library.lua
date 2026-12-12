@@ -115,7 +115,11 @@ local function source_name(id)
     if id == "local" then return M.LOCAL_SOURCE_NAME end
     local okR, Sources = pcall(require, "tascabile/sources/registry")
     local def = okR and id and Sources.definition(id)
-    return def and def.name or nil
+    if def then return def.name end
+    -- a source taken out of Tascabile (MangaDot): its series keep the name, so they
+    -- stay in LibriMela's «Fonte» filter like in Tascabile's Library
+    local gone = okR and id and Sources.gone(id)
+    return gone and gone.name or nil
 end
 M.source_name = source_name
 

@@ -783,3 +783,11 @@ T.test("I-05: dentro LibriMela «Altro» di Tascabile si chiama «Impostazioni T
     T.eq(More.new({ hub = function() return true end }):top_bar().title, "Impostazioni Tascabile")
     T.eq(More.new({ hub = function() return false end }):top_bar().title, "Altro", "da solo e in SimpleUI: Altro")
 end)
+
+T.test("SimpleUI/LibriMela: le serie di una fonte tolta (MangaDot) tengono il nome della fonte", function()
+    local SUILibrary = require("tascabile/ui/simpleui_library")
+    T.eq(SUILibrary.source_name("mangadot"), "MangaDot", "resta nel filtro «Fonte» di LibriMela")
+    T.eq(SUILibrary.source_name("mangaworld"), "MangaWorld")
+    T.eq(SUILibrary.source_name("local"), "File locali")
+    T.eq(SUILibrary.source_name(nil), nil)
+end)

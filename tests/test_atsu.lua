@@ -90,6 +90,16 @@ T.test("Atsu: l'id del capitolo è il numero, qualunque gruppo vinca (T-01)", fu
     for _, ch in ipairs(other) do same[ch.id] = true end
     for _, id in ipairs(ids) do T.ok(same[id], "id stabile anche se cambia il gruppo: " .. id) end
 
+    -- locked chapters: the site makes them in the page from the series' `lockedChapters`
+    -- (ids "locked:<group>:<number>"), allChapters does not list them; if it ever did,
+    -- they stay out (no "new" chapter that cannot be downloaded)
+    doc = require("tascabile/util/json").decode(T.fixture("atsu/chapters-sintetico.json"))
+    doc.chapters[#doc.chapters + 1] = { id = "locked:grpA:8", number = 8, scanlationMangaId = "grpA" }
+    doc.chapters[#doc.chapters + 1] = { id = "c9A", number = 9, scanlationMangaId = "grpA", locked = true }
+    local with_locked = Atsu.parse_chapters(require("tascabile/util/json").encode(doc))
+    T.eq(#with_locked, #list, "i capitoli bloccati non entrano")
+    T.eq(Atsu.versions(require("tascabile/util/json").encode(doc))["8"], nil)
+
     T.eq(Atsu.parse_chapters("non json"), nil)
     T.eq(#Atsu.parse_chapters('{"chapters":[]}'), 0)
 end)
