@@ -39,8 +39,10 @@ Una funzione si usa solo se valgono tutte e tre le condizioni:
 3. `type(api.<funzione>) == "function"`.
 
 Per la UI API conta anche `api.active()` («Come trovarla» di `UI_API.md`): vale `false` in modo
-nativo, con SimpleUI al comando o con LibriMela spento; Tascabile lo controlla in `M.api`, da cui
-passano tutti i cancelli. Il controllo della funzione oltre alla MINOR il documento lo chiede
+nativo, con SimpleUI al comando, con LibriMela spento e, dalla 4.10.14, **dentro un libro**
+(FileManager chiuso). Serve per `attach` e per le barre. Per i soli mattoni (fogli, token, icone)
+dalla MINOR 6 basta `api.available()`, che resta `true` anche nel lettore. Tascabile controlla
+`active()` in `M.api`, da cui passano tutti i cancelli. Il controllo della funzione oltre alla MINOR il documento lo chiede
 esplicitamente dalla MINOR 3; Tascabile lo fa in `M.blocks`, `M.v13` e `M.v14` (`M.v15` guarda
 solo la MINOR).
 
