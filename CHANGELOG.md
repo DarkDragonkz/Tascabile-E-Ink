@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.35.1] — 2026-12-13
+
+Ritocchi della revisione della 0.34.0 (gruppo 5, blocco A): 2 problemi medi e 4 bassi.
+
+### Da provare sul Kindle
+- «Aggiorna» su tutta la Libreria (molte serie): alla fine lo schermo non deve restare fermo per
+  secondi. Il costo di un `fsync` sul Kindle non è ancora misurato.
+- Lo spazio libero: con il margine a 100 MB e poco spazio, un download si ferma con «Spazio
+  insufficiente» prima di riempire il disco, e le pagine scaricate restano per la ripresa.
+
 ### Corretto
 - Un ripristino interrotto il cui annullamento non riesce non si riprova più a ogni avvio:
   riprovarlo più tardi rimetteva la Libreria di prima del ripristino sopra le letture e le serie

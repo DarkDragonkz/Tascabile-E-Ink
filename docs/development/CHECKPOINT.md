@@ -91,6 +91,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   allo spostamento e il giorno del backup); nessuna `tascabile.koplugin.old` né `.update`; Libreria
   e schermata AniList si aprono senza errori. La finestra dell'aggiornamento la disegna la versione
   installata: le novità senza «Da provare» si vedranno dall'aggiornamento 0.35.0 → 0.36.0.
+- **0.35.1 (13/12/2026), ritocchi della revisione della 0.34.0:** T-08 (un annullamento del
+  ripristino si tenta una volta sola; il giornale va in `restore-journal.lua.failed-<data>`),
+  T-05 (Library:save: serie senza novità non riscritte, `fsync` delle cartelle una volta alla
+  fine, `.bak` senza `fsync`; su PC da 204 `fsync` a 2 senza novità, a 53 con tutte nuove),
+  T-06 (file ripreso dal `.bak` riscritto; file dei capitoli guasti e progressi non salvati
+  detti all'utente), T-14 (margine prima di ogni pagina), T-12 (pausa all'ultimo istante: il CBZ
+  finito si registra). Ogni difetto con il test prima della correzione; 386 test. Il costo di
+  un `fsync` sul Kindle va misurato.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
