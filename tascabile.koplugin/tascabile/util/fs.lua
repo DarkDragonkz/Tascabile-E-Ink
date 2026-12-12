@@ -150,12 +150,22 @@ local function write_then_replace(path, write, opts)
         os.remove(tmp)
         return nil, write_err or "salvataggio del file non riuscito"
     end
-    if durable then do_sync("dir", path, path) end
+    if durable then
+        local dirs = opts and opts.dirs
+        if dirs then
+            -- one fsync per folder at the end of a batch (Library:save), not one per file
+            dirs[path:match("^(.*)/[^/]+$") or "."] = path
+        else
+            do_sync("dir", path, path)
+        end
+    end
     return true
 end
 
 --- Scrive un nuovo file nella stessa cartella e lo installa solo a scrittura completata.
 -- opts.sync = false: niente fsync (file che si possono perdere: avanzamento, orari).
+-- opts.dirs: tabella in cui annotare la cartella; il chiamante la rende durevole
+-- una volta sola con `M.sync_dirs` alla fine del gruppo di salvataggi.
 function M.write_atomic(path, data, opts)
     return write_then_replace(path, function(f) return write_chunk(f, data) end, opts)
 end
@@ -174,7 +184,13 @@ function M.sync_dir(path)
     do_sync("dir", path, path)
 end
 
-function M.copy(src, dst)
+--- Rende durevoli le cartelle annotate da `write_atomic(..., { dirs = dirs })`.
+function M.sync_dirs(dirs)
+    for _, path in pairs(dirs) do do_sync("dir", path, path) end
+end
+
+--- opts come `write_atomic` (sync = false per una copia che si può perdere).
+function M.copy(src, dst, opts)
     return write_then_replace(dst, function(out)
         local input, err = io.open(src, "rb")
         if not input then return nil, err end
@@ -190,7 +206,7 @@ function M.copy(src, dst)
         local closed, close_err = input:close()
         if not ok then return nil, err end
         return closed, close_err
-    end)
+    end, opts)
 end
 
 function M.remove(path)

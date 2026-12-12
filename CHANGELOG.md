@@ -4,6 +4,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- Un ripristino interrotto il cui annullamento non riesce non si riprova più a ogni avvio:
+  riprovarlo più tardi rimetteva la Libreria di prima del ripristino sopra le letture e le serie
+  aggiunte nel frattempo. Ora si tenta una volta sola; se non riesce, l'avviso dice dove sono le
+  copie di prima e i dati scritti dopo non si toccano (T-08).
+- Il salvataggio dopo «Aggiorna» non blocca più lo schermo. Una serie senza capitoli nuovi non
+  si riscrive. Per le altre resta un `fsync` per file, prima della rinomina, e uno per cartella
+  alla fine, non uno per ogni scrittura. Il backup giornaliero si copia senza `fsync`. Su PC,
+  con 50 serie da 300 capitoli: senza novità, da 204 `fsync` e circa 1 s a 2 `fsync` e 20 ms;
+  con tutte le serie nuove, da 204 `fsync` e 1,0–1,9 s a 53 `fsync` e 0,5–0,7 s (T-05).
+
 ## [0.35.0] — 2026-12-13
 
 Gruppo 5 del controllo di qualità, blocco B: AniList e rete.
@@ -70,7 +81,9 @@ revisione della 0.33.0.
 ### Cambiato
 - I salvataggi arrivano sul disco prima della rinomina (`fsync` del file e della cartella, come
   KOReader): dopo uno spegnimento brusco un file non resta vuoto o troncato. Anche il CBZ
-  finito. Costo misurato su PC: circa 8 ms per salvataggio; i salvataggi sono pochi.
+  finito. Costo misurato su PC: circa 8 ms per file. *Correzione:* non «per salvataggio»: dopo
+  «Aggiorna» la Libreria scriveva un file per serie, con 204 `fsync` per 50 serie (1–2 s su PC);
+  ridotto nella versione successiva.
 - La coda di AniList si scrive una volta per evento, non per ogni serie durante la lettura
   della lista (T-18).
 - «Altre azioni (n)…» solo nei menu di azioni (menu «…», capitolo, pressione lunga): gli

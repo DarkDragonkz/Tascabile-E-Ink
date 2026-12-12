@@ -302,9 +302,26 @@ end
 
 --- Aggiorna l'elenco dei capitoli (già normalizzato, in ordine crescente).
 -- Un elenco vuoto non sostituisce uno salvato: restituisce `0, "empty"` (T-10).
+-- Same values, nested tables included (chapter lists from the sources are plain data).
+local function same_value(a, b)
+    if a == b then return true end
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    for k, v in pairs(a) do
+        if not same_value(v, b[k]) then return false end
+    end
+    for k in pairs(b) do
+        if a[k] == nil then return false end
+    end
+    return true
+end
+
 function Library:set_chapters(key, chapters)
     local data, store = self:chapter_data(key)
     local previous_count = #data.chapters
+    -- revisione della 0.34.0: after «Aggiorna» most series have no new chapters;
+    -- rewriting (and fsyncing) their file for the check time alone made the save
+    -- after the update take seconds on the Kindle. The time stays in memory.
+    local unchanged = previous_count > 0 and same_value(data.chapters, chapters)
     if #chapters == 0 and previous_count > 0 then return 0, "empty" end
     -- New = never listed before (known set, so a chapter that disappears and comes
     -- back, or a repeated update, is not counted twice), not on the very first list,
@@ -314,6 +331,7 @@ function Library:set_chapters(key, chapters)
     for _, ch in ipairs(chapters) do
         listed[ch.id] = true
         if not data.known[ch.id] then
+            unchanged = false
             data.known[ch.id] = true
             if not first_list and not data.read[ch.id] then
                 data.new[ch.id] = true
@@ -323,11 +341,14 @@ function Library:set_chapters(key, chapters)
     end
     -- chapters removed from the source are no longer "new"
     for id in pairs(data.new) do
-        if not listed[id] then data.new[id] = nil end
+        if not listed[id] then
+            unchanged = false
+            data.new[id] = nil
+        end
     end
     data.chapters = chapters
     data.fetched_at = self.clock()
-    store:mark_dirty()
+    if not unchanged then store:mark_dirty() end
     local entry = self.data.series[key]
     if entry then
         entry.chapter_count = #chapters
@@ -833,11 +854,15 @@ end
 -- -------------------------------------------------------------- salvataggio --
 
 function Library:save()
-    local ok, message = self.store:save()
+    -- revisione della 0.34.0: after «Aggiorna» every series is saved; one fdatasync
+    -- per file before its rename stays, the folders are made durable once at the end
+    local dirs = {}
+    local ok, message = self.store:save(nil, { dirs = dirs })
     for _, store in pairs(self.chapter_stores) do
-        local saved, err = store:save()
+        local saved, err = store:save(nil, { dirs = dirs })
         if ok and (not saved or message == nil) then ok, message = saved, err end
     end
+    fs.sync_dirs(dirs)
     return ok, message
 end
 

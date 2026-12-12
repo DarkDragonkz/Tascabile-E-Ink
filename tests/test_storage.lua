@@ -975,3 +975,55 @@ T.test("T-08: recover, un ripristino finito si completa; all'annullamento i file
     T.ok(not fs.exists(a .. ".restore-old"), "solo la pulizia")
     T.ok(not fs.exists(dir .. "/j.lua"))
 end)
+
+T.test("T-05: un salvataggio della Libreria fa un fsync per file e uno per cartella, il .bak senza", function()
+    local dir = T.tmpdir("t05-batch")
+    local day = 0
+    local lib = Library.open(dir, { clock = function() return 1797000000 + day * 86400 end })
+    for s = 1, 5 do
+        local key = lib:upsert({ source = "mangaworld", id = s .. "/x", title = "S" .. s }).key
+        lib:add(key)
+        lib:set_chapters(key, sample_chapters())
+    end
+    T.ok(lib:save())
+    local files, dirs = 0, {}
+    local saved = { file = fs.sync.file, dir = fs.sync.dir }
+    fs.sync.file = function() files = files + 1 return true end
+    fs.sync.dir = function(path) dirs[#dirs + 1] = path return true end
+    local ok, err = pcall(function()
+        day = 1 -- first save of the day: the .bak copies too
+        for key in pairs(lib.data.series) do local _, store = lib:chapter_data(key) store:mark_dirty() end
+        lib.store:mark_dirty()
+        T.ok(lib:save())
+    end)
+    fs.sync.file, fs.sync.dir = saved.file, saved.dir
+    assert(ok, err)
+    T.eq(files, 6, "un fdatasync per file salvato (indice + 5 capitoli), nessuno per i .bak")
+    T.eq(#dirs, 2, "un fsync per cartella (Libreria e capitoli), alla fine")
+end)
+
+T.test("T-05: «Aggiorna» senza capitoli nuovi non riscrive il file della serie", function()
+    local dir = T.tmpdir("t05-same")
+    local now = 1797000000
+    local lib = Library.open(dir, { clock = function() return now end })
+    local key = lib:upsert({ source = "mangaworld", id = "1/x", title = "X" }).key
+    lib:add(key)
+    T.eq(lib:set_chapters(key, sample_chapters()), 0)
+    T.ok(lib:save())
+    local _, store = lib:chapter_data(key)
+    T.ok(not store.dirty)
+    now = now + 3600
+    T.eq(lib:set_chapters(key, sample_chapters()), 0, "stessa lista")
+    T.ok(not store.dirty, "stessa lista: niente da riscrivere")
+    T.eq(lib:chapter_data(key).fetched_at, now, "l'ora del controllo resta in memoria")
+    -- a changed list is saved
+    local list = sample_chapters()
+    list[#list + 1] = { id = "c-nuovo", label = "Nuovo", number = 99 }
+    T.eq(lib:set_chapters(key, list), 1)
+    T.ok(store.dirty, "lista cambiata: si salva")
+    T.ok(lib:save())
+    local fixed = sample_chapters()
+    fixed[#fixed + 1] = { id = "c-nuovo", label = "Nuovo (titolo corretto)", number = 99 }
+    lib:set_chapters(key, fixed)
+    T.ok(store.dirty, "anche un titolo cambiato si salva")
+end)

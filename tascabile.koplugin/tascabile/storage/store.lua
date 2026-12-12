@@ -122,7 +122,8 @@ function Store:mark_dirty()
 end
 
 --- Restituisce true, [avviso sul backup] oppure nil, errore di salvataggio.
-function Store:save(force)
+-- opts.dirs: vedi `fs.write_atomic` (Library:save rende durevoli le cartelle alla fine).
+function Store:save(force, opts)
     if self.read_only then return nil, "file creato da una versione più recente di Tascabile" end
     if not self.dirty and not force and not self.backup_pending then return true end
     local dir = self.path:match("^(.*)/[^/]+$")
@@ -135,7 +136,8 @@ function Store:save(force)
     local warning
     local backup_path = self.path .. ".bak"
     if fs.is_file(self.path) and (self.data._backup_day ~= today or not fs.is_file(backup_path)) then
-        local backed_up, err = fs.copy(self.path, backup_path)
+        -- revisione della 0.34.0: the daily copy without fsync, it is only insurance
+        local backed_up, err = fs.copy(self.path, backup_path, { sync = false })
         self.backup_pending = not backed_up
         if backed_up then
             self.data._backup_day = today
@@ -155,7 +157,7 @@ function Store:save(force)
             require("tascabile/util/log").warn("salvataggio non riuscito:", self.path, err)
             return nil, err
         end
-        local ok, err = fs.write_atomic(self.path, encoded)
+        local ok, err = fs.write_atomic(self.path, encoded, opts and opts.dirs and { dirs = opts.dirs })
         if not ok then
             require("tascabile/util/log").warn("salvataggio non riuscito:", self.path, tostring(err))
             return nil, err
