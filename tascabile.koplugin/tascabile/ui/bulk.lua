@@ -19,12 +19,23 @@ local KEEP = "Letture e progressi restano salvati."
 
 --- Toglie una serie dalla Libreria: nessun file cancellato, quindi subito, senza
 -- conferma, con un avviso (decisione dell'utente, gruppo 4). Stesso testo della
--- Libreria unificata di LibriMela (simpleui_library).
+-- Libreria unificata di LibriMela (simpleui_library). `Library:remove` toglie anche il
+-- preferito: l'avviso lo dice.
 Bulk.REMOVED = "Tolta dalla Libreria · progressi e capitoli restano"
+Bulk.REMOVED_FAVORITE = "Tolta dalla Libreria e dai Preferiti · progressi e capitoli restano"
+
+--- Toglie `key` dalla Libreria e restituisce l'avviso da mostrare.
+function Bulk.remove(lib, key)
+    local entry = lib:get(key)
+    local favorite = entry and entry.favorite
+    lib:remove(key)
+    return favorite and Bulk.REMOVED_FAVORITE or Bulk.REMOVED
+end
+
 function Bulk.remove_from_library(app, key)
     local lib = app.ctx.library
-    lib:remove(key)
-    if app:save_data(lib) then app:notice(Bulk.REMOVED) end
+    local notice = Bulk.remove(lib, key)
+    if app:save_data(lib) then app:notice(notice) end
     app:refresh()
 end
 

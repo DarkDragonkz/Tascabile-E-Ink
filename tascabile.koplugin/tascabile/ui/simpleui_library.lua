@@ -302,8 +302,10 @@ function M.item_actions(tctx, key)
         out[#out + 1] = { id = "x_status", icon = "check",
             text = "Stato di lettura" .. (current and (" · " .. current) or "") .. "…" }
         if #tctx.library:collections() > 0 then out[#out + 1] = { id = "collections" } end
-        -- no file is deleted: at once, with a notice (owner's decision, group 4)
-        out[#out + 1] = { id = "library_remove", text = "Togli dalla Libreria" }
+        -- no file is deleted: at once, with a notice (owner's decision, group 4).
+        -- LibriMela treats `library_remove` as destructive unless told otherwise, and then
+        -- adds its own generic confirmation: say it is not.
+        out[#out + 1] = { id = "library_remove", text = "Togli dalla Libreria", destructive = false }
     else
         out[#out + 1] = { id = "library_add", text = "Aggiungi alla Libreria…" }
     end
@@ -369,8 +371,7 @@ function M.run(tctx, open, key, id, sctx, done)
         return saved(id == "favorite" and (adding and "Aggiunta ai preferiti e alla Libreria" or "Aggiunta ai preferiti")
             or "Tolta dai preferiti")
     elseif id == "library_remove" then
-        library:remove(key)
-        return saved(require("tascabile/ui/bulk").REMOVED)
+        return saved(require("tascabile/ui/bulk").remove(library, key))
     elseif id == "mark_read" or id == "mark_unread" then
         library:set_read_upto(key, nil, id == "mark_read")
         return saved(id == "mark_read" and "Tutti i capitoli segnati come letti"

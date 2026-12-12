@@ -3139,11 +3139,20 @@ T.test("Conferme: solo per cancellare file; «Togli dalla Libreria» subito con 
         T.eq(asked, nil, "scheda: nessuna conferma")
         T.ok(not lib:get(key).in_library)
         T.contains(table.concat(notices, "|"), "Tolta dalla Libreria")
+        T.ok(not table.concat(notices, "|"):find("Preferiti", 1, true), "non era tra i preferiti")
+        -- a favorite leaves the Favorites too: the notice says so
+        lib:set_favorite(key, true)
+        asked, notices = nil, {}
+        s:toggle_library()
+        S.flush()
+        T.eq(asked, nil)
+        T.contains(table.concat(notices, "|"), "Tolta dalla Libreria e dai Preferiti")
+        T.ok(not lib:get(key).favorite)
         -- and in LibriMela/SimpleUI's unified Library
         lib:add(key)
         for _, act in ipairs(SUILibrary.item_actions(ctx, key)) do
             if act.id == "library_remove" then
-                T.eq(act.confirm, nil, "LibriMela: nessuna conferma")
+                T.eq(require("librimela_actions").confirm_of(act), nil, "LibriMela: nessuna conferma")
                 T.eq(act.text, "Togli dalla Libreria")
             end
         end
