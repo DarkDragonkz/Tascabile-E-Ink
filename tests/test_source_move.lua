@@ -96,6 +96,10 @@ T.test("Spostamento: MangaDot → Atsumaru con letture, capitolo in corso e Libr
     for _, e in ipairs(lib:list("all", "title")) do listed[e.key] = true end
     T.ok(listed[new_key])
     T.ok(not listed[md], "MangaDot esce dalla Libreria")
+    T.eq(old.moved_to, new_key, "la vecchia voce sa dove è andata")
+    local cont = lib:continue_reading()
+    T.eq(#cont, 1, "«Continua a leggere»: una sola voce, non la vecchia accanto alla nuova")
+    T.eq(cont[1].key, new_key)
 
     -- saved: reopened from disk, the same state
     T.ok(lib:save())

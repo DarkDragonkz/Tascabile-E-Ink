@@ -55,6 +55,8 @@ function Status.short(state, opts)
     opts = opts or {}
     -- a chapter of an imported folder without its file (forgotten): nothing to read
     if state == "online" and opts.local_series then return "Nessun file" end
+    -- a source taken out of Tascabile (MangaDot): only what was downloaded opens
+    if state == "online" and opts.gone then return "Non scaricato" end
     if state == "online" then return opts.offline and "Solo online" or nil end
     if state == "imported" and opts.local_series then return nil end -- every chapter is
     return Status.LABELS[state]

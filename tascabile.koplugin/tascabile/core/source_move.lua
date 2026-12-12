@@ -8,8 +8,9 @@ sostituisce (Atsumaru), con le funzioni delle opere a più fonti:
    presenza in Libreria, stato, preferito, raccolte, tracciamento e id AniList;
 3. il capitolo in corso passa per numero, con pagina e percentuale (`_sync_reads`
    porta solo «letto»);
-4. la vecchia si scollega (`unlink`): esce dalla Libreria ma tiene capitoli, letture,
-   progressi e download. I CBZ restano dove sono, sotto la vecchia chiave: si aprono
+4. la vecchia si scollega (`unlink`) e ricorda dove è andata (`moved_to`, così
+   «Continua a leggere» mostra solo la nuova): esce dalla Libreria ma tiene capitoli,
+   letture, progressi e download. I CBZ restano dove sono, sotto la vecchia chiave: si aprono
    ancora da Download → Sul dispositivo.
 
 Niente viene cancellato: se un passo fallisce, la vecchia serie resta in Libreria.
@@ -80,6 +81,9 @@ function M.move(lib, old_key, series)
     if was_primary and lib:primary_key(new_key) ~= new_key then lib:make_primary(new_key) end
     M.carry_progress(lib, old_key, new_key)
     lib:unlink(old_key)
+    -- «Continua a leggere» shows the new entry only (the old one keeps its data)
+    old.moved_to = new_key
+    lib.store:mark_dirty()
     return new_key
 end
 

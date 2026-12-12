@@ -559,7 +559,8 @@ function Series:chapter_menu(ch)
         self.selected[ch.id] = true
         app:refresh()
     end)
-    local label = ChapterStatus.short(state, { offline = NetStatus.offline(), local_series = self.source == nil })
+    local label = ChapterStatus.short(state, { offline = NetStatus.offline(), local_series = self.source == nil and not self.gone,
+        gone = self.gone ~= nil })
     app:menu(text.chapter_label(ch.label) .. (label and (" · " .. label) or ""), items)
 end
 
@@ -640,7 +641,11 @@ function Series:header_data()
     d.read = function() if d.next_ch then self:read(d.next_ch) end end
     -- no chapter in an imported series: the main button rereads the folder (a
     -- black button that did nothing was there); for an online series it reloads
-    if not d.resume.enabled and not self.loading then
+    -- a source taken out of Tascabile: only downloaded chapters open, so a chapter
+    -- to read that is not on the device sends to «Gestisci fonti» instead
+    local gone_blocked = self.gone and d.resume.enabled and d.next_ch
+        and not self.app.ctx.library:download(self.key, d.next_ch.id)
+    if (not d.resume.enabled or gone_blocked) and not self.loading then
         if entry.source == "local" then
             d.read_label, d.read = "Ricontrolla la cartella", function() self:rescan() end
             d.resume = { text = d.read_label, short = d.read_label, enabled = true }
@@ -718,7 +723,7 @@ function Series:header_mela(w)
     local pill_gap = C.px(10)
     local small = { height = C.px(36), size = 15 }
     local second
-    if self.source then
+    if self.source or self.gone then
         second = { "Scarica…", function() self:download_menu() end }
     elseif d.read_label ~= "Ricontrolla la cartella" then
         second = { "Ricontrolla", function() self:rescan() end }
@@ -1106,7 +1111,8 @@ function Series:chapter_state(ch, data)
         parts[#parts + 1] = { icon = "download",
             text = p and p.total and string.format("%d/%d", p.done, p.total) or "In download" }
     else
-        local label = ChapterStatus.short(state, { offline = offline, local_series = self.source == nil })
+        local label = ChapterStatus.short(state, { offline = offline, local_series = self.source == nil and not self.gone,
+        gone = self.gone ~= nil })
         if label then parts[#parts + 1] = { text = label, icon = ChapterStatus.ICONS[state] } end
     end
     if state == "missing" or state == "damaged" or state == "failed" then mark = read and mark or "error" end
