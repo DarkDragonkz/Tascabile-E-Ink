@@ -203,8 +203,9 @@ function Sheet.lm_items(items, checked_api)
 end
 
 --- Voci che un foglio mostra senza scorrere: quello Mela stringe le righe fino a
--- 42 px nell'86% dello schermo, quello di LibriMela le tiene leggibili nell'80%
--- (Actions.rowHeight); in orizzontale entrano meno voci.
+-- 42 px nell'86% dello schermo (la stessa misura vale per il dialogo di KOReader),
+-- quello di LibriMela le tiene leggibili nell'80% (Actions.rowHeight); in
+-- orizzontale entrano meno voci.
 function Sheet.capacity(lm, has_title)
     local H = Screen:getHeight()
     if lm then return math.max(4, math.floor((H * 0.8 - C.px(120)) / C.px(40))) end
@@ -235,9 +236,8 @@ function Sheet.menu(title, items, opts)
     local LM = require("tascabile/ui/librimela")
     local api = LM.bricks_api()
     local lm = api and type(api.menu) == "function" and (mode == "librimela" or (opts.app and opts.app.host == "librimela"))
-    if lm or mode == "mela" then
-        items = Sheet.split(title, items, Sheet.capacity(lm, title and title ~= ""), opts)
-    end
+    -- also KOReader's dialog (Scaffale, Indice): in landscape it scrolled and hid the last items
+    items = Sheet.split(title, items, Sheet.capacity(lm, title and title ~= ""), opts)
     if lm then
         UIManager:nextTick(function()
             -- T-01 (LM-020): the whole title. LibriMela's sheet keeps a short one in

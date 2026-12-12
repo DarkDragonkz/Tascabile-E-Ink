@@ -3211,10 +3211,12 @@ T.test("Menu «…» della serie: foglio Mela anche in orizzontale, nessuna voce
     local W, H = S.SCREEN_W, S.SCREEN_H
     local style = ctx.settings:get("style")
     local ok, err = pcall(function()
-        for _, size in ipairs({ { "Colorsoft", 1680, 1264 }, { "Paperwhite", 1448, 1072 }, { "Colorsoft verticale", 1264, 1680 } }) do
+        local Sheet = require("tascabile/ui/sheet")
+        for _, size in ipairs({ { "Colorsoft", 1680, 1264 }, { "Paperwhite", 1448, 1072 }, { "Colorsoft verticale", 1264, 1680 },
+            { "Scaffale Colorsoft", 1680, 1264, "scaffale" }, { "Scaffale Paperwhite", 1448, 1072, "scaffale" } }) do
             S.SCREEN_W, S.SCREEN_H = size[2], size[3]
-            Style.apply_preset(ctx.settings, Style.DEFAULT)
-            ctx.settings:set("style", Style.DEFAULT)
+            Style.apply_preset(ctx.settings, size[4] or Style.DEFAULT)
+            ctx.settings:set("style", size[4] or Style.DEFAULT)
             local a = App:new({ ctx = ctx })
             a:show()
             local s = Series.new(a, { key = key, source = "mangaworld", id = "2278/berserk", title = "Berserk" })
@@ -3225,8 +3227,13 @@ T.test("Menu «…» della serie: foglio Mela anche in orizzontale, nessuna voce
             local w = S.last("buttons")
             while w do
                 pages = pages + 1
-                T.ok(w.card, size[1] .. ": foglio Mela, non il dialogo di KOReader")
-                T.ok(w.oy >= 0, size[1] .. ": il foglio entra nello schermo")
+                if size[4] then
+                    -- Scaffale: KOReader's dialog, as every menu of that style, never scrolling
+                    T.ok(#w.buttons <= Sheet.capacity(false, true), size[1] .. ": " .. #w.buttons .. " voci, senza scorrere")
+                else
+                    T.ok(w.card, size[1] .. ": foglio Mela, non il dialogo di KOReader")
+                    T.ok(w.oy >= 0, size[1] .. ": il foglio entra nello schermo")
+                end
                 local more
                 for _, row in ipairs(w.buttons) do
                     local b = row[1]
