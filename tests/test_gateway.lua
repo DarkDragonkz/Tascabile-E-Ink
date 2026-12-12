@@ -183,6 +183,13 @@ T.test("gateway: impostazioni e contesto (spento finché mancano indirizzo o tok
     local notice, limited = ctx:source("readcomicsonline"):notice_text()
     T.contains(notice, "Network Gateway")
     T.eq(limited, false)
+    -- the text changes once, when /v1/status is first read; then it stays the same
+    -- at every visit, also with the gateway rebuilt from the settings (a new start)
+    T.ok(ctx:remember_gateway_status({ sources = { { id = "readcomicsonline", images = true } } }))
+    local known = ctx:source("readcomicsonline"):notice_text()
+    T.eq(known, "Pagine e immagini tramite il tuo Network Gateway.")
+    ctx:reload_gateway()
+    T.eq(ctx:source("readcomicsonline"):notice_text(), known, "stesso testo dopo un nuovo avvio")
     -- removing clears the daily backup too
     ctx.settings:save()
     local fs = require("tascabile/util/fs")
