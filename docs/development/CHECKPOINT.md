@@ -72,6 +72,12 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   LibriMela). Ogni difetto con il test prima della correzione; 363 test. Nell'emulatore:
   `ffi/util` di KOReader con `fsyncOpenedFile` e `fsyncDirectory` che rispondono, salvataggio
   della Libreria senza errori né `.tmp` rimasti. Lo spegnimento brusco va provato sul Kindle.
+  ZIP della release controllato (SHA-256, versione, contenuto del tag più LICENSE e
+  THIRD_PARTY_NOTICES). Aggiornamento dall'app provato nell'emulatore nei due ordini con LibriMela
+  (0.33.0 → 0.34.0, 4.10.20 → 4.10.21), partendo dallo ZIP della 0.33.0 con dati inventati e un CBZ
+  MangaDot: letture, capitoli e CBZ identici (in `library.lua` cambiano solo la risposta «Annulla»
+  allo spostamento e il giorno del backup); nessuna `tascabile.koplugin.old` né `.update`. La
+  finestra dell'aggiornamento mostra come novità la sezione «Da provare sul Kindle»: da correggere.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
