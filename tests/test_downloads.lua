@@ -1066,3 +1066,93 @@ T.test("coda: avanzamento complessivo dei capitoli, azzerato quando la coda si s
         T.eq(progress(), "0/1")
     end)
 end)
+
+-- T-12: a running chapter whose worker never answers (Async.run replaced)
+local function hold_worker(ctx, fn)
+    local Async = require("tascabile/network/async")
+    local run = Async.run
+    local started = {}
+    Async.run = function(_, callback)
+        started[#started + 1] = callback
+        return { cancel = function() end }
+    end
+    ctx.queue.schedule = function() end
+    local ok, err = pcall(fn, started)
+    Async.run = run
+    assert(ok, err)
+end
+
+T.test("T-12: annulla, svuota e pausa tolgono il .cbz.part e il CBZ non registrato", function()
+    for _, action in ipairs({ "cancel", "clear", "pause" }) do
+        local ctx = queue_context()
+        hold_worker(ctx, function()
+            ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+            local dest = T.ok(ctx.queue.current and ctx.queue.current.dest, action .. ": destinazione nota")
+            fs.mkdirp(dest:match("^(.*)/[^/]+$"))
+            -- (a) the zip being written
+            T.ok(fs.write_atomic(dest .. ".part", "zip a metà"))
+            -- (b) the final rename already done, result not read yet
+            T.ok(fs.write_atomic(dest, "CBZ finito, non registrato"))
+            if action == "cancel" then ctx.queue:cancel(SERIES.key, CHAPTER.id)
+            elseif action == "clear" then ctx.queue:clear()
+            else ctx.queue:pause() end
+            T.ok(not fs.exists(dest .. ".part"), action .. ": .part tolto")
+            T.ok(not fs.exists(dest), action .. ": CBZ non registrato tolto")
+        end)
+    end
+end)
+
+T.test("T-12: un CBZ già registrato non si tocca all'annullamento", function()
+    local ctx = queue_context()
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+    local info = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    hold_worker(ctx, function()
+        local CH2 = { id = "c-2", label = "Capitolo 2", number = 2, order = 2, url = CHAPTER.url }
+        ctx.library:set_chapters(SERIES.key, { CHAPTER, CH2 })
+        ctx.queue:enqueue(SERIES.key, { CH2.id })
+        ctx.queue.current.dest = info.path -- worst case: same name
+        ctx.queue:cancel(SERIES.key, CH2.id)
+        T.ok(fs.is_file(info.path), "capitolo scaricato intatto")
+    end)
+end)
+
+T.test("T-12: CBZ finito ma non registrato (errore della Libreria) tolto dal disco", function()
+    local ctx = queue_context()
+    hold_worker(ctx, function(started)
+        ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+        local dest = ctx.queue.current.dest
+        fs.mkdirp(dest:match("^(.*)/[^/]+$"))
+        T.ok(fs.write_atomic(dest, "CBZ finito"))
+        local set_download = ctx.library.set_download
+        ctx.library.set_download = function() return nil, "errore della libreria" end
+        started[1]({ path = dest, pages = 1 })
+        ctx.library.set_download = set_download
+        T.eq(ctx.queue:state(SERIES.key, CHAPTER.id), "failed")
+        T.ok(not fs.exists(dest), "CBZ orfano tolto")
+    end)
+end)
+
+T.test("T-12: promozione con salvataggio non riuscito non lascia la copia", function()
+    local ctx = queue_context()
+    local tmp = ctx:online_dir() .. "/promuovi.cbz"
+    fs.mkdirp(ctx:online_dir())
+    T.ok(fs.write_atomic(tmp, "CBZ della lettura online"))
+    T.ok(ctx.library:set_download(SERIES.key, CHAPTER.id, { path = tmp, temporary = true, pages = 1 }))
+    local save = ctx.library.save
+    ctx.library.save = function() return nil, "disco pieno" end
+    local promoted, err = ctx.queue:_promote(SERIES.key, CHAPTER.id, ctx.library:download(SERIES.key, CHAPTER.id))
+    ctx.library.save = save
+    T.eq(promoted, nil)
+    T.contains(err, "disco pieno")
+    local left = {}
+    local function walk(d)
+        for _, name in ipairs(fs.list(d)) do
+            local p = d .. "/" .. name
+            if fs.is_dir(p) then walk(p) elseif name:find("%.cbz$") then left[#left + 1] = p end
+        end
+    end
+    walk(ctx:download_dir())
+    T.eq(#left, 0, "nessuna copia nella cartella dei download: " .. table.concat(left, ", "))
+    T.ok(fs.is_file(tmp), "la copia online resta")
+    T.eq(ctx.library:download(SERIES.key, CHAPTER.id).path, tmp, "registrazione com'era")
+end)

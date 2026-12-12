@@ -245,6 +245,8 @@ function Queue:_promote(key, chapter_id, info)
     local saved, save_err = lib:save()
     if not saved then
         lib:set_download(key, chapter_id, info)
+        -- T-12: the copy is not registered anywhere: no orphan in the downloads folder
+        os.remove(dest)
         return nil, save_err
     end
     self.promoted_cache[info.path] = true
@@ -490,7 +492,7 @@ function Queue:start()
         spread_rtl = source.reading_direction == "rtl",
         image_backend = self.image_backend,
     }
-    local current = { job = job, progress_path = progress_path }
+    local current = { job = job, progress_path = progress_path, dest = dest }
     self.current = current
     -- the gateway this chapter talks to: a status read by the worker is remembered
     -- only if the configuration did not change in the meantime (§9)
@@ -523,7 +525,11 @@ function Queue:start()
         self:_close(job)
         info.at, info.temporary = self.clock(), temporary or nil
         local registered, register_err = ctx.library:set_download(job.key, job.chapter, info)
-        if not registered then return self:_fail(job, { kind = "fs", message = register_err }, cb) end
+        if not registered then
+            -- T-12: a CBZ nobody knows about would stay forever (and come back as «(2)»)
+            if info.path then self:_remove_unregistered(info.path) end
+            return self:_fail(job, { kind = "fs", message = register_err }, cb)
+        end
         self:_complete(job, info, cb)
     end)
 end
@@ -600,6 +606,29 @@ local function reset_waits(self)
     for _, job in ipairs(self.store.data.jobs) do job.waits = nil end
 end
 
+--- Toglie un file della coda che la Libreria non conosce (mai un download registrato).
+function Queue:_remove_unregistered(path)
+    if not fs.exists(path) then return end
+    if self.ctx.library:find_by_path(path) then return end
+    os.remove(path)
+end
+
+--- Ferma il capitolo in corso (T-12): il worker viene fermato anche mentre scrive lo
+-- zip (.part) o subito dopo la rinomina finale, prima che l'esito arrivi. Quei file
+-- non sono registrati da nessuna parte: si tolgono, così non restano né tornano come
+-- «(2)». Le pagine nella cartella di lavoro restano per la ripresa.
+function Queue:_stop_current()
+    local current = self.current
+    if not current then return end
+    if current.handle then current.handle:cancel() end
+    os.remove(current.progress_path)
+    if current.dest then
+        os.remove(current.dest .. ".part")
+        self:_remove_unregistered(current.dest)
+    end
+    self.current = nil
+end
+
 function Queue:pause()
     reset_waits(self)
     self.paused = true
@@ -607,12 +636,10 @@ function Queue:pause()
     -- a chapter being prepared for reading goes on: only background downloads stop
     if self.current and not self.current.job.interactive then
         local job = self.current.job
-        if self.current.handle then self.current.handle:cancel() end
         -- the pages already fetched stay in the work folder and are reused on resume
         -- (Worker.download): remember how far it got, for the Download screen (§27)
         job.partial = self:_partial(self.current.progress_path) or job.partial
-        os.remove(self.current.progress_path)
-        self.current = nil
+        self:_stop_current()
         job.state = "queued"
     end
     self:_notify({ type = "pause" })
@@ -642,11 +669,7 @@ end
 function Queue:cancel(key, chapter_id)
     local job, index = self:find(key, chapter_id)
     if not job then return end
-    if self.current and self.current.job == job then
-        if self.current.handle then self.current.handle:cancel() end
-        os.remove(self.current.progress_path)
-        self.current = nil
-    end
+    if self.current and self.current.job == job then self:_stop_current() end
     table.remove(self.store.data.jobs, index)
     self:_take_callback(job)
     local work = Worker.work_path(self.ctx:work_dir(), key, chapter_id)
@@ -771,11 +794,7 @@ end
 function Queue:clear()
     local jobs = self.store.data.jobs
     local n = #jobs
-    if self.current then
-        if self.current.handle then self.current.handle:cancel() end
-        os.remove(self.current.progress_path)
-        self.current = nil
-    end
+    self:_stop_current()
     for i = n, 1, -1 do
         local job = jobs[i]
         self:_take_callback(job)
