@@ -78,6 +78,12 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   MangaDot: letture, capitoli e CBZ identici (in `library.lua` cambiano solo la risposta «Annulla»
   allo spostamento e il giorno del backup); nessuna `tascabile.koplugin.old` né `.update`. La
   finestra dell'aggiornamento mostra come novità la sezione «Da provare sul Kindle»: da correggere.
+- **0.35.0 (13/12/2026), gruppo 5 blocco B (AniList e rete):** T-04 (lista letta prima di un
+  invio), T-15, T-17, T-19 (capitoli letti senza tenerli in memoria, `peek_chapter_data`), T-20,
+  T-21, T-07, T-11 (pid del download in `cache/download-worker.lua`, verificato in `/proc`),
+  TS-UI-03, 07, 08, più le novità dell'aggiornamento senza «Da provare». Ogni difetto con il test
+  prima della correzione; 376 test. Arresto del gruppo di processi e lettura di `/proc` provati in
+  WSL su un processo vero. Memoria e riavvio durante un download vanno provati sul Kindle.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

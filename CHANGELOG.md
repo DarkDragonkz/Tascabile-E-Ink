@@ -4,6 +4,51 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.35.0] — 2026-12-13
+
+Gruppo 5 del controllo di qualità, blocco B: AniList e rete.
+
+### Da provare sul Kindle
+- AniList dopo una lettura offline: con il Wi-Fi spento leggi fino in fondo uno o due capitoli
+  di una serie collegata, poi riaccendi il Wi-Fi e apri Tascabile. AniList va avanti da solo,
+  senza la domanda «… è tornato indietro su AniList», e i capitoli restano letti.
+- Ritorno della rete: con il Wi-Fi spento apri Altro › Fonti › Gestione delle fonti, tocca
+  «Verifica connessione» su una fonte e rispondi «No» alla richiesta del Wi-Fi: la fonte mostra
+  subito l'errore, non «Verifica in corso…». Poi accendi il Wi-Fi e riprova: la verifica riesce.
+- Memoria durante la lettura della lista AniList: con molte serie collegate, Altro › AniList ›
+  «Sincronizza ora». Tascabile resta fluido e, dopo, aprire una serie e leggere funziona come
+  prima. Se puoi, guarda la memoria libera prima e dopo: non deve scendere a ogni
+  sincronizzazione.
+- Riavvio di KOReader durante un download: alla riapertura il capitolo riparte dalla coda e
+  nella cartella non compare un secondo CBZ con «(2)».
+
+### Corretto
+- Una lista AniList letta prima di un invio non fa più chiedere «tornato indietro su AniList»
+  (T-04).
+- Dopo un invio del solo stato (per esempio «In pausa») il Kindle va avanti con AniList se lì
+  si è letto di più (T-15).
+- Dopo un «429» di AniList l'invio si ferma e riprende alla volta successiva; un errore
+  permanente su un manga (unito o tolto da AniList) lo toglie dalla coda dopo 3 tentativi,
+  con il motivo nella schermata AniList e nel registro (T-17).
+- La lettura della lista AniList non tiene più in memoria i capitoli di tutte le serie
+  collegate (T-19).
+- «Importa dalla lista» toccato subito dopo l'apertura di Tascabile aspetta la lettura in corso
+  invece di dire «Lista AniList non letta.»; un errore su un manga si vede nel riepilogo e nel
+  registro; chiudendo la finestra la ricerca si ferma (T-20).
+- Dopo il cambio della fonte principale di una serie, coda e domande AniList seguono la serie
+  (T-21).
+- Il limite di tempo totale (90 s) vale anche per pagine, elenchi, AniList e Network Gateway, non
+  solo per le immagini (T-07).
+- Un download rimasto da prima di un riavvio di KOReader si ferma prima che il capitolo riparta:
+  niente due processi sullo stesso file (T-11).
+- Offline, rispondendo «No» alla richiesta del Wi-Fi, verifica di una fonte, codice QR di AniList
+  e collegamento di una fonte non restano «in corso» (TS-UI-03).
+- Uscendo da una schermata (o chiudendo Tascabile) mentre si accende il Wi-Fi, il suo lavoro di
+  rete non parte più (TS-UI-07).
+- Dopo la lettura le schermate AniList e Tracking tornano ad aggiornarsi con la sincronizzazione
+  (TS-UI-08).
+- La finestra «Aggiornamento disponibile» non mostra più come novità le istruzioni di prova.
+
 ## [0.34.0] — 2026-12-12
 
 Gruppo 5 del controllo di qualità, blocco A: file, salvataggi ed errori. Più i ritocchi della
