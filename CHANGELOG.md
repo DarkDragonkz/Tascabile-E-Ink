@@ -4,6 +4,56 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.33.0] — 2026-12-12
+
+Gruppo 4 del controllo di qualità e ritocchi del gruppo 2: conferme solo dove si cancellano
+file, menu e Home che non nascondono nulla in orizzontale, un solo nome per i capitoli.
+
+### Da provare sul Kindle
+- Scheda di una serie, in orizzontale: il menu «…» mostra tutte le voci; le ultime sono in
+  «Altre azioni (n)…», dove c'è anche «Togli dalla Libreria».
+- Home in orizzontale con una lettura in corso: «Esplora» a destra con i cataloghi delle fonti.
+- Una serie con solo l'ultimo capitolo segnato come letto: il pulsante è «Primo non letto».
+- Ricerca: «In Libreria» sulle serie che hai già, anche in «Mostra tutti».
+- Di notte sul Colorsoft con il tema Alto contrasto: niente verde su barre e numeri.
+- Stile Scaffale: copertine più grandi e titoli interi in Libreria; cambiando stile si resta
+  in Aspetto.
+- «Togli dalla Libreria» senza domanda, con l'avviso «Tolta dalla Libreria»; «Scarica tutti»
+  chiede conferma solo se c'è qualcosa da scaricare.
+
+### Aggiunto
+- Pressione lunga in Libreria: «Segna tutto come letto», «Segna tutto come non letto» ed
+  «Elimina capitoli scaricati (n)…», le stesse azioni della scheda (TS-UI-06).
+- Ricerca: «In Libreria» sui risultati già nella Libreria, anche nel catalogo di «Mostra tutti».
+
+### Cambiato
+- Conferme solo per le azioni che cancellano file dal Kindle. «Togli dalla Libreria» avviene
+  subito, con un avviso (letture e capitoli scaricati restano); «Scarica tutti» chiede conferma
+  solo se resta qualcosa da scaricare. Ogni conferma ha un titolo e una spiegazione (TS-UI-09).
+- Menu più lunghi dello schermo (in ogni stile): le ultime voci passano a un secondo foglio,
+  «Altre azioni (n)…». Il menu «…» della serie mostra solo le voci che valgono per quella serie.
+- Un solo nome per i capitoli: «Issue 1» e «#1» diventano «Numero 1» ovunque (Home, Download,
+  fine capitolo), come nella scheda della serie.
+- Home in orizzontale su due colonne: «Continua a leggere» a sinistra, «Esplora» a destra.
+- Griglia: righe con copertine almeno al 90% della colonna (Scaffale non ha più una terza riga
+  di copertine piccole con i titoli tagliati).
+
+### Corretto
+- Segnato letto solo l'ultimo capitolo, con i precedenti non letti: «Sei in pari» spento
+  diventa «Primo non letto · Cap. 1». Chi ha letto davvero l'ultimo capitolo resta in pari.
+- In Download la riga della coda non mostra più un contatore di pagine vecchio rispetto alla
+  scheda in alto («5 di 8» contro «3 di 8»).
+- Di notte Alto contrasto e SimpleUI prendevano l'accento verde di Scuro (TS-UI-04).
+- Cambiare stile in Altro › Aspetto riportava alla radice di Altro.
+- La pulizia delle copertine tiene anche le serie lette o scaricate fuori dalla Libreria.
+- La scheda di una serie con un elenco capitoli vuoto dalla fonte non azzera più il conteggio
+  (T-10 dalla scheda).
+- «Ultimi aggiornamenti»: un errore nel salvare una serie non blocca le altre né lascia il
+  giro «in corso».
+- Gli avvisi di riuscita compaiono solo se il salvataggio è riuscito (TS-UI-05).
+- Atsumaru: se la verifica dei contenuti per adulti non riesce, l'elenco dice perché manca.
+- «Apri Tascabile» dal lettore usa i fogli nello stile della finestra aperta.
+
 ## [0.32.0] — 2026-12-12
 
 Contenuti per adulti scelti fonte per fonte, con hentai e smut nascosti su Atsumaru; foglio

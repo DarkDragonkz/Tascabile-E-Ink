@@ -52,6 +52,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   MangaDot: capitoli, letture e CBZ identici (in `library.lua` cambia solo la risposta «Annulla»
   alla domanda di spostamento); nessuna `tascabile.koplugin.old` né `.update`; il CBZ si apre da
   Download.
+- **0.33.0 (12/12/2026), gruppo 4 del controllo di qualità e ritocchi del gruppo 2:** conferme
+  solo per cancellare file, pressione lunga in Libreria (TS-UI-06, TS-UI-09), menu «…» senza voci
+  nascoste in orizzontale, Home orizzontale con le fonti, un nome per i capitoli, «Primo non
+  letto», «In Libreria» in ricerca, accento notturno (TS-UI-04), Scaffale e cambio di stile. Ogni
+  difetto con il test prima della correzione; 345 test. Schermate prima (0.32.0) e dopo
+  nell'emulatore, Colorsoft e Paperwhite, in verticale e in orizzontale, solo con il gateway di
+  prova (correzioni/screenshot/tascabile-g4).
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
