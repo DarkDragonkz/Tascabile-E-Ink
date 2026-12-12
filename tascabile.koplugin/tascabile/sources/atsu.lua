@@ -376,7 +376,11 @@ function Atsu:_result(parsed, show_adult, query)
     for _, item in ipairs(Atsu.exact_first(parsed.items, query)) do
         if show_adult or not item.adult then items[#items + 1] = self:summary(item) end
     end
-    return self:list_result(items, parsed.has_more, true)
+    local result = self:list_result(items, parsed.has_more, true)
+    -- titles on the site's page before the 18+ filter: a page filtered empty is not
+    -- the end of the list
+    result.site_count = #parsed.items
+    return result
 end
 
 function Atsu:catalog(listing, page, filters, opts)
@@ -400,7 +404,13 @@ function Atsu:catalog(listing, page, filters, opts)
         end
         if #ids > 0 then
             local adult, aerr = self:_adult_ids(ids)
-            if not adult then return nil, aerr end
+            if not adult then
+                -- the list is not shown unchecked: say why, keep the kind for «Riprova»
+                local why = type(aerr) == "table" and aerr.message or tostring(aerr or "")
+                return nil, { kind = type(aerr) == "table" and aerr.kind or "network",
+                    message = "Elenco non mostrato: non riesco a controllare i contenuti per adulti ("
+                        .. why:gsub("%.$", "") .. "). Riprova, oppure cerca per titolo." }
+            end
             for id in pairs(adult) do if by_id[id] then by_id[id].adult = true end end
         end
     end

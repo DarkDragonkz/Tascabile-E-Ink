@@ -90,7 +90,8 @@ function Catalog:load_more()
                 self.error = err or { message = "Errore sconosciuto." }
             else
                 self.site_page = site_page
-                self.has_more = result.has_more and #result.items > 0
+                -- a page the 18+ filter emptied (site_count) is not the end of the list
+                self.has_more = result.has_more and (#result.items > 0 or (result.site_count or 0) > 0)
                 for _, item in ipairs(result.items) do
                     if not self.seen[item.key] then
                         self.seen[item.key] = true

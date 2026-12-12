@@ -760,6 +760,23 @@ T.test("T-10 dalla scheda: un elenco vuoto lascia elenco e conteggio salvati, co
     T.contains(seen and seen.text or "", "La fonte non ha restituito capitoli")
 end)
 
+T.test("Catalogo: una pagina tutta filtrata (18+) non chiude l'elenco se il sito ne ha altre", function()
+    local Catalog = require("tascabile/ui/screens/catalog")
+    local fake = setmetatable({ catalog = function() return { items = {}, has_more = true, site_count = 24 } end },
+        { __index = ctx:source("mangaworld") })
+    local cat = Catalog.new(app, { source = fake, listing = { id = "latest" } })
+    app:push(cat)
+    S.flush()
+    T.eq(cat.error, nil)
+    T.eq(#cat.items, 0)
+    T.eq(cat.has_more, true, "l'elenco continua")
+    fake.catalog = function() return { items = {}, has_more = true, site_count = 0 } end
+    cat:load_more()
+    S.flush()
+    T.eq(cat.has_more, false, "una pagina vuota del sito chiude l'elenco")
+    app:pop()
+end)
+
 T.test("TS-UI-05: un avviso di riuscita solo dopo un salvataggio riuscito", function()
     -- «Salvataggio non riuscito» then «Aggiunto alla libreria» on top of it: never
     local bad = {}

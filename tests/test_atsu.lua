@@ -279,6 +279,7 @@ T.test("Atsu: gli elenchi senza 18+ tolgono anche i titoli con tag Hentai o Smut
     local src = Registry.instance("atsu", http)
     local res = assert(src:catalog("latest", 1))
     T.eq(#res.items, 0, "aD1lT segnato dal sito, aB3dE dai tag")
+    T.eq(res.site_count, 2, "la pagina del sito non era vuota: l'elenco non è finito")
     -- the check fails: the list is not shown unchecked
     http = client({
         [latest] = { status = 200, fixture = "atsu/latest-sintetico.json" },
@@ -288,6 +289,8 @@ T.test("Atsu: gli elenchi senza 18+ tolgono anche i titoli con tag Hentai o Smut
     local none, err = src:catalog("latest", 1)
     T.eq(none, nil)
     T.ok(err, "errore della verifica")
+    T.contains(err.message, "contenuti per adulti", "il messaggio dice perché l'elenco manca")
+    T.ok(err.kind, "il tipo resta, per «Riprova»")
     -- with 18+ shown no check is asked
     http = client({ [BASE .. "/api/home2/recentlyUpdated?offset=0&limit=24&mediums=Comic&adult=1"] = { status = 200, fixture = "atsu/latest-sintetico.json" } })
     src = Registry.instance("atsu", http)
