@@ -3315,6 +3315,36 @@ T.test("Menu «…» della serie: foglio Mela anche in orizzontale, nessuna voce
     assert(ok, err)
 end)
 
+T.test("T-06: all'apertura, Libreria recuperata o in sola lettura: un avviso, una volta", function()
+    local store = ctx.library.store
+    local ok, err = pcall(function()
+        for _, case in ipairs({ { "recovered", "backup" }, { "reset", "vuota" }, { "read_only", "sola lettura" } }) do
+            store.load_state, store.problem_shown = case[1], nil
+            S.shown = {}
+            local a = App:new({ ctx = ctx })
+            a:show()
+            S.flush()
+            local box = S.last("info")
+            T.ok(box, case[1] .. ": avviso mostrato")
+            T.contains(box and box.text or "", case[2])
+            T.contains(box and box.text or "", "Libreria")
+            if box then require("ui/uimanager"):close(box) end
+            a:close()
+            S.flush()
+            -- not again in the same session
+            S.shown = {}
+            a = App:new({ ctx = ctx })
+            a:show()
+            S.flush()
+            T.eq(S.last("info"), nil, case[1] .. ": una volta sola")
+            a:close()
+            S.flush()
+        end
+    end)
+    store.load_state, store.problem_shown = nil, nil
+    assert(ok, err)
+end)
+
 T.test("Elenchi di scelte (31 generi) in orizzontale: un solo elenco, niente «Altre azioni»", function()
     local Style = require("tascabile/ui/style")
     local W, H = S.SCREEN_W, S.SCREEN_H

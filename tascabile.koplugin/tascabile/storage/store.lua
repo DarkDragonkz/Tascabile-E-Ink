@@ -44,17 +44,41 @@ function Store:_read(path)
     return data
 end
 
+-- A damaged file set aside: `.corrupt`, or with the time when one is already there
+-- (a second damage must not overwrite the first).
+function Store:_set_aside()
+    local target = self.path .. ".corrupt"
+    if fs.exists(target) then
+        target = target .. "-" .. os.date("%Y%m%d-%H%M%S", self.clock())
+        local n = 1
+        while fs.exists(target .. (n > 1 and ("-" .. n) or "")) do n = n + 1 end
+        if n > 1 then target = target .. "-" .. n end
+    end
+    os.rename(self.path, target)
+    return target
+end
+
 function Store:load()
+    local Log = require("tascabile/util/log")
     local data, err = self:_read(self.path)
+    self.load_state = nil
     if not data and err ~= "assente" then
         -- main file unreadable: keep it aside and fall back to the backup
         self.load_error = err
-        if not self.preserve_files then os.rename(self.path, self.path .. ".corrupt") end
+        local aside = not self.preserve_files and self:_set_aside() or nil
         data = self:_read(self.path .. ".bak")
         self.recovered = data ~= nil
+        -- T-06: never silent
+        self.load_state = data and "recovered" or "reset"
+        Log.warn(data and "file illeggibile, ripreso dal backup:" or "file illeggibile e senza backup, ripartito vuoto:",
+            self.path, tostring(err), aside and ("· conservato in " .. aside) or "")
     elseif not data then
         data = self:_read(self.path .. ".bak")
         self.recovered = data ~= nil
+        if data then
+            self.load_state = "recovered"
+            Log.warn("file mancante, ripreso dal backup:", self.path)
+        end
     end
     if not data then
         data = self.defaults()
@@ -64,7 +88,17 @@ function Store:load()
     end
     self.data = data
     self:_migrate()
+    if self.read_only then
+        self.load_state = "read_only"
+        Log.warn("file di una versione più recente, in sola lettura:", self.path)
+    end
     return self.data
+end
+
+--- Cosa è successo all'apertura: nil (tutto a posto o primo avvio), "recovered"
+-- (ripreso dal backup), "reset" (illeggibile e senza backup), "read_only".
+function Store:problem()
+    return self.load_state
 end
 
 function Store:_migrate()

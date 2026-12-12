@@ -790,3 +790,45 @@ T.test("T-09: Store:save con un valore non salvabile restituisce nil, errore e n
     store.data.rotto = nil
     T.ok(store:save())
 end)
+
+T.test("T-06: Libreria recuperata, azzerata o in sola lettura: riga nel registro e problema visibile", function()
+    local Log = require("tascabile/util/log")
+    local dir = T.tmpdir("t06")
+    local path = dir .. "/dati.lua"
+    -- healthy file and its backup
+    local s = Store.open({ path = path })
+    s.data.n = 1
+    s:mark_dirty()
+    T.ok(s:save())
+    T.ok(fs.copy(path, path .. ".bak"))
+    T.eq(Store.open({ path = path }):problem(), nil, "file sano: nessun problema")
+    -- damaged main file, backup present: recovered, logged
+    Log.recent = {}
+    T.ok(fs.write_atomic(path, "return { rotto"))
+    s = Store.open({ path = path })
+    T.eq(s:problem(), "recovered")
+    T.eq(s.data.n, 1, "dati del backup")
+    T.ok(Log.has("dati.lua"), "riga nel registro")
+    T.ok(fs.is_file(path .. ".corrupt"), "file guasto conservato")
+    -- a second damage does not overwrite the first .corrupt
+    T.ok(fs.write_atomic(path, "return { rotto due"))
+    Store.open({ path = path })
+    local corrupt = 0
+    for _, name in ipairs(fs.list(dir)) do if name:find("%.corrupt") then corrupt = corrupt + 1 end end
+    T.eq(corrupt, 2, "due file guasti conservati")
+    -- damaged and no backup: reset, logged
+    os.remove(path .. ".bak")
+    T.ok(fs.write_atomic(path, "return { rotto tre"))
+    Log.recent = {}
+    s = Store.open({ path = path })
+    T.eq(s:problem(), "reset")
+    T.ok(Log.has("dati.lua"))
+    -- a brand new file is not a problem
+    T.eq(Store.open({ path = dir .. "/nuovo.lua" }):problem(), nil, "primo avvio: nessun problema")
+    -- written by a newer Tascabile: read only, logged
+    T.ok(fs.write_atomic(path, "return { _schema = 99 }"))
+    Log.recent = {}
+    s = Store.open({ path = path })
+    T.eq(s:problem(), "read_only")
+    T.ok(Log.has("dati.lua"))
+end)

@@ -604,11 +604,36 @@ function App:prompt(title, value, hint, ok_text, on_ok)
     Sheet.input(title, ok_text, on_ok, { value = value, hint = hint })
 end
 
+-- T-06: what the user must know about the data files, once per session
+local STORE_PROBLEMS = {
+    recovered = "%s era danneggiata ed è stata ripresa dalla copia di backup: le modifiche più recenti potrebbero mancare.",
+    reset = "%s era illeggibile e senza backup: riparte vuota. Il file guasto è conservato accanto (.corrupt).",
+    read_only = "%s viene da una versione più recente di Tascabile: è aperta in sola lettura e le modifiche non verranno salvate. Aggiorna Tascabile.",
+}
+
+function App:_store_problems()
+    local ctx = self.ctx
+    local lines = {}
+    for _, it in ipairs({ { ctx and ctx.library, "La Libreria" }, { ctx and ctx.settings, "Le impostazioni" },
+        { ctx and ctx.queue, "La coda dei download" }, { ctx and ctx.tracker, "La coda di AniList" } }) do
+        local store = it[1] and it[1].store
+        local kind = store and type(store.problem) == "function" and store:problem()
+        if kind and STORE_PROBLEMS[kind] and not store.problem_shown then
+            store.problem_shown = true
+            lines[#lines + 1] = STORE_PROBLEMS[kind]:format(it[2])
+        end
+    end
+    if #lines > 0 then
+        UIManager:nextTick(function() self:alert(table.concat(lines, "\n\n"), "Dati di Tascabile") end)
+    end
+end
+
 function App:show()
     self.shown = true
     Sheet.window = self
     if not self.integrated then self:_attach_librimela() end
     UIManager:show(self, "full")
+    self:_store_problems()
 end
 
 --- Stato della navigazione da ritrovare dopo la lettura (N-03): le pile di
