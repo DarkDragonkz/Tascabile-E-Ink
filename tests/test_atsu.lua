@@ -171,19 +171,27 @@ T.test("Atsu: rete (ricerca, elenchi, scheda, capitoli, pagine)", function()
     local info = assert(src:series_info("aB3dE"))
     T.eq(info.chapters, nil, "la scheda leggera non chiede i capitoli")
 
-    -- download: the number becomes the site's chapter id; the versions are asked once
-    local pages = assert(src:pages("aB3dE", "2"))
+    -- download: every chapter runs in a process of its own (Async), so the version
+    -- comes with the chapter saved in the Library (`version`), not from a memory cache
+    local by_id = {}
+    for _, ch in ipairs(s.chapters) do by_id[ch.id] = ch end
+    T.eq(by_id["2"].version, "c2A", "la versione scelta è nella scheda del capitolo")
+    T.eq(by_id.xoS1.version, "oS1")
+    local pages = assert(Registry.instance("atsu", http):pages("aB3dE", "2", by_id["2"]))
     T.eq(#pages, 3)
-    T.eq(#assert(src:pages("aB3dE", "xoS1")), 3, "riga senza numero: la sua versione")
-    T.eq(asked, 1, "le versioni lette con la scheda bastano per scaricare")
+    T.eq(#assert(Registry.instance("atsu", http):pages("aB3dE", "xoS1", by_id.xoS1)), 3, "riga senza numero: la sua versione")
+    T.eq(asked, 1, "con la versione nel capitolo nessuna lista in più, anche in un processo nuovo")
+    -- the version saved is gone from the site (404): the list is read again, once
+    assert(Registry.instance("atsu", http):pages("aB3dE", "2", { id = "2", version = "vecchia" }))
+    T.eq(asked, 2, "versione sparita: si rilegge la lista")
+    assert(Registry.instance("atsu", http):pages("aB3dE", "3", { id = "3", version = "../x" }))
+    T.eq(asked, 3, "una versione non valida non va in un URL: si rilegge la lista")
+    -- chapters saved before `version` existed: the list, as before
+    assert(Registry.instance("atsu", http):pages("aB3dE", "3"))
+    T.eq(asked, 4)
     local _, err = src:pages("aB3dE", "99")
     T.eq(err.kind, "parse", "numero che il sito non ha più")
     T.contains(err.message, "99")
-    T.eq(asked, 2, "un numero sconosciuto rilegge la lista una volta")
-    local fresh = Registry.instance("atsu", http)
-    assert(fresh:pages("aB3dE", "2"))
-    assert(fresh:pages("aB3dE", "3"))
-    T.eq(asked, 3, "senza la scheda: una lista per serie, poi in memoria")
     _, err = src:pages("aB3dE", "../x")
     T.eq(err.kind, "parse")
     _, err = src:series("aB3dE/../../x")

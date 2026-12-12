@@ -30,7 +30,6 @@ local url = require("tascabile/util/url")
 local BASE = "https://atsu.moe"
 local CDN = "https://cdn.atsu.moe"
 local LIST_PAGE = 24
-local VERSIONS_TTL = 600 -- seconds: chapter versions kept in memory for downloads
 
 local Atsu = Base.extend({
     id = "atsu",
@@ -280,6 +279,9 @@ function Atsu.parse_chapters(body)
             number = number,
             title = title,
             date = created and math.floor(created / 1000) or nil,
+            -- the site's id of the version chosen: saved with the chapter, so a
+            -- download (a process of its own) needs no new list
+            version = str(row.id),
         }
         if number then
             if title then ch.label = "Capitolo " .. text.number_label(number) .. " – " .. title end
@@ -422,44 +424,50 @@ function Atsu:chapters(series_id)
     if not body then return nil, err end
     local list = Atsu.parse_chapters(body)
     if not list then return nil, { kind = "parse", message = "Capitoli Atsumaru non riconosciuti." } end
-    self:_remember(id, Atsu.versions(body))
     return model.normalize_chapters(list, self.chapter_order, self.kind)
 end
 
--- the versions of a series' chapters, kept for a few minutes: a series downloaded
--- chapter by chapter asks the site for its list once
-function Atsu:_remember(id, versions)
-    self._versions = self._versions or {}
-    self._versions[id] = versions and { at = os.time(), map = versions } or nil
-end
-
+--- Versione da scaricare per un capitolo, letta di nuovo dalla lista del sito: solo
+-- quando il capitolo salvato non la porta o quella salvata non c'è più.
 function Atsu:_version(id, chapter_id)
-    local cached = self._versions and self._versions[id]
-    if not cached or os.time() - cached.at > VERSIONS_TTL or not cached.map[chapter_id] then
-        local body, err = self:_all_chapters(id)
-        if not body then return nil, err end
-        local map = Atsu.versions(body)
-        if not map then return nil, { kind = "parse", message = "Capitoli Atsumaru non riconosciuti." } end
-        self:_remember(id, map)
-        cached = self._versions[id]
-    end
-    return cached.map[chapter_id]
+    local body, err = self:_all_chapters(id)
+    if not body then return nil, err end
+    local map = Atsu.versions(body)
+    if not map then return nil, { kind = "parse", message = "Capitoli Atsumaru non riconosciuti." } end
+    return map[chapter_id]
 end
 
-function Atsu:pages(series_id, chapter_id)
+function Atsu:_read(id, site_id)
+    return self:get(BASE .. "/api/read/chapter?" .. url.query({ { "mangaId", id }, { "chapterId", site_id } }))
+end
+
+--- Pagine di un capitolo. `chapter` (facoltativo) è il capitolo salvato in Libreria:
+-- la sua `version` evita di rileggere la lista (ogni download gira in un processo
+-- suo, una cache in memoria non arriverebbe mai lì).
+function Atsu:pages(series_id, chapter_id, chapter)
     local id = valid_id(series_id)
     chapter_id = tostring(chapter_id or "")
     if not id or not (chapter_id:match("^%d+$") or chapter_id:match("^%d+%.%d+$") or chapter_id:match("^x[%w]+$")) then
         return nil, { kind = "parse", message = "Capitolo Atsumaru non valido." }
     end
-    local site_id, err = self:_version(id, chapter_id)
-    if not site_id then
-        if err then return nil, err end
-        return nil, { kind = "parse", message = "Atsumaru non ha più il capitolo " .. chapter_id .. "." }
+    local hint = type(chapter) == "table" and type(chapter.version) == "string"
+        and chapter.version:match("^[%w_-]+$") and chapter.version or nil
+    local body, err
+    if hint then
+        body, err = self:_read(id, hint)
+        -- any other error (network, server) is the answer: retrying the list won't help
+        if not body and not (err and err.kind == "not_found") then return nil, err end
     end
-    local body
-    body, err = self:get(BASE .. "/api/read/chapter?" .. url.query({ { "mangaId", id }, { "chapterId", site_id } }))
-    if not body then return nil, err end
+    if not body then
+        local site_id
+        site_id, err = self:_version(id, chapter_id)
+        if not site_id then
+            if err then return nil, err end
+            return nil, { kind = "parse", message = "Atsumaru non ha più il capitolo " .. chapter_id .. "." }
+        end
+        body, err = self:_read(id, site_id)
+        if not body then return nil, err end
+    end
     local pages = Atsu.parse_pages(body)
     if not pages or #pages == 0 then
         return nil, { kind = "parse", message = "Atsumaru: nessuna pagina trovata per questo capitolo." }

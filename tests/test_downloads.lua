@@ -189,6 +189,21 @@ local function test_source()
     return source
 end
 
+T.test("worker: la fonte riceve il capitolo salvato (versione di Atsumaru senza altre richieste)", function()
+    local source = test_source()
+    local got
+    function source:pages(series_id, chapter_id, chapter)
+        got = { series_id, chapter_id, chapter }
+        return self.urls
+    end
+    local job = job_for({}, { source = source })
+    job.chapter.version = "c386A"
+    T.ok(Worker.download(job))
+    T.eq(got[1], job.series.id)
+    T.eq(got[2], job.chapter.id)
+    T.eq(got[3].version, "c386A")
+end)
+
 T.test("worker: i CBZ omonimi conservano contenuti e identità distinti", function()
     local source = test_source()
     local job = job_for({}, { source = source })

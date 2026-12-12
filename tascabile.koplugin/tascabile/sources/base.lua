@@ -17,7 +17,8 @@ e implementa, restituendo dati o `nil, errore`:
     source:search(query, page, filters)       -> { items = {summary…}, has_more }
     source:series(series_id)                  -> serie con metadati completi
     source:chapters(series_id)                -> capitoli normalizzati (crescenti)
-    source:pages(series_id, chapter_id)       -> { url… } nell'ordine di lettura
+    source:pages(series_id, chapter_id, chapter) -> { url… } nell'ordine di lettura
+                                                (chapter: il capitolo salvato, facoltativo)
     source:image_headers(image_url)           -> header per il download immagini
 
 Facoltativo: `source:series_info(series_id)`, la scheda senza capitoli (una richiesta

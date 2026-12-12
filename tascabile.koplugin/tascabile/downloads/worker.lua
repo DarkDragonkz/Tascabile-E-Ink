@@ -154,7 +154,9 @@ function Worker.download(job)
         return nil, e
     end
 
-    local pages, err = source:pages(series.id, chapter.id)
+    -- the chapter saved in the Library goes along: a source can keep there what it
+    -- needs to download (Atsumaru: the version chosen), with no new request here
+    local pages, err = source:pages(series.id, chapter.id, chapter)
     if not pages then return failed(err) end
     if #pages == 0 then return nil, { kind = "integrity", message = "Il capitolo non contiene pagine." } end
     if #pages > 2000 then return nil, { kind = "limit", message = "Troppe pagine nel capitolo." } end
