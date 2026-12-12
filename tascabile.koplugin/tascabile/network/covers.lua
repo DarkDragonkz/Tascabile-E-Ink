@@ -9,8 +9,10 @@ Cache delle copertine su disco.
   visibile.
 - Limite di 2 MB per copertina e, dalla 0.27.0, di 10000 pixel per lato e 16
   milioni di pixel, letti dall'intestazione prima che KOReader la decodifichi;
-  dimensione totale della cache controllata
-  (le copertine meno recenti vengono rimosse oltre il limite).
+  dimensione totale della cache entro 60 MB (`Covers.MAX_MB`): oltre il limite si
+  tolgono le copertine meno recenti, mai quelle delle serie in Libreria o in
+  «Continua a leggere» (`Context:trim_covers`, una volta per sessione e a fine
+  aggiornamenti, non a ogni copertina).
 ]]
 
 local Async = require("tascabile/network/async")
@@ -159,16 +161,24 @@ function Covers:_pump()
     end)
 end
 
---- Rimuove le copertine più vecchie oltre `max_mb`.
-function Covers:trim(max_mb)
+--- Limite della cache delle copertine (decisione dell'utente, 12/2026).
+Covers.MAX_MB = 60
+
+--- Rimuove le copertine più vecchie oltre `max_mb`, tranne quelle di `keep_urls`
+-- (insieme di URL: le serie in Libreria). Restituisce quante ne ha tolte.
+function Covers:trim(max_mb, keep_urls)
+    local keep = {}
+    for u in pairs(keep_urls or {}) do keep[hash.key(u)] = true end
     local files, total = {}, 0
     for _, name in ipairs(fs.list(self.dir)) do
         local p = self.dir .. "/" .. name
         local size = fs.size(p) or 0
         total = total + size
-        files[#files + 1] = { path = p, size = size, mtime = fs.mtime(p) or 0 }
+        if not keep[name:match("^([^%.]+)")] then
+            files[#files + 1] = { path = p, size = size, mtime = fs.mtime(p) or 0 }
+        end
     end
-    local limit = (max_mb or 60) * 1024 * 1024
+    local limit = (max_mb or Covers.MAX_MB) * 1024 * 1024
     if total <= limit then return 0 end
     table.sort(files, function(a, b) return a.mtime < b.mtime end)
     local removed = 0

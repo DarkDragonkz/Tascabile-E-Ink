@@ -74,12 +74,11 @@ di CI che carichi il plugin con KOReader al tag stabile più vecchio e più rece
 
 - Le segnalazioni private di vulnerabilità sono disattivate nelle impostazioni del repository su
   GitHub: attivarle è una scelta dell'utente (`SECURITY.md` prevede il caso).
-- **Limite della cache delle copertine** (decisione dell'utente, 08/12/2026), da fare dopo il
-  controllo di qualità dei due plugin: oggi `Covers:trim` (`network/covers.lua`, 60 MB
-  predefiniti) esiste ma nessuno la chiama, quindi la cache cresce senza limite. Da fare: chiamarla
-  con un limite di **60 MB**, **senza mai togliere le copertine delle serie in Libreria** (oggi
-  `trim` toglie le più vecchie per data, senza guardare la Libreria). Fino ad allora l'intestazione
-  di `network/covers.lua` resta com'è.
+- ~~**Limite della cache delle copertine**~~ (decisione dell'utente, 08/12/2026): fatto dopo la
+  0.31.0. `Context:trim_covers` chiama `Covers:trim` con **60 MB** (`Covers.MAX_MB`) e tiene sempre
+  le copertine delle serie in Libreria e in «Continua a leggere»; parte una volta per sessione, due
+  minuti dopo il primo FileManager, e alla fine di un giro di «Ultimi aggiornamenti». Il limite che
+  resta è in `KNOWN_LIMITATIONS.md`.
 - Nei documenti di LibriMela le richieste T-01…T-07 a Tascabile risultavano ancora aperte dopo la
   0.28.0: da verificare con la sessione di LibriMela (l'avviso del §4 è già stato dato).
 

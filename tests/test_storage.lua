@@ -228,6 +228,38 @@ T.test("T-16: riaprire un capitolo segnato «non letto» non lo segna di nuovo l
     T.ok(not lib:is_read(a, "c1"), "riaperto, non di nuovo letto")
 end)
 
+T.test("copertine: oltre il limite si tolgono, mai quelle delle serie in Libreria", function()
+    local Covers = require("tascabile/network/covers")
+    local Context = require("tascabile/core/context")
+    local hash = require("tascabile/util/hash")
+    local dir = T.tmpdir("covers")
+    local covers = Covers.new({ data_dir = dir })
+    fs.mkdirp(covers.dir)
+    local function put(url)
+        local p = covers.dir .. "/" .. hash.key(url) .. ".jpg"
+        local f = assert(io.open(p, "wb"))
+        f:write(string.rep("x", 1024))
+        f:close()
+        return p
+    end
+    local lib = new_library(T.tmpdir("covers-lib"))
+    local kept = lib:upsert({ source = "weebcentral", id = "A", title = "Alfa", cover_url = "https://x/a.jpg" }).key
+    lib:add(kept)
+    lib:upsert({ source = "weebcentral", id = "B", title = "Beta", cover_url = "https://x/b.jpg" })
+    local pa, pb, pc = put("https://x/a.jpg"), put("https://x/b.jpg"), put("https://x/c.jpg")
+    T.eq(Covers.MAX_MB, 60, "limite di 60 MB")
+    -- 3 KB in the cache, limit 1.5 KB: the Library cover stays, the others go
+    local removed = Context.trim_covers({ library = lib, covers = covers }, 1.5 / 1024)
+    T.eq(removed, 2)
+    T.ok(fs.is_file(pa), "copertina di una serie in Libreria")
+    T.ok(not fs.is_file(pb))
+    T.ok(not fs.is_file(pc))
+    -- under the limit nothing is touched
+    pc = put("https://x/c.jpg")
+    T.eq(Context.trim_covers({ library = lib, covers = covers }), 0)
+    T.ok(fs.is_file(pc))
+end)
+
 T.test("library: persistenza, download e ricerca per percorso", function()
     local dir = T.tmpdir("lib-persist")
     local lib = new_library(dir)

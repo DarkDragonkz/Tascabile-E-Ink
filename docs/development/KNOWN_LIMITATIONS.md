@@ -37,9 +37,11 @@ voci si vedono solo sul dispositivo.
 
 - **Download dalle fonti reali non provati nello sviluppo dalla 0.13.** È una scelta del progetto:
   le prove usano il gateway di prova e le fixture locali.
-- **Cache delle copertine senza limite.** L'intestazione di `network/covers.lua` promette un limite,
-  ma `Covers:trim` non viene mai chiamata: la cache cresce con le copertine viste. Correzione decisa
-  (60 MB, senza togliere quelle delle serie in Libreria) in `NEXT_TASKS.md` §6.
+- **Cache delle copertine: limite non rigido.** Dalla 0.32.0 la cache sta entro 60 MB, ma il
+  controllo gira solo in momenti tranquilli: una volta per sessione di KOReader, due minuti dopo il
+  primo FileManager, e alla fine di un giro di «Ultimi aggiornamenti». Fra un controllo e l'altro
+  può superare il limite. Le copertine delle serie in Libreria e in «Continua a leggere» non si
+  tolgono mai, quindi con una Libreria molto grande la cache può restare sopra i 60 MB.
 - **Read Comics Online solo tramite Network Gateway.** Senza gateway la fonte chiede una verifica
   Cloudflare a ogni pagina, che Tascabile non aggira.
 - **Serie locali legate al percorso.** La chiave di una serie importata da una cartella contiene il

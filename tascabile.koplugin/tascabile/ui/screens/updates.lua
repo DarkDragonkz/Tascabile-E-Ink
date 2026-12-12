@@ -43,6 +43,8 @@ function Updates:start(only)
         if not entry or app.closed then
             self.running = false
             app:save_data(lib)
+            -- a quiet moment for the cover cache: within its limit, Library covers kept
+            pcall(app.ctx.trim_covers, app.ctx)
             app:refresh_if_current(self)
             return
         end

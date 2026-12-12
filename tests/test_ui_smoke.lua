@@ -769,6 +769,29 @@ T.test("TS-UI-05: un salvataggio non riuscito si vede e va nel log", function()
     end
 end)
 
+T.test("copertine: la pulizia della cache parte una volta per sessione, in ritardo", function()
+    local Covers = require("tascabile/network/covers")
+    local UIManager = require("ui/uimanager")
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local trim, sched = ctx.trim_covers, UIManager.scheduleIn
+    local trims, delays = 0, {}
+    ctx.trim_covers = function() trims = trims + 1 return 0 end
+    UIManager.scheduleIn = function(um, secs, fn, ...) delays[#delays + 1] = secs return sched(um, secs, fn, ...) end
+    local before = Covers.trim_scheduled
+    Covers.trim_scheduled = nil
+    local ok, err = pcall(function()
+        for _ = 1, 2 do Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } }) end
+        S.flush()
+    end)
+    ctx.trim_covers, UIManager.scheduleIn, Covers.trim_scheduled = trim, sched, before
+    assert(ok, err)
+    T.eq(trims, 1, "due finestre del FileManager, una pulizia")
+    local late = false
+    for _, d in ipairs(delays) do if d >= 60 then late = true end end
+    T.ok(late, "non all'avvio: almeno un minuto dopo")
+end)
+
 T.test("UI: tocco sulla barra di navigazione", function()
     app:switch("home")
     S.tap(app, "Libreria")

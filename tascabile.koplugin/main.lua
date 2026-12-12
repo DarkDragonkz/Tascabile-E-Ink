@@ -110,6 +110,16 @@ function Tascabile:init()
             return { installed = require("tascabile/core/context").VERSION, state = "unknown" }
         end
         pcall(offer_simpleui_icon)
+        -- the cover cache within its limit (60 MB, Library covers kept): once per
+        -- KOReader session, a couple of minutes after the first file manager (§6)
+        local Covers = require("tascabile/network/covers")
+        if not Covers.trim_scheduled then
+            Covers.trim_scheduled = true
+            UIManager:scheduleIn(120, function()
+                local ok, err = pcall(function() return context():trim_covers() end)
+                if not ok then logger.warn("Tascabile: pulizia delle copertine non riuscita:", err) end
+            end)
+        end
         -- inside SimpleUI: its bars around Tascabile and Tascabile's modules on
         -- its Home (ui/simpleui.lua); nothing happens without SimpleUI
         pcall(function()
