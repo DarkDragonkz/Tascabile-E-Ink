@@ -102,8 +102,7 @@ function Tracking:choose(media)
     local function apply()
         local ok, err = tracker:track(self.key, media, "search")
         if not ok then return app:alert(tostring(err)) end
-        app:save_ctx()
-        app:notice("Collegata a «" .. (media.title or "AniList") .. "»")
+        if app:save_ctx() then app:notice("Collegata a «" .. (media.title or "AniList") .. "»") end
         app:refresh()
     end
     if current and current.media ~= media.id then

@@ -760,6 +760,30 @@ T.test("T-10 dalla scheda: un elenco vuoto lascia elenco e conteggio salvati, co
     T.contains(seen and seen.text or "", "La fonte non ha restituito capitoli")
 end)
 
+T.test("TS-UI-05: un avviso di riuscita solo dopo un salvataggio riuscito", function()
+    -- «Salvataggio non riuscito» then «Aggiunto alla libreria» on top of it: never
+    local bad = {}
+    for _, file in ipairs({ "screens/series.lua", "screens/library.lua", "screens/series_sources.lua",
+        "screens/tracking.lua", "screens/updates.lua", "screens/device.lua", "screens/more.lua",
+        "screens/sources.lua", "screens/downloads.lua", "screens/home.lua" }) do
+        local f = assert(io.open(T.root .. "/tascabile.koplugin/tascabile/ui/" .. file))
+        local lines = {}
+        for line in (f:read("*a") .. "\n"):gmatch("([^\n]*)\n") do lines[#lines + 1] = line end
+        f:close()
+        for i, line in ipairs(lines) do
+            if (line:find("save_data(", 1, true) or line:find("save_ctx(", 1, true))
+                and not line:match("^%s*if%s") and not line:match("^%s*return%s") and not line:match("^%s*local%s")
+                and not line:match("%sif%s") then
+                for j = i + 1, math.min(i + 5, #lines) do
+                    if lines[j]:match("^%s*end%f[%W]") then break end
+                    if lines[j]:find(":notice(", 1, true) then bad[#bad + 1] = file .. ":" .. j break end
+                end
+            end
+        end
+    end
+    T.eq(table.concat(bad, ", "), "", "avvisi dopo un salvataggio non controllato")
+end)
+
 T.test("TS-UI-05: un salvataggio non riuscito si vede e va nel log", function()
     local lib = ctx.library
     local save = lib.save

@@ -150,8 +150,7 @@ function SeriesSources:link(item)
             if not ok then
                 app:alert(tostring(why), "Collegamento non riuscito")
             else
-                app:save_data(lib)
-                app:notice("Collegata: " .. (source.name or item.source))
+                if app:save_data(lib) then app:notice("Collegata: " .. (source.name or item.source)) end
             end
             app:refresh_if_current(self)
         end)

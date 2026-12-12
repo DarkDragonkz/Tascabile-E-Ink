@@ -104,8 +104,7 @@ function Series:fetch(opts)
                 result.chapters, result.chapter_count = nil, nil
                 lib:upsert(result)
                 local _, why = lib:set_chapters(self.key, chapters or {})
-                app:save_data(lib)
-                if why == "empty" then
+                if app:save_data(lib) and why == "empty" then
                     app:notice("La fonte non ha restituito capitoli: resta l'elenco salvato.", 4)
                 end
                 self.entry = lib:get(self.key)
@@ -346,8 +345,7 @@ function Series:toggle_library()
             end)
     else
         lib:add(self.key)
-        self.app:save_data(lib)
-        self.app:notice("Aggiunto alla libreria")
+        if self.app:save_data(lib) then self.app:notice("Aggiunto alla libreria") end
         self.app:refresh()
     end
 end
@@ -437,8 +435,7 @@ function Series:status_menu()
         local mark = (not adding and self.entry.reading_status == status) and "✓ " or ""
         items[#items + 1] = { text = mark .. Library.STATUS_LABELS[status], callback = function()
             lib:set_status(self.key, status)
-            self.app:save_data(lib)
-            if adding then self.app:notice("Aggiunta alla Libreria · " .. Library.STATUS_LABELS[status]) end
+            if self.app:save_data(lib) and adding then self.app:notice("Aggiunta alla Libreria · " .. Library.STATUS_LABELS[status]) end
             self.app:refresh()
         end }
     end
