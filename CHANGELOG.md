@@ -4,6 +4,57 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.34.0] — 2026-12-12
+
+Gruppo 5 del controllo di qualità, blocco A: file, salvataggi ed errori. Più i ritocchi della
+revisione della 0.33.0.
+
+### Da provare sul Kindle
+- Spegnimento brusco (tieni premuto il tasto di accensione fino allo spegnimento) mentre un
+  capitolo si scarica: alla riaccensione Libreria, letture e capitoli già scaricati ci sono
+  tutti, e il capitolo interrotto riparte dalla coda. Guarda anche se nella sua cartella resta
+  un file `.cbz.part` o un secondo CBZ con «(2)» nel nome.
+- Annulla, «Svuota la coda» o pausa durante un download: nella cartella dei download non resta
+  nessun file `.cbz.part`.
+- Dentro la Libreria di LibriMela, «Togli dalla Libreria» avviene subito, senza domanda; per
+  una serie tra i preferiti l'avviso dice «Tolta dalla Libreria e dai Preferiti».
+- Atsumaru con il filtro per adulti attivo: il catalogo non resta fermo su «Caricamento…».
+- Filtri di un catalogo MangaWorld in orizzontale: i generi sono un solo elenco che scorre.
+- «Togli i non riusciti» in Download: lo spazio occupato dalle pagine scaricate torna libero.
+
+### Cambiato
+- I salvataggi arrivano sul disco prima della rinomina (`fsync` del file e della cartella, come
+  KOReader): dopo uno spegnimento brusco un file non resta vuoto o troncato. Anche il CBZ
+  finito. Costo misurato su PC: circa 8 ms per salvataggio; i salvataggi sono pochi.
+- La coda di AniList si scrive una volta per evento, non per ogni serie durante la lettura
+  della lista (T-18).
+- «Altre azioni (n)…» solo nei menu di azioni (menu «…», capitolo, pressione lunga): gli
+  elenchi di scelte, come i 31 generi, restano un elenco solo.
+
+### Corretto
+- Libreria, impostazioni o code recuperate dal backup, ripartite vuote o aperte in sola
+  lettura: un avviso all'apertura e una riga nel registro, non più in silenzio. Un secondo
+  file guasto non cancella il primo `.corrupt` (T-06).
+- Un salvataggio con dati non salvabili restituisce un errore invece di fermare Tascabile
+  (T-09).
+- Un ripristino interrotto (KOReader chiuso a metà) si annulla alla riapertura: la Libreria
+  torna com'era prima, con un avviso, e i ripristini successivi non sono più bloccati (T-08).
+- Annullare, svuotare o mettere in pausa un download non lascia `.cbz.part` né CBZ non
+  registrati; nemmeno una promozione non riuscita (T-12).
+- «Togli i non riusciti» cancella anche le pagine già scaricate di quei capitoli (T-13).
+- Prima di scrivere il CBZ lo spazio libero si controlla di nuovo: deve restare il margine
+  anche dopo il capitolo; altrimenti «Spazio insufficiente» e le pagine restano per la ripresa
+  (T-14).
+- Il salvataggio della coda AniList non riuscito si vede (registro e schermata AniList) e
+  arriva a `Context:save` (T-18).
+- Una copertina con un errore passeggero (tempo scaduto, server, 429, Cloudflare) si riprova
+  dopo 5 minuti invece che al riavvio; una copertina non salvata non passa un percorso
+  inesistente (T-22).
+- Dentro LibriMela «Togli dalla Libreria» chiedeva ancora una conferma generica: l'azione ora
+  si dichiara non distruttiva.
+- Atsumaru: una pagina tolta tutta dal filtro per adulti lasciava il catalogo su
+  «Caricamento…»; ora si passa da soli alla pagina dopo, fino a 3, poi «Carica altri».
+
 ## [0.33.0] — 2026-12-12
 
 Gruppo 4 del controllo di qualità e ritocchi del gruppo 2: conferme solo dove si cancellano
