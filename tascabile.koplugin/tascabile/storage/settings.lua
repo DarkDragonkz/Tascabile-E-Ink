@@ -174,6 +174,24 @@ function Settings:set_source_enabled(id, enabled)
     self.store:mark_dirty()
 end
 
+--- Titoli 18+ di una fonte: interruttore per fonte, spento di partenza. Senza una
+-- scelta per la fonte vale quella unica di prima (`show_adult`, fino alla 0.31.0).
+function Settings:show_adult(id)
+    local map = self.store.data.adult_sources
+    if type(map) == "table" and map[id] ~= nil then return map[id] == true end
+    return self:get("show_adult") == true
+end
+
+function Settings:set_show_adult(id, on)
+    local map = self.store.data.adult_sources
+    if type(map) ~= "table" then
+        map = {}
+        self.store.data.adult_sources = map
+    end
+    map[id] = on and true or false
+    self.store:mark_dirty()
+end
+
 function Settings:save()
     return self.store:save()
 end

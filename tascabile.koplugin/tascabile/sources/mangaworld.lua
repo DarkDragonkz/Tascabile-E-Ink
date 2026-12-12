@@ -24,6 +24,7 @@ local BASE = "https://www.mangaworld.me"
 local MangaWorld = Base.extend({
     id = "mangaworld",
     name = "MangaWorld",
+    adult_content = true, -- has 18+ titles: its own switch in «Gestione delle fonti»
     lang = "it",
     kind = model.KIND_MANGA,
     base_url = BASE,

@@ -74,7 +74,7 @@ function Catalog:load_more()
     local app = self.app
     local source, listing, query, filters = self.source, self.listing, self.query, self.filters
     local site_page = self.site_page + 1
-    local show_adult = app.ctx.settings:get("show_adult")
+    local show_adult = app.ctx.settings:show_adult(source.id)
     local gen = (self.net_gen or 0) + 1
     self.net_gen = gen
     app:online(function()

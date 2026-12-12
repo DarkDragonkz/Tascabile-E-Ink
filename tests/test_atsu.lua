@@ -6,6 +6,8 @@ local Http = require("tascabile/network/http")
 local Import = require("tascabile/core/anilist_import")
 local Registry = require("tascabile/sources/registry")
 
+local url = require("tascabile/util/url")
+
 local BASE = "https://atsu.moe"
 local CDN = "https://cdn.atsu.moe"
 
@@ -128,7 +130,14 @@ end
 local function search_url(q, safe)
     return BASE .. "/collections/manga/documents/search?q=" .. q
         .. "&query_by=title%2CenglishTitle%2CotherNames&filter_by=medium%3A%3DComic%20%26%26%20hidden%3A%3Dfalse"
-        .. (safe and "%20%26%26%20isAdult%3A%3Dfalse" or "") .. "&per_page=24&page=1"
+        .. (safe and "%20%26%26%20isAdult%3A%3Dfalse%20%26%26%20tags%3A%21%3D%5BHentai%2CSmut%5D" or "")
+        .. "&per_page=24&page=1"
+end
+-- the check of a list without 18+: which of these ids are for adults (flag or Hentai/Smut tag)
+local function adult_check_url(ids)
+    return BASE .. "/collections/manga/documents/search?q=%2A&query_by=title&filter_by="
+        .. url.encode("id:[" .. table.concat(ids, ",") .. "] && (isAdult:=true || tags:=[Hentai,Smut])")
+        .. "&include_fields=id&per_page=" .. #ids
 end
 local CHAPTERS = BASE .. "/api/manga/allChapters?mangaId=aB3dE"
 
@@ -144,6 +153,7 @@ T.test("Atsu: rete (ricerca, elenchi, scheda, capitoli, pagine)", function()
         [search_url("lanterna%20del%20porto", true)] = json_route("atsu/search-sintetico.json"),
         [search_url("lanterna%20del%20porto", false)] = json_route("atsu/search-sintetico.json"),
         [BASE .. "/api/home2/recentlyUpdated?offset=0&limit=24&mediums=Comic"] = json_route("atsu/latest-sintetico.json"),
+        [adult_check_url({ "aB3dE" })] = { status = 200, body = '{"found":0,"page":1,"hits":[]}' },
         [BASE .. "/api/home2/popular?offset=48&limit=24&mediums=Comic&timeframe=weekly&adult=1"] = json_route("atsu/latest-sintetico.json"),
         [BASE .. "/api/manga/page?id=aB3dE"] = json_route("atsu/series-sintetico.json"),
         [CHAPTERS] = function(req)
@@ -240,4 +250,46 @@ T.test("Atsu: registrata al posto di MangaDot, prima tra le fonti inglesi", func
     local ids = {}
     for _, def in ipairs(Registry.definitions()) do ids[#ids + 1] = def.id end
     T.eq(table.concat(ids, ","), "mangaworld,atsu,weebcentral,readcomicsonline,batcave")
+end)
+
+T.test("Atsu: 18+ anche dai tag Hentai e Smut, non i manga maturi (Berserk, GANTZ)", function()
+    local body = '{"found":4,"page":1,"hits":['
+        .. '{"document":{"id":"h1","title":"Uno","medium":"Comic","isAdult":false,"tags":["Romance","Hentai"]}},'
+        .. '{"document":{"id":"s1","title":"Due","medium":"Comic","isAdult":false,"tags":["Smut"]}},'
+        .. '{"document":{"id":"b1","title":"Tre","medium":"Comic","isAdult":false,"tags":["Action","Horror"],"mbContentRating":"Erotica"}},'
+        .. '{"document":{"id":"g1","title":"Quattro","medium":"Comic","isAdult":false,"tags":["Sci-Fi","Adult"]}}]}'
+    local items = Atsu.parse_search(body).items
+    T.eq(items[1].adult, true, "Hentai")
+    T.eq(items[2].adult, true, "Smut")
+    T.eq(items[3].adult, false, "come Berserk: maturo, «Erotica» per il sito, non hentai")
+    T.eq(items[4].adult, false, "come GANTZ: tag «Adult» da solo")
+    local detail = T.fixture("atsu/series-sintetico.json")
+    T.eq(Atsu.parse_series(detail, "aB3dE").adult, false)
+    local smut = detail:gsub('"name": "Drama"', '"name": "Smut"')
+    T.eq(Atsu.parse_series(smut, "aB3dE").adult, true, "scheda: genere Smut")
+end)
+
+T.test("Atsu: gli elenchi senza 18+ tolgono anche i titoli con tag Hentai o Smut", function()
+    local check = adult_check_url({ "aB3dE" })
+    local latest = BASE .. "/api/home2/recentlyUpdated?offset=0&limit=24&mediums=Comic"
+    local http = client({
+        [latest] = { status = 200, fixture = "atsu/latest-sintetico.json" },
+        [check] = { status = 200, body = '{"found":1,"page":1,"hits":[{"document":{"id":"aB3dE"}}]}' },
+    })
+    local src = Registry.instance("atsu", http)
+    local res = assert(src:catalog("latest", 1))
+    T.eq(#res.items, 0, "aD1lT segnato dal sito, aB3dE dai tag")
+    -- the check fails: the list is not shown unchecked
+    http = client({
+        [latest] = { status = 200, fixture = "atsu/latest-sintetico.json" },
+        [check] = { status = 500, body = "errore" },
+    })
+    src = Registry.instance("atsu", http)
+    local none, err = src:catalog("latest", 1)
+    T.eq(none, nil)
+    T.ok(err, "errore della verifica")
+    -- with 18+ shown no check is asked
+    http = client({ [BASE .. "/api/home2/recentlyUpdated?offset=0&limit=24&mediums=Comic&adult=1"] = { status = 200, fixture = "atsu/latest-sintetico.json" } })
+    src = Registry.instance("atsu", http)
+    T.eq(#assert(src:catalog("latest", 1, {}, { show_adult = true })).items, 2)
 end)

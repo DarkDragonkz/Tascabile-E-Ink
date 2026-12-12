@@ -700,6 +700,10 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
     local sources_screen = app:current()
     for _ = 2, sources_screen.pages or 1 do sources_screen:on_page(1) all = all .. screen_text() end
     T.contains(all, "Network Gateway")
+    -- 18+: one switch per source that has adult titles (Atsumaru, MangaWorld, WeebCentral), off
+    local _, adult_rows = all:gsub("Contenuti per adulti", "")
+    T.eq(adult_rows, 3)
+    T.ok(not ctx.settings:show_adult("atsu"))
     assert_fits("fonti")
     app:pop()
 end)
@@ -2362,7 +2366,6 @@ T.test("V-03, V-04: il foglio di una scelta ha il titolo della riga e le stesse 
         { "lettura", { "Doppie pagine", "Fine del capitolo", "Barra di stato nei capitoli" } },
         { "aspetto", { "Refresh completo", "Stile", "Tema" } },
         { "archivio", { "Spazio libero minimo" } },
-        { "fonti", { "Contenuti per adulti" } },
     }) do
         app:push(More.new(app, case[1]))
         for _, title in ipairs(case[2]) do

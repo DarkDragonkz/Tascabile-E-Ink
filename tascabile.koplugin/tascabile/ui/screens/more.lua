@@ -331,21 +331,8 @@ function More:rows()
 
     elseif cat == "fonti" then
     section("Fonti")
-    row({ title = "Gestione delle fonti", subtitle = "MangaWorld, WeebCentral, Read Comics Online, BatCave",
+    row({ title = "Gestione delle fonti", subtitle = "Attivazione, contenuti per adulti e verifica di ogni fonte",
         callback = function() app:push(require("tascabile/ui/screens/sources").new(app)) end })
-    section("Contenuti")
-    row({ title = "Contenuti per adulti", subtitle = "Titoli segnalati 18+ dalle fonti",
-        right = s:get("show_adult") and "Mostra" or "Nascondi", callback = function()
-        pick("Contenuti per adulti", s:get("show_adult") and "show" or "hide", { { "hide", "Nascondi" }, { "show", "Mostra" } }, function(v)
-            if v == "hide" then
-                s:set("show_adult", false) s:save() app:refresh()
-            elseif not s:get("show_adult") then
-                app:confirm("Mostrare i titoli che le fonti segnalano come contenuti per adulti?", "Mostra", function()
-                    s:set("show_adult", true) s:save() app:refresh()
-                end)
-            end
-        end)
-    end })
 
     elseif cat == "gateway" then
     section("Network Gateway")

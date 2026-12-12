@@ -73,8 +73,8 @@ end
 --- Cerca in una fonte (anche di nuovo, con «Riprova» dopo un errore).
 function Search:run(group)
     local app = self.app
-    local show_adult = app.ctx.settings:get("show_adult")
     local source, query = group.source, self.query
+    local show_adult = app.ctx.settings:show_adult(source.id)
     group.loading, group.error = true, nil
     app:task(self, function()
         return source:search(query, 1, {}, { show_adult = show_adult })

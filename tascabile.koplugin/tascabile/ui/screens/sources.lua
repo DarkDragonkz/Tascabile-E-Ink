@@ -36,6 +36,18 @@ function Sources:check_status(source)
 end
 
 --- Mela: un gruppo per fonte (interruttore, lingua e tipo, avviso, verifica), a pagine.
+--- Interruttore 18+ di una fonte: acceso solo dopo una conferma.
+function Sources:toggle_adult(source)
+    local app, s = self.app, self.app.ctx.settings
+    if s:show_adult(source.id) then
+        s:set_show_adult(source.id, false) s:save() app:refresh()
+        return
+    end
+    app:confirm("Mostrare in " .. source.name .. " i titoli per adulti (segnalati 18+ o hentai)?", "Mostra", function()
+        s:set_show_adult(source.id, true) s:save() app:refresh()
+    end)
+end
+
 function Sources:build_mela(w, h)
     local app, theme = self.app, self.app.theme
     local s = app.ctx.settings
@@ -51,6 +63,11 @@ function Sources:build_mela(w, h)
             C.row(theme, inner, { title = (source.lang == "it" and "Italiano" or "Inglese") .. " · " .. (source.kind == "comic" and "Comics" or "Manga"),
                 subtitle = (source.base_url or ""):gsub("^https://", ""), chevron = false }),
         }
+        if source.adult_content then
+            local function adult() self:toggle_adult(source) end
+            rows[#rows + 1] = C.row(theme, inner, { title = "Contenuti per adulti", subtitle = "Titoli 18+ e hentai",
+                trailing = C.switch(theme, s:show_adult(source.id), adult), height = C.px(60), callback = adult })
+        end
         local notice, limited = source:notice_text()
         if notice then
             rows[#rows + 1] = C.vgroup({ C.vspace(C.px(10)),
@@ -153,6 +170,12 @@ function Sources:build(w, h)
             C.hspace(C.px(16)),
             C.button(theme, "Verifica connessione", bw, function() self:check(source) end, { disabled = check and check.running }),
         })
+        if source.adult_content then
+            items[#items + 1] = C.vspace(C.px(8))
+            items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.button(theme,
+                "Contenuti per adulti: " .. (s:show_adult(source.id) and "visibili" or "nascosti"), w - C.px(32),
+                function() self:toggle_adult(source) end) })
+        end
         items[#items + 1] = C.vspace(C.px(12))
         items[#items + 1] = C.separator(theme, w)
         blocks[#blocks + 1] = C.vgroup(items)

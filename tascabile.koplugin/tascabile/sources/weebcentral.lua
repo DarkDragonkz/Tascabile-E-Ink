@@ -29,6 +29,7 @@ local PAGE_SIZE = 32
 local WeebCentral = Base.extend({
     id = "weebcentral",
     name = "WeebCentral",
+    adult_content = true, -- has 18+ titles: its own switch in «Gestione delle fonti»
     lang = "en",
     kind = model.KIND_MANGA,
     base_url = BASE,
