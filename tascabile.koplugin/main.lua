@@ -543,6 +543,10 @@ local function network_changed()
     if ok and ctx and ctx.queue and ctx.queue.waiting and not status.offline() then
         pcall(function() ctx.queue:network_back() end)
     end
+    -- progress read offline waits in the AniList queue: it goes now (T-03)
+    if ok and ctx and ctx.tracker and not status.offline() then
+        pcall(function() ctx.tracker:flush() end)
+    end
     local app = shared.app
     if app and not app.closed and app.refresh then pcall(function() app:refresh() end) end
 end

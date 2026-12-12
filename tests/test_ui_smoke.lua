@@ -708,6 +708,27 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
     app:pop()
 end)
 
+T.test("T-03: quando torna la rete parte anche la coda AniList", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local Status = require("tascabile/network/status")
+    local flush = ctx.tracker.flush
+    local flushed = 0
+    ctx.tracker.flush = function() flushed = flushed + 1 end
+    local ok, err = pcall(function()
+        local plugin = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+        Status.set(false)
+        plugin:onNetworkConnected()
+        T.eq(flushed, 1, "rete tornata: la coda AniList riparte")
+        Status.set(true)
+        plugin:onNetworkDisconnected()
+        T.eq(flushed, 1, "senza rete non si prova")
+    end)
+    Status.set(nil)
+    ctx.tracker.flush = flush
+    assert(ok, err)
+end)
+
 T.test("UI: tocco sulla barra di navigazione", function()
     app:switch("home")
     S.tap(app, "Libreria")
