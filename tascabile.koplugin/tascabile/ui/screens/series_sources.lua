@@ -61,7 +61,7 @@ function SeriesSources:on_leave()
         series.entry = lib:get(series.key) or series.entry
         series.header_cache = nil
     end
-    self.app.ctx:save()
+    self.app:save_ctx()
 end
 
 --- Fonti di manga attive dove cercare, l'italiano prima (decisione dell'utente:
@@ -150,7 +150,7 @@ function SeriesSources:link(item)
             if not ok then
                 app:alert(tostring(why), "Collegamento non riuscito")
             else
-                lib:save()
+                app:save_data(lib)
                 app:notice("Collegata: " .. (source.name or item.source))
             end
             app:refresh_if_current(self)
@@ -169,7 +169,7 @@ function SeriesSources:confirm_unlink(key)
         "Capitoli letti, progressi e download di questa fonte restano salvati; la fonte esce dalla Libreria.",
         "Scollega", function()
             lib:unlink(key)
-            lib:save()
+            app:save_data(lib)
             app:refresh()
         end)
 end
@@ -218,7 +218,7 @@ function SeriesSources:build(w, h)
             local bw = C.px(170)
             trailing = C.hgroup({
                 C.button(theme, "Rendi principale", bw, function()
-                    lib:make_primary(k) lib:save() app:refresh()
+                    lib:make_primary(k) app:save_data(lib) app:refresh()
                 end, { height = C.px(38), size = 14 }),
                 C.hspace(C.px(8)),
                 C.button(theme, "Scollega", C.px(38), function() self:confirm_unlink(k) end,

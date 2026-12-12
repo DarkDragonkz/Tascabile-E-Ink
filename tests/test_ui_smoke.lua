@@ -729,6 +729,46 @@ T.test("T-03: quando torna la rete parte anche la coda AniList", function()
     assert(ok, err)
 end)
 
+T.test("TS-UI-05: un salvataggio non riuscito si vede e va nel log", function()
+    local lib = ctx.library
+    local save = lib.save
+    lib.save = function() return nil, "file di una versione più nuova" end
+    local ok, err = pcall(function()
+        -- timed notices close themselves (the stub runs scheduleIn at once): catch it shown
+        local UIManager = require("ui/uimanager")
+        local show, seen = UIManager.show, nil
+        UIManager.show = function(um, w, ...) if w.kind == "info" then seen = w end return show(um, w, ...) end
+        local saved, why = app:save_data()
+        S.flush()
+        UIManager.show = show
+        T.eq(saved, nil)
+        T.contains(why, "versione più nuova")
+        T.ok(seen, "avviso mostrato")
+        T.contains(seen.text, "Salvataggio non riuscito")
+        -- SimpleUI/LibriMela: no "done" announced when the library was not saved
+        local SUILibrary = require("tascabile/ui/simpleui_library")
+        local res = SUILibrary.run(ctx, function() end, "mangaworld:2278/berserk", "favorite")
+        T.eq(res.ok, false)
+        T.contains(res.error or "", "Salvataggio non riuscito")
+    end)
+    lib.save = save
+    assert(ok, err)
+    -- the screens save through the app (message and log), never discarding the result
+    for _, file in ipairs({ "screens/series.lua", "screens/library.lua", "screens/series_sources.lua",
+        "screens/tracking.lua", "screens/updates.lua", "screens/device.lua", "screens/more.lua",
+        "screens/sources.lua", "app.lua" }) do
+        local f = assert(io.open(T.root .. "/tascabile.koplugin/tascabile/ui/" .. file))
+        local text = f:read("*a")
+        f:close()
+        for line in text:gmatch("[^\n]+") do
+            local bare = line:match("^%s*([%w_%.]+:save%(%))") or line:match("[%)%s]([%w_%.]+:save%(%))%s")
+            if bare and not line:find("=%s*[%w_%.]+:save%(%)") and not line:find("return%s") then
+                error(file .. ": esito di " .. bare .. " ignorato: " .. line)
+            end
+        end
+    end
+end)
+
 T.test("UI: tocco sulla barra di navigazione", function()
     app:switch("home")
     S.tap(app, "Libreria")

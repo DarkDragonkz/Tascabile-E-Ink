@@ -90,7 +90,7 @@ function Device:hold_menu(entry)
     }
     if not entry.in_library then
         items[#items + 1] = { text = "Aggiungi alla Libreria", callback = function()
-            lib:add(entry.key) lib:save()
+            lib:add(entry.key) app:save_data(lib)
             app:notice("“" .. entry.title .. "” aggiunta alla Libreria")
             app:refresh()
         end }

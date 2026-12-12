@@ -42,7 +42,7 @@ function Updates:start(only)
         local entry = table.remove(queue, 1)
         if not entry or app.closed then
             self.running = false
-            lib:save()
+            app:save_data(lib)
             app:refresh_if_current(self)
             return
         end

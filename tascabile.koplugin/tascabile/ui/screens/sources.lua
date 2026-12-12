@@ -40,11 +40,11 @@ end
 function Sources:toggle_adult(source)
     local app, s = self.app, self.app.ctx.settings
     if s:show_adult(source.id) then
-        s:set_show_adult(source.id, false) s:save() app:refresh()
+        s:set_show_adult(source.id, false) app:save_data(s) app:refresh()
         return
     end
     app:confirm("Mostrare in " .. source.name .. " i titoli per adulti (segnalati 18+ o hentai)?", "Mostra", function()
-        s:set_show_adult(source.id, true) s:save() app:refresh()
+        s:set_show_adult(source.id, true) app:save_data(s) app:refresh()
     end)
 end
 
@@ -56,7 +56,7 @@ function Sources:build_mela(w, h)
     local blocks = {}
     for _, source in ipairs(app.ctx:all_sources()) do
         local enabled = s:source_enabled(source.id)
-        local function toggle() s:set_source_enabled(source.id, not enabled) s:save() app:refresh() end
+        local function toggle() s:set_source_enabled(source.id, not enabled) app:save_data(s) app:refresh() end
         local rows = {
             C.row(theme, inner, { title = "Attiva", trailing = C.switch(theme, enabled, toggle), height = C.px(52),
                 callback = toggle }),
@@ -165,7 +165,7 @@ function Sources:build(w, h)
         items[#items + 1] = C.hgroup({
             C.hspace(C.px(16)),
             C.button(theme, enabled and "Attiva ✓" or "Disattivata", bw, function()
-                s:set_source_enabled(source.id, not enabled) s:save() app:refresh()
+                s:set_source_enabled(source.id, not enabled) app:save_data(s) app:refresh()
             end, { primary = enabled }),
             C.hspace(C.px(16)),
             C.button(theme, "Verifica connessione", bw, function() self:check(source) end, { disabled = check and check.running }),

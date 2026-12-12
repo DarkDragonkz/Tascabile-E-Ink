@@ -341,7 +341,12 @@ function M.run(tctx, open, key, id, sctx, done)
         return o
     end
     local function saved(message)
-        library:save()
+        local ok, err = library:save()
+        if not ok then
+            -- never "done" when it was not saved (TS-UI-05)
+            logger.warn("Tascabile: salvataggio non riuscito:", err)
+            return { ok = false, changed = true, error = "Salvataggio non riuscito: " .. tostring(err or "errore") }
+        end
         return { ok = true, changed = true, message = message }
     end
     if id == "resume" then

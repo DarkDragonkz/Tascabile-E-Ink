@@ -245,7 +245,7 @@ function More:rows()
     section("Archiviazione")
     row({ title = "Cartella dei download", subtitle = ctx:download_dir(), callback = function()
         self:choose_folder("Cartella dei download", ctx:download_dir(), function(path)
-            s:set("download_dir", path) s:save() app:refresh()
+            s:set("download_dir", path) app:save_data(s) app:refresh()
         end)
     end })
     row({ title = "Cache per la lettura online", subtitle = "Capitoli aperti senza scaricarli",
@@ -253,7 +253,7 @@ function More:rows()
         local items = {}
         for _, mb in ipairs({ 100, 300, 600, 1000 }) do
             items[#items + 1] = { text = (s:get("online_cache_mb") == mb and "✓ " or "") .. mb .. " MB", callback = function()
-                s:set("online_cache_mb", mb) s:save() queue:evict_online(mb) app:refresh()
+                s:set("online_cache_mb", mb) app:save_data(s) queue:evict_online(mb) app:refresh()
             end }
         end
         items[#items + 1] = { text = "Svuota ora…", callback = function() require("tascabile/ui/bulk").clear_cache(app) end }
@@ -263,7 +263,7 @@ function More:rows()
         right = s:get("min_free_mb") .. " MB", callback = function()
         local choices = {}
         for _, mb in ipairs({ 100, 200, 500, 1000 }) do choices[#choices + 1] = { mb, mb .. " MB" } end
-        pick("Spazio libero minimo", s:get("min_free_mb"), choices, function(mb) s:set("min_free_mb", mb) s:save() app:refresh() end)
+        pick("Spazio libero minimo", s:get("min_free_mb"), choices, function(mb) s:set("min_free_mb", mb) app:save_data(s) app:refresh() end)
     end })
     row({ title = "Importa una cartella di file", subtitle = "CBZ, CBR e PDF già presenti sul dispositivo", callback = function()
         self:choose_folder("Cartella da importare", ctx:download_dir(), function(path)
@@ -277,29 +277,29 @@ function More:rows()
     elseif cat == "lettura" then
     section("Capitoli")
     row({ title = "Manga da destra a sinistra", subtitle = "Si applica ai capitoli aperti per la prima volta",
-        right = on_off(s:get("manga_rtl")), switch = s:get("manga_rtl") and true or false, callback = function() s:set("manga_rtl", not s:get("manga_rtl")) s:save() app:refresh() end })
+        right = on_off(s:get("manga_rtl")), switch = s:get("manga_rtl") and true or false, callback = function() s:set("manga_rtl", not s:get("manga_rtl")) app:save_data(s) app:refresh() end })
     row({ title = "Doppie pagine", subtitle = "Immagini larghe al download; nei manga prima la destra",
         right = s:get("spreads") == "split" and "Dividi in due" or "Lascia intere", callback = function()
         pick("Doppie pagine", s:get("spreads"), { { "split", "Dividi in due" }, { "keep", "Lascia intere" } },
-            function(v) s:set("spreads", v) s:save() app:refresh() end)
+            function(v) s:set("spreads", v) app:save_data(s) app:refresh() end)
     end })
     row({ title = "Fine del capitolo", subtitle = "Cosa mostrare all'ultima pagina",
         right = s:get("chapter_end") == "ask" and "Capitolo successivo" or "Come KOReader", callback = function()
         pick("Fine del capitolo", s:get("chapter_end"), { { "ask", "Capitolo successivo" },
             { "koreader", "Come KOReader" } },
-            function(v) s:set("chapter_end", v) s:save() app:refresh() end)
+            function(v) s:set("chapter_end", v) app:save_data(s) app:refresh() end)
     end })
     row({ title = "Barra di stato nei capitoli", subtitle = s:get("reader_footer") == "hide" and "Nascosta: la tavola usa tutto lo schermo"
         or "Quella di KOReader, come negli altri documenti",
         right = s:get("reader_footer") == "hide" and "Nascosta" or "Come KOReader", callback = function()
         pick("Barra di stato nei capitoli", s:get("reader_footer") == "hide" and "hide" or "show",
             { { "hide", "Nascosta" }, { "show", "Come KOReader" } },
-            function(v) s:set("reader_footer", v) s:save() app:refresh() end)
+            function(v) s:set("reader_footer", v) app:save_data(s) app:refresh() end)
     end })
     section("Dopo la lettura")
     row({ title = "Torna a Tascabile dopo la lettura", subtitle = "Chiudendo il capitolo si riapre la scheda",
         right = on_off(s:get("return_after_reading")), switch = s:get("return_after_reading") and true or false,
-        callback = function() s:set("return_after_reading", not s:get("return_after_reading")) s:save() app:refresh() end })
+        callback = function() s:set("return_after_reading", not s:get("return_after_reading")) app:save_data(s) app:refresh() end })
 
     elseif cat == "aspetto" then
     section("Schermo")
@@ -318,7 +318,7 @@ function More:rows()
         right = s:get("full_refresh_every") == 0 and "Mai" or ("Ogni " .. s:get("full_refresh_every")), callback = function()
         local choices = {}
         for _, n in ipairs({ 1, 3, 6, 10, 0 }) do choices[#choices + 1] = { n, n == 0 and "Mai" or ("Ogni " .. n) } end
-        pick("Refresh completo", s:get("full_refresh_every"), choices, function(n) s:set("full_refresh_every", n) s:save() app:refresh() end)
+        pick("Refresh completo", s:get("full_refresh_every"), choices, function(n) s:set("full_refresh_every", n) app:save_data(s) app:refresh() end)
     end })
     -- style and theme: here without SimpleUI, in "Modalità autonoma" inside it
     if app.integrated then
@@ -389,7 +389,7 @@ function More:rows()
         right = s:get("update_check") == false and "Spento" or "Attivo", switch = s:get("update_check") ~= false,
         callback = function()
         s:set("update_check", s:get("update_check") == false)
-        s:save()
+        app:save_data(s)
         app:refresh()
     end })
 

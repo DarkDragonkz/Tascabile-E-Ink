@@ -58,12 +58,7 @@ function Series:on_leave()
     end
     -- closing Tascabile (or opening the reader): App:close saves once for everyone
     if app.closing then return end
-    local ok, message = app.ctx:save()
-    if not ok then
-        app:notice("Salvataggio non riuscito: " .. tostring(message))
-    elseif message then
-        app:notice(message)
-    end
+    app:save_ctx()
 end
 
 function Series:on_enter()
@@ -107,7 +102,7 @@ function Series:fetch(opts)
                 result.chapters = nil
                 lib:upsert(result)
                 lib:set_chapters(self.key, chapters)
-                lib:save()
+                app:save_data(lib)
                 self.entry = lib:get(self.key)
                 self.title = self.entry.title
             end
@@ -221,7 +216,7 @@ end
 function Series:toggle_order()
     local s = self.app.ctx.settings
     s:set("chapter_order", s:get("chapter_order") == "desc" and "asc" or "desc")
-    s:save()
+    self.app:save_data(s)
     local info = self:resume_info()
     if info.chapter then
         self.goto_id = info.chapter.id
@@ -341,12 +336,12 @@ function Series:toggle_library()
         self.app:confirm("Rimuovere “" .. self.entry.title .. "” dalla libreria?\nProgressi e capitoli scaricati restano salvati.",
             "Rimuovi", function()
                 lib:remove(self.key)
-                lib:save()
+                self.app:save_data(lib)
                 self.app:refresh()
             end)
     else
         lib:add(self.key)
-        lib:save()
+        self.app:save_data(lib)
         self.app:notice("Aggiunto alla libreria")
         self.app:refresh()
     end
@@ -421,7 +416,7 @@ end
 function Series:mark_selected(value)
     local lib = self.app.ctx.library
     for id in pairs(self.selected) do lib:set_read(self.key, id, value) end
-    lib:save()
+    self.app:save_data(lib)
     self.selecting, self.selected = false, {}
     self.app:refresh()
 end
@@ -437,7 +432,7 @@ function Series:status_menu()
         local mark = (not adding and self.entry.reading_status == status) and "✓ " or ""
         items[#items + 1] = { text = mark .. Library.STATUS_LABELS[status], callback = function()
             lib:set_status(self.key, status)
-            lib:save()
+            self.app:save_data(lib)
             if adding then self.app:notice("Aggiunta alla Libreria · " .. Library.STATUS_LABELS[status]) end
             self.app:refresh()
         end }
@@ -455,7 +450,7 @@ function Series:collections_menu()
         local inside = self.entry.collections and self.entry.collections[name]
         items[#items + 1] = { text = (inside and "✓ " or "") .. name, callback = function()
             lib:set_in_collection(self.key, name, not inside)
-            lib:save()
+            app:save_data(lib)
             app:refresh()
         end }
     end
@@ -464,7 +459,7 @@ function Series:collections_menu()
             local ok, err = lib:create_collection(name)
             if not ok then return app:notice("Raccolta non creata: " .. tostring(err)) end
             lib:set_in_collection(self.key, require("tascabile/util/text").trim(name), true)
-            lib:save()
+            app:save_data(lib)
             app:refresh()
         end)
     end }
@@ -483,18 +478,18 @@ function Series:more_menu()
         end },
         { text = "Segna le novità come viste (" .. (entry.new_chapters or 0) .. ")", enabled = (entry.new_chapters or 0) > 0, callback = function()
             lib:mark_new_seen(self.key)
-            lib:save()
+            app:save_data(lib)
             app:refresh()
         end },
         { text = "Stato di lettura…", callback = function() self:status_menu() end },
         { text = entry.favorite and "Togli dai preferiti" or "Aggiungi ai preferiti", callback = function()
             lib:set_favorite(self.key, not entry.favorite)
-            lib:save()
+            app:save_data(lib)
             app:refresh()
         end },
         { text = "Raccolte…", callback = function() self:collections_menu() end },
-        { text = "Segna tutto come letto", callback = function() lib:set_read_upto(self.key, nil, true) lib:save() app:refresh() end },
-        { text = "Segna tutto come non letto", callback = function() lib:set_read_upto(self.key, nil, false) lib:save() app:refresh() end },
+        { text = "Segna tutto come letto", callback = function() lib:set_read_upto(self.key, nil, true) app:save_data(lib) app:refresh() end },
+        { text = "Segna tutto come non letto", callback = function() lib:set_read_upto(self.key, nil, false) app:save_data(lib) app:refresh() end },
         { text = "Elimina capitoli scaricati…", enabled = self.source ~= nil, callback = function() self:delete_menu() end },
         { text = "Seleziona capitoli…", callback = function() self.selecting = true app:refresh() end },
         { text = "Riferimento alla fonte (QR)", enabled = entry.url ~= nil, callback = function()
@@ -517,9 +512,9 @@ function Series:chapter_menu(ch)
     local items = {
         { text = "Leggi", callback = function() self:read(ch) end },
         { text = read and "Segna come non letto" or "Segna come letto", callback = function()
-            lib:set_read(self.key, ch.id, not read) lib:save() app:refresh()
+            lib:set_read(self.key, ch.id, not read) app:save_data(lib) app:refresh()
         end },
-        { text = "Segna letti fino a qui", callback = function() lib:set_read_upto(self.key, ch.order, true) lib:save() app:refresh() end },
+        { text = "Segna letti fino a qui", callback = function() lib:set_read_upto(self.key, ch.order, true) app:save_data(lib) app:refresh() end },
     }
     local function add(label, cb) items[#items + 1] = { text = label, callback = cb } end
     if state == "running" or state == "queued" or state == "paused" then

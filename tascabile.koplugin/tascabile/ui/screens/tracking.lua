@@ -47,7 +47,7 @@ end
 
 function Tracking:on_leave()
     if self.listener then tracker_of(self.app):off_change(self.listener) self.listener = nil end
-    self.app.ctx:save()
+    self.app:save_ctx()
 end
 
 --- Le domande del tracciamento nella finestra di Tascabile, e il ridisegno della
@@ -102,7 +102,7 @@ function Tracking:choose(media)
     local function apply()
         local ok, err = tracker:track(self.key, media, "search")
         if not ok then return app:alert(tostring(err)) end
-        app.ctx:save()
+        app:save_ctx()
         app:notice("Collegata a «" .. (media.title or "AniList") .. "»")
         app:refresh()
     end
@@ -119,7 +119,7 @@ function Tracking:link_known()
     local media = tracker:known_media(self.key)
     if not media then return end
     tracker:track(self.key, { id = media }, "link")
-    self.app.ctx:save()
+    self.app:save_ctx()
     self.app:refresh()
 end
 
@@ -131,7 +131,7 @@ function Tracking:status_menu()
         local mark = (e.in_library and e.reading_status == status) and "✓ " or ""
         items[#items + 1] = { text = mark .. Library.STATUS_LABELS[status], callback = function()
             lib:set_status(p, status)
-            lib:save()
+            app:save_data(lib)
             app:refresh()
         end }
     end

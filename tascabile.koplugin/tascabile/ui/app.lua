@@ -196,7 +196,7 @@ end
 
 function App:set_theme(id)
     self.ctx.settings:set("theme", id)
-    self.ctx.settings:save()
+    self:save_data(self.ctx.settings)
     self:_load_theme()
     self:refresh("full")
 end
@@ -207,7 +207,7 @@ function App:set_style(id)
     local s = self.ctx.settings
     s:set("style", id)
     require("tascabile/ui/style").apply_preset(s, id)
-    s:save()
+    self:save_data(s)
     self:_load_theme()
     for tab, stack in pairs(self.stacks) do
         for i = #stack, 1, -1 do self:_leave(stack[i]) end
@@ -218,7 +218,7 @@ end
 
 function App:set_color_mode(mode)
     self.ctx.settings:set("color_mode", mode)
-    self.ctx.settings:save()
+    self:save_data(self.ctx.settings)
     self:_load_theme()
     self:refresh("full")
 end
@@ -536,6 +536,29 @@ function App:online(fn, on_offline, opts)
         end
     end
     NetworkMgr:runWhenOnline(fn)
+end
+
+--- Salva `store` (la Libreria se manca) e, se non riesce, lo dice e lo scrive nel log
+-- (TS-UI-05): ogni salvataggio dell'interfaccia passa di qui.
+function App:save_data(store)
+    local ok, err = (store or self.ctx.library):save()
+    if not ok then
+        logger.warn("Tascabile: salvataggio non riuscito:", err)
+        self:notice("Salvataggio non riuscito: " .. tostring(err or "errore"), 4)
+    end
+    return ok, err
+end
+
+--- Salva Libreria, impostazioni, coda e AniList; un avviso del salvataggio si mostra.
+function App:save_ctx()
+    local ok, message = self.ctx:save()
+    if not ok then
+        logger.warn("Tascabile: salvataggio non riuscito:", message)
+        self:notice("Salvataggio non riuscito: " .. tostring(message or "errore"), 4)
+    elseif message then
+        self:notice(message)
+    end
+    return ok, message
 end
 
 function App:notice(text, seconds)

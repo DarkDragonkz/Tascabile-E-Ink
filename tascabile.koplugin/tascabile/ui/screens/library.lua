@@ -53,7 +53,7 @@ function Screen:top_bar()
             { icon = app.ctx.settings:get("library_view") == "grid" and "list" or "grid", callback = function()
                 local s = app.ctx.settings
                 s:set("library_view", s:get("library_view") == "grid" and "list" or "grid")
-                s:save()
+                app:save_data(s)
                 self.page = 1
                 app:refresh("flip")
             end },
@@ -70,7 +70,7 @@ end
 
 function Screen:choose_filter()
     local app, s = self.app, self.app.ctx.settings
-    local function set(id) s:set("library_filter", id) s:save() self.page = 1 app:refresh("flip") end
+    local function set(id) s:set("library_filter", id) app:save_data(s) self.page = 1 app:refresh("flip") end
     local items = {}
     for _, f in ipairs(FILTERS) do
         items[#items + 1] = { text = (s:get("library_filter") == f.id and "✓ " or "") .. f.label, callback = function() set(f.id) end }
@@ -93,13 +93,13 @@ function Screen:choose_sort()
     local items = {}
     for _, id in ipairs(Library.SORT_ORDER) do
         items[#items + 1] = { text = (s:get("library_sort") == id and "✓ " or "") .. Library.SORT_LABELS[id], callback = function()
-            s:set("library_sort", id) s:save() self.page = 1 app:refresh("flip")
+            s:set("library_sort", id) app:save_data(s) self.page = 1 app:refresh("flip")
         end }
     end
     local cols = s:get("library_columns")
     local next_cols = cols >= 4 and 2 or cols + 1
     items[#items + 1] = { text = "Colonne: " .. cols .. " (tocca per " .. next_cols .. ")", callback = function()
-        s:set("library_columns", next_cols) s:save() self.page = 1 app:refresh("flip")
+        s:set("library_columns", next_cols) app:save_data(s) self.page = 1 app:refresh("flip")
     end }
     app:menu("Ordina per", items)
 end
@@ -110,7 +110,7 @@ function Screen:manage_collections()
         app:prompt("Nuova raccolta", "", "Nome", "Crea", function(name)
             local ok, err = lib:create_collection(name)
             if not ok then app:notice("Raccolta non creata: " .. tostring(err)) end
-            lib:save()
+            app:save_data(lib)
             app:refresh()
         end)
     end } }
@@ -119,7 +119,7 @@ function Screen:manage_collections()
             app:confirm("Eliminare la raccolta “" .. name .. "”? Le serie restano in libreria.", "Elimina", function()
                 lib:delete_collection(name)
                 if app.ctx.settings:get("library_filter") == "collection:" .. name then app.ctx.settings:set("library_filter", "all") end
-                lib:save()
+                app:save_data(lib)
                 app:refresh()
             end)
         end }
@@ -156,22 +156,22 @@ function Screen:entry_menu(entry)
         end }
     end
     items[#items + 1] = { text = entry.favorite and "Togli dai preferiti" or "Aggiungi ai preferiti", callback = function()
-        lib:set_favorite(entry.key, not entry.favorite) lib:save() app:refresh()
+        lib:set_favorite(entry.key, not entry.favorite) app:save_data(lib) app:refresh()
     end }
     for _, name in ipairs(lib:collections()) do
         local inside = entry.collections and entry.collections[name]
         items[#items + 1] = { text = (inside and "✓ " or "") .. "Raccolta: " .. name, callback = function()
-            lib:set_in_collection(entry.key, name, not inside) lib:save() app:refresh()
+            lib:set_in_collection(entry.key, name, not inside) app:save_data(lib) app:refresh()
         end }
     end
     for _, status in ipairs(Library.STATUSES) do
         items[#items + 1] = { text = (entry.reading_status == status and "✓ " or "") .. Library.STATUS_LABELS[status], callback = function()
-            lib:set_status(entry.key, status) lib:save() app:refresh()
+            lib:set_status(entry.key, status) app:save_data(lib) app:refresh()
         end }
     end
     items[#items + 1] = { text = "Rimuovi dalla libreria", callback = function()
         app:confirm("Rimuovere “" .. entry.title .. "”?\nProgressi e file scaricati restano salvati.", "Rimuovi", function()
-            lib:remove(entry.key) lib:save() app:refresh()
+            lib:remove(entry.key) app:save_data(lib) app:refresh()
         end)
     end }
     app:menu(entry.title, items)
@@ -201,7 +201,7 @@ function Screen:import_banner(w)
     local function dismiss()
         last.dismissed = true
         tracker.store:mark_dirty()
-        tracker.store:save()
+        self.app:save_data(tracker.store)
         self.app:refresh()
     end
     -- the manga not added stay reachable: a tap on the summary lists them
@@ -246,7 +246,7 @@ function Screen:build(w, h)
             all_empty and "Aggiungi le serie dalla loro scheda, oppure importa una cartella di CBZ da " .. app:settings_path("Download e archiviazione") .. "." or "Cambia filtro per vedere le altre serie.",
             all_empty and "Esplora" or "Mostra tutti",
             function()
-                if all_empty then app:open_section("explore") else s:set("library_filter", "all") s:save() app:refresh() end
+                if all_empty then app:open_section("explore") else s:set("library_filter", "all") app:save_data(s) app:refresh() end
             end) })
     end
 
