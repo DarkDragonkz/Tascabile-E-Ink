@@ -12,8 +12,8 @@ parole:
 
 local Resume = {}
 
---- "Capitolo 181" → "Cap. 181" (anche "Serie - Capitolo 181"), "Issue 12" → "#12";
--- altrimenti l'etichetta com'è.
+--- "Capitolo 181" → "Cap. 181" (anche "Serie - Capitolo 181"), "Issue 12" e "#12" →
+-- "Numero 12", il nome della scheda (text.chapter_label); altrimenti l'etichetta com'è.
 function Resume.short_label(label)
     -- imported files: the archive's extension is not part of the number («003.cbz»)
     label = tostring(label or ""):gsub("%.[Cc][Bb][Zz7RrTt]$", ""):gsub("%.[Pp][Dd][Ff]$", ""):gsub("%.[Zz][Ii][Pp]$", "")
@@ -23,7 +23,7 @@ function Resume.short_label(label)
         or label:match("^[Cc]ap%.?%s*([%d][%w%.%-]*)")
     if n then return "Cap. " .. n end
     n = label:match("^[Ii]ssue%s*#?%s*([%w%.%-]+)") or label:match("^#%s*([%w%.%-]+)")
-    if n then return "#" .. n end
+    if n then return "Numero " .. n end
     return label
 end
 

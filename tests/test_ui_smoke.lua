@@ -564,6 +564,8 @@ T.test("UI §27: l'avanzamento aggiorna solo la scheda di stato, senza ricostrui
     txt = screen_text()
     T.contains(txt, "50%", "scheda aggiornata")
     T.contains(txt, "20 di 40 pagine")
+    -- the queue row does not keep an older count than the card («5 di 8» against «3 di 8»)
+    T.ok(not txt:find("10 di 40 pagine", 1, true), "nessun contatore vecchio nella riga della coda")
     T.eq(rebuilds, 0, "nessuna ricostruzione della schermata")
     T.ok(S.dirty > dirty, "ridisegnata la zona della scheda")
     -- no new pages counted: nothing redrawn
@@ -945,9 +947,14 @@ T.test("Lettore: fine capitolo → capitolo successivo nello stesso lettore", fu
     S.flush()
     T.eq(#footer_modes, 1, "con «Come KOReader» la barra resta")
     ctx.settings:set("reader_footer", "hide")
+    -- the next chapter with the source's English label: the same name as in the series page
+    local upcoming = ctx.library:adjacent_chapter("mangaworld:2278/berserk", plugin:tracking().chapter, 1)
+    local upcoming_label = upcoming.label
+    upcoming.label = "Chapter 00.02"
     reader_ui.status:onEndOfBook()
     T.eq(native_calls, 0, "l'azione di fine documento di KOReader non parte")
     S.flush()
+    upcoming.label = upcoming_label
     local dialog = S.shown[#S.shown]
     T.eq(dialog.name, "tascabile_chapter_end")
     T.contains(dialog.buttons[1][1].text, "Capitolo successivo: Capitolo 00.02")

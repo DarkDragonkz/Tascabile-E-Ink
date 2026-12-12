@@ -148,8 +148,9 @@ function Downloads:rows()
             subtitle = "Non avviato"
             icon = "clock"
         end
-        rows[#rows + 1] = { title = title, full_title = series .. " · " .. label, subtitle = subtitle, right = right,
-            icon = icon, failed = job.state == "failed", running = job.state == "running", job = job,
+        rows[#rows + 1] = { title = title, full_title = series .. " · " .. text.chapter_label(label), subtitle = subtitle,
+            right = right, icon = icon, failed = job.state == "failed", running = job.state == "running", job = job,
+            live = job == focus,
             callback = function() self:job_menu(job, title, entry) end }
     end
     return rows
@@ -381,7 +382,10 @@ function Downloads:build_mela(w, h, rows, downloaded)
     end
     for i = (self.page - 1) * per + 1, math.min(#rows, self.page * per) do
         local r = rows[i]
-        queue[#queue + 1] = C.row(theme, inner, { title = r.title, subtitle = r.subtitle, right = r.right, size = 17,
+        -- the chapter in the status card: its pages only there, which updates by itself
+        -- (the row would keep an older count: «5 di 8» against «3 di 8»)
+        local subtitle = r.live and r.running and "Avanzamento nella scheda in alto" or r.subtitle
+        queue[#queue + 1] = C.row(theme, inner, { title = r.title, subtitle = subtitle, right = r.right, size = 17,
             height = row_h, leading = C.icon(theme, r.icon, C.px(22)), leading_w = C.px(38), callback = r.callback })
     end
     local items = top

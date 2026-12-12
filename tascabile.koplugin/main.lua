@@ -459,7 +459,7 @@ function Tascabile:handle_chapter_end()
     if nxt then
         local downloaded = ctx.library:download(t.key, nxt.id) ~= nil
         items[#items + 1] = {
-            text = "Capitolo successivo: " .. (nxt.label or "") .. (downloaded and "" or " (da scaricare)"),
+            text = "Capitolo successivo: " .. require("tascabile/util/text").chapter_label(nxt.label or "") .. (downloaded and "" or " (da scaricare)"),
             bold = true,
             callback = function() self:adjacent(1) end,
         }
