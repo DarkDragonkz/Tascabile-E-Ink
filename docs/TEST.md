@@ -17,7 +17,7 @@ temporanea). Regole per test e fixture: `CONTRIBUTING.md`.
 
 ## Stato attuale
 
-In CI (LuaJIT, Linux) passano **313 test** (dopo la 0.30.0: Atsumaru e spostamento da MangaDot); `luacheck` dà 0 avvisi. Nei file ci sono 314 `T.test`:
+In CI (LuaJIT, Linux) passano **318 test** (dopo la 0.30.0: Atsumaru e spostamento da MangaDot, con la revisione); `luacheck` dà 0 avvisi. Nei file ci sono 319 `T.test`:
 quello che prova l'estensione vera di SimpleUI parte solo con `TASCABILE_SUI_DIR` impostata
 (checkout di SimpleUI con la patch, vedi `docs/SIMPLEUI.md`). Con `lupa` su Windows alcuni test di
 `test_storage` e `test_downloads` falliscono per percorsi e rinomine di Windows: fa fede la CI.

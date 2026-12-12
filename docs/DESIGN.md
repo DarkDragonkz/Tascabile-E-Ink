@@ -185,9 +185,10 @@ Stati: ● non letto · ◐ parziale (con %) · ✓ letto · "Scaricato" · "In 
 **Fonte non più disponibile** (MangaDot, tolta il 12/12/2026; elenco in
 `Registry.RETIRED`): la riga della fonte dice «MangaDot · non più disponibile», anche in
 Home, nel filtro della Libreria e in Gestisci fonti; quando il capitolo da leggere non è
-scaricato il pulsante grande è «Collega un'altra fonte» (apre Gestisci fonti); i capitoli
+scaricato il pulsante grande è «Collega una fonte» (corto: in orizzontale sta nella colonna) (apre Gestisci fonti); i capitoli
 non scaricati dicono «Non scaricato» (non «Nessun file»: non è una cartella locale);
-«Scarica…» spiega il motivo invece di aprire il menu. Capitoli letti, progressi e capitoli
+«Scarica…» non c'è (spento nei pulsanti quadrati di Scaffale e SimpleUI); in orizzontale la
+riga «MangaDot · non più disponibile» va a capo. Capitoli letti, progressi e capitoli
 scaricati restano e si aprono. Aggiornamenti non le salta: una riga «N serie da fonti non
 più disponibili» con «Apri».
 All'apertura dopo l'aggiornamento una conferma («MangaDot non c'è più», «Annulla» /

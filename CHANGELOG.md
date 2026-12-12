@@ -12,13 +12,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   in JPG o WebP, mai AVIF. **L'id di un capitolo è il suo numero** («7», «7.1»): il gruppo di
   traduttori da cui scaricarlo si sceglie solo al download, così un cambio di gruppo sul sito
   non fa tornare «non letti» i capitoli letti né «non scaricati» quelli scaricati (il difetto
-  T-01 di MangaDot).
+  T-01 di MangaDot). La versione scelta si salva con il capitolo, così ogni download chiede
+  solo le sue pagine (la lista si rilegge solo se quella versione sparisce dal sito). I capitoli
+  ancora bloccati sul sito non compaiono.
 - **Spostamento delle serie MangaDot su Atsumaru**, offerto una volta sola all'apertura dopo
   l'aggiornamento: ogni serie si cerca su Atsumaru per id AniList, si collega, diventa la
   principale (stato, preferito, raccolte, tracciamento) e MangaDot si scollega. I capitoli letti
   e quello in corso (con la pagina) passano per numero; i capitoli già scaricati restano dove
   sono e si aprono da Download; «Continua a leggere» mostra solo la serie nuova. Le serie non trovate restano come prima e si collegano a mano da
-  «Gestisci fonti»; un riepilogo dice quali. Senza rete la domanda torna all'apertura dopo.
+  «Gestisci fonti»; un riepilogo dice quali. Durante lo spostamento si vede «Sposto: i di N…»;
+  ogni serie spostata si salva subito. Se lo spostamento non finisce (Tascabile chiuso a metà,
+  rete persa, salvataggio non riuscito, Kindle spento) la domanda torna all'apertura dopo, solo
+  per le serie rimaste; «Annulla» la chiude per sempre.
 
 ### Corretto
 - Unione automatica per id AniList: una fonte tolta non diventa mai la principale, anche se
@@ -28,9 +33,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 - **Fonte MangaDot**, su richiesta dell'utente (più lingue nella stessa serie e capitoli con
   un'identità che cambiava con il gruppo di traduttori). Le serie MangaDot restano in Libreria
   con letture, progressi e capitoli scaricati (che si aprono ancora): la scheda dice «MangaDot ·
-  non più disponibile» (anche in Gestisci fonti), i capitoli non scaricati «Non scaricato» e,
-  quando il capitolo da leggere non è sul dispositivo, il pulsante principale porta a «Gestisci
-  fonti»; Aggiornamenti le segnala invece di saltarle in silenzio; un download in coda spiega
+  non più disponibile» (anche in Gestisci fonti e nella Libreria di LibriMela), i capitoli non
+  scaricati «Non scaricato», «Scarica…» non c'è e, quando il capitolo da leggere non è sul
+  dispositivo, il pulsante principale «Collega una fonte» porta a «Gestisci fonti»; Aggiornamenti le segnala invece di saltarle in silenzio; un download in coda spiega
   cosa fare.
 
 ## [0.30.0] — 2026-12-08
