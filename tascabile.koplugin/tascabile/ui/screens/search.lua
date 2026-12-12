@@ -184,6 +184,13 @@ function Search:build_mela(w, h)
     return built
 end
 
+--- «In Libreria» per un risultato già nella Libreria, altrimenti nil.
+function Search:library_mark(item, source)
+    local model = require("tascabile/core/model")
+    local entry = item.id and self.app.ctx.library:get(model.series_key(item.source or source.id, item.id))
+    return entry and entry.in_library and "In Libreria" or nil
+end
+
 function Search:_mela_groups(w, inner, row_h, thumb_w, thumb_h, per_of, compact)
     local app, theme = self.app, self.app.theme
     local items = {}
@@ -220,7 +227,7 @@ function Search:_mela_groups(w, inner, row_h, thumb_w, thumb_h, per_of, compact)
                 local item = group.result.items[i]
                 local path = app:cover_path(self, item.cover_url, Grid.referer_for(item.source or source.id))
                 rows[#rows + 1] = C.row(theme, inner, { title = item.title, subtitle = item.subtitle,
-                    height = row_h, leading = C.cover(theme, path, thumb_w, thumb_h, ""), leading_w = thumb_w + C.px(12),
+                    right = self:library_mark(item, source), height = row_h, leading = C.cover(theme, path, thumb_w, thumb_h, ""), leading_w = thumb_w + C.px(12),
                     callback = function() app:open_series(item) end })
             end
             if more and not compact then
@@ -261,7 +268,17 @@ function Search:build(w, h)
             items[#items + 1] = C.row(theme, w, { title = "Nessun risultato", chevron = false, height = C.px(48) })
         else
             local shown = {}
-            for i = 1, math.min(per_group, count) do shown[i] = group.result.items[i] end
+            for i = 1, math.min(per_group, count) do
+                local item = group.result.items[i]
+                local mark = self:library_mark(item, source)
+                if mark then
+                    local copy = {}
+                    for k, v in pairs(item) do copy[k] = v end
+                    copy.badge = mark
+                    item = copy
+                end
+                shown[i] = item
+            end
             items[#items + 1] = (Grid.build_list(app, self, shown, 1, w, C.px(97) * per_group, {
                 on_tap = function(item) app:open_series(item) end,
             }))

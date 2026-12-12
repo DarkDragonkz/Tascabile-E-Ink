@@ -2639,6 +2639,25 @@ T.test("§23: la ricerca per fonte divide le righe libere; errori su due righe; 
     T.eq(Catalog.new(app, { source = ctx:source("mangaworld") }):top_bar().trailing, nil)
 end)
 
+T.test("Ricerca: i risultati segnano le serie già in Libreria", function()
+    local Search = require("tascabile/ui/screens/search")
+    local key = "mangaworld:2278/berserk"
+    ctx.library:add(key)
+    local previous = C.style.id
+    for _, id in ipairs({ "libreria", "scaffale" }) do
+        C.set_style(id)
+        local s = Search.new(app, "berserk")
+        s.groups = { { source = ctx:source("mangaworld"), result = { items = {
+            { source = "mangaworld", id = "2278/berserk", title = "Berserk" },
+            { source = "mangaworld", id = "9/altro", title = "Un altro manga" },
+        } } } }
+        local txt = S.render(s:build(1264, 1400))
+        local _, marks = txt:gsub("In Libreria", "")
+        T.eq(marks, 1, id .. ": solo la serie già in Libreria è segnata (" .. txt:gsub("\n", " | ") .. ")")
+    end
+    C.set_style(previous)
+end)
+
 T.test("§30: cartelle, file, testo e QR in finestre di Tascabile invece di quelle di KOReader", function()
     local fs = require("tascabile/util/fs")
     local Files = require("tascabile/ui/screens/files")
