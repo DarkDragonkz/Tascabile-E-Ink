@@ -19,7 +19,7 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   release provato nell'emulatore nei due ordini con LibriMela (0.29.2 → 0.30.0, 4.10.12 → 4.10.13):
   libreria e capitoli letti identici, MangaDot attiva tra le fonti, nessuna `tascabile.koplugin.old`
   (LibriMela tiene di proposito la sua `.old`). Da provare sul Kindle (K15).
-- **Dopo la 0.30.0, non rilasciato (12/12/2026):** fonte Atsumaru (`atsu.moe`) al posto di
+- **0.31.0 (12/12/2026):** fonte Atsumaru (`atsu.moe`) al posto di
   MangaDot, con l'id del capitolo uguale al numero (T-01 non si ripete); serie MangaDot «non più
   disponibili» con tutti i dati; spostamento su Atsumaru offerto una volta all'apertura (letture,
   capitolo in corso, Libreria; CBZ lasciati sotto la vecchia chiave). 319 test in CI (con §1.2: Esplora a pagine dentro la Home di LibriMela, margine dal suo token). Provato
@@ -32,7 +32,7 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (K15). Dopo la revisione (correzioni/revisione-atsu.md): stato «fatto» solo a spostamento
   finito, versione di Atsumaru salvata con il capitolo, capitoli bloccati scartati, niente
   «Scarica…» senza fonte, nome di MangaDot in LibriMela; schermate su Paperwhite in bianco e nero
-  e in orizzontale. Nessuna release.
+  e in orizzontale.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

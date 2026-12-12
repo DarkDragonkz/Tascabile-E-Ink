@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.31.0] — 2026-12-12
+
+Atsumaru al posto di MangaDot, con lo spostamento delle serie MangaDot; Esplora a pagine dentro
+la Home di LibriMela.
+
+### Da provare sul Kindle
+- Spostamento delle serie MangaDot su Atsumaru: la domanda all'apertura, i capitoli letti e
+  quello in corso (con la pagina) sulla serie nuova.
+- Scheda di una serie lunga su Atsumaru (per esempio One Piece): tempo di apertura e memoria.
+- Download di un capitolo Atsumaru e lettura.
+- Esplora dentro la Home di LibriMela: le fonti su due pagine, BatCave nella seconda.
+- I CBZ MangaDot già scaricati si aprono ancora da Download.
+
 ### Aggiunto
 - **Fonte Atsumaru** (`atsu.moe`, inglese), al posto di MangaDot e prima di WeebCentral tra le
   fonti inglesi: ricerca, Ultimi aggiornamenti, Più letti, Più votati, Aggiunti di recente,
