@@ -36,6 +36,21 @@ function M.available()
     return M.api() ~= nil
 end
 
+--- API per i mattoni (menu, tokens, iconFile, confirm, alert, toast, input…), oppure
+-- nil. Con la MINOR 6 (LibriMela 4.10.14) basta `available()`: LibriMela è
+-- l'interfaccia scelta, anche dentro un libro, dove `active()` è falso. Più vecchio:
+-- `active()`, come prima. Barre e schede (`attach`, cassetto) restano su `M.api()`.
+function M.bricks_api()
+    local api = package.loaded[M.MODULE]
+    if type(api) ~= "table" or api.API_VERSION ~= M.API_VERSION then return nil end
+    if type(api.active) ~= "function" or type(api.attach) ~= "function" then return nil end
+    local gate = api.active
+    if (tonumber(api.MINOR) or 0) >= 6 and type(api.available) == "function" then gate = api.available end
+    local ok, on = pcall(gate)
+    if not (ok and on == true) then return nil end
+    return api
+end
+
 local function warn(name, err)
     local ok, logger = pcall(require, "logger")
     if ok and logger then logger.warn("Tascabile: errore in LibriMela", name, err) end
@@ -70,7 +85,7 @@ end
 -- roundButton. nil con LibriMela più vecchio, spento o assente: allora Tascabile
 -- usa i suoi componenti Mela (stesso aspetto, ricostruito).
 function M.blocks()
-    local api = M.api()
+    local api = M.bricks_api()
     if not api or (tonumber(api.MINOR) or 0) < 2 then return nil end
     for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented", "roundButton" }) do
         if type(api[f]) ~= "function" then return nil end
@@ -100,7 +115,7 @@ M.LATER_ICONS = { download = true }
 
 --- File dell'icona `name` di LibriMela (`api.iconFile`), oppure nil.
 function M.icon_file(name)
-    local api = M.api()
+    local api = M.bricks_api()
     if not api or type(api.iconFile) ~= "function" then return nil end
     local ok, f = pcall(api.iconFile, name)
     return ok and type(f) == "string" and f ~= "" and f or nil
@@ -125,7 +140,7 @@ end
 -- `count` come stringa di cifre e `badge_outside` di roundButton, `checked` nelle
 -- voci di `menu`). true solo con la 1.5 o più nuova.
 function M.v15()
-    local api = M.api()
+    local api = M.bricks_api()
     return api ~= nil and (tonumber(api.MINOR) or 0) >= 5
 end
 

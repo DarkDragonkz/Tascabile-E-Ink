@@ -1600,6 +1600,38 @@ T.test("Icone: tema chiaro invertito dallo schermo (LibriMela di notte) senza qu
     T.eq(i3.invert, nil, "notte di Tascabile com'era")
 end)
 
+T.test("LibriMela MINOR 6: dentro un libro i fogli usano i mattoni con available(), le barre no", function()
+    local LM = require("tascabile/ui/librimela")
+    local Sheet = require("tascabile/ui/sheet")
+    local saved = package.loaded[LM.MODULE]
+    local menus = 0
+    local function fake(minor)
+        local api = { API_VERSION = 1, MINOR = minor, attach = function() end,
+            active = function() return false end, -- in the reader: LibriMela's bars are not there
+            available = function() return true end,
+            menu = function() menus = menus + 1 return {} end }
+        for _, f in ipairs({ "largeTitle", "groupCaption", "searchField", "group", "segmented", "roundButton" }) do
+            api[f] = function() return {} end
+        end
+        return api
+    end
+    local ok, err = pcall(function()
+        package.loaded[LM.MODULE] = fake(6)
+        T.eq(LM.api(), nil, "barre e schede: sempre active()")
+        T.ok(LM.blocks(), "mattoni: available() con la MINOR 6")
+        T.eq(Sheet.mode(), "librimela")
+        Sheet.menu("Capitolo finito", { { text = "Capitolo successivo", callback = function() end } }, { now = true })
+        S.flush()
+        T.eq(menus, 1, "il foglio «Capitolo finito» è quello di LibriMela")
+        -- LibriMela 4.10.13 or older (MINOR 5): as before, nothing of LibriMela in the reader
+        package.loaded[LM.MODULE] = fake(5)
+        T.eq(LM.blocks(), nil)
+        T.ok(Sheet.mode() ~= "librimela")
+    end)
+    package.loaded[LM.MODULE] = saved
+    assert(ok, err)
+end)
+
 T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza LibriMela niente cambia", function()
     local LM = require("tascabile/ui/librimela")
     local Theme = require("tascabile/ui/theme")

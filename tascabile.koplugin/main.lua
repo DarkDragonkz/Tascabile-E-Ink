@@ -340,7 +340,7 @@ function Tascabile:check_updates(done)
     local app = shared.app
     if not app or app.closed then
         local ctx = context()
-        if not require("tascabile/ui/librimela").api() then
+        if not require("tascabile/ui/librimela").bricks_api() then
             require("tascabile/ui/components").set_style(ctx.settings:get("style"))
         end
         app = headless_app(ctx)
@@ -479,7 +479,8 @@ function Tascabile:handle_chapter_end()
     -- the Mela sheet («Resta qui» apart, like «Annulla») or KOReader's ButtonDialog
     local Sheet = require("tascabile/ui/sheet")
     local C = require("tascabile/ui/components")
-    if not require("tascabile/ui/librimela").api() then C.set_style(ctx.settings:get("style")) end
+    -- LibriMela 4.10.14+ (UI API MINOR 6): its sheets also inside the book
+    if not require("tascabile/ui/librimela").bricks_api() then C.set_style(ctx.settings:get("style")) end
     local title = nxt and "Capitolo finito" or "Capitolo finito. È l'ultimo capitolo disponibile."
     local on_close = function() self._chapter_end_open = nil end
     if Sheet.mode() == "native" then

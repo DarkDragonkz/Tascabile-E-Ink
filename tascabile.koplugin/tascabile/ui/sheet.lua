@@ -201,7 +201,7 @@ function Sheet.menu(title, items, opts)
     opts = opts or {}
     local mode = Sheet.mode()
     local LM = require("tascabile/ui/librimela")
-    local api = LM.api()
+    local api = LM.bricks_api()
     if api and type(api.menu) == "function" and (mode == "librimela" or (opts.app and opts.app.host == "librimela")) then
         UIManager:nextTick(function()
             -- T-01 (LM-020): the whole title. LibriMela's sheet keeps a short one in
