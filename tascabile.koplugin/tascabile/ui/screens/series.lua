@@ -99,10 +99,15 @@ function Series:fetch(opts)
             else
                 local lib = app.ctx.library
                 local chapters = result.chapters
-                result.chapters = nil
+                -- the count comes from the saved list (set_chapters): an empty list
+                -- from the source must not zero it next to the chapters kept (T-10)
+                result.chapters, result.chapter_count = nil, nil
                 lib:upsert(result)
-                lib:set_chapters(self.key, chapters)
+                local _, why = lib:set_chapters(self.key, chapters or {})
                 app:save_data(lib)
+                if why == "empty" then
+                    app:notice("La fonte non ha restituito capitoli: resta l'elenco salvato.", 4)
+                end
                 self.entry = lib:get(self.key)
                 self.title = self.entry.title
             end

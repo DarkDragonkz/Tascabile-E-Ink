@@ -729,6 +729,37 @@ T.test("T-03: quando torna la rete parte anche la coda AniList", function()
     assert(ok, err)
 end)
 
+T.test("T-10 dalla scheda: un elenco vuoto lascia elenco e conteggio salvati, con un avviso", function()
+    local Series = require("tascabile/ui/screens/series")
+    local lib = ctx.library
+    local key = lib:upsert({ source = "mangaworld", id = "t10/scheda", title = "Scheda T-10", kind = "manga" }).key
+    lib:set_chapters(key, {
+        { id = "c1", number = 1, order = 1, label = "Capitolo 1" },
+        { id = "c2", number = 2, order = 2, label = "Capitolo 2" },
+        { id = "c3", number = 3, order = 3, label = "Capitolo 3" },
+    })
+    lib:set_read_upto(key, 1, true)
+    T.eq(lib:get(key).chapter_count, 3)
+    local s = Series.new(app, { key = key, source = "mangaworld", id = "t10/scheda", title = "Scheda T-10" })
+    s.source = { id = "mangaworld", series = function()
+        return { source = "mangaworld", id = "t10/scheda", title = "Scheda T-10", chapter_count = 0, chapters = {} }
+    end }
+    local UIManager = require("ui/uimanager")
+    local show, seen = UIManager.show, nil
+    UIManager.show = function(um, w, ...) if w.kind == "info" then seen = w end return show(um, w, ...) end
+    local ok, err = pcall(function()
+        s:fetch()
+        S.flush()
+    end)
+    UIManager.show = show
+    assert(ok, err)
+    T.eq(#lib:chapter_data(key).chapters, 3, "elenco salvato")
+    T.eq(lib:get(key).chapter_count, 3, "conteggio salvato")
+    T.eq(lib:get(key).completed_count, 1)
+    T.ok(seen, "avviso mostrato")
+    T.contains(seen and seen.text or "", "La fonte non ha restituito capitoli")
+end)
+
 T.test("TS-UI-05: un salvataggio non riuscito si vede e va nel log", function()
     local lib = ctx.library
     local save = lib.save
