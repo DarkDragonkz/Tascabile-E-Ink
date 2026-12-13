@@ -285,7 +285,15 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   principale al posto di una secondaria con download. Q5: `tracking_off` passa con
   `_set_primary` e `_merge_library`. Q6: `unlink` della principale preferisce una fonte attiva.
   Q7: numeri ripetuti → stessa posizione relativa. «Rendi principale» nascosto per una fonte
-  tolta. 19 mutazioni, tutte uccise (3 dopo test aggiunti). 432 test, luacheck 0.
+  tolta. 19 mutazioni, tutte uccise (3 dopo test aggiunti). 432 test, luacheck 0. CI e ZIP a
+  posto, `check_release.sh 0.39.3` OK. Prova E-3 nell'emulatore con copia del Kindle (0.36.2 +
+  LibriMela 4.10.22 → 0.39.3 dal menu): note complete dall'inizio nel dialogo; riavvio senza
+  errori; Home di LibriMela come prima (MF Ghost cap. 81 sulla voce Atsumaru). Le serie MangaDot
+  della copia non sono in opere, quindi `settle_gone_works` non cambia niente: dopo l'uscita dal
+  menu 21 serie MangaDot, 21 con AniList, 7 in Libreria, 0 in opere, 14 `moved_to`, come in
+  `library.lua.bak`; mappa 13/13 con nome; account AniList invariato; log pulito. Opere
+  collegate nella 0.39.0–0.39.1 e collegamento di una serie MangaDot in corso: da provare sul
+  Kindle.
 - **0.39.2 (13/12/2026), revisione della 0.39.0–0.39.1.** P1: `Works:link` chiama
   `_replace_gone_primary(work, other)` (anche nel ramo «stessa opera»): una principale di una
   fonte tolta passa a `other` se attiva, altrimenti alla migliore delle attive
