@@ -11,8 +11,10 @@ Correzioni della revisione della 0.40.2.
 ### Corretto
 - Fogli e avvisi senza LibriMela: le righe di separazione non escono più di 2 pixel dal bordo
   destro della scheda, e «Annulla» ha l'altezza giusta.
-- Il segno «scaricato» sulle copertine dei cataloghi sta a 6 pixel dal bordo, non più spostato
-  di 3 pixel in basso a destra.
+- Il segno «scaricato» delle copertine ha la misura con cui si disegna (prima risultava 6 pixel
+  più grande). Correzione del repository: la nota della Release diceva «sulle copertine dei
+  cataloghi», ma dalla 0.40.0 nessuna schermata lo mostra; lo disegnava solo la griglia della
+  Libreria di Tascabile.
 
 ### Interno
 - Il test dei loghi controlla il widget disegnato (tinta e colore delle iniziali), non solo i

@@ -284,7 +284,22 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `S.render_painted` per i loghi. 7 mutazioni (M1, M2, M3, i tre bordi, tinta non invertita),
   tutte uccise. 440 test, luacheck 0. `C.offline_badge` non ha più chiamanti raggiungibili:
   lo disegnava solo la griglia della Libreria di Tascabile, tolta nella 0.40.0 (i cataloghi non
-  segnano `offline`); corretto comunque, resta per una pulizia futura.
+  segnano `offline`); corretto comunque, resta per una pulizia futura. CI e ZIP a posto
+  (`sha256sum -c` OK, versione interna 0.40.3, stesso contenuto del tag più LICENSE e
+  THIRD_PARTY_NOTICES), `check_release.sh 0.40.3` OK. Prova E-3 nell'emulatore con copia del
+  Kindle (0.36.2 + LibriMela 4.10.22 → 0.40.3 dal menu): installazione e riavvio senza errori;
+  dentro LibriMela One Piece con loghi giusti di giorno e di notte (MW `#B45309`, WC `#1E3A8A`,
+  AL `#1F2937`, iniziali `#FFFFFF` di notte). Poi, sulla stessa copia, LibriMela disattivato in
+  `settings.reader.lua` della copia per vedere i fogli di Tascabile: Esplora › Novità con la
+  freccia indietro (R2); loghi giusti da sola di notte; foglio «…» della serie di notte e di
+  giorno e avviso «Hai già l'ultima versione» di notte, misurati a piena risoluzione: i fili
+  vanno da bordo esterno a bordo esterno, uguali a sinistra e a destra, niente fuori dalla
+  scheda (prima 2 px oltre il bordo destro). Segno offline non visto: nessuna schermata lo
+  mostra. Un tocco sul confine fra due righe ha spento «Controllo automatico» nella copia:
+  riacceso subito, `update_check` uguale a prima. Dopo l'uscita dal menu dati MangaDot uguali a
+  prima (21, 21 AniList, 7 in Libreria, 0 in opere, 14 `moved_to`, 1 `source_moves`),
+  `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e `style`/`theme`
+  intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0403/`).
 - **0.40.2 (13/12/2026), loghi in notte.** Nella prova E-3 della 0.40.1 (copia del Kindle,
   modalità notte attivata da Controlli di LibriMela) i loghi della scheda serie erano quadratini
   bianchi senza lettere. Causa: il quadratino conteneva solo uno spazio di 1 px, e in KOReader
