@@ -361,3 +361,15 @@ T.test("Aggiornamento: le novità non mostrano «Da provare sul Kindle»", funct
     T.contains(text, "• La coda AniList si scrive una volta. Seconda riga.")
     T.ok(not text:find("vecchio", 1, true))
 end)
+
+T.test("Novità: un «## [» dentro un punto non è l'intestazione di una sezione", function()
+    -- the 0.39.1 notes: a point quoting «### [X.Y.Z]» cut the dialog to the last point
+    local notes = "Ritocchi.\n\n### Documenti\n- README: primo punto.\n\n### Interno\n"
+        .. "- Il controllo non accetta una sezione «### [X.Y.Z]» o una\n  versione in un commento.\n"
+        .. "- Test del catalogo.\n"
+    T.eq(Updater.excerpt(notes), "• README: primo punto.\n• Il controllo non accetta una sezione «### [X.Y.Z]» o una"
+        .. " versione in un commento.\n• Test del catalogo.")
+    -- the whole CHANGELOG: still only the first section
+    local file = "## [2.0.0] — 2026\n\n- Nuovo «## [1.0]» citato.\n\n## [1.0.0] — 2025\n\n- Vecchio.\n"
+    T.eq(Updater.excerpt(file), "• Nuovo «## [1.0]» citato.")
+end)

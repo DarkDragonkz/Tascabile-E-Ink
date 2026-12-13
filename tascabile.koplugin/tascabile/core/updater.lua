@@ -248,7 +248,9 @@ end
 -- release sono il file intero) senza markdown, un punto per riga.
 function Updater.excerpt(notes)
     local body = (notes or ""):gsub("\r", "")
-    body = body:match("##%s*%[[^\n]*\n(.-)\n##%s*%[") or body:match("##%s*%[[^\n]*\n(.*)$") or body
+    -- a section heading starts its line («## [x]»); the same text inside a point is not one
+    local lined = "\n" .. body
+    body = lined:match("\n##%s*%[[^\n]*\n(.-)\n##%s*%[") or lined:match("\n##%s*%[[^\n]*\n(.*)$") or body
     local items = {}
     -- the test instructions for the Kindle are not news: left out of the dialog
     local skipping, last_kept = false, false

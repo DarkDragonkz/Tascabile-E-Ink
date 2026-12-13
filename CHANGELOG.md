@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- Le novità nel dialogo di aggiornamento: una riga che citava «## [» la scambiava per
+  l'inizio di una sezione e mostrava solo i punti dopo (successo con la 0.39.1, che ne
+  mostrava uno solo).
+
 ## [0.39.1] — 2026-12-13
 
 Ritocchi della revisione della 0.38.3.

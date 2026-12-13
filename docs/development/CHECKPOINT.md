@@ -279,7 +279,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   «page»); il controllo statico conta ogni `refresh(` del corpo di `on_page` contro i
   `refresh("page")` (vede anche il secondo di Catalog). README: 4.10.28 basta per le schermate
   di Tascabile, 4.10.29 consigliata per il lettore. 3 mutazioni sul catalogo (niente
-  caricamento, «ui», «flip»), tutte uccise. 417 test, luacheck 0.
+  caricamento, «ui», «flip»), tutte uccise. 417 test, luacheck 0. CI e ZIP a posto,
+  `check_release.sh 0.39.1` OK. Prova E-3 nell'emulatore con copia del Kindle (0.36.2 +
+  LibriMela 4.10.22 → 0.39.1 dal menu): riavvio senza errori; Più letti e uscita dal menu: mappa
+  con 13 voci, tutte col nome; account AniList invariato; log pulito. Il dialogo di
+  aggiornamento mostrava solo l'ultimo punto delle note: `Updater.excerpt` cercava «## [»
+  anche a metà riga e la nota citava «### [X.Y.Z]». Corretto dopo il tag (intestazione solo a
+  inizio riga, test in `test_update`, 418 test); esce con la prossima release, la Release
+  0.39.1 resta com'è.
 - **0.39.0 (13/12/2026), gruppo 3: avanzi di MangaDot.** Scelta dell'utente («Toglile pure»),
   passata dalla sessione di analisi, con 21 serie MangaDot non spostate sulla copia del Kindle.
   Tolti `core/source_move.lua` (97 righe), `ui/source_move.lua` (173), `Registry.RETIRED` e la
