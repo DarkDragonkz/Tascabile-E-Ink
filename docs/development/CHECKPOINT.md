@@ -118,6 +118,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   provate nell'emulatore (Colorsoft a colori e in «bianco e nero»: Home, Libreria, pagina della
   serie, cambi di scheda, chiusura e riapertura) senza errori. Picco di memoria e dithering vanno
   visti sul Kindle.
+  ZIP della release controllato (SHA-256, versione, contenuto del tag più LICENSE e
+  THIRD_PARTY_NOTICES). Aggiornamento dall'app provato nell'emulatore nei due ordini con LibriMela
+  (0.35.1 → 0.36.0, 4.10.21 → 4.10.22), dallo ZIP della 0.35.1 con dati inventati e un CBZ
+  MangaDot: CBZ identico; in `library.lua` cambiano solo la registrazione del CBZ al primo avvio,
+  la risposta «Annulla» allo spostamento e il giorno del backup; nessuna `tascabile.koplugin.old`
+  né `.update` (resta `librimela.koplugin.old`, che LibriMela tiene apposta fino al prossimo
+  aggiornamento); Libreria e AniList si aprono senza errori.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
