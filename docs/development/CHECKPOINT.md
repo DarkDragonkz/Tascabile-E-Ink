@@ -172,6 +172,18 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   4.10.25), dallo ZIP della 0.36.2 con dati inventati e un CBZ: CBZ integro; in `library.lua`
   cambiano solo la registrazione del CBZ, la risposta «Annulla» allo spostamento e il giorno del
   backup; nessuna `tascabile.koplugin.old` né `.update`; Libreria e AniList senza errori.
+  Prova E-3 nell'emulatore con copia del Kindle (13/12/2026), cioè una copia del profilo vero
+  dell'utente: Tascabile 0.36.2 e LibriMela 4.10.22 installati, gateway, AniList in sola lettura
+  con una patch che rifiuta le `mutation`, sincronizzazioni spente. Prima dell'aggiornamento, in
+  Atsumaru «Più letti» le copertine erano quadrate nel riquadro verticale (difetto riprodotto).
+  Aggiornata dal menu Aggiornamenti alla 0.36.3 (SHA-256 verificato, riavvio senza errori): le
+  copertine sono verticali e intere. Senza errori: Libreria, Esplora, MangaWorld «Ultimi
+  capitoli», scheda di una serie, ripresa di un capitolo online dalla posizione salvata, 5
+  capitoli in coda (la coda era in pausa sul Kindle e resta in pausa finché si riprende), CBZ
+  integri, apertura di un capitolo scaricato, «Sincronizza ora» di AniList (solo letture, nessuna
+  `mutation`). In `library.lua` cambia solo `tracking.checked_at` delle serie collegate; in
+  `settings.lua` solo lo stato del controllo aggiornamenti. Le serie Atsumaru già in Libreria
+  avevano già la copertina grande verticale: il difetto era solo negli elenchi e nella ricerca.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
