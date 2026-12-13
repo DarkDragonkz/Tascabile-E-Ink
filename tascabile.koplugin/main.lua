@@ -182,16 +182,22 @@ end
 
 --- KOReader's own message for a file it cannot open ("No reader engine…") would
 -- stay on screen above Tascabile's, saying the same thing: closed here.
+-- T-23: with the public getTopmostVisibleWidget, not the private window stack. The
+-- message is an InfoMessage, modal: it stays above the file manager and Tascabile.
 local function close_reader_engine_message()
     pcall(function()
+        if type(UIManager.getTopmostVisibleWidget) ~= "function" then return end
         local _ = require("gettext")
         local wanted = _("No reader engine for this file or invalid file.")
-        for i = #UIManager._window_stack, 1, -1 do
-            local w = UIManager._window_stack[i].widget
-            if w and w.text == wanted then UIManager:close(w) end
+        for _i = 1, 5 do -- one message per failed attempt; never an endless loop
+            local w = UIManager:getTopmostVisibleWidget()
+            if not (w and w.text == wanted) then return end
+            UIManager:close(w)
         end
     end)
 end
+
+Tascabile._close_reader_engine_message = close_reader_engine_message -- for the tests
 
 function Tascabile:show_open_failure(request)
     if not (request and request.key and request.chapter) then return end

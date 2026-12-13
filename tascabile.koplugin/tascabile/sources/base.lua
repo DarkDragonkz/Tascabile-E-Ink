@@ -44,10 +44,6 @@ function Base:new(http)
     return setmetatable({ http = http }, self)
 end
 
-function Base:allowed_hosts()
-    return self.hosts
-end
-
 --- Scarica una pagina HTML della fonte.
 function Base:fetch(target, opts)
     opts = opts or {}
@@ -124,7 +120,6 @@ function Base:summary(t)
     return model.summary(t)
 end
 
---- Rimuove i risultati duplicati (stessa chiave) mantenendo il primo.
 --- Id AniList della serie dal collegamento nella sua pagina (MangaWorld e WeebCentral
 -- lo mettono tra i riferimenti): serve a riconoscere la stessa serie su fonti diverse.
 function Base.anilist_id(page)
@@ -132,6 +127,7 @@ function Base.anilist_id(page)
     return id and tonumber(id) or nil
 end
 
+--- Rimuove i risultati duplicati (stessa chiave) mantenendo il primo.
 function Base.unique(items)
     local seen, out = {}, {}
     for _, item in ipairs(items) do

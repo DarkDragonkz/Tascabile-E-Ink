@@ -4468,6 +4468,26 @@ T.test("TS-UI-12: il tema di LibriMela riparte dai valori predefiniti, non da qu
     a:_load_theme()
 end)
 
+T.test("T-23: il messaggio «No reader engine» si chiude con l'API pubblica di UIManager", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    local UIManager = require("ui/uimanager")
+    local InfoMessage = require("ui/widget/infomessage")
+    local saved_gettext = package.loaded["gettext"]
+    package.loaded["gettext"] = function(text) return text end
+    local _ = require("gettext")
+    local under = InfoMessage:new({ text = "altro" })
+    UIManager:show(under)
+    for _i = 1, 2 do UIManager:show(InfoMessage:new({ text = _("No reader engine for this file or invalid file.") })) end
+    Plugin._close_reader_engine_message()
+    package.loaded["gettext"] = saved_gettext
+    T.eq(S.shown[#S.shown], under, "chiusi i messaggi del lettore, non gli altri")
+    UIManager:close(under)
+    local f = io.open(T.root .. "/tascabile.koplugin/main.lua", "rb")
+    local src = f:read("*a")
+    f:close()
+    T.ok(not src:find("_window_stack", 1, true), "niente campi privati di UIManager")
+end)
+
 T.test("T-06: progressi non salvati leggendo da fuori (LibriMela, cronologia): un avviso, una volta", function()
     local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
     Plugin._shared.ctx = ctx

@@ -173,3 +173,13 @@ T.test("worker: doppie pagine lasciate intere se disattivato o senza backend", f
     info = Worker.download(spread_job({ image_backend = bad }))
     T.eq(info.pages, 24)
 end)
+
+T.test("T-24: niente codice morto (Base:allowed_hosts, Spread.is_jpeg) e il commento sopra Base.unique", function()
+    local Base = require("tascabile/sources/base")
+    T.eq(Base.allowed_hosts, nil)
+    T.eq(Spread.is_jpeg, nil)
+    local f = io.open(T.root .. "/tascabile.koplugin/tascabile/sources/base.lua", "rb")
+    local src = f:read("*a")
+    f:close()
+    T.ok(src:find("--- Rimuove i risultati duplicati[^\n]*\nfunction Base%.unique"), "commento sopra Base.unique")
+end)

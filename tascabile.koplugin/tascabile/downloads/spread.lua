@@ -41,7 +41,6 @@ local function is_jpeg(path)
     f:close()
     return head == "\255\216\255" and (size or 0) > 100
 end
-Spread.is_jpeg = is_jpeg
 
 --- Divide `src` in `out1` e `out2` (JPEG). Restituisce true oppure nil, errore.
 -- Se i due file esistono già e sono JPEG validi (download ripreso) non rifà nulla.
