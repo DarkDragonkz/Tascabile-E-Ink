@@ -151,13 +151,13 @@ LibriMela, `tools/test_librimela.lua`: righe 384 («Settings»), 885 e 907 (ripr
 | `ARCHITECTURE.md`, «Persistenza» | LibriMela scrive nei sidecar solo su richiesta (stato, segnalibri, note) | non nomina `abx_weight_added` |
 | `DECISIONS.md`, D67 | `library_category` nel sidecar | `Data.setCategory` la salva in `librimela.lua` |
 | commento in testa a `librimela/backup.lua` | copia `settings.reader.lua` e `gestures.lua` | copia anche `profiles.lua` (come dicono `docs/07` e `ARCHITECTURE.md`) |
-| `docs/ARCHITETTURA.md` di Tascabile, ADR-002 | scrittura atomica `.tmp` → `rename` | su Windows `MoveFileExA`; nessun `fsync`, a differenza di `util.writeToFile` di KOReader |
+| `docs/ARCHITETTURA.md` di Tascabile, ADR-002 | scrittura atomica `.tmp` → `rename` | su Windows `MoveFileExA`. Dalla 0.34.0 c'è anche l'`fsync` del file (T-05); dalla 0.35.1 quello delle cartelle è raggruppato. Misura in WSL con 50 serie: senza novità da 204 `fsync` (circa 1 s) a 2 (20 ms) |
 
 ## Da verificare
 
 - Se la sostituzione di un file esistente con `os.rename` è atomica sul FAT del Kindle.
   `KNOWN_LIMITATIONS.md` di Tascabile dice solo che lo scambio di **cartelle** non lo è.
-- Se l'assenza di `fsync` in `fs.write_atomic` può lasciare un file vuoto dopo uno spegnimento
-  improvviso sul Kindle.
+- Quanto costa sul Kindle un «Aggiorna» su tutta la Libreria con gli `fsync` di Tascabile 0.35.1
+  (misurato solo in WSL su ext4).
 - Il comportamento di `LuaSettings` e `DocSettings` nelle versioni di KOReader più vecchie della
   v2026.07.2 elencate in `tools/koreader-versions.txt` di LibriMela.

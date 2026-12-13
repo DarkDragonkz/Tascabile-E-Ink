@@ -37,7 +37,8 @@ lascia il file di prima.
 
 | | LibriMela | Tascabile |
 |---|---|---|
-| Come scrive | `LuaSettings:flush` di KOReader: sposta il file in `.old` (solo se non è stato modificato negli ultimi 60 s), poi riscrive **sul posto** con `fsync` | `fs.write_atomic`: scrive `<file>.tmp`, controlla ogni `write`, `flush` e `close`, poi `fs.replace`; se qualcosa fallisce cancella il `.tmp` |
+| Come scrive | `LuaSettings:flush` di KOReader: sposta il file in `.old` (solo se non è stato modificato negli ultimi 60 s), poi riscrive **sul posto** con `fsync` | `fs.write_atomic`: scrive `<file>.tmp`, controlla ogni `write`, `flush` e `close`, fa `fsync` del file, poi `fs.replace`; se qualcosa fallisce cancella il `.tmp` (dalla 0.34.0) |
+| Costo degli `fsync` | — | un `fsync` del file prima della rinomina (senza, su vfat il file può restare vuoto); quello della **cartella** una volta per gruppo (`fs.sync_dirs` alla fine di `Library:save`, 0.35.1); `{ sync = false }` per i file che si possono perdere (avanzamento del worker, orari, copia `.bak`). Una serie senza novità non si riscrive. Mai un `fsync` per voce in un ciclo |
 | File nuovo di dati | aprilo con `Settings.openSafe` | usa `Store.open`, o almeno `fs.write_atomic` |
 | Copia di un file | conta solo se riuscita **e** della stessa dimensione (`Backup.copyChecked`): `copyFile` di KOReader non segnala gli errori di scrittura | `fs.copy` passa dalla stessa scrittura atomica |
 
