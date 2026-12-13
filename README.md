@@ -18,7 +18,7 @@ smartphone o server sempre acceso.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.39.0** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> **Stato: v0.39.1** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Funziona da sola, con **LibriMela 4** (usa i componenti, i colori e le icone che la versione
 > installata offre; provata fino alla 4.10.29). Logica, parser e flussi sono coperti da 417 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza
@@ -46,8 +46,9 @@ Con **LibriMela** (facoltativo):
 - **4.0** o più nuova perché le serie di Tascabile compaiano nella sua Libreria e si aprano con un
   tocco; **4.3** o più nuova anche per le azioni della pressione lunga (Content API 1.1);
 - **4.10.28** o più nuova perché le copertine di Tascabile seguano la sua Correzione colori
-  (UI API MINOR 7). Consigliata la **4.10.29** o più nuova, che decide il lampo a colori
-  pagina per pagina (nella 4.10.28 lampeggiavano anche pagine in bianco e nero).
+  (UI API MINOR 7); per le schermate di Tascabile la 4.10.28 basta. Per leggere i capitoli
+  è consigliata la **4.10.29** o più nuova: il suo lettore decide il lampo a colori pagina per
+  pagina (nella 4.10.28 lampeggiavano anche pagine in bianco e nero).
 
 1. Scarica `tascabile-e-ink-v<versione>.zip` dalla pagina
    [Releases](https://github.com/DarkDragonkz/Tascabile-E-Ink/releases) (o crealo con

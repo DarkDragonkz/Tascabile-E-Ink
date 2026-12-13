@@ -4460,10 +4460,11 @@ T.test("0.38.2: solo il vero cambio pagina è un «page»; schede, indietro, fil
             fh:close()
             for body in text:gmatch("\nfunction [%w_]+:on_page%(.-\nend") do
                 seen = seen + 1
-                if body:find('refresh("flip")', 1, true) then bad[#bad + 1] = file .. ": on_page" end
-                if body:find("refresh%(") and not body:find('refresh("page")', 1, true) then
-                    bad[#bad + 1] = file .. ": on_page senza «page»"
-                end
+                -- every refresh of the body, not only the first (Catalog has two)
+                local calls, pages = 0, 0
+                for _ in body:gmatch("refresh%(") do calls = calls + 1 end
+                for _ in body:gmatch('refresh%("page"%)') do pages = pages + 1 end
+                if calls ~= pages then bad[#bad + 1] = file .. ": on_page con un refresh che non è «page»" end
             end
             for cb in text:gmatch("function%(pg?%)%s*self%.page = [^\n]-end") do
                 seen = seen + 1
@@ -4512,6 +4513,16 @@ T.test("0.38.3: «page» solo se la pagina cambia; conta per il refresh completo
         cat:on_page(1)
         T.eq(#modes, n, "oltre l'ultima pagina di un elenco finito: niente refresh")
         T.eq(cat.page, 1)
+        -- with more on the site, going past the loaded items is a real page change: it loads
+        cat.has_more = true
+        local loads = 0
+        local real_load = cat.load_more
+        cat.load_more = function() loads = loads + 1 end
+        cat:on_page(1)
+        cat.load_more = real_load
+        T.eq(cat.page, 2, "oltre gli elementi caricati, con altre pagine sul sito: pagina nuova")
+        T.eq(loads, 1, "carica la pagina successiva del sito")
+        T.eq(modes[#modes], "page", "ed è un cambio pagina")
         app:pop()
         -- "page" counts for the periodic full refresh, like "flip"
         local UIManager = require("ui/uimanager")

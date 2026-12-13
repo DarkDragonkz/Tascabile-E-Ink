@@ -272,6 +272,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.39.1 (13/12/2026), revisione della 0.38.3.** `check_release.sh`: di nuovo ancoraggi
+  (`^…$`) con i punti della versione protetti (`${V//./\\.}`): fermano «### [V]», VERSION in un
+  commento o con testo dopo, README fuori dalla riga «> **Stato»; provati su file finti. Test:
+  `Catalog:on_page` oltre gli elementi caricati con `has_more` (pagina nuova, `load_more`,
+  «page»); il controllo statico conta ogni `refresh(` del corpo di `on_page` contro i
+  `refresh("page")` (vede anche il secondo di Catalog). README: 4.10.28 basta per le schermate
+  di Tascabile, 4.10.29 consigliata per il lettore. 3 mutazioni sul catalogo (niente
+  caricamento, «ui», «flip»), tutte uccise. 417 test, luacheck 0.
 - **0.39.0 (13/12/2026), gruppo 3: avanzi di MangaDot.** Scelta dell'utente («Toglile pure»),
   passata dalla sessione di analisi, con 21 serie MangaDot non spostate sulla copia del Kindle.
   Tolti `core/source_move.lua` (97 righe), `ui/source_move.lua` (173), `Registry.RETIRED` e la

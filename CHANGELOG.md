@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.39.1] — 2026-12-13
+
+Ritocchi della revisione della 0.38.3.
+
+### Documenti
+- README: per le schermate di Tascabile basta LibriMela 4.10.28; la 4.10.29 è consigliata per
+  leggere i capitoli, perché il suo lettore decide il lampo a colori pagina per pagina.
+
+### Interno
+- Il controllo prima del tag torna a confrontare righe intere: una sezione «### [X.Y.Z]» o una
+  versione scritta solo in un commento non bastano più.
+- Test del catalogo che carica la pagina successiva del sito oltre gli elementi già caricati.
+
 ## [0.39.0] — 2026-12-13
 
 Pulizia, gruppo 3: tolti gli avanzi di MangaDot.
