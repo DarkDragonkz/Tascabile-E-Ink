@@ -14,7 +14,7 @@ labels: enhancement
 **Dove nell'interfaccia** (Esplora, scheda della serie, Download, Impostazioni…)
 
 
-**Dispositivo e integrazioni** (Colorsoft o Paperwhite; LibriMela, SimpleUI o nessuna)
+**Dispositivo e integrazioni** (Colorsoft o Paperwhite; con o senza LibriMela)
 
 
 > Le fonti nuove si aggiungono solo con l'autorizzazione del proprietario. Tascabile non

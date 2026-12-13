@@ -439,7 +439,12 @@ function M.describe(ctx, path, opts)
         local r = Bridge and Bridge.state and Bridge.state.reading
         if r and r.path == path then key, chapter_id = r.key, r.chapter end
     end
-    if not key then -- read online and already deleted by the cache: from the file name
+    if not key and type(ctx.online_names) == "function" then
+        -- read online and already deleted by the cache: the persistent map (0.37.3)
+        local okN, k, c = pcall(function() return ctx:online_names():find(path) end)
+        if okN and k then key, chapter_id = k, c end
+    end
+    if not key then -- readings from before 0.37.3: from Tascabile's reading history
         key, chapter_id = online_chapter(library, path)
     end
     local entry = key and library:get(key)

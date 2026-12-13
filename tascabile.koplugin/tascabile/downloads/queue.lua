@@ -634,6 +634,15 @@ function Queue:start()
             if info.path then self:_remove_unregistered(info.path) end
             return self:_fail(job, { kind = "fs", message = register_err }, cb)
         end
+        if temporary and info.path and type(ctx.online_names) == "function" then
+            -- 0.37.3: who this file is, also after the cache deletes it (LibriMela's History)
+            local okN, saved, nerr = pcall(function()
+                return ctx:online_names():remember(info.path, job.key, job.chapter, info.at)
+            end)
+            if not okN or not saved then
+                require("tascabile/util/log").warn("mappa della cache online non salvata:", tostring(okN and nerr or saved))
+            end
+        end
         self:_complete(job, info, cb)
     end)
     -- a real subprocess (a pid): noted while it runs (in-process runs end before here)

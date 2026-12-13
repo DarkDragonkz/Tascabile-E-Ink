@@ -4,6 +4,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.37.3] — 2026-12-13
+
+I nomi dei capitoli letti online restano anche dopo la pulizia della cache, e qualche rifinitura.
+
+### Da provare sul Kindle
+- Leggi un capitolo online, poi svuota «Letture online in cache» in Download: in LibriMela ›
+  Cronologia il capitolo resta «Serie · Capitolo N».
+
+### Corretto
+- Un capitolo letto online, tolto dalla cache, ora ha sempre il suo nome per LibriMela: Tascabile
+  ricorda quale serie e capitolo era ogni file (le ultime 500 letture online, in un file a parte).
+  Per le letture fatte prima di questa versione resta la ricerca nella cronologia di lettura.
+- Le immagini non chiedono più ai siti il formato AVIF, che Tascabile non sa aprire.
+
+### Tolto
+- L'icona per la barra di SimpleUI, rimasta nel plugin senza uso.
+- Nei modelli per segnalare un problema, la domanda su SimpleUI.
 ## [0.37.2] — 2026-12-13
 
 I capitoli letti online hanno il loro nome anche nella Cronologia e nelle Statistiche di LibriMela.
@@ -58,6 +75,7 @@ la usa più). Dentro LibriMela non cambia nulla.
   di codice in meno.
 - Il fornitore delle serie per LibriMela resta, con un nome nuovo (`ui/librimela_library.lua`).
   Libreria, letture e download non cambiano.
+
 ## [0.36.3] — 2026-12-13
 
 Copertine di Atsumaru non più schiacciate, e gli ultimi due elenchi senza filtro 18+ (revisione

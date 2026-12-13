@@ -251,6 +251,18 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (scelta di LibriMela, segnalata). Ok anche Libreria, scheda, ripresa online, 5 capitoli in coda
   e scaricati (CBZ integri), capitolo scaricato aperto, AniList «Sincronizza ora» senza
   `mutation`; nei dati solo le cose fatte nella prova e lo stato del controllo aggiornamenti.
+- **0.37.3 (13/12/2026), mappa della cache online e revisione della 0.37.0.** Una mappa
+  persistente «file della cache online → serie e capitolo» (`storage/online_names.lua`, file
+  `online_names.lua` fuori da `cache/`): la coda la aggiorna nel processo principale quando un
+  capitolo letto online è registrato; al massimo 500 voci (si tolgono le più vecchie); scrittura
+  atomica senza fsync, perché il dato si può perdere; un file illeggibile fa ripartire la mappa
+  vuota. `describe` la legge dopo i percorsi registrati e il capitolo aperto; per le letture di
+  prima resta la cronologia di lettura (0.37.2). Le righe «Senza titolo» già nelle statistiche di
+  KOReader non vengono toccate (LibriMela usa i suoi alias). Dalla revisione della 0.37.0: test con
+  SimpleUI e LibriMela caricati insieme (un controllo su SimpleUI in `main.lua` lo fa fallire),
+  documenti senza SimpleUI, modelli delle segnalazioni, README, tolta `icons/tascabile.svg`.
+  Tolto AVIF dall'`Accept` delle immagini, con un test. Test prima del codice; 6 mutazioni sulle
+  correzioni, tutte uccise. 410 test, luacheck 0.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
@@ -269,12 +281,12 @@ L'assistente aggiunge qui una riga: versione, data, esito. Un problema va anche 
 | Release recenti (versioni esatte non registrate) | entro l'08/12/2026 | Ok: nessun problema segnalato dall'utente |
 | 0.36.1 (con LibriMela 4.10.22), Kindle Colorsoft | 13/12/2026 | Ok, nessun problema rilevato dall'utente: tutti i punti «Da provare sul Kindle» dalla 0.31.0 alla 0.36.1. Le prove per «Colorsoft e Paperwhite» valgono per il Colorsoft; il Paperwhite si prova solo nell'emulatore (l'utente non lo ha). Dopo sono arrivate due segnalazioni: titoli 18+ e copertine schiacciate su Atsumaru (0.36.2, 0.36.3) |
 
-L'utente non usa più SimpleUI (13/12/2026). Il codice resta per ora.
+L'utente non usa più SimpleUI (13/12/2026): integrazione tolta nella 0.37.0.
 
 ## Decisioni di design
 
 - **Il design Mela è lo stile «Mela» (A, id `libreria`)**, il predefinito, e quello interno dentro LibriMela.
-  Scaffale (B) e Indice (C) restano. Dentro SimpleUI resta lo stile di SimpleUI.
+  Scaffale (B) e Indice (C) restano (fino al gruppo 4 della pulizia).
 - **Tema Mela predefinito.** Chi aveva lo stile A (allora «Libreria») con il tema Paper (il vecchio predefinito)
   passa a Mela **una volta sola** (`Settings._mela_once`, chiave `mela_v012`). Chi sceglie di nuovo
   Paper lo tiene. Nessun aumento dello schema: si può tornare a una versione precedente.
@@ -282,11 +294,11 @@ L'utente non usa più SimpleUI (13/12/2026). Il codice resta per ora.
   colori, dipinto con `colorblitFromRGB32` (`C.tint`) perché i FrameContainer riducono i colori al
   grigio; in modalità notte già invertito. In bianco e nero resta l'inchiostro nero in grassetto
   (confermato dall'utente, non grigio scuro). Paper e
-  Scuro usano il loro verde, High Contrast e SimpleUI nessun colore.
+  Scuro usano il loro verde, High Contrast nessun colore.
 - **Coerenza con LibriMela (volute):** colori da `UI.COLOR`; pulsanti tondi da 48 con anello
   grigio; gruppi con raggio 12 e filo `#E2E2E2` per le righe dense (LibriMela usa 22), dentro
-  LibriMela il raggio viene dal token `radius_card`; pager «Pagina X di Y» dentro LibriMela e
-  SimpleUI, «1 / N» da solo.
+  LibriMela il raggio viene dal token `radius_card`; pager «Pagina X di Y» dentro LibriMela,
+  «1 / N» da solo.
 - **Ritorno dalla lettura (N-03):** le pile delle schermate si conservano (stessa pagina, stesso
   filtro). Una lettura partita dalla Home o dalla Libreria di LibriMela torna alla scheda della serie
   nella stessa scheda di LibriMela; poi «indietro» porta alla griglia.
@@ -301,6 +313,6 @@ L'utente non usa più SimpleUI (13/12/2026). Il codice resta per ora.
   in Libreria**. Non ancora fatto (`Covers:trim` non viene chiamata): `NEXT_TASKS.md` §6.
 - **Finestre di KOReader sostituite (0.19.0).** PathChooser, TextViewer e QRMessage diventano pagine
   o finestre di Tascabile (`screens/files.lua`, `screens/textpage.lua`, `Sheet.qr`), con l'aspetto
-  dello stile in uso (anche SimpleUI). Restano di KOReader solo i messaggi del lettore e l'errore di
+  dello stile in uso. Restano di KOReader solo i messaggi del lettore e l'errore di
   apertura (fuori dalla finestra di Tascabile; LibriMela li ridisegna) e i campi di testo
   (`InputDialog`, ridisegnato da LibriMela).

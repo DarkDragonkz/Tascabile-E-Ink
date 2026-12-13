@@ -94,6 +94,17 @@ T.test("http: download immagine con controllo del tipo", function()
     T.eq(io.open(dir .. "/2.part", "rb"), nil, "file non valido rimosso")
 end)
 
+T.test("http: le immagini non chiedono AVIF, che Tascabile non sa leggere", function()
+    local dir = T.tmpdir("http-accept")
+    local c, log = client({ ["https://cdn.mangaworld.me/1.jpg"] = T.JPEG })
+    T.eq(c:download_image("https://cdn.mangaworld.me/1.jpg", dir .. "/1.part", { allowed_hosts = { "cdn.mangaworld.me" } }), "jpg")
+    local accept = log[#log].headers and log[#log].headers.Accept or ""
+    T.ok(accept ~= "", "header Accept presente")
+    T.ok(not accept:lower():find("avif", 1, true), "niente AVIF: " .. accept)
+    T.contains(accept, "image/webp")
+    T.contains(accept, "image/jpeg")
+end)
+
 T.test("trasporto KOReader: un errore alla chiusura del download rimuove il file parziale", function()
     local name = "tascabile/network/transport_koreader"
     local path = T.tmpdir("transport-close") .. "/image.part"

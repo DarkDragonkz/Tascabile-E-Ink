@@ -17,7 +17,7 @@ local fs = require("tascabile/util/fs")
 local Context = {}
 Context.__index = Context
 
-Context.VERSION = "0.37.2"
+Context.VERSION = "0.37.3"
 
 local function default_download_dir()
     local ok_dev, Device = pcall(require, "device")
@@ -78,6 +78,16 @@ end
 
 function Context:online_dir()
     return self.data_dir .. "/cache/online"
+end
+
+--- Mappa «file della cache online → serie e capitolo» (0.37.3), aperta alla prima
+-- richiesta. Fuori da `cache/`: deve restare anche quando la cache si svuota.
+function Context:online_names()
+    if not self._online_names then
+        self._online_names = require("tascabile/storage/online_names").open(
+            self.data_dir .. "/online_names.lua", { clock = self.clock })
+    end
+    return self._online_names
 end
 
 --- Istanza (memorizzata) di una fonte.

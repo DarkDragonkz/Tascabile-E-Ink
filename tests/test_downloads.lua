@@ -349,6 +349,22 @@ T.test("coda: promozione richiesta durante download raggiunge la cartella perman
     T.eq(zip.verify(info.path), 3)
 end)
 
+T.test("coda: un capitolo letto online lascia nome del file → serie e capitolo nella mappa persistente", function()
+    -- 0.37.3: when the online cache deletes the file, LibriMela's History still asks who it is
+    local ctx = queue_context()
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id }, { temporary = true })
+    local info = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    T.eq(info.temporary, true)
+    local name = info.path:match("([^/]+)$")
+    local key, chapter = ctx:online_names():find(name)
+    T.eq(key, SERIES.key)
+    T.eq(chapter, CHAPTER.id)
+    -- written in the main process, to its own file: a new reader of the file finds it
+    local OnlineNames = require("tascabile/storage/online_names")
+    local again = OnlineNames.open(ctx.data_dir .. "/online_names.lua")
+    T.eq((again:find(name)), SERIES.key)
+end)
+
 T.test("coda: copia promossa e CBZ aperto convivono fino all'ultimo rilascio", function()
     local ctx = queue_context()
     ctx.queue:enqueue(SERIES.key, { CHAPTER.id }, { temporary = true })

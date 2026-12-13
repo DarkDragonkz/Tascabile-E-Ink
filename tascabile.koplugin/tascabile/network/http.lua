@@ -226,7 +226,7 @@ function Http:_attempt(target, opts, max_bytes)
     local headers = {
         ["User-Agent"] = self.user_agent,
         ["Accept-Encoding"] = "identity",
-        ["Accept"] = opts.sink_path and "image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8"
+        ["Accept"] = opts.sink_path and "image/webp,image/png,image/jpeg,*/*;q=0.8"
             or "text/html,application/xhtml+xml,*/*;q=0.8",
     }
     for k, v in pairs(opts.headers or {}) do headers[k] = v end

@@ -291,6 +291,34 @@ T.test("LibriMela: describe() di un capitolo letto online anche dopo che la cach
     T.eq(Provider.describe(ctx, ctx:online_dir() .. "/0123456789abcdef.cbz"), nil, "hash sconosciuto: nil")
 end)
 
+T.test("Mappa dei file della cache online: limitata, salvata in modo atomico, letta da describe()", function()
+    local ctx = new_context("lm-online-names")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
+    local OnlineNames = require("tascabile/storage/online_names")
+    local path = ctx.data_dir .. "/online_names.lua"
+    local names = OnlineNames.open(path, { max = 3 })
+    for i = 1, 5 do
+        assert(names:remember(string.format("%016x.cbz", i), op, "c" .. i, 100 + i))
+    end
+    T.eq(require("tascabile/util/fs").is_file(path .. ".tmp"), false, "nessun file temporaneo lasciato")
+    local reread = OnlineNames.open(path, { max = 3 })
+    T.eq(reread:count(), 3, "solo le 3 più recenti")
+    T.eq(reread:find(string.format("%016x.cbz", 1)), nil, "la più vecchia tolta")
+    local key, chapter = reread:find(string.format("%016x (2).cbz", 5))
+    T.eq(key, op, "anche con « (N)»")
+    T.eq(chapter, "c5")
+    -- describe() reads the map: no history, no registered path
+    ctx._online_names = reread
+    local Provider = require("tascabile/ui/librimela_library")
+    local d = Provider.describe(ctx, ctx:online_dir() .. "/" .. string.format("%016x.cbz", 4))
+    T.ok(d, "descritto dalla mappa")
+    T.eq(d.series, "One Piece")
+    T.eq(d.chapter, "Capitolo 4")
+    -- an unreadable file is not an error: the map starts empty
+    local f = assert(io.open(path, "wb")); f:write("non è lua"); f:close()
+    T.eq(OnlineNames.open(path):count(), 0)
+end)
+
 -- LibriMela 4.3 (Content API 1.1): azioni dichiarate, stato, avanzamento, provenienza
 local function fake_librimela11()
     local reg = fake_librimela()

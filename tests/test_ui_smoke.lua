@@ -1057,6 +1057,37 @@ T.test("Senza SimpleUI (0.37.0): con SimpleUI presente Tascabile non si aggancia
     if not ok then error(err, 0) end
 end)
 
+T.test("Senza SimpleUI (0.37.0): con SimpleUI e LibriMela caricati insieme, le serie vanno in LibriMela", function()
+    -- a check like «SimpleUI is there, so skip» in main.lua must make this fail
+    local saved_core = package.loaded["infra/sui_core"]
+    local saved_ext = package.loaded["features/library/sui_external_content"]
+    local saved_reg = package.loaded["librimela/content/registry"]
+    local ext = { API_VERSION = 1, providers = {} }
+    function ext.register(p) ext.providers[p.id] = p; return true end
+    function ext.changed() end
+    local lm = { API_VERSION = 1, MINOR = 1, providers = {} }
+    function lm.register(p) lm.providers[p.id] = p; return true end
+    function lm.changed() end
+    package.loaded["infra/sui_core"] = { BarInjection = { register = function() end, unregister = function() end } }
+    package.loaded["features/library/sui_external_content"] = ext
+    package.loaded["librimela/content/registry"] = lm
+    local Provider = require("tascabile/ui/librimela_library")
+    Provider._reset()
+    local ok, err = pcall(function()
+        local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+        Plugin._shared.ctx = ctx
+        Plugin._shared.app = nil
+        Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+        T.ok(lm.providers.tascabile, "registrato in LibriMela anche con SimpleUI presente")
+        T.eq(ext.providers.tascabile, nil, "mai nella Library di SimpleUI")
+    end)
+    package.loaded["infra/sui_core"] = saved_core
+    package.loaded["features/library/sui_external_content"] = saved_ext
+    package.loaded["librimela/content/registry"] = saved_reg
+    Provider._reset()
+    if not ok then error(err, 0) end
+end)
+
 T.test("UI: tre stili × Colorsoft e Paperwhite, a colori e in bianco e nero: tutto entra nello schermo", function()
     local sizes = { { 1264, 1680, "Colorsoft" }, { 1072, 1448, "Paperwhite" } }
     local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H

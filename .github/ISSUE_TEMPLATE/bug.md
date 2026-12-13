@@ -14,7 +14,6 @@ labels: bug
 - Versione di KOReader:
 - Versione di Tascabile E-Ink (Altro › Informazioni; dentro LibriMela Impostazioni Tascabile › Informazioni):
 - LibriMela installato e attivo: sì / no (versione: )
-- SimpleUI installato e attivo: sì / no (versione: )
 - Network Gateway configurato: sì / no
 
 **Cosa succede**
