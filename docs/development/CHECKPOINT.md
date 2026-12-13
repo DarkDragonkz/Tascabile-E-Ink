@@ -285,7 +285,12 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   remoto), citato in CONTRIBUTING e README. README: LibriMela 4.3+ (Content API 1.1) e 4.10.29+
   (MINOR 7). Misure caso D, 60 serie e 200 file in cache: 0.38.0 1460 e 1381 ms (60 archivi a
   ogni avvio), 0.38.1 1262 e 7,8 ms (0 archivi al secondo). 12 mutazioni, tutte uccise. 423
-  test, luacheck 0.
+  test, luacheck 0. CI e ZIP a posto; `scripts/check_release.sh 0.38.1` dà OK (e FERMO con 0.38.0).
+  Prova E-3 nell'emulatore con copia del Kindle (0.36.2 + LibriMela 4.10.22 → 0.38.1 dal menu):
+  aggiornamento e riavvio senza errori; la mappa non c'era; Più letti e uscita da Spegni › Esci
+  da KOReader circa 5 s dopo: dopo l'uscita la mappa ha 13 voci, tutte col nome (11 nella prova
+  della 0.37.6: in più i file ancora in cache, caso D). Nella prova non si distingue se ha scritto
+  il timer o FlushSettings: lo prova il test. File dell'account AniList invariato.
 - **0.38.0 (13/12/2026), colori.** UI API MINOR 7 di LibriMela 4.10.29 (`ui/librimela.lua`:
   `color_level`, `saturate`, `refresh_mode`, solo con la MINOR 7, ognuna in `pcall`; un livello
   sconosciuto vale Spenta). Le copertine in cache (`C.covers_begin(cache, fix)`) hanno il livello
