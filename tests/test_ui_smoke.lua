@@ -3367,6 +3367,13 @@ T.test("T-06: impostazioni e file dei capitoli guasti: avviso con il soggetto gi
         a:show()
         S.flush()
         T.eq(S.last("info"), nil, "una volta sola")
+        -- a series opened later finds its chapter file damaged: said at the push
+        lib.chapter_problems_found[key .. "-altra"] = "recovered"
+        a:push(require("tascabile/ui/screens/more").new(a))
+        S.flush()
+        box = S.last("info")
+        T.contains(box and box.text or "", "Il file dei capitoli di «", "detto all'apertura della schermata dopo")
+        if box then require("ui/uimanager"):close(box) end
         a:close()
         S.flush()
     end)
@@ -4211,9 +4218,10 @@ T.test("TS-UI-03: Wi-Fi accettato dopo l'avviso offline: di nuovo «in corso», 
         local source = test_ctx:source("mangaworld")
         s.__state = function() return s.checks[source.id] and s.checks[source.id].running end
         s:check(source)
+        s:check(source) -- tapped twice while offline
         T.ok(not s.checks[source.id].running, "offline: non in corso")
         wifi_on()
-        T.eq(#tasks, 1, "verifica partita col Wi-Fi")
+        T.eq(#tasks, 1, "verifica partita col Wi-Fi, una volta sola")
         T.eq(seen[1], true, "di nuovo «in corso» prima del lavoro")
         -- QR code
         local Account = require("tascabile/ui/screens/anilist")
@@ -4237,6 +4245,23 @@ T.test("TS-UI-03: Wi-Fi accettato dopo l'avviso offline: di nuovo «in corso», 
         wifi_on()
         T.eq(#tasks, 3, "un collegamento solo, non due")
         T.eq(seen[3], "mangaworld:x", "collegamento di nuovo «in corso»")
+        -- revisione della 0.36.0: searches tapped twice while offline start once
+        local key = test_ctx.library:upsert({ source = "mangaworld", id = "1/b", title = "B", kind = "manga", lang = "it" }).key
+        local tr = require("tascabile/ui/screens/tracking").new(a, key)
+        a:push(tr)
+        tr.__state = function() return tr.searching end
+        tr:search("Uno")
+        tr:search("Due")
+        wifi_on()
+        T.eq(#tasks, 4, "Tracking: una ricerca sola, non tre")
+        T.eq(tr.query, "Due")
+        local ss2 = require("tascabile/ui/screens/series_sources").new(a, { key = key, entry = test_ctx.library:get(key) })
+        a:push(ss2)
+        ss2.__state = function() return ss2.searching end
+        ss2:search("Uno")
+        ss2:search("Due")
+        wifi_on()
+        T.eq(#tasks, 5, "Fonti della serie: una ricerca sola, non due")
     end)
     NetworkMgr.runWhenOnline, NetworkMgr.isConnected, NetworkMgr.isOnline = orig_run, orig_conn, orig_online
     pcall(a.close, a)
@@ -4526,6 +4551,36 @@ T.test("revisione della 0.36.0: una ricerca vecchia che finisce dopo non sostitu
     done[n + 1]({ items = { { key = "x:1", title = "Primo" } }, errors = {} })
     T.eq(ss.found[1].title, "Secondo", "Fonti della serie: risultati della ricerca mostrata")
     a:close()
+end)
+
+T.test("revisione della 0.36.0: al ritorno dalla lettura nessuna schermata resta «in corso»", function()
+    local test_ctx = new_context(T.tmpdir("g5c-restore"))
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    a.task = function() return { done = false, cancel = function() end } end
+    local entry = test_ctx.library:upsert({ source = "mangaworld", id = "1/b", title = "B", kind = "manga", lang = "it" })
+    local Sources = require("tascabile/ui/screens/sources")
+    local s = Sources.new(a)
+    a:push(s)
+    s.checks = s.checks or {}
+    s.checks.mangaworld = { running = true }
+    s.checks.atsu = { running = false, ok = true }
+    local ss = require("tascabile/ui/screens/series_sources").new(a, { key = entry.key, entry = entry })
+    a:push(ss)
+    ss.found, ss.searching, ss.linking = {}, true, "mangaworld:x"
+    local saved = a:snapshot()
+    a:close()
+    S.flush()
+    local b = App:new({ ctx = test_ctx })
+    b.task = a.task
+    b:show()
+    T.ok(b:restore(saved))
+    T.eq(ss.searching, false, "Fonti della serie: ricerca non più in corso")
+    T.eq(ss.linking, nil, "Fonti della serie: collegamento non più in corso")
+    T.eq(s.checks.mangaworld, nil, "Fonti: verifica annullata tolta")
+    T.ok(s.checks.atsu and s.checks.atsu.ok, "una verifica finita resta")
+    b:close()
+    S.flush()
 end)
 
 T.test("T-06: progressi non salvati leggendo da fuori (LibriMela, cronologia): un avviso, una volta", function()

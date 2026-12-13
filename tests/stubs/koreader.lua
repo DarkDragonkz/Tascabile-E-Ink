@@ -100,6 +100,12 @@ function WidgetContainer:handleEvent(ev)
     return Widget.handleEvent(self, ev)
 end
 
+-- like KOReader (widgetcontainer.lua): free goes down to every child
+function WidgetContainer:free(full)
+    for _, child in ipairs(self) do
+        if type(child) == "table" and child.free then child:free(full) end
+    end
+end
 local InputContainer = WidgetContainer:extend({})
 function InputContainer:_init()
     self.ges_events = self.ges_events or {}
@@ -188,6 +194,12 @@ function ImageWidget:paintTo()
     if S.images then S.images[#S.images + 1] = self.file end
 end
 function ImageWidget:getSize() return Geom:new({ w = self.width or 10, h = self.height or 10 }) end
+-- like KOReader (imagewidget.lua): the image is freed only when the widget owns it
+function ImageWidget:free()
+    if self._freed then return end
+    self._freed = true
+    if self.image_disposable and type(self.image) == "table" and self.image.free then self.image:free() end
+end
 
 -- ------------------------------------------------------------------- dialogs
 local function dialog_class(kind)

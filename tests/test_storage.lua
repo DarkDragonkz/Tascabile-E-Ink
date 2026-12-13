@@ -949,6 +949,23 @@ T.test("T-08: un annullamento non riuscito si tenta una volta sola e non tocca i
     T.ok(lib:restore_from(path))
 end)
 
+T.test("T-08: un giornale del ripristino illeggibile va da parte e non si rilegge a ogni avvio", function()
+    local Backup = require("tascabile/storage/backup")
+    local dir = T.tmpdir("t08-garbled")
+    local journal = dir .. "/restore-journal.lua"
+    T.ok(fs.write_atomic(journal, "return { rotto"))
+    local state, message = Backup.recover(journal)
+    T.eq(state, "failed")
+    T.contains(message or "", "illeggibile")
+    T.ok(not fs.is_file(journal), "il giornale non resta al suo posto")
+    local aside = false
+    for _, name in ipairs(fs.list(dir)) do
+        if name:find("restore-journal.lua.failed-", 1, true) then aside = true end
+    end
+    T.ok(aside, "conservato da parte")
+    T.eq(Backup.recover(journal), nil, "all'avvio dopo non c'è più niente da annullare")
+end)
+
 T.test("T-08: recover, un ripristino finito si completa; all'annullamento i file nati dal ripristino si tolgono", function()
     local Backup = require("tascabile/storage/backup")
     local serialize = require("tascabile/util/serialize")
@@ -1043,6 +1060,15 @@ T.test("T-06: un file ripreso dal backup si riscrive, e l'avviso non torna a ogn
     T.ok(fs.is_file(path), "il file principale è di nuovo sul disco")
     s = Store.open({ path = path })
     T.eq(s:problem(), nil, "all'avvio dopo nessun problema")
+    T.eq(s.data.n, 1)
+    -- the same with the main file missing (not unreadable)
+    os.remove(path)
+    s = Store.open({ path = path })
+    T.eq(s:problem(), "recovered")
+    T.ok(s:save(), "salvataggio senza modifiche")
+    T.ok(fs.is_file(path), "file mancante: di nuovo sul disco")
+    s = Store.open({ path = path })
+    T.eq(s:problem(), nil)
     T.eq(s.data.n, 1)
 end)
 

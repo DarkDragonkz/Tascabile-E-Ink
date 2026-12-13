@@ -450,6 +450,32 @@ T.test("T-17: not_found toglie la voce solo dopo MAX_FAILURES errori, e lo dice 
     T.ok(env.tracker.data.queue["30002"], "errori su dati vecchi non contano")
 end)
 
+T.test("T-17: una modifica nuova riparte da zero errori e senza attesa", function()
+    local env = setup("t17e")
+    env.lib:set_read_upto(env.mw, 5, true)
+    drain(env)
+    env.server.fail = { kind = "not_found", message = "AniList: manga non trovato" }
+    env.lib:set_read_upto(env.mw, 6, true) -- first error
+    for _ = 2, Tracker.MAX_FAILURES - 1 do
+        env.clock.t = env.clock.t + 24 * 3600
+        env.tracker:flush()
+    end
+    local op = env.tracker.data.queue["30002"]
+    T.eq(op and op.failures, Tracker.MAX_FAILURES - 1)
+    T.ok(op and op.retry_at, "in attesa")
+    -- AniList answers again and the user reads on: sent at once, not in an hour
+    env.server.fail = nil
+    env.lib:set_read_upto(env.mw, 7, true)
+    T.eq(env.server.list[30002].progress, 7, "inviato subito")
+    T.eq(env.tracker:queue_size(), 0)
+    -- and a new error after a new change does not drop it at once
+    env.server.fail = { kind = "not_found", message = "AniList: manga non trovato" }
+    env.lib:set_read_upto(env.mw, 8, true)
+    env.server.fail = nil
+    env.lib:set_read_upto(env.mw, 9, true)
+    T.eq(env.server.list[30002].progress, 9)
+end)
+
 T.test("T-17: uno stato della Libreria non arrivato su AniList torna in coda al pull", function()
     local env = setup("t17d")
     env.lib:set_read_upto(env.mw, 5, true)
