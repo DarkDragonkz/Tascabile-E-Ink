@@ -666,7 +666,7 @@ end
 
 -- --------------------------------------------------------------- elenchi --
 
---- Dove riprendere una serie, con la stessa regola ovunque (Home, moduli di SimpleUI,
+--- Dove riprendere una serie, con la stessa regola ovunque (Home,
 -- scheda della serie). Restituisce { action, chapter, progress } oppure nil:
 -- - "resume": capitolo iniziato e non finito;
 -- - "next": l'ultimo capitolo aperto è finito, il successivo non letto nell'ordine

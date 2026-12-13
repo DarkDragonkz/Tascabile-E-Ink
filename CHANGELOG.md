@@ -4,6 +4,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.37.0] — 2026-12-13
+
+Plugin più leggero, primo passo: tolta l'integrazione con SimpleUI (decisione dell'utente, che non
+la usa più). Dentro LibriMela non cambia nulla.
+
+### Da provare sul Kindle
+- Aggiorna dalla 0.36.x: KOReader si riavvia senza errori; la Home e la Libreria di LibriMela
+  mostrano le serie di Tascabile come prima, con copertina e «Cap. N · %».
+- Da una serie nella Libreria di LibriMela: «Riprendi», poi indietro dal lettore torna alla scheda
+  della serie.
+
+### Tolto
+- Integrazione con SimpleUI: barre di SimpleUI attorno a Tascabile, moduli per la sua Home
+  («Continua a leggere» con libri e serie), serie nella sua Library, icona per la sua barra, stile e
+  tema «SimpleUI». Tascabile non controlla più se SimpleUI è installato o acceso. Circa 870 righe
+  di codice in meno.
+- Il fornitore delle serie per LibriMela resta, con un nome nuovo (`ui/librimela_library.lua`).
+  Libreria, letture e download non cambiano.
 ## [0.36.3] — 2026-12-13
 
 Copertine di Atsumaru non più schiacciate, e gli ultimi due elenchi senza filtro 18+ (revisione

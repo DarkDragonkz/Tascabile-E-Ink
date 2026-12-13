@@ -1,24 +1,23 @@
 --[[--
-Le serie di Tascabile nella Library di SimpleUI (contenuti esterni, contratto
-`features/library/sui_external_content`, API 1: vedi `docs/SIMPLEUI.md`) e, con lo
-stesso contratto, nella Home e nella Libreria di LibriMela 4 (`librimela/content/registry`).
+Le serie di Tascabile nella Home e nella Libreria di LibriMela 4 (Content API 1,
+modulo `librimela/content/registry`, caricato da LibriMela prima di Tascabile).
 
-Ogni serie salvata è **una voce** della Library, accanto ai libri: anche senza
-capitoli scaricati, e una volta sola anche con centinaia di capitoli sul Kindle.
-SimpleUI la ordina con i libri, la disegna come un libro (copertina dalla cache di
-Tascabile, titolo, didascalia «Cap. 181 · 10%») e ci passa tocchi e pressioni lunghe.
+Ogni serie salvata è **una voce**, accanto ai libri: anche senza capitoli scaricati,
+e una volta sola anche con centinaia di capitoli sul Kindle. LibriMela la ordina con
+i libri, la disegna come un libro (copertina dalla cache di Tascabile, titolo,
+didascalia «Cap. 181 · 10%») e ci passa tocchi e azioni.
 
 Responsabilità:
 - **Tascabile**: serie, capitoli, download, avanzamento per capitolo; decide quali
   file sono suoi (`owns`): solo i percorsi registrati per un capitolo di una serie
   ancora in libreria (`library.data.paths`), mai per titolo o nome del file. Un CBZ
   spostato, o di una serie tolta dalla libreria, resta un documento locale.
-- **SimpleUI**: elenco, ordinamento, filtri, ricerca, barre.
+- **LibriMela**: elenco, ordinamento, filtri, ricerca, barre.
 - **KOReader**: lettura e avanzamento dentro il documento.
 
-Disegnare la Library non usa la rete: copertine solo se già in cache.
-Con una SimpleUI senza questa estensione non si registra niente e restano la
-scheda e i moduli di prima.
+Disegnare le voci non usa la rete: copertine solo se già in cache.
+Senza LibriMela non si registra niente. Fino alla 0.36 lo stesso contratto serviva
+anche alla Library di SimpleUI: tolto nella 0.37.0 (decisione dell'utente, 13/12/2026).
 ]]
 
 local logger = require("logger")
@@ -30,7 +29,6 @@ M.API_VERSION = 1
 
 local registered = false
 local hosts = {}  -- host API -> true, where the provider is registered
-local api_cache
 
 --- LibriMela (4.0+) offre lo stesso contratto (API 1) per la sua Home e la sua
 -- Libreria: `librimela/content/registry`, caricato da LibriMela prima di
@@ -44,27 +42,6 @@ function M.librimela_api()
     end
     return nil
 end
-
---- Estensione dei contenuti esterni di SimpleUI, se c'è e parla la versione 1.
--- Si cerca solo con SimpleUI attivo (il suo nucleo già caricato).
-function M.api()
-    if api_cache ~= nil then return api_cache or nil end
-    if not package.loaded["infra/sui_core"] then return nil end
-    local ext = package.loaded["features/library/sui_external_content"]
-    if not ext then
-        local ok, mod = pcall(require, "features/library/sui_external_content")
-        ext = ok and mod or nil
-    end
-    if type(ext) == "table" and ext.API_VERSION == M.API_VERSION
-            and type(ext.register) == "function" and type(ext.changed) == "function" then
-        api_cache = ext
-        return ext
-    end
-    api_cache = false
-    return nil
-end
-
-function M.available() return M.api() ~= nil end
 
 --- Almeno un capitolo aperto nel lettore.
 local function opened(entry)
@@ -182,7 +159,7 @@ local function series_list(library, opts)
     return list
 end
 
---- Voci per SimpleUI: tutte le serie in libreria.
+--- Voci per LibriMela: tutte le serie in libreria.
 -- Campi facoltativi per LibriMela 4 (D4.10, ignorati da chi non li conosce):
 -- `source` (nome della fonte: due serie omonime di fonti diverse restano distinte)
 -- e `new_count` (capitoli nuovi, lo stesso numero della didascalia).
@@ -443,44 +420,12 @@ function M.describe(ctx, path, opts)
     return out
 end
 
---- Stato della Library al momento di entrare in una serie, per ritrovarlo al ritorno.
-function M.library_state(fc)
-    if not fc then return nil end
-    return { path = fc.path, page = fc.page }
-end
-
---- Rimette la Library dov'era (cartella o vista piatta, pagina): dopo la lettura
--- KOReader riapre il file manager nella cartella del capitolo.
-function M.restore_library(state)
-    if not state or not state.path then return end
-    local FileManager = package.loaded["apps/filemanager/filemanager"]
-    local fm = FileManager and FileManager.instance
-    local fc = fm and fm.file_chooser
-    if not fc then return end
-    pcall(function()
-        if fc.path ~= state.path then fc:changeToPath(state.path) end
-        if state.page and fc.page ~= state.page and fc.page_num and state.page <= fc.page_num then
-            fc:onGotoPage(state.page)
-        end
-    end)
-end
-
---- La finestra di Tascabile aperta dalla Library: alla chiusura SimpleUI lascia la
--- Library a schermo (invece di mostrare la schermata iniziale).
-function M.keep_library(widget)
-    local ext = M.api()
-    if ext and type(ext.keepLibrary) == "function" then pcall(ext.keepLibrary, widget) end
-end
-
 --- Registra il fornitore. `get_ctx()` dà il contesto di Tascabile; `open(key, tab, opts)`
 -- apre Tascabile (scheda di una serie o una sezione).
 function M.register(get_ctx, open)
-    -- every host that speaks API 1: SimpleUI's Library and/or LibriMela's
     local todo = {}
-    for _, find in ipairs({ M.api, M.librimela_api }) do
-        local host = find()
-        if host and not hosts[host] then todo[#todo + 1] = host end
-    end
+    local lm = M.librimela_api()
+    if lm and not hosts[lm] then todo[1] = lm end
     if #todo == 0 then return registered end
     local provider = {
         id = M.PROVIDER_ID,
@@ -491,28 +436,26 @@ function M.register(get_ctx, open)
         describe = function(path) return M.describe(get_ctx(), path) end,
         open = function(key, sctx)
             -- host_origin: where the host was (LibriMela: "home" | "library"), for its lit tab
-            open(key, nil, { origin = "library", library_state = M.library_state(sctx and sctx.fc),
-                host_origin = sctx and sctx.origin })
+            open(key, nil, { origin = "library", host_origin = sctx and sctx.origin })
         end,
         actions = function(key, sctx)
             local tctx = get_ctx()
             local Resume = require("tascabile/ui/resume")
             local info = Resume.for_series(tctx.library, key)
-            local state = M.library_state(sctx and sctx.fc)
             local rows = {}
             if info.enabled then
                 rows[#rows + 1] = { text = info.text, callback = function()
-                    M.read(tctx, key, info.chapter.id, { origin = "library", library_state = state,
+                    M.read(tctx, key, info.chapter.id, { origin = "library",
                         host_origin = sctx and sctx.origin })
                 end }
             end
             rows[#rows + 1] = { text = "Apri la scheda della serie", callback = function()
-                open(key, nil, { origin = "library", library_state = state, host_origin = sctx and sctx.origin })
+                open(key, nil, { origin = "library", host_origin = sctx and sctx.origin })
             end }
             local entry = tctx.library:get(key)
             if entry and (entry.new_chapters or 0) > 0 then
                 rows[#rows + 1] = { text = "Mostra le novità (" .. entry.new_chapters .. ")", callback = function()
-                    open(key, nil, { origin = "library", library_state = state, chapter_filter = "new",
+                    open(key, nil, { origin = "library", chapter_filter = "new",
                         host_origin = sctx and sctx.origin })
                 end }
             end
@@ -533,8 +476,8 @@ function M.register(get_ctx, open)
         end,
     }
     -- LibriMela 4.3+ (Content API 1.1): declared actions, status, progress, provenance,
-    -- series downloaded outside the library. The 1.0 rows stay for SimpleUI and for
-    -- LibriMela up to 4.2 (4.3 would show both: none here).
+    -- series downloaded outside the library. The 1.0 rows stay for LibriMela up to
+    -- 4.2 (4.3 would show both: none here).
     local function provider_for(host)
         if host ~= M.librimela_api() or (tonumber(host.MINOR) or 0) < 1 then return provider end
         local p = {}
@@ -560,7 +503,7 @@ function M.register(get_ctx, open)
     return registered
 end
 
---- Le serie sono cambiate (download, lettura, libreria): SimpleUI rilegge le voci.
+--- Le serie sono cambiate (download, lettura, libreria): LibriMela rilegge le voci.
 function M.changed()
     if not registered then return end
     for host in pairs(hosts) do pcall(host.changed, M.PROVIDER_ID) end
@@ -597,7 +540,6 @@ end
 function M._reset()
     registered = false
     hosts = {}
-    api_cache = nil
     listening = nil
     pending = nil
 end

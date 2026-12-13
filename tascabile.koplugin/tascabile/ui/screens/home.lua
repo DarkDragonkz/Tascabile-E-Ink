@@ -39,7 +39,7 @@ end
 function Home:on_show() end
 
 --- Copertina di "Continua a leggere": la didascalia dice cosa si apre col tocco
--- (stessa regola della scheda e dei moduli di SimpleUI).
+-- (stessa regola della scheda e della Home di LibriMela).
 local function continue_item(entry, library)
     local item = Grid.from_entry(entry)
     item.badge = nil
@@ -50,7 +50,7 @@ local function continue_item(entry, library)
     return item
 end
 
---- Continua: stessa regola della scheda e dei moduli di SimpleUI (Library:resume).
+--- Continua: stessa regola della scheda e della Home di LibriMela (Library:resume).
 -- In pari o senza capitoli: apre la scheda.
 function Home:resume(entry)
     local info = Resume.for_series(self.app.ctx.library, entry.key)

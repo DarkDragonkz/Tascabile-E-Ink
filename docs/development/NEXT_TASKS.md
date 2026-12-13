@@ -60,13 +60,13 @@ provare sul Paperwhite.
 
 Decisione dell'utente (08/12/2026): l'azione è reversibile, quindi **mai** con conferma.
 **Fatto nella 0.28.1:** tolta la conferma anche nella Libreria di LibriMela
-(`ui/simpleui_library.lua`); «Elimina capitoli scaricati» la tiene. LibriMela, che
+(oggi `ui/librimela_library.lua`); «Elimina capitoli scaricati» la tiene. LibriMela, che
 l'aveva chiesta come T-04, è stata avvisata (08/12/2026).
 
 ## 5. Versioni di KOReader supportate
 
 Decisione dell'utente (08/12/2026): le **release stabili degli ultimi 12 mesi**. Da fare: scriverlo
-dove oggi c'è solo il riferimento v2026.07.1 (`README.md`, `docs/SIMPLEUI.md`). Da valutare un job
+dove oggi c'è solo il riferimento v2026.07.1 (`README.md`). Da valutare un job
 di CI che carichi il plugin con KOReader al tag stabile più vecchio e più recente della finestra
 (LibriMela ne ha bisogno per i metodi privati che aggancia).
 

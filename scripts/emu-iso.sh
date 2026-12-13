@@ -21,7 +21,7 @@
 #   emu-iso.sh shot NOME             screenshot in $OUT/NOME.png
 #   emu-iso.sh log [N] | errors
 #
-# Variabili: PLUGINS_OFF="simpleui librimela" disattiva plugin nel profilo nuovo;
+# Variabili: PLUGINS_OFF="librimela" disattiva plugin nel profilo nuovo;
 # NIGHT=1 profilo nuovo in modalità notte; LANG_UI=en per l'inglese.
 # NOSYNC=1 avvia senza copiare il plugin del repo (prova di aggiornamento da una release).
 # OFFLINE=1 avvia KOReader senza Internet (scripts/nonet.c in LD_PRELOAD), per gli stati offline.

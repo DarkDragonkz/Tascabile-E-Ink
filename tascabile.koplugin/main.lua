@@ -52,31 +52,6 @@ local function bridge()
     return require("tascabile/reader/bridge")
 end
 
---- Icona per la barra di SimpleUI: copia `icons/tascabile.svg` nella cartella delle
--- icone personali di SimpleUI (`settings/simpleui/sui_icons`), così compare in
--- *Modifica azione rapida → Icona*. Solo se SimpleUI è già stato usato su questo
--- dispositivo; scrive solo quel file e solo se manca o è cambiato.
-local function offer_simpleui_icon()
-    if shared.simpleui_icon_done or not plugin_dir then return end
-    shared.simpleui_icon_done = true
-    local ok_ds, DataStorage = pcall(require, "datastorage")
-    local ok_lfs, lfs = pcall(require, "libs/libkoreader-lfs")
-    if not (ok_ds and ok_lfs) then return end
-    local sui = DataStorage:getSettingsDir() .. "/simpleui"
-    if lfs.attributes(sui, "mode") ~= "directory" then return end
-    local icons = sui .. "/sui_icons"
-    if lfs.attributes(icons, "mode") ~= "directory" and not lfs.mkdir(icons) then return end
-    local fs = require("tascabile/util/fs")
-    local data = fs.read(plugin_dir .. "/icons/tascabile.svg")
-    if not data then return end
-    local target = icons .. "/tascabile.svg"
-    if fs.read(target) ~= data then
-        local ok, err = fs.write_atomic(target, data)
-        if not ok then logger.warn("Tascabile: copia dell'icona SimpleUI non riuscita:", err) end
-    end
-end
-Tascabile._offer_simpleui_icon = offer_simpleui_icon -- tests
-
 function Tascabile:init()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
@@ -109,7 +84,6 @@ function Tascabile:init()
             logger.warn("Tascabile: stato degli aggiornamenti non disponibile:", status)
             return { installed = require("tascabile/core/context").VERSION, state = "unknown" }
         end
-        pcall(offer_simpleui_icon)
         -- the cover cache within its limit (60 MB, Library covers kept): once per
         -- KOReader session, a couple of minutes after the first file manager (§6)
         local Covers = require("tascabile/network/covers")
@@ -120,20 +94,11 @@ function Tascabile:init()
                 if not ok then logger.warn("Tascabile: pulizia delle copertine non riuscita:", err) end
             end)
         end
-        -- inside SimpleUI: its bars around Tascabile and Tascabile's modules on
-        -- its Home (ui/simpleui.lua); nothing happens without SimpleUI
+        -- the saved series in LibriMela's Home and Libreria (Content API); without
+        -- LibriMela nothing registers
         pcall(function()
             require("tascabile/ui/components").ICON_DIR = (plugin_dir or "plugins/tascabile.koplugin") .. "/icons"
-            local SUI = require("tascabile/ui/simpleui")
-            SUI.register(function(widget)
-                if widget and widget.on_simpleui_inject then widget:on_simpleui_inject() end
-            end)
-            require("tascabile/ui/simpleui_modules").register(context, function(series_key, tab, opts)
-                self:open(series_key, tab, opts)
-            end)
-            -- saved series in SimpleUI's Library, next to the books (needs the
-            -- external-content extension of SimpleUI; without it nothing changes)
-            require("tascabile/ui/simpleui_library").register(context, function(series_key, tab, opts)
+            require("tascabile/ui/librimela_library").register(context, function(series_key, tab, opts)
                 self:open(series_key, tab, opts)
             end)
         end)
@@ -218,9 +183,9 @@ end
 --- Apre l'interfaccia di Tascabile (facoltativamente sulla scheda di una serie
 -- o su una sezione: "library", "updates", "explore", "more"; oppure "search" e
 -- "downloads", che si aprono sopra la prima sezione).
--- `opts` (facoltativo): `origin` = "library" quando si arriva dalla Library di
--- SimpleUI (la sua scheda resta accesa e alla chiusura la Library torna com'era,
--- `library_state`), `chapter_filter` per la scheda, `query` per "search".
+-- `opts` (facoltativo): `origin` = "library" quando si arriva dalla Home o dalla
+-- Libreria di LibriMela (`host_origin`: quale delle due), `chapter_filter` per la
+-- scheda, `query` per "search".
 function Tascabile:open(series_key, tab, opts)
     opts = opts or {}
     local ok, err = pcall(function()
@@ -242,29 +207,21 @@ function Tascabile:open(series_key, tab, opts)
         local App = require("tascabile/ui/app")
         -- "search" and "downloads" are actions, not sections: they open over the first section
         local section = (tab and tab ~= "search" and tab ~= "downloads") and tab or nil
-        local SUI = require("tascabile/ui/simpleui")
-        local SUILibrary = require("tascabile/ui/simpleui_library")
+        local Provider = require("tascabile/ui/librimela_library")
         -- only one Tascabile window: a second open replaces the first
         if shared.app and not shared.app.closed then pcall(function() shared.app:close() end) end
         local app = App:new({ ctx = ctx, tab = section })
         app.origin = opts.origin
         app.host_origin = opts.host_origin -- LibriMela: the screen it was opened from
-        app.library_state = opts.library_state
         app.chapter_filter = opts.chapter_filter
         shared.app = app
-        SUI.origin = opts.origin
-        if opts.origin == "library" then SUILibrary.keep_library(app) end
         -- AniList: questions (going back always asks) and redraws in this window
         local detach_tracking = require("tascabile/ui/screens/tracking").attach(app)
         app.on_close = function()
             detach_tracking()
             if shared.app == app then shared.app = nil end
-            if SUI.origin == app.origin then SUI.origin = nil end
-            -- reading, downloads or library changes show up in SimpleUI's Library
-            SUILibrary.changed()
-            if app.origin == "library" and not app.closing_for_reader then
-                SUILibrary.restore_library(app.library_state)
-            end
+            -- reading, downloads or library changes show up in LibriMela's Home and Libreria
+            Provider.changed()
         end
         local restored = opts.restore and app:restore(opts.restore)
         if not restored and series_key and ctx.library:get(series_key) then
@@ -287,7 +244,7 @@ function Tascabile:open(series_key, tab, opts)
             local ok_after, err_after = pcall(opts.after, app)
             if not ok_after then logger.warn("Tascabile: azione dopo l'apertura non riuscita:", err_after) end
         end
-        -- opened from SimpleUI's Library or Home: back from the first screen
+        -- opened from LibriMela's Home or Libreria: back from the first screen
         -- returns there (App:pop), not to Tascabile's own section root
         if not restored and opts.origin and (series_key or tab == "search" or tab == "downloads") then
             local stack = app:stack()
@@ -513,7 +470,7 @@ function Tascabile:save_progress()
     local saved, err = ctx.library:save()
     if not saved then
         logger.warn("Tascabile: salvataggio dei progressi non riuscito:", err)
-        -- T-06: reading from LibriMela, SimpleUI or the history never opens Tascabile,
+        -- T-06: reading from LibriMela or the history never opens Tascabile,
         -- so its notice at opening would never come: say it here, once per session
         if not shared.progress_warned then
             shared.progress_warned = true
@@ -539,14 +496,10 @@ function Tascabile:onCloseDocument()
     local ok, err = pcall(function() self:save_progress() end)
     if not ok then logger.warn("Tascabile: salvataggio dei progressi non riuscito:", err) end
     local state = bridge().state
-    -- SimpleUI's Library shows the new position of the series
-    pcall(function() require("tascabile/ui/simpleui_library").changed() end)
+    -- LibriMela's Home and Libreria show the new position of the series
+    pcall(function() require("tascabile/ui/librimela_library").changed() end)
     if state.switching then
         state.switching = false
-    elseif state.origin and state.origin.origin == "home" then
-        -- resumed from SimpleUI's Home: back to where SimpleUI takes a closed
-        -- book, like any book, not to Tascabile's series page
-        state.reopen = false
     elseif context().settings:get("return_after_reading") then
         state.reopen = true
         state.reopen_series = t.key

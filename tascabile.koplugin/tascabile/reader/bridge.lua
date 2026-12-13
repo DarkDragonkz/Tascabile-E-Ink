@@ -22,7 +22,7 @@ Bridge.state = {
     reopen = false,     -- riaprire Tascabile quando torna il FileManager
     switching = false,  -- passaggio diretto a un altro capitolo
     reopen_series = nil,
-    origin = nil,       -- { origin = "library" | "home", library_state, host_origin } della lettura in corso
+    origin = nil,       -- { origin = "library", host_origin } della lettura in corso
     saved_ui = nil,     -- App:snapshot() della finestra chiusa per leggere (ritorno nello stesso punto)
     reading = nil,      -- { path, key, chapter } del capitolo aperto nel lettore (describe dei fornitori)
 }
@@ -121,13 +121,12 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
     release_opening()
     opening = request
     Bridge.state.reopen_series = key
-    -- where the reader returns: the series page inside SimpleUI's Library when the
-    -- window was opened from there; without a window the caller set it (Home, Library)
+    -- where the reader returns: the series page, with LibriMela's lit tab when the
+    -- window was opened from its Home or Libreria; without a window the caller set it
     if opts.app then
         -- host_origin: the host's lit tab (LibriMela) when the series page comes back
         Bridge.state.origin = (opts.app.origin or opts.app.host_origin)
-            and { origin = opts.app.origin, library_state = opts.app.library_state,
-                host_origin = opts.app.host_origin } or nil
+            and { origin = opts.app.origin, host_origin = opts.app.host_origin } or nil
     end
     -- the navigation to find again after reading (N-03): kept while the reader moves
     -- to the next chapter (reader_ui), dropped for a reading started elsewhere

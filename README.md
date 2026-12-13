@@ -20,7 +20,7 @@ smartphone o server sempre acceso.
 
 > **Stato: v0.30.0** (08/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Funziona da sola, con **LibriMela 4** (usa i componenti, i colori e le icone che la versione
-> installata offre; provata fino alla 4.10.13) e con SimpleUI. Logica, parser e flussi sono coperti da 304 test automatici; luacheck in CI
+> installata offre; provata fino alla 4.10.13). Logica, parser e flussi sono coperti da 304 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza
 > (certificati HTTPS sempre verificati, indirizzi, backup, CBZ) e, nella 0.28.0, le ultime
 > richieste della Libreria di LibriMela (fonte locale, data di aggiornamento). La 0.28.1 corregge:
@@ -57,8 +57,9 @@ C · Indice: vedi [`docs/DESIGN.md`](docs/DESIGN.md)), i **colori** (a colori o 
 e nero) e il **tema**. Dentro LibriMela le impostazioni si chiamano *Impostazioni Tascabile*
 (rotella in Esplora).
 
-Con **SimpleUI** Tascabile si apre dentro le sue barre, con il suo aspetto, e offre moduli per la sua Home; puoi aggiungere una scheda "Fumetti" alla sua barra in basso. Dalla v0.11.0, con una piccola estensione di SimpleUI consegnata a parte, le serie compaiono nella **Library di SimpleUI** accanto ai libri e il modulo «Continua a leggere» unisce libri, manga e comics nella Home: vedi
-[`docs/SIMPLEUI.md`](docs/SIMPLEUI.md).
+**SimpleUI:** dalla 0.37.0 Tascabile non si integra più con SimpleUI (scelta dell'utente,
+13/12/2026): niente barre, moduli per la Home o serie nella sua Library. La vecchia guida
+è in [`docs/archivio/SIMPLEUI.md`](docs/archivio/SIMPLEUI.md).
 
 Con **LibriMela 4** (dalla v0.12.0-alpha.1) le serie compaiono nella Home e nella
 Libreria di LibriMela accanto ai libri, senza patch: una voce per serie, con fonte e

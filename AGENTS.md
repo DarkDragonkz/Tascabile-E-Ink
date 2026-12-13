@@ -13,7 +13,7 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
 | Stili, temi, bianco e nero, principi E-Ink | `docs/DESIGN.md` |
 | Comandi dei test e tipi di prova | `docs/TEST.md` |
 | Controlli, regole per test e screenshot, release | `CONTRIBUTING.md` |
-| Network Gateway | `docs/GATEWAY.md` · SimpleUI: `docs/SIMPLEUI.md` · sicurezza: `SECURITY.md` |
+| Network Gateway | `docs/GATEWAY.md` · sicurezza: `SECURITY.md` |
 | Regole condivise con LibriMela: KOReader, UI E-Ink, LuaJIT, integrazione tra plugin, dati, emulatore, release | 7 skill in `.claude/skills/` (`koreader-development`, `eink-ui-engineering`, `luajit-performance`, `koreader-plugin-integration`, `koreader-data-integrity`, `koreader-emulator-testing`, `koreader-release-engineering`), uguali byte per byte a quelle di LibriMela |
 | Storia | `CHANGELOG.md`; report e diari chiusi in `docs/archivio/` |
 
@@ -85,9 +85,9 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
   dell'API controllare `API_VERSION` e che la funzione esista (`MINOR` non basta); tenere sempre
   l'alternativa di Tascabile, che deve funzionare anche senza LibriMela. Contratti nel repository
   LibriMela (`CONTENT_API.md`, `UI_API.md`).
-- **SimpleUI:** mai scrivere le sue impostazioni né modificarne la copia installata o il repository
-  originale. Modifiche solo in un checkout separato, consegnate come patch (`docs/SIMPLEUI.md`); non
-  installarle sul dispositivo senza richiesta.
+- **SimpleUI:** dalla 0.37.0 Tascabile non si integra più con SimpleUI (decisione dell'utente del
+  13/12/2026). Nessun controllo né ripiego per «SimpleUI installato o attivo»; non reintrodurli.
+  Mai scrivere le impostazioni di SimpleUI. Storia in `docs/archivio/SIMPLEUI.md`.
 
 ## 3. Insidie note
 
@@ -97,7 +97,7 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
   con queste versioni non scatta mai. Tutti i moduli si chiamano `tascabile/...`.
 - Mai un metodo del widget principale con il nome di un campo che UIManager legge (`toast`,
   `modal`, `invisible`…): vedi `ui/app.lua`.
-- Integrato in SimpleUI, `App:rebuild` riempie `self.root` e non sostituisce `self[1]`, che SimpleUI
+- Dentro LibriMela, `App:rebuild` riempie `self.root` e non sostituisce `self[1]`: LibriMela lo
   avvolge con le sue barre.
 - «Continua» ha una regola sola, `Library:resume()` (testi in `ui/resume.lua`): mai indietro al
   capitolo 1, mai capitoli segnati come letti in automatico.
@@ -107,8 +107,7 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
   i file finiscono in una cartella `C:` dentro il repository.
 - L'emulatore disegna sempre a colori: il Paperwhite si simula con «Colori: bianco e nero». Uso e
   tocchi degli emulatori nell'intestazione di `scripts/emu-iso.sh` (isolato, display :87, profili
-  `ko_home_iso_*`, `OFFLINE=1` senza Internet) e di `scripts/emulatore.sh` (`SUI_DIR=…` per
-  SimpleUI). L'emulatore della sessione di LibriMela (display :79, `lm-inst`) non va toccato.
+  `ko_home_iso_*`, `OFFLINE=1` senza Internet) e di `scripts/emulatore.sh`. L'emulatore della sessione di LibriMela (display :79, `lm-inst`) non va toccato.
 - Copia sul Kindle via MTP (quando l'utente la chiede): `CopyHere` con «sì a tutto» dice di riuscire
   ma non sovrascrive, e rinominare una cartella fallisce (0x8004A802). Spostare prima il file vecchio
   sul PC (`MoveHere`), poi copiare il nuovo.

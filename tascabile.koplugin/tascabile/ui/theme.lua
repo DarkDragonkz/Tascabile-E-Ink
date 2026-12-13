@@ -48,15 +48,6 @@ Theme.PALETTES = {
         track = "#C4C4C4", -- the progress track must differ from the black fill
         dark = false,
     },
-    -- Not in ORDER: the palette of the SimpleUI integration (white like SimpleUI's
-    -- screens; its accent colour, when set, colours the progress bars).
-    simpleui = {
-        name = "SimpleUI",
-        bg = "#FFFFFF", surface = "#E8E8E8", text = "#000000", text2 = "#555555",
-        accent = "#000000", on_accent = "#FFFFFF", separator = "#D7D7D7", card = "#FFFFFF",
-        track = "#D7D7D7",
-        dark = false,
-    },
     -- Not in ORDER: inside LibriMela (ui/librimela.lua), refreshed from its colour
     -- tokens; night mode stays KOReader's inversion, as in LibriMela's screens.
     librimela = {
@@ -78,7 +69,7 @@ Theme.ORDER = { "mela", "paper", "bianco", "contrast", "dark" }
 --- Colore di richiamo del mockup Colorsoft (nuovi capitoli, percentuali, link):
 -- lo stesso arancione di LibriMela (UI.ACCENT), solo con il rendering a colori;
 -- in bianco e nero resta l'inchiostro (grassetto). Paper e Scuro usano il loro
--- verde; High Contrast e SimpleUI (che ha un suo accento) niente.
+-- verde; High Contrast niente.
 Theme.HIGHLIGHT = "#E8590C"
 Theme.HIGHLIGHTS = { mela = Theme.HIGHLIGHT, bianco = Theme.HIGHLIGHT, librimela = Theme.HIGHLIGHT,
     paper = "#6F7B62", dark = "#A7B394" }
@@ -167,7 +158,7 @@ function Theme.new(name, color_enabled, Blitbuffer, night)
     t.progress_track = rgb(palette.track or palette.separator)
     t.progress_fill = rgb(palette.accent)
     -- night: the palette is already Scuro's, inverted (Theme.new above), but the
-    -- accent stays the chosen theme's, none for High Contrast and SimpleUI (TS-UI-04)
+    -- accent stays the chosen theme's, none for High Contrast (TS-UI-04)
     t.highlight = Theme.highlight_color(Theme.PALETTES[chosen] and chosen or "paper", color_enabled, Blitbuffer, night)
     return t
 end

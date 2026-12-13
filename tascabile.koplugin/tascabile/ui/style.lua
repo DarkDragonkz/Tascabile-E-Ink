@@ -38,7 +38,7 @@ Style.DEFS = {
         nav = "icons", titlebar = "large", top_rule = false,
         cover_radius = 6, cover_border = 1, cover_line = "border",
         rule = "separator", rule_px = 1,
-        badge = "sui", grid_cols = 3, row_dense = false,
+        badge = "round", grid_cols = 3, row_dense = false,
         preset = { theme = "mela", library_view = "grid", library_columns = 3 },
     },
     scaffale = {
@@ -61,33 +61,18 @@ Style.DEFS = {
         badge = "corner", grid_cols = 3, row_dense = false,
         preset = { theme = "contrast", library_view = "list", library_columns = 3 },
     },
-    -- Not selectable: used automatically when Tascabile runs inside SimpleUI's bars
-    -- (ui/simpleui.lua), so it looks like SimpleUI's own screens: Inter (SimpleUI
-    -- remaps KOReader's fonts), sections as title-bar tabs, covers with a black
-    -- border and an offset shadow, round badges, black/grey rounded buttons.
-    simpleui = {
-        id = "simpleui", name = "SimpleUI", letter = "S", internal = true, integrated = true,
-        hint = "Dentro SimpleUI: stesso aspetto delle sue schermate",
-        title_font = SANS_BOLD, label_font = SANS_BOLD, label_caps = false,
-        button_radius = 10, button_border = 0, primary_fill = "text", secondary = "fill",
-        nav = "none", titlebar = "tabs", top_rule = false,
-        cover_radius = 0, cover_border = 2, cover_shadow = true,
-        rule = "separator", rule_px = 1,
-        badge = "sui", grid_cols = 3, row_dense = true, pager = "sui",
-        preset = {},
-    },
     -- Not selectable: used automatically inside LibriMela 4 (ui/librimela.lua, its UI
     -- Integration API): LibriMela's bars around Tascabile, its serif titles (font file
-    -- from its tokens), sections as title-bar tabs, thin borders and no shadows (E-Ink).
+    -- from its tokens), thin borders and no shadows (E-Ink).
     librimela = {
         id = "librimela", name = "LibriMela", letter = "L", internal = true, integrated = true, mela = true,
         hint = "Dentro LibriMela: stesso aspetto delle sue schermate",
         title_font = SERIF_BOLD, label_font = SANS_BOLD, label_caps = false,
         button_radius = "pill", button_border = 0, primary_fill = "text", secondary = "fill",
         nav = "none", titlebar = "large", top_rule = false,
-        cover_radius = 6, cover_border = 1, cover_shadow = false, cover_line = "border",
+        cover_radius = 6, cover_border = 1, cover_line = "border",
         rule = "separator", rule_px = 1,
-        badge = "sui", grid_cols = 3, row_dense = true, pager = "sui",
+        badge = "round", grid_cols = 3, row_dense = true, pager = "full",
         preset = {},
     },
 }

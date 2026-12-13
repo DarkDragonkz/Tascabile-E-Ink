@@ -1,5 +1,5 @@
 --[[--
-Testi di "Continua", gli stessi ovunque (Home, moduli di SimpleUI, scheda della
+Testi di "Continua", gli stessi ovunque (Home, scheda della
 serie). La regola su quale capitolo proporre è in `Library:resume()`; qui solo le
 parole:
 

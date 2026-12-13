@@ -65,12 +65,10 @@ arrivate dopo (titoli 18+ e copertine di Atsumaru) sono corrette nella 0.36.2 e 
   pulizia avviene da sola all'avvio successivo (dalla 0.27.0).
 - **Updater fino alla v0.11.1** accetta solo tag `vX.Y.Z`: da quelle versioni si arriva alle stabili,
   mai alle `-alpha`.
-- **Fuori dagli stili Mela e LibriMela** (Scaffale, Indice, SimpleUI) menu, conferme e avvisi sono
+- **Fuori dagli stili Mela e LibriMela** (Scaffale, Indice) menu, conferme e avvisi sono
   le finestre di KOReader.
 - **Campo del token** come `InputDialog` di KOReader anche dentro LibriMela: l'API di LibriMela non
   ha campi password.
-- **Libreria della SimpleUI**: mostra le serie di Tascabile solo con la patch di SimpleUI, che non
-  è conservata in questo repository.
 - **Lettura progressiva pagina per pagina** nel lettore nativo: non disponibile, il lettore apre
   documenti completi (ADR-003).
 - **Navigazione per vignette**: solo lo zoom di KOReader (*Panel zoom*) o plugin di terzi.

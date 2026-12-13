@@ -51,16 +51,6 @@ local SCREENS = {
     more = "tascabile/ui/screens/more",
 }
 
---- Sezioni dentro SimpleUI: niente Home (il suo posto lo prendono i moduli nella
--- Home di SimpleUI), "Novità" diventa una sezione. Fuori da SimpleUI restano le
--- quattro sezioni di sempre nella barra in basso di Tascabile.
-App.INTEGRATED_TABS = {
-    { id = "library", label = "Libreria" },
-    { id = "updates", label = "Novità" },
-    { id = "explore", label = "Esplora" },
-    { id = "more", label = "Altro" },
-}
-
 function App:init()
     assert(self.ctx, "App: contesto mancante")
     self.dimen = Geom:new({ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() })
@@ -77,38 +67,10 @@ function App:init()
     self.stacks = {}
     self.tasks = {}
     self.refresh_count = 0
-    -- Stable root: SimpleUI (ui/simpleui.lua) wraps `self[1]` with its bars and keeps
-    -- a reference to it, so rebuilds refill the root instead of replacing self[1].
+    -- Stable root: LibriMela (ui/librimela.lua) wraps it with its bars and keeps a
+    -- reference to it, so rebuilds refill the root instead of replacing self[1].
     self.root = FrameContainer:new({ bordersize = 0, padding = 0, margin = 0 })
     self[1] = self.root
-    self:_load_theme()
-    self:rebuild()
-end
-
---- Chiamata da SimpleUI quando ha messo le sue barre attorno a Tascabile: da qui
--- in poi Tascabile vive nello spazio tra le barre, con l'aspetto di SimpleUI.
-function App:on_simpleui_inject()
-    self.integrated = true
-    self.host, self.host_name = "simpleui", "SimpleUI"
-    local core = require("tascabile/ui/simpleui").core()
-    -- TS-UI-11: like every other call into SimpleUI, protected; a failure is nil
-    -- (the fallbacks below), not an integration stopped halfway
-    local h
-    if core and type(core.getContentHeight) == "function" then
-        local okh, value = pcall(core.getContentHeight)
-        if okh and type(value) == "number" and value > 0 then
-            h = value
-        elseif not okh then
-            logger.warn("Tascabile: altezza del contenuto di SimpleUI non letta:", value)
-        end
-    end
-    self.content_w = Screen:getWidth()
-    self.content_h = h or (self.root.dimen and self.root.dimen.h) or Screen:getHeight()
-    if self.tab == "home" then
-        for i = #(self.stacks.home or {}), 1, -1 do self:_leave(self.stacks.home[i]) end
-        self.stacks.home = nil
-        self.tab = "library"
-    end
     self:_load_theme()
     self:rebuild()
 end
@@ -193,12 +155,6 @@ function App:_load_theme()
         local Style = require("tascabile/ui/style")
         Style.DEFS.librimela.title_font = LM.title_font(tokens) or Style.FONTS.serif_bold
         C.set_style("librimela")
-    elseif self.integrated then
-        -- inside SimpleUI: its look, its accent colour when it has one
-        self.theme = Theme.new("simpleui", color, Blitbuffer, Screen.night_mode and true or false)
-        local accent = not self.theme.night and require("tascabile/ui/simpleui").accent()
-        if accent then self.theme.progress_fill = accent end
-        C.set_style("simpleui")
     else
         self.theme = Theme.new(s:get("theme"), color, Blitbuffer, Screen.night_mode and true or false)
         C.set_style(s:get("style"))
@@ -293,7 +249,7 @@ function App:push(screen)
     if self.shown then self:_store_problems() end
 end
 
---- Schermata d'ingresso aperta da fuori (Library o Home di SimpleUI): "indietro"
+--- Schermata d'ingresso aperta da fuori (Home o Libreria di LibriMela): "indietro"
 -- da lì chiude Tascabile e torna da dove si era partiti, invece di scendere
 -- alla radice della sezione.
 function App:is_entry_screen()
@@ -340,7 +296,7 @@ function App:settings_path(...)
     return table.concat(parts, " › ")
 end
 
---- Apre una sezione: come scheda in modalità autonoma e in SimpleUI, come pagina
+--- Apre una sezione: come scheda in modalità autonoma, come pagina
 -- dentro LibriMela (vedi App:hub).
 function App:open_section(id)
     if not self:hub() then return self:switch(id) end
@@ -381,11 +337,6 @@ function App:rebuild()
             -- Esplora is the root (LibriMela's lit tab); another section opened as a
             -- root (from LibriMela's Libreria) goes back to where it came from
             if self.tab ~= "explore" then bar.back = function() self:close() end end
-        elseif self.integrated then
-            -- SimpleUI's tab bar is the way out: the sections become title-bar tabs
-            bar.tabs = App.INTEGRATED_TABS
-            bar.active = self.tab
-            bar.on_tab = function(id) self:switch(id) end
         else
             -- the Kindle has no Back key: the root screens need a visible way out
             bar.close = function() self:close() end
@@ -455,15 +406,15 @@ function App:refresh(mode)
         refresh = "full"
     end
     if not self.shown then return end
-    -- inside SimpleUI the widget's dimen is resized to the content area but painted
-    -- from the top of the screen: refresh the whole screen, or the bottom strip
-    -- (Tascabile's pager) is never redrawn (seen in the emulator on 05/12/2026)
+    -- inside LibriMela's bars the widget's dimen is resized to the content area but
+    -- painted from the top of the screen: refresh the whole screen, or the bottom
+    -- strip (Tascabile's pager) is never redrawn (seen in the emulator on 05/12/2026)
     local region = self.integrated and Geom:new({ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }) or self.dimen
     UIManager:setDirty(self, function() return refresh, region, self.dithered end)
 end
 
 --- Ridisegna sullo schermo solo la zona di `widget` (già disposto: C.live), senza
--- ricostruire la schermata. Dentro SimpleUI, dove l'origine non coincide, tutto.
+-- ricostruire la schermata. Dentro LibriMela, dove l'origine non coincide, tutto.
 function App:refresh_region(widget)
     if self.closed or not self.shown then return end
     local d = widget and widget.dimen
@@ -751,7 +702,7 @@ function App:_teardown()
     return true
 end
 
---- Chiusa da altri (SimpleUI che cambia scheda, KOReader che esce…): stessa pulizia
+--- Chiusa da altri (LibriMela che cambia scheda, KOReader che esce…): stessa pulizia
 -- e un solo salvataggio. Se l'ha chiusa App:close, qui non fa nulla.
 function App:onCloseWidget()
     if not self:_teardown() then return end
@@ -762,7 +713,6 @@ end
 
 function App:close(for_reader)
     if not self:_teardown() then return end
-    self.closing_for_reader = for_reader and true or nil
     local saved, err = self.ctx:save()
     UIManager:close(self, "full")
     if self.on_close then self.on_close() end

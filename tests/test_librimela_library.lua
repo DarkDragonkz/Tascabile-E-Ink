@@ -1,10 +1,7 @@
--- Integrazione con la Home e la Library di SimpleUI (v0.11.0), SIMULATA:
--- - il fornitore di Tascabile (`ui/simpleui_library.lua`) contro un'estensione finta
---   che rispetta il contratto API 1;
--- - il modulo "Continua a leggere" (`ui/simpleui_continue.lua`) con una cronologia
---   di KOReader finta;
--- - se c'è un checkout di SimpleUI con l'estensione (variabile TASCABILE_SUI_DIR),
---   anche `features/library/sui_external_content.lua` vero, con stub minimi.
+-- Il fornitore di Tascabile per la Home e la Libreria di LibriMela
+-- (`ui/librimela_library.lua`, Content API 1 e 1.1), SIMULATO contro un registro finto
+-- che rispetta il contratto. Fino alla 0.36 lo stesso fornitore andava anche nella
+-- Library di SimpleUI: tolto nella 0.37.0.
 -- Usa gli stub di KOReader installati da test_ui_smoke (che gira prima).
 local T = require("t")
 local fs = require("tascabile/util/fs")
@@ -45,7 +42,15 @@ local function download(ctx, root, key, chapter_id)
     return path
 end
 
--- Finta estensione di SimpleUI: solo il contratto (API 1).
+-- Registro finto di LibriMela: solo il contratto (API 1; MINOR 0 = LibriMela fino alla 4.2).
+local function fake_librimela()
+    local reg = { API_VERSION = 1, providers = {}, changes = 0 }
+    function reg.register(p) reg.providers[p.id] = p; return true end
+    function reg.changed() reg.changes = reg.changes + 1 end
+    return reg
+end
+
+-- Estensione finta della Library di SimpleUI (stesso contratto): deve restare ignorata.
 local function fake_ext()
     local ext = { API_VERSION = 1, providers = {}, changes = 0 }
     function ext.register(p) ext.providers[p.id] = p; return true end
@@ -53,37 +58,30 @@ local function fake_ext()
     return ext
 end
 
-local function with_fake_simpleui(ext, fn)
-    local saved_core, saved_ext = package.loaded["infra/sui_core"], package.loaded["features/library/sui_external_content"]
-    package.loaded["infra/sui_core"] = { BarInjection = { register = function() end, unregister = function() end } }
-    package.loaded["features/library/sui_external_content"] = ext
-    local SUILibrary = require("tascabile/ui/simpleui_library")
-    SUILibrary._reset()
-    local ok, err = pcall(fn, SUILibrary)
-    SUILibrary._reset()
-    package.loaded["infra/sui_core"] = saved_core
-    package.loaded["features/library/sui_external_content"] = saved_ext
+local function with_librimela(reg, fn)
+    local saved = package.loaded["librimela/content/registry"]
+    package.loaded["librimela/content/registry"] = reg
+    local Provider = require("tascabile/ui/librimela_library")
+    Provider._reset()
+    local ok, err = pcall(fn, Provider)
+    Provider._reset()
+    package.loaded["librimela/content/registry"] = saved
     if not ok then error(err, 0) end
 end
 
-T.test("Library di SimpleUI: senza l'estensione non si registra niente", function()
-    local SUILibrary = require("tascabile/ui/simpleui_library")
-    SUILibrary._reset()
-    local saved = package.loaded["infra/sui_core"]
-    package.loaded["infra/sui_core"] = nil
-    T.eq(SUILibrary.available(), false, "SimpleUI spento")
-    T.eq(SUILibrary.register(function() end, function() end), false)
-    -- SimpleUI acceso ma senza l'estensione (o con un'altra versione dell'API)
-    package.loaded["infra/sui_core"] = { BarInjection = {} }
-    SUILibrary._reset()
-    package.loaded["features/library/sui_external_content"] = { API_VERSION = 2, register = function() end, changed = function() end }
-    T.eq(SUILibrary.available(), false, "API diversa: si resta come prima")
-    package.loaded["features/library/sui_external_content"] = nil
-    package.loaded["infra/sui_core"] = saved
-    SUILibrary._reset()
+T.test("Fornitore: senza LibriMela (o con un'altra versione dell'API) non si registra niente", function()
+    local Provider = require("tascabile/ui/librimela_library")
+    Provider._reset()
+    local saved = package.loaded["librimela/content/registry"]
+    package.loaded["librimela/content/registry"] = nil
+    T.eq(Provider.register(function() end, function() end), false, "LibriMela assente")
+    package.loaded["librimela/content/registry"] = { API_VERSION = 2, register = function() end, changed = function() end }
+    T.eq(Provider.register(function() end, function() end), false, "API diversa: si resta come prima")
+    package.loaded["librimela/content/registry"] = saved
+    Provider._reset()
 end)
 
-T.test("Library di SimpleUI: una voce per serie, anche senza download; offline solo con file veri", function()
+T.test("LibriMela 1.0: una voce per serie, anche senza download; offline solo con file veri", function()
     local ctx, root = new_context("sui-lib-items")
     local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 300)
     local bz = add_series(ctx, "weebcentral", "01ABC", "Berserk", "manga", 5)
@@ -94,9 +92,9 @@ T.test("Library di SimpleUI: una voce per serie, anche senza download; offline s
     local gone = download(ctx, root, bm, "c1")
     os.remove(gone)
     ctx.library:set_progress(op, "c181", 2, 20)
-    local ext = fake_ext()
-    with_fake_simpleui(ext, function(SUILibrary)
-        T.ok(SUILibrary.register(function() return ctx end, function() end))
+    local ext = fake_librimela()
+    with_librimela(ext, function(Provider)
+        T.ok(Provider.register(function() return ctx end, function() end))
         local p = ext.providers.tascabile
         T.ok(p and p.items and p.open and p.owns and p.actions and p.menu and p.search_online, "contratto completo")
         local items = p.items()
@@ -118,7 +116,7 @@ T.test("Library di SimpleUI: una voce per serie, anche senza download; offline s
     end)
 end)
 
-T.test("Library di SimpleUI: file della serie riconosciuti solo per percorso registrato", function()
+T.test("LibriMela 1.0: file della serie riconosciuti solo per percorso registrato", function()
     local ctx, root = new_context("sui-lib-owns")
     local a = add_series(ctx, "mangaworld", "9/naruto", "Naruto", "manga", 3)
     local b = add_series(ctx, "weebcentral", "XYZ", "Naruto", "manga", 3) -- same title, other source
@@ -128,9 +126,9 @@ T.test("Library di SimpleUI: file della serie riconosciuti solo per percorso reg
     local loose = root .. "/Fumetti/c1.cbz"
     fs.mkdirp(root .. "/Fumetti")
     local f = assert(io.open(loose, "wb")); f:write("PK"); f:close()
-    local ext = fake_ext()
-    with_fake_simpleui(ext, function(SUILibrary)
-        SUILibrary.register(function() return ctx end, function() end)
+    local ext = fake_librimela()
+    with_librimela(ext, function(Provider)
+        Provider.register(function() return ctx end, function() end)
         local p = ext.providers.tascabile
         T.eq(p.owns(pa), true)
         T.eq(p.owns(pb), true)
@@ -151,21 +149,20 @@ T.test("Library di SimpleUI: file della serie riconosciuti solo per percorso reg
     end)
 end)
 
-T.test("Library di SimpleUI: tocco, azioni e voci del menu aprono Tascabile con la provenienza", function()
+T.test("LibriMela 1.0: tocco, azioni e voci del menu aprono Tascabile con la provenienza", function()
     local ctx = new_context("sui-lib-open")
     local key = add_series(ctx, "mangaworld", "2/berserk", "Berserk", "manga", 5)
     ctx.library:set_progress(key, "c2", 1, 10)
-    local ext, calls = fake_ext(), {}
-    with_fake_simpleui(ext, function(SUILibrary)
-        SUILibrary.register(function() return ctx end, function(k, tab, opts) calls[#calls + 1] = { k, tab, opts } end)
+    local ext, calls = fake_librimela(), {}
+    with_librimela(ext, function(Provider)
+        Provider.register(function() return ctx end, function(k, tab, opts) calls[#calls + 1] = { k, tab, opts } end)
         local p = ext.providers.tascabile
-        local fc = { path = "/books", page = 3 }
-        p.open(key, { fc = fc, origin = "library" })
+        p.open(key, { origin = "home" })
         T.eq(calls[1][1], key)
-        T.eq(calls[1][3].origin, "library", "la scheda Library resta accesa")
-        T.eq(calls[1][3].library_state.page, 3, "pagina della Library ricordata")
-        T.eq(calls[1][3].library_state.path, "/books")
-        local rows = p.actions(key, { fc = fc })
+        T.eq(calls[1][3].origin, "library")
+        T.eq(calls[1][3].host_origin, "home", "LibriMela: la scheda da cui si è partiti resta accesa")
+        T.eq(calls[1][3].library_state, nil, "niente stato della Library di SimpleUI")
+        local rows = p.actions(key, {})
         T.contains(rows[1].text, "Riprendi · Cap. 2", "stessa regola di Continua")
         T.eq(rows[2].text, "Apri la scheda della serie")
         local labels = {}
@@ -174,218 +171,70 @@ T.test("Library di SimpleUI: tocco, azioni e voci del menu aprono Tascabile con 
         p.search_online("berserk")
         T.eq(calls[#calls][2], "search")
         T.eq(calls[#calls][3].query, "berserk", "ricerca nelle fonti separata, con la parola cercata")
-        -- changes reach SimpleUI
+        -- changes reach LibriMela
         local before = ext.changes
-        SUILibrary.changed()
+        Provider.changed()
         T.eq(ext.changes, before + 1)
     end)
 end)
 
-T.test("Continua a leggere: libri e serie insieme, per ultima lettura, senza doppioni", function()
-    local ctx, root = new_context("sui-continue")
-    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 200)
-    local bz = add_series(ctx, "mangaworld", "2/berserk", "Berserk", "manga", 50)
-    local done = add_series(ctx, "mangaworld", "3/done", "Finita", "manga", 3)
-    local ch = download(ctx, root, op, "c181")
-    ctx._now(1000); ctx.library:set_progress(bz, "c12", 3, 10)
-    ctx._now(2000); ctx.library:set_progress(op, "c181", 2, 20)
-    ctx._now(2500); ctx.library:set_progress(done, "c1", 1, 1)
-    ctx.library:set_status(done, "completed")
-    -- reading times on one scale with KOReader's history
-    ctx.library:get(bz).last_read_at = 1000
-    ctx.library:get(op).last_read_at = 2000
-    ctx.library:get(done).last_read_at = 2500
-    local history = {
-        { file = ch, time = 3000 },                         -- a chapter: its series, not a book
-        { file = "/books/dune.epub", time = 2600 },
-        { file = "/books/finito.epub", time = 2400 },        -- finished book
-        { file = "/books/cancellato.epub", time = 2300 },    -- file gone
-        { file = "/books/lontano.epub", time = 10 },
-    }
-    local progress = {
-        ["/books/dune.epub"] = { percent = 0.42 },
-        ["/books/finito.epub"] = { percent = 1, status = "complete" },
-        ["/books/lontano.epub"] = { percent = 0.05 },
-    }
-    local Continue = require("tascabile/ui/simpleui_continue")
-    local items = Continue.items(ctx, 4, {
-        history = history,
-        progress = function(p) return progress[p] end,
-        exists = function(p) return p ~= "/books/cancellato.epub" end,
-        title = function(p) return p:match("([^/]+)%.epub$") end,
-    })
-    local names = {}
-    for _, it in ipairs(items) do names[#names + 1] = it.kind == "book" and it.title or it.entry.title end
-    T.eq(table.concat(names, "|"), "One Piece|dune|Berserk|lontano",
-        "ordine comune; il capitolo nella cronologia porta avanti la sua serie")
-    for _, it in ipairs(items) do
-        T.ok(not (it.kind == "book" and it.path == ch), "nessun capitolo come libro")
-        T.ok(not (it.kind == "series" and it.key == done), "serie completata fuori")
-    end
-    T.eq(Continue.book_caption(items[2]), "42%", "avanzamento nel documento")
-    -- a series removed from Tascabile: its chapter is a local book again
-    ctx.library:remove(op)
-    items = Continue.items(ctx, 4, { history = history, progress = function(p) return progress[p] end,
-        exists = function() return true end, title = function(p) return p:match("([^/]+)%.%w+$") end })
-    T.eq(items[1].kind, "book", "capitolo di una serie tolta: documento locale")
-end)
-
-T.test("Continua a leggere: il modulo si disegna con libri e serie e rispetta l'altezza", function()
-    local ctx = new_context("sui-continue-build")
-    local key = add_series(ctx, "mangaworld", "2/berserk", "Berserk", "manga", 5)
-    ctx.library:set_progress(key, "c2", 1, 10)
-    local Modules = require("tascabile/ui/simpleui_modules")
-    local Continue = require("tascabile/ui/simpleui_continue")
-    local mod = Continue.module(function() return ctx end, function() end, Modules.layout,
-        function(fn) return fn(require("tascabile/ui/components"), require("tascabile/ui/theme").new("simpleui", true,
-            require("ffi/blitbuffer"), false)) end,
-        function(c) return c and c.col_w or 1000 end)
-    T.eq(mod.id, "tascabile_continue")
-    T.eq(mod.default_on, false, "non cambia il layout dell'utente")
-    for _, w in ipairs({ 1216, 600, 300 }) do
-        local widget = mod.build(w, { col_w = w })
-        T.ok(widget, "si disegna a " .. w)
-        T.ok(widget:getSize().h <= mod.getHeight({ col_w = w }) + 2, "altezza dichiarata a " .. w)
-    end
-end)
-
--- ------------------------------------------- estensione vera di SimpleUI --
-
-local sui_dir = os.getenv("TASCABILE_SUI_DIR")
-local sui_file = sui_dir and (sui_dir .. "/features/library/sui_external_content.lua")
-if sui_file and fs.is_file(sui_file) then
-    local function load_real()
-        local settings = {}
-        package.loaded["infra/sui_i18n"] = { translate = function(s) return s end }
-        package.loaded["infra/sui_store"] = {
-            readSetting = function(_, k) return settings[k] end,
-            saveSetting = function(_, k, v) settings[k] = v end,
-            isTrue = function(_, k) return settings[k] == true end,
-        }
-        package.loaded["infra/sui_hook_state"] = dofile(sui_dir .. "/infra/sui_hook_state.lua")
-        package.loaded["features/library/sui_virtual_path"] = {
-            isVirtual = function(p) return p:find("/.simpleui-browse", 1, true) ~= nil end,
-            isFlat = function(p) return p:find("/.simpleui-browse/flat", 1, true) ~= nil end,
-            getBaseDir = function(p) return (p:match("^(.-)/%.simpleui%-browse")) or p end,
-        }
-        local util = package.loaded["util"] or {}
-        util.stringLower = util.stringLower or string.lower
-        package.loaded["util"] = util
-        _G.G_reader_settings = _G.G_reader_settings or { readSetting = function() return nil end }
-        local saved = G_reader_settings.readSetting
-        G_reader_settings.readSetting = function(self, k) if k == "home_dir" then return "/home" end return saved(self, k) end
-        package.loaded["features/library/sui_external_content"] = nil
-        local ext = dofile(sui_file)
-        return ext, function() G_reader_settings.readSetting = saved end
-    end
-
-    T.test("SimpleUI (estensione vera): unione, filtri, file nascosti e libro sintetico", function()
-        local ext, restore = load_real()
-        local fc = { name = "filemanager", getCollate = function() return {} end }
-        local files = {
-            { path = "/home/dune.epub", text = "dune.epub" },
-            { path = "/home/Watchmen.cbz", text = "Watchmen.cbz" },
-            { path = "/home/Tascabile/op/c1.cbz", text = "c1.cbz" },
-        }
-        local dirs = { { path = "/home/Libri", text = "Libri/" } }
-        -- without providers the listing is untouched
-        local d0, f0 = ext.filterAndMerge(fc, dirs, files, "/home")
-        T.eq(#d0 + #f0, 4, "senza fornitori non cambia nulla")
-        T.eq(ext.register({ id = "bad" }), nil, "contratto controllato")
-        T.ok(ext.register({
-            id = "tascabile", label = "Tascabile",
-            items = function() return {
-                { key = "mw:1", title = "One Piece", kind = "manga", caption = "Cap. 181 · 10%", offline = true, recent_time = 50 },
-                { key = "wc:2", title = "Berserk", kind = "manga", offline = false },
-                { key = "bc:3", title = "Batman", kind = "comic", offline = true },
-            } end,
-            open = function() end,
-            owns = function(p) return p == "/home/Tascabile/op/c1.cbz" end,
-        }))
-        local d, f = ext.filterAndMerge(fc, dirs, files, "/home")
-        T.eq(#d, 1)
-        T.eq(#f, 5, "2 file + 3 serie; il capitolo posseduto non si ripete")
-        local one = f[3]
-        T.eq(one.text, "One Piece")
-        T.eq(one.recent_time, 50)
-        T.eq(one.percent_finished, nil, "nessuna percentuale della serie")
-        -- elsewhere (another folder) nothing is added
-        local _, f2 = ext.filterAndMerge(fc, {}, files, "/home/Tascabile/op")
-        T.eq(#f2, 3, "solo la radice della Library")
-        -- type filter
-        ext.setKind("book")
-        d, f = ext.filterAndMerge(fc, dirs, files, "/home")
-        T.eq(#d, 0, "con un filtro di tipo le cartelle restano in Tutti")
-        T.eq(#f, 1, "Libri: solo dune.epub")
-        ext.setKind("manga")
-        _, f = ext.filterAndMerge(fc, dirs, files, "/home")
-        T.eq(#f, 2, "Manga: le due serie manga")
-        ext.setKind("comic")
-        _, f = ext.filterAndMerge(fc, dirs, files, "/home")
-        T.eq(#f, 2, "Comics: il CBZ locale e Batman")
-        ext.setKind("all")
-        ext.setOfflineOnly(true)
-        _, f = ext.filterAndMerge(fc, dirs, files, "/home")
-        T.eq(#f, 4, "offline: i file e le serie con capitoli disponibili")
-        ext.setOfflineOnly(false)
-        -- synthetic book info: title and caption, no cover file
-        local info = ext._bookInfo(one.path, true)
-        T.eq(info.title, "One Piece")
-        T.eq(info.authors, "Cap. 181 · 10%")
-        T.eq(info.has_cover, false)
-        T.eq(ext.isExternalPath("/home/dune.epub"), false)
-        -- search: words in title
-        local hits = ext.searchItems({ "berserk" })
-        T.eq(#hits, 1)
-        T.eq(hits[1].item.key, "wc:2")
-        ext.unregister("tascabile")
-        T.eq(ext.hasProviders(), false)
-        restore()
-        package.loaded["features/library/sui_external_content"] = nil
-    end)
-else
-    io.write("  (estensione vera di SimpleUI non provata: TASCABILE_SUI_DIR non impostata)\n")
-end
-
--- LibriMela 4 (stesso contratto API 1, modulo `librimela/content/registry`):
--- senza SimpleUI la serie compare in LibriMela; con entrambi, in tutti e due.
-local function fake_librimela()
-    local reg = { API_VERSION = 1, providers = {}, changes = 0 }
-    function reg.register(p) reg.providers[p.id] = p; return true end
-    function reg.changed() reg.changes = reg.changes + 1 end
-    return reg
-end
-
-T.test("LibriMela: senza SimpleUI il fornitore si registra in LibriMela", function()
+T.test("LibriMela: il fornitore si registra in LibriMela", function()
     local ctx, root = new_context("lm-lib")
     local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
     local path = download(ctx, root, op, "c1")
-    local SUILibrary = require("tascabile/ui/simpleui_library")
-    SUILibrary._reset()
-    local saved_core = package.loaded["infra/sui_core"]
-    package.loaded["infra/sui_core"] = nil
+    local Provider = require("tascabile/ui/librimela_library")
+    Provider._reset()
     local lm = fake_librimela()
     package.loaded["librimela/content/registry"] = lm
     local ok, err = pcall(function()
-        T.eq(SUILibrary.available(), false, "SimpleUI spento")
-        T.eq(SUILibrary.register(function() return ctx end, function() end), true)
+        T.eq(Provider.register(function() return ctx end, function() end), true)
         local p = lm.providers.tascabile
         T.ok(p and p.items and p.owns and p.open and p.describe, "contratto completo")
         T.eq(#p.items(), 1, "una voce per serie")
         T.eq(p.owns(path), true, "capitolo scaricato: di Tascabile")
         T.eq(p.owns(ctx:online_dir() .. "/addf0fed629797a7.cbz"), true, "lettura online: file temporaneo di Tascabile")
         T.eq(p.owns(ctx:online_dir() .. "x.cbz"), false, "solo dentro la cartella")
-        SUILibrary.changed()
+        Provider.changed()
         T.eq(lm.changes, 1, "LibriMela avvisata dei cambiamenti")
-        T.eq(SUILibrary.register(function() return ctx end, function() end), true, "seconda init: nessun doppione")
+        T.eq(Provider.register(function() return ctx end, function() end), true, "seconda init: nessun doppione")
         -- another API version: ignored
-        SUILibrary._reset()
+        Provider._reset()
         package.loaded["librimela/content/registry"] = { API_VERSION = 2, register = function() error("no") end, changed = function() end }
-        T.eq(SUILibrary.register(function() return ctx end, function() end), false, "API diversa: niente")
+        T.eq(Provider.register(function() return ctx end, function() end), false, "API diversa: niente")
+    end)
+    package.loaded["librimela/content/registry"] = nil
+    Provider._reset()
+    if not ok then error(err, 0) end
+end)
+
+T.test("Senza SimpleUI (0.37.0): il fornitore va solo in LibriMela, l'estensione di SimpleUI è ignorata", function()
+    local ctx = new_context("lm-no-sui")
+    add_series(ctx, "weebcentral", "01ABC", "Berserk", "manga", 5)
+    local ext, lm = fake_ext(), fake_librimela()
+    lm.MINOR = 1
+    local saved_core = package.loaded["infra/sui_core"]
+    local saved_ext = package.loaded["features/library/sui_external_content"]
+    package.loaded["infra/sui_core"] = { BarInjection = {} }
+    package.loaded["features/library/sui_external_content"] = ext
+    local Provider = require("tascabile/ui/librimela_library")
+    Provider._reset()
+    local ok, err = pcall(function()
+        -- SimpleUI alone: nothing registers anywhere
+        T.eq(Provider.register(function() return ctx end, function() end), false, "senza LibriMela niente")
+        T.eq(ext.providers.tascabile, nil)
+        package.loaded["librimela/content/registry"] = lm
+        T.eq(Provider.register(function() return ctx end, function() end), true)
+        T.ok(lm.providers.tascabile, "registrato in LibriMela")
+        T.eq(ext.providers.tascabile, nil, "mai nella Library di SimpleUI")
+        Provider.changed()
+        T.eq(lm.changes, 1)
+        T.eq(ext.changes, 0, "SimpleUI non viene avvisata")
+        T.eq(Provider.keep_library, nil, "niente keepLibrary: serviva solo a SimpleUI")
     end)
     package.loaded["librimela/content/registry"] = nil
     package.loaded["infra/sui_core"] = saved_core
-    SUILibrary._reset()
+    package.loaded["features/library/sui_external_content"] = saved_ext
+    Provider._reset()
     if not ok then error(err, 0) end
 end)
 
@@ -393,40 +242,23 @@ T.test("LibriMela: describe() per la tendina del lettore (serie, capitolo, fonte
     local ctx, root = new_context("lm-describe")
     local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
     local path = download(ctx, root, op, "c3")
-    local SUILibrary = require("tascabile/ui/simpleui_library")
-    local d = SUILibrary.describe(ctx, path)
+    local Provider = require("tascabile/ui/librimela_library")
+    local d = Provider.describe(ctx, path)
     T.ok(d, "file scaricato descritto")
     T.eq(d.series, "One Piece")
     T.eq(d.chapter, "Capitolo 3")
     T.eq(d.source, "MangaWorld", "nome della fonte, non l'id")
     T.eq(d.percent, nil, "mai una percentuale della serie")
-    T.eq(SUILibrary.describe(ctx, root .. "/altro.cbz"), nil, "file non di Tascabile: nil")
+    T.eq(Provider.describe(ctx, root .. "/altro.cbz"), nil, "file non di Tascabile: nil")
     -- capitolo letto online: il lettore registra cosa sta leggendo
     local Bridge = require("tascabile/reader/bridge")
     local online = ctx:online_dir() .. "/addf0fed629797a7.cbz"
-    T.eq(SUILibrary.describe(ctx, online), nil, "online senza lettura in corso: niente da dire")
+    T.eq(Provider.describe(ctx, online), nil, "online senza lettura in corso: niente da dire")
     Bridge.state.reading = { path = online, key = op, chapter = "c7" }
-    local o = SUILibrary.describe(ctx, online)
+    local o = Provider.describe(ctx, online)
     Bridge.state.reading = nil
     T.ok(o and o.series == "One Piece" and o.chapter == "Capitolo 7", "online: serie e capitolo dal lettore")
-    T.eq(SUILibrary.describe(ctx, nil), nil)
-end)
-
-T.test("LibriMela e SimpleUI insieme: stesso fornitore in tutti e due", function()
-    local ctx = new_context("lm-sui")
-    add_series(ctx, "weebcentral", "01ABC", "Berserk", "manga", 5)
-    local ext, lm = fake_ext(), fake_librimela()
-    package.loaded["librimela/content/registry"] = lm
-    local ok, err = pcall(with_fake_simpleui, ext, function(SUILibrary)
-        T.eq(SUILibrary.register(function() return ctx end, function() end), true)
-        T.ok(ext.providers.tascabile and lm.providers.tascabile, "registrato in entrambi")
-        T.ok(ext.providers.tascabile == lm.providers.tascabile, "lo stesso fornitore")
-        SUILibrary.changed()
-        T.eq(ext.changes, 1)
-        T.eq(lm.changes, 1)
-    end)
-    package.loaded["librimela/content/registry"] = nil
-    if not ok then error(err, 0) end
+    T.eq(Provider.describe(ctx, nil), nil)
 end)
 
 -- LibriMela 4.3 (Content API 1.1): azioni dichiarate, stato, avanzamento, provenienza
@@ -448,14 +280,12 @@ T.test("LibriMela 1.1: voci con stato, avanzamento, provenienza e serie scaricat
     ctx.library:set_chapters(outside, chapters(3))
     local outside_path = download(ctx, root, outside, "c1")
     ctx.library:set_status(saved_only, "completed")
-    local SUILibrary = require("tascabile/ui/simpleui_library")
-    SUILibrary._reset()
-    local saved_core = package.loaded["infra/sui_core"]
-    package.loaded["infra/sui_core"] = nil
+    local Provider = require("tascabile/ui/librimela_library")
+    Provider._reset()
     local lm = fake_librimela11()
     package.loaded["librimela/content/registry"] = lm
     local ok, err = pcall(function()
-        T.eq(SUILibrary.register(function() return ctx end, function() end), true)
+        T.eq(Provider.register(function() return ctx end, function() end), true)
         local p = lm.providers.tascabile
         T.eq(p.actions, nil, "niente righe 1.0: LibriMela 4.3 le mostrerebbe due volte")
         T.ok(type(p.item_actions) == "function" and type(p.run) == "function", "azioni dichiarate")
@@ -474,30 +304,7 @@ T.test("LibriMela 1.1: voci con stato, avanzamento, provenienza e serie scaricat
         T.eq(ctx.library:get(outside).in_library, false, "elencarla non la aggiunge alla libreria")
     end)
     package.loaded["librimela/content/registry"] = nil
-    package.loaded["infra/sui_core"] = saved_core
-    SUILibrary._reset()
-    if not ok then error(err, 0) end
-end)
-
-T.test("LibriMela 1.1: SimpleUI resta con le righe 1.0 e solo la libreria", function()
-    local ctx, root = new_context("lm11-sui")
-    add_series(ctx, "weebcentral", "01ABC", "Berserk", "manga", 5)
-    local outside = ctx.library:upsert({ source = "mangaworld", id = "2/blue-lock", title = "Blue Lock" }).key
-    ctx.library:set_chapters(outside, chapters(3))
-    local outside_path = download(ctx, root, outside, "c1")
-    local ext, lm = fake_ext(), fake_librimela11()
-    package.loaded["librimela/content/registry"] = lm
-    local ok, err = pcall(with_fake_simpleui, ext, function(SUILibrary)
-        T.eq(SUILibrary.register(function() return ctx end, function() end), true)
-        local sp, lp = ext.providers.tascabile, lm.providers.tascabile
-        T.ok(sp ~= lp, "fornitori distinti per ospite")
-        T.ok(type(sp.actions) == "function" and sp.item_actions == nil, "SimpleUI: righe 1.0")
-        T.eq(#sp.items(), 1, "SimpleUI: solo la libreria")
-        T.eq(sp.items()[1].storage, nil, "SimpleUI: niente campi 1.1")
-        T.eq(sp.owns(outside_path), false)
-        T.eq(#lp.items(), 2)
-    end)
-    package.loaded["librimela/content/registry"] = nil
+    Provider._reset()
     if not ok then error(err, 0) end
 end)
 
@@ -508,13 +315,13 @@ T.test("LibriMela 1.1: azioni della serie e loro esecuzione", function()
     local outside = ctx.library:upsert({ source = "mangaworld", id = "2/blue-lock", title = "Blue Lock" }).key
     ctx.library:set_chapters(outside, chapters(3))
     download(ctx, root, outside, "c1")
-    local SUILibrary = require("tascabile/ui/simpleui_library")
+    local Provider = require("tascabile/ui/librimela_library")
     local function ids(list)
         local out = {}
         for _, a in ipairs(list) do out[a.id] = a end
         return out
     end
-    local a = ids(SUILibrary.item_actions(ctx, op))
+    local a = ids(Provider.item_actions(ctx, op))
     T.ok(a.info and a.x_news and a.download and a.favorite and a.x_status and a.library_remove, "azioni della serie in libreria")
     T.eq(a.collections, nil, "nessuna raccolta: niente voce Raccolte")
     T.eq(a.library_add, nil)
@@ -524,27 +331,27 @@ T.test("LibriMela 1.1: azioni della serie e loro esecuzione", function()
     T.eq(LM.confirm_of(a.library_remove), nil, "togliere dalla Libreria non cancella file: LibriMela non chiede conferma")
     T.ok(LM.confirm_of(a.x_delete or { id = "x_delete", destructive = true }), "cancellare file chiede conferma")
     ctx.library:create_collection("Preferiti estivi")
-    T.ok(ids(SUILibrary.item_actions(ctx, op)).collections, "con una raccolta: Raccolte…")
-    local b = ids(SUILibrary.item_actions(ctx, outside))
+    T.ok(ids(Provider.item_actions(ctx, op)).collections, "con una raccolta: Raccolte…")
+    local b = ids(Provider.item_actions(ctx, outside))
     T.ok(b.library_add and not b.library_remove and not b.x_status, "serie fuori libreria: Aggiungi")
     -- run
     local opened = {}
     local function open(key, tab, opts) opened[#opened + 1] = { key = key, tab = tab, opts = opts } end
-    local r = SUILibrary.run(ctx, open, op, "info", { origin = "home" })
+    local r = Provider.run(ctx, open, op, "info", { origin = "home" })
     T.eq(r.ok, true)
     T.eq(opened[1].key, op)
     T.eq(opened[1].opts.host_origin, "home", "scheda di LibriMela da tenere accesa")
-    SUILibrary.run(ctx, open, op, "x_news", { origin = "library" })
+    Provider.run(ctx, open, op, "x_news", { origin = "library" })
     T.eq(opened[2].opts.chapter_filter, "new")
-    SUILibrary.run(ctx, open, op, "download", { origin = "library" })
+    Provider.run(ctx, open, op, "download", { origin = "library" })
     T.eq(type(opened[3].opts.after), "function", "apre la scheda e poi il foglio «Scarica capitoli»")
     local shown
     opened[3].opts.after({ stack = function() return { { download_menu = function() shown = true end } } end })
     T.ok(shown, "foglio di download")
-    r = SUILibrary.run(ctx, open, op, "favorite", {})
+    r = Provider.run(ctx, open, op, "favorite", {})
     T.ok(r.ok and r.changed, "preferito")
     T.eq(ctx.library:get(op).favorite, true)
-    r = SUILibrary.run(ctx, open, op, "unfavorite", {})
+    r = Provider.run(ctx, open, op, "unfavorite", {})
     T.eq(ctx.library:get(op).favorite, false)
     -- status: a Tascabile sheet, result through done()
     local Sheet = require("tascabile/ui/sheet")
@@ -553,7 +360,7 @@ T.test("LibriMela 1.1: azioni della serie e loro esecuzione", function()
     Sheet.menu = function(title, items) got_title, got_items = title, items end
     local result
     local okm, errm = pcall(function()
-        T.eq(SUILibrary.run(ctx, open, outside, "library_add", {}, function(res) result = res end), nil, "asincrono")
+        T.eq(Provider.run(ctx, open, outside, "library_add", {}, function(res) result = res end), nil, "asincrono")
         T.eq(got_title, "Aggiungi alla Libreria come…")
         got_items[2].callback() -- Da leggere
     end)
@@ -562,22 +369,22 @@ T.test("LibriMela 1.1: azioni della serie e loro esecuzione", function()
     T.ok(result and result.ok and result.changed, "done con il risultato")
     T.contains(result.message, "Aggiunta alla Libreria")
     T.eq(ctx.library:get(outside).in_library, true)
-    r = SUILibrary.run(ctx, open, outside, "library_remove", {})
+    r = Provider.run(ctx, open, outside, "library_remove", {})
     T.ok(r.ok and r.changed)
     T.eq(ctx.library:get(outside).in_library, false)
     T.eq(ctx.library:download(outside, "c1") ~= nil, true, "i capitoli scaricati restano")
-    r = SUILibrary.run(ctx, open, "manca", "info", {})
+    r = Provider.run(ctx, open, "manca", "info", {})
     T.eq(r.ok, false)
-    r = SUILibrary.run(ctx, open, op, "sconosciuta", {})
+    r = Provider.run(ctx, open, op, "sconosciuta", {})
     T.eq(r.ok, false)
 end)
 
 T.test("Didascalia: capitolo letto e poi segnato non letto non dice più «letto»", function()
     local ctx = new_context("didascalia-non-letto")
-    local SUILibrary = require("tascabile/ui/simpleui_library")
+    local Provider = require("tascabile/ui/librimela_library")
     local k = add_series(ctx, "mangaworld", "3/dandadan", "Dandadan", "manga", 4)
     local lib = ctx.library
-    local function caption() return SUILibrary.caption(lib:get(k)) end
+    local function caption() return Provider.caption(lib:get(k)) end
     -- partly read chapters on the way, the last one read to the end
     lib:set_progress(k, "c1", 5, 20)
     lib:set_progress(k, "c2", 20, 20)
@@ -586,7 +393,7 @@ T.test("Didascalia: capitolo letto e poi segnato non letto non dice più «letto
     T.eq(caption():find("letto", 1, true), nil, "«Segna tutto come non letto»: niente più «letto»")
     T.eq(lib:progress(k, "c2"), nil, "il capitolo finito riparte dall'inizio")
     T.eq(lib:progress(k, "c1").page, 5, "un capitolo letto a metà tiene il segno")
-    T.eq(SUILibrary.untouched(lib:get(k)), false, "è stata aperta: non è «Da leggere»")
+    T.eq(Provider.untouched(lib:get(k)), false, "è stata aperta: non è «Da leggere»")
     -- a chapter read halfway keeps its percentage
     lib:set_progress(k, "c3", 5, 20)
     lib:set_read_upto(k, nil, false)
@@ -609,21 +416,19 @@ T.test("LibriMela 1.1: describe come owns, «Da leggere», azioni con conferma, 
     local outside_path = download(ctx, root, outside, "c1")
     local imported = ctx.library:upsert({ source = "local", id = "berserk", title = "Berserk", kind = "manga" }).key
     ctx.library:add(imported)
-    local SUILibrary = require("tascabile/ui/simpleui_library")
-    SUILibrary._reset()
-    local saved_core = package.loaded["infra/sui_core"]
-    package.loaded["infra/sui_core"] = nil
+    local Provider = require("tascabile/ui/librimela_library")
+    Provider._reset()
     local lm = fake_librimela11()
     package.loaded["librimela/content/registry"] = lm
     local ok, err = pcall(function()
-        T.eq(SUILibrary.register(function() return ctx end, function() end), true)
+        T.eq(Provider.register(function() return ctx end, function() end), true)
         local p = lm.providers.tascabile
         -- T-02: a file it owns is also described (series downloaded outside the library)
         T.eq(p.owns(outside_path), true)
         local d = p.describe(outside_path)
         T.ok(d and d.series == "Blue Lock", "describe della serie fuori libreria")
         T.eq(d.source, "MangaWorld")
-        T.eq(SUILibrary.describe(ctx, outside_path), nil, "senza device (SimpleUI): come owns, niente")
+        T.eq(Provider.describe(ctx, outside_path), nil, "senza device (LibriMela 1.0): come owns, niente")
         T.eq(p.describe(op_path).series, "One Piece")
         local by = {}
         for _, it in ipairs(p.items()) do by[it.key] = it end
@@ -638,7 +443,7 @@ T.test("LibriMela 1.1: describe come owns, «Da leggere», azioni con conferma, 
         -- T-05: last chapter date
         T.eq(by[op].updated_time, 4, "data dell'ultimo capitolo")
         -- T-06: the imported folders have a source name
-        T.eq(by[imported].source, SUILibrary.LOCAL_SOURCE_NAME)
+        T.eq(by[imported].source, Provider.LOCAL_SOURCE_NAME)
         T.eq(by[op].source, "MangaWorld")
         -- T-04: declared actions with confirmation
         local function ids(list)
@@ -682,8 +487,7 @@ T.test("LibriMela 1.1: describe come owns, «Da leggere», azioni con conferma, 
         T.eq(r.ok, false)
     end)
     package.loaded["librimela/content/registry"] = nil
-    package.loaded["infra/sui_core"] = saved_core
-    SUILibrary._reset()
+    Provider._reset()
     if not ok then error(err, 0) end
 end)
 
@@ -712,11 +516,11 @@ T.test("LibriMela: «Riprendi» apre il file della serie indicata anche con id d
     ctx.library:set_progress(beta, "c3", 2, 8)
     t = 6100; ctx.library:set_progress(omonima, "c3", 6, 8)
     t = 6200; ctx.library:set_progress(alfa, "c3", 3, 8)
-    local SUILibrary = require("tascabile/ui/simpleui_library")
+    local Provider = require("tascabile/ui/librimela_library")
     local Bridge = require("tascabile/reader/bridge")
     -- the order the host shows: last read first (the grid of LibriMela moves)
     local order = {}
-    for _, item in ipairs(SUILibrary.items(ctx, { v11 = true })) do order[#order + 1] = item.key end
+    for _, item in ipairs(Provider.items(ctx, { v11 = true })) do order[#order + 1] = item.key end
     T.eq(order[1], alfa, "l'ultima letta per prima")
     T.eq(order[2], omonima)
     T.eq(order[3], beta)
@@ -729,13 +533,13 @@ T.test("LibriMela: «Riprendi» apre il file della serie indicata anche con id d
     local ok, err = pcall(function()
         for key, pct in pairs({ [alfa] = "37%", [beta] = "25%", [omonima] = "75%" }) do
             local resume
-            for _, a in ipairs(SUILibrary.item_actions(ctx, key)) do
+            for _, a in ipairs(Provider.item_actions(ctx, key)) do
                 if a.id == "resume" then resume = a end
             end
             T.ok(resume, "Riprendi per " .. key)
             T.contains(resume.text, pct, "l'avanzamento della serie stessa")
             opened = nil
-            local r = SUILibrary.run(ctx, function() error("non deve aprire la scheda") end, key, "resume", { origin = "library" })
+            local r = Provider.run(ctx, function() error("non deve aprire la scheda") end, key, "resume", { origin = "library" })
             T.eq(r.ok, true)
             T.ok(opened, "documento aperto")
             T.eq(opened.key, key, "la serie indicata")
@@ -784,13 +588,13 @@ end)
 T.test("I-05: dentro LibriMela «Altro» di Tascabile si chiama «Impostazioni Tascabile»", function()
     local More = require("tascabile/ui/screens/more")
     T.eq(More.new({ hub = function() return true end }):top_bar().title, "Impostazioni Tascabile")
-    T.eq(More.new({ hub = function() return false end }):top_bar().title, "Altro", "da solo e in SimpleUI: Altro")
+    T.eq(More.new({ hub = function() return false end }):top_bar().title, "Altro", "da solo: Altro")
 end)
 
-T.test("SimpleUI/LibriMela: le serie di una fonte tolta (MangaDot) tengono il nome della fonte", function()
-    local SUILibrary = require("tascabile/ui/simpleui_library")
-    T.eq(SUILibrary.source_name("mangadot"), "MangaDot", "resta nel filtro «Fonte» di LibriMela")
-    T.eq(SUILibrary.source_name("mangaworld"), "MangaWorld")
-    T.eq(SUILibrary.source_name("local"), "File locali")
-    T.eq(SUILibrary.source_name(nil), nil)
+T.test("LibriMela: le serie di una fonte tolta (MangaDot) tengono il nome della fonte", function()
+    local Provider = require("tascabile/ui/librimela_library")
+    T.eq(Provider.source_name("mangadot"), "MangaDot", "resta nel filtro «Fonte» di LibriMela")
+    T.eq(Provider.source_name("mangaworld"), "MangaWorld")
+    T.eq(Provider.source_name("local"), "File locali")
+    T.eq(Provider.source_name(nil), nil)
 end)

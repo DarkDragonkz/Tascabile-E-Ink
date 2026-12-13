@@ -1,3 +1,6 @@
+> **Archivio.** Dalla 0.37.0 (13/12/2026) Tascabile non si integra più con SimpleUI: decisione
+> dell'utente. Questa guida descrive come funzionava fino alla 0.36.x.
+
 # Tascabile nella barra di SimpleUI
 
 > **Dalla v0.9.0 Tascabile si integra in SimpleUI da solo** (sezione qui sotto). I passi

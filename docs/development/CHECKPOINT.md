@@ -184,6 +184,20 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `mutation`). In `library.lua` cambia solo `tracking.checked_at` delle serie collegate; in
   `settings.lua` solo lo stato del controllo aggiornamenti. Le serie Atsumaru già in Libreria
   avevano già la copertina grande verticale: il difetto era solo negli elenchi e nella ricerca.
+- **0.37.0 (13/12/2026), pulizia gruppo 1: via SimpleUI.** Decisione dell'utente: Tascabile si usa
+  dentro LibriMela, SimpleUI non più. Tolti `ui/simpleui.lua`, `ui/simpleui_modules.lua`,
+  `ui/simpleui_continue.lua`, l'icona per la barra di SimpleUI, stile e tema «SimpleUI», le barre
+  a schede (`C.tab_bar`), l'ombra delle copertine, l'intestazione della scheda per SimpleUI, il
+  ripristino della Library di SimpleUI (`library_state`) e `keep_library` (chiamava
+  `keepLibrary` solo sull'estensione di SimpleUI, mai su `R.keepLibrary` di LibriMela, che quindi
+  LibriMela può togliere quando vuole). Nessun controllo di «SimpleUI installato o attivo».
+  `ui/simpleui_library.lua` è diventato `ui/librimela_library.lua` (solo LibriMela); i valori di
+  stile `badge`/`pager` = "sui" si chiamano "round"/"full". Plugin: −967 righe, +91. Test: i
+  controlli del fornitore passano dal registro finto di LibriMela 1.0; due test nuovi verificano
+  che una SimpleUI presente venga ignorata (falliti prima del codice). 405 test, luacheck 0.
+  Funzioni della Content API di LibriMela che Tascabile usa ancora: `API_VERSION`, `MINOR`,
+  `register`, `changed` (più i campi del fornitore). La vecchia guida è in
+  `docs/archivio/SIMPLEUI.md`.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

@@ -18,14 +18,14 @@ Tascabile-E-Ink/
 │       │                zip (scrittura/verifica), spread e image_koreader (doppie pagine)
 │       ├── reader/      bridge (apertura nel lettore nativo, direzione, ripresa)
 │       ├── ui/          app (finestra e navigazione), components, grid, theme, style, sheet,
-│       │                integrazioni (librimela, simpleui*), screens/*
+│       │                integrazione con LibriMela (librimela, librimela_library), screens/*
 │       └── util/        html, url, text, hash, sha256, fs, serialize, json, imagesize
 ├── tests/               test offline (fixture reali) e simulati (stub KOReader); bench.lua (misure)
 ├── fixtures/            pagine HTML reali delle fonti
 ├── scripts/             lua.py (LuaJIT su Windows), check_syntax.lua, package.py; emulatore
 │                        (emulatore.sh, emu-iso.sh, nonet.c) e gateway di prova (fake_gateway.py, provagw.c)
 ├── .luacheckrc          regole di luacheck (CI)
-└── docs/                architettura, design, test, gateway, SimpleUI; development/ (stato e
+└── docs/                architettura, design, test, gateway; development/ (stato e
                          prossimi passi); archivio/ (report e diari chiusi)
 ```
 

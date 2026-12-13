@@ -673,7 +673,6 @@ function Series:header(w)
     if C.style.mela then return self:header_mela(w) end -- style A and inside LibriMela
     if id == "scaffale" then return self:header_shelf(w) end
     if id == "indice" then return self:header_index(w) end
-    if C.style.integrated then return self:header_simpleui(w) end -- SimpleUI
     return self:header_library(w)
 end
 
@@ -766,45 +765,6 @@ function Series:header_mela(w)
         function() self:show_details() end, small)
     pills = C.hgroup(pills)
     local group = C.vgroup({ top, C.vspace(C.px(12)), pills })
-    return group, group:getSize().h
-end
-
---- Dentro SimpleUI: copertina con ombra a sinistra, dati a destra, pulsante nero
--- e due grigi come nelle finestre di SimpleUI.
-function Series:header_simpleui(w)
-    local theme = self.app.theme
-    local d = self:header_data()
-    local entry = d.entry
-    local pad = C.px(20)
-    -- compact cover: the chapter list is the main content of the page
-    local cover_w = math.floor(w * 0.2)
-    local cover_h = math.floor(cover_w * 1.5)
-    local info_w = w - cover_w - pad * 3
-    local facts = {}
-    if entry.status and entry.status ~= "" then facts[#facts + 1] = text.status_label(entry.status) end
-    facts[#facts + 1] = (entry.chapter_count or 0) .. d.unit
-    local info = {
-        C.textbox(theme, entry.title or "", info_w, 22, { bold = true, height = C.px(34) }),
-    }
-    if #d.meta > 0 then info[#info + 1] = C.text(theme, d.meta[1], 16, { max_width = info_w }) end
-    info[#info + 1] = C.text(theme, table.concat(facts, " · "), 15, { color = theme.text2, max_width = info_w })
-    info[#info + 1] = C.vspace(C.px(10))
-    info[#info + 1] = C.button(theme, d.read_label, info_w, d.read, { primary = true, disabled = not d.resume.enabled, height = C.px(44), size = 17 })
-    info[#info + 1] = C.vspace(C.px(8))
-    -- secondary actions, compact: library state, download, details (plot and metadata)
-    local gap = C.px(8)
-    local third = math.floor((info_w - gap * 2) / 3)
-    local small = { height = C.px(40), size = 15 }
-    info[#info + 1] = C.hgroup({
-        C.button(theme, entry.in_library and "In libreria" or "+ Libreria", third, d.status,
-            { height = small.height, size = small.size, hold = d.toggle, dropdown = entry.in_library }),
-        C.hspace(gap),
-        C.button(theme, "Scarica", third, function() self:download_menu() end,
-            { height = small.height, size = small.size, dropdown = true, disabled = self.gone ~= nil }),
-        C.hspace(gap),
-        C.button(theme, "Dettagli ›", third, function() self:show_details() end, small),
-    })
-    local group = C.hgroup({ C.hspace(pad), C.cover(theme, d.cover_path, cover_w, cover_h, entry.title), C.hspace(pad), C.vgroup(info) }, "top")
     return group, group:getSize().h
 end
 
@@ -1354,8 +1314,8 @@ function Series:first_page_top(w)
     local top = { C.vspace(C.px(C.style.mela and 4 or 12)), (self:header(w)) }
     local links = self:links_block(w)
     if links then top[#top + 1] = links end
-    -- inside SimpleUI the plot is in "Dettagli": more chapters on page 1 (Mela: in its header)
-    local desc = C.style.id ~= "indice" and not C.style.integrated and not C.style.mela and self.entry.description
+    -- Indice: the plot is in "Dettagli", more chapters on page 1 (Mela: in its header)
+    local desc = C.style.id ~= "indice" and not C.style.mela and self.entry.description
     if desc and desc ~= "" then
         top[#top + 1] = C.vspace(C.px(10))
         local box = C.textbox(theme, desc, w - C.px(32), 15, { color = theme.text2, height = C.px(44) })

@@ -620,8 +620,7 @@ T.test("UI: eliminazione rapida dei capitoli scaricati", function()
     app:pop()
 end)
 
-T.test("UI: widget a tutto schermo con nome (come se lo aspetta SimpleUI)", function()
-    T.eq(app._sui_keep_homescreen, nil, "nessun flag interno di SimpleUI")
+T.test("UI: widget a tutto schermo con nome", function()
     T.eq(app.covers_fullscreen, true)
     T.eq(app.name, "tascabile")
 end)
@@ -852,8 +851,8 @@ T.test("TS-UI-05: un salvataggio non riuscito si vede e va nel log", function()
         T.contains(why, "versione più nuova")
         T.ok(seen, "avviso mostrato")
         T.contains(seen.text, "Salvataggio non riuscito")
-        -- SimpleUI/LibriMela: no "done" announced when the library was not saved
-        local SUILibrary = require("tascabile/ui/simpleui_library")
+        -- LibriMela: no "done" announced when the library was not saved
+        local SUILibrary = require("tascabile/ui/librimela_library")
         local res = SUILibrary.run(ctx, function() end, "mangaworld:2278/berserk", "favorite")
         T.eq(res.ok, false)
         T.contains(res.error or "", "Salvataggio non riuscito")
@@ -1020,23 +1019,42 @@ T.test("Lettore: fine capitolo → capitolo successivo nello stesso lettore", fu
     require("tascabile/reader/bridge").state.switching = false
 end)
 
-T.test("SimpleUI: icona di Tascabile copiata tra le icone personali solo se SimpleUI c'è", function()
-    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+T.test("Senza SimpleUI (0.37.0): con SimpleUI presente Tascabile non si aggancia e non copia icone", function()
+    -- decision of the user (13/12/2026): Tascabile lives inside LibriMela; SimpleUI's
+    -- folder, core and external-content extension are simply ignored
     package.loaded["libs/libkoreader-lfs"] = package.loaded["libs/libkoreader-lfs"] or require("lfs")
     local fs = require("tascabile/util/fs")
     local settings_dir = require("datastorage"):getSettingsDir()
-    local target = settings_dir .. "/simpleui/sui_icons/tascabile.svg"
-    local source = fs.read(T.root .. "/tascabile.koplugin/icons/tascabile.svg")
-    T.ok(source and source:find("<svg", 1, true), "icona nel plugin")
-    fs.remove_tree(settings_dir .. "/simpleui", settings_dir)
-    Plugin._shared.simpleui_icon_done = nil
-    Plugin._offer_simpleui_icon()
-    T.eq(fs.is_file(target), false, "senza SimpleUI non si crea niente")
     fs.mkdirp(settings_dir .. "/simpleui")
-    Plugin._shared.simpleui_icon_done = nil
-    Plugin._offer_simpleui_icon()
-    T.eq(fs.read(target), source)
+    local injected, ext = {}, { API_VERSION = 1, providers = {}, changes = 0 }
+    function ext.register(p) ext.providers[p.id] = p; return true end
+    function ext.changed() ext.changes = ext.changes + 1 end
+    local saved_core = package.loaded["infra/sui_core"]
+    local saved_ext = package.loaded["features/library/sui_external_content"]
+    package.loaded["infra/sui_core"] = {
+        BarInjection = { register = function(d) injected[#injected + 1] = d end, unregister = function() end },
+        getContentHeight = function() return 1000 end,
+    }
+    package.loaded["features/library/sui_external_content"] = ext
+    for _, m in ipairs({ "tascabile/ui/simpleui", "tascabile/ui/simpleui_modules", "tascabile/ui/simpleui_continue" }) do
+        package.loaded[m] = nil
+    end
+    local ok, err = pcall(function()
+        local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+        Plugin._shared.ctx = ctx
+        Plugin._shared.app = nil
+        Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+        T.eq(fs.is_file(settings_dir .. "/simpleui/sui_icons/tascabile.svg"), false, "nessuna icona per SimpleUI")
+        T.eq(#injected, 0, "nessuna barra di SimpleUI attorno a Tascabile")
+        T.eq(ext.providers.tascabile, nil, "nessuna serie nella Library di SimpleUI")
+        for _, m in ipairs({ "tascabile/ui/simpleui", "tascabile/ui/simpleui_modules", "tascabile/ui/simpleui_continue" }) do
+            T.eq(package.loaded[m], nil, m .. " non caricato")
+        end
+    end)
+    package.loaded["infra/sui_core"] = saved_core
+    package.loaded["features/library/sui_external_content"] = saved_ext
     fs.remove_tree(settings_dir .. "/simpleui", settings_dir)
+    if not ok then error(err, 0) end
 end)
 
 T.test("UI: tre stili × Colorsoft e Paperwhite, a colori e in bianco e nero: tutto entra nello schermo", function()
@@ -1243,82 +1261,6 @@ T.test("tema: niente seppia (v0.8.2): grigi neutri e chi aveva Sepia torna al te
     T.eq(st:get("theme"), "mela")
 end)
 
-T.test("SimpleUI: senza SimpleUI non si registra nulla e Tascabile resta com'era", function()
-    local SUI = require("tascabile/ui/simpleui")
-    SUI._reset()
-    package.loaded["infra/sui_core"] = nil
-    T.eq(SUI.available(), false)
-    T.eq(SUI.register(function() end), false)
-    T.eq(require("tascabile/ui/simpleui_modules").register(function() return ctx end, function() end), false)
-    local a = App:new({ ctx = ctx })
-    T.eq(a.integrated, nil)
-    T.contains(S.render(a), "Home", "barra di Tascabile con la Home")
-    a:close()
-end)
-
-T.test("SimpleUI: dentro le sue barre (Bar Injection) e moduli per la sua Home", function()
-    local SUI = require("tascabile/ui/simpleui")
-    local Modules = require("tascabile/ui/simpleui_modules")
-    SUI._reset()
-    Modules._reset()
-    local desc, active, registered = nil, nil, {}
-    local CONTENT_TOP, BAR_H = 82, 194
-    package.loaded["infra/sui_core"] = {
-        BarInjection = { register = function(d) desc = d end, unregister = function() end },
-        getContentHeight = function() return S.SCREEN_H - CONTENT_TOP - BAR_H end,
-        getTopInset = function() return CONTENT_TOP end,
-    }
-    package.loaded["infra/sui_store"] = { readSetting = function(_, key)
-        if key == "simpleui_qa_list" then return { "custom_qa_1", "custom_qa_2" } end
-        if key == "simpleui_qa_custom_qa_2" then return { plugin_key = "tascabile", plugin_method = "open" } end
-        return nil
-    end }
-    package.loaded["screens/sui_bottombar"] = { setActiveTab = function(_, action) active = action end }
-    package.loaded["modules/moduleregistry"] = { register = function(m) registered[#registered + 1] = m end }
-    T.ok(SUI.register(function(widget) widget:on_simpleui_inject() end))
-    T.eq(desc.widget_name, "tascabile")
-    T.eq(desc.is_pageable, false)
-    T.eq(SUI.tab_action(), "custom_qa_2")
-    -- what SimpleUI does on show: keep self[1] as the inner widget and call on_inject
-    local a = App:new({ ctx = ctx })
-    local inner = a[1]
-    desc.on_inject(a, { tabs = {} })
-    T.eq(active, "custom_qa_2", "scheda di Tascabile accesa nella barra di SimpleUI")
-    T.eq(a.integrated, true)
-    T.eq(a.tab, "library", "senza Home dentro SimpleUI")
-    T.eq(a[1], inner, "la radice resta quella avvolta da SimpleUI")
-    T.eq(inner:getSize().h, S.SCREEN_H - CONTENT_TOP - BAR_H, "altezza dello spazio tra le barre")
-    local txt = S.render(a)
-    for _, tab in ipairs({ "Libreria", "Novità", "Esplora", "Altro" }) do T.contains(txt, tab) end
-    for _, tab in ipairs({ "updates", "explore", "more", "library" }) do
-        a:switch(tab)
-        local content = a[1][1][2]
-        T.ok(content[1]:getSize().h <= content:getSize().h + 2, tab .. ": troppo alta")
-    end
-    a:switch("more")
-    T.contains(S.render(a), "Cronologia", "Altro: la cronologia prende il posto della Home")
-    a:close()
-    -- modules for SimpleUI's Home
-    T.ok(Modules.register(function() return ctx end, function() end))
-    T.eq(#registered, 3)
-    local C = require("tascabile/ui/components")
-    for _, m in ipairs(registered) do
-        T.ok(m.id and m.name and m.enabled_key and m.default_on == false, "contratto del modulo " .. tostring(m.id))
-        local before = C.style
-        local widget = m.build(S.SCREEN_W - 100, {})
-        T.eq(C.style, before, m.id .. ": lo stile di Tascabile resta quello di prima")
-        T.ok(widget, "il modulo si disegna: " .. m.id)
-        T.ok(widget:getSize().h <= m.getHeight({}) + 2, m.id .. ": altezza dichiarata")
-    end
-    for _, name in ipairs({ "infra/sui_core", "infra/sui_store", "screens/sui_bottombar", "modules/moduleregistry" }) do
-        package.loaded[name] = nil
-    end
-    SUI._reset()
-    Modules._reset()
-end)
-
--- ------------------------------------------------------------ v0.10.0 --
-
 local function listener_count(q) return #q.listeners end
 
 T.test("Pulizia: aprire e chiudere Serie e Download non lascia listener né salvataggi doppi", function()
@@ -1363,7 +1305,7 @@ T.test("Pulizia: aprire e chiudere Serie e Download non lascia listener né salv
     T.eq(next(a.tasks), nil, "nessun lavoro di rete rimasto")
     test_ctx.save = original_save
 
-    -- closed by someone else (SimpleUI changing tab, KOReader exiting)
+    -- closed by someone else (LibriMela changing tab, KOReader exiting)
     local b = App:new({ ctx = test_ctx })
     b:show()
     b:open_series(test_ctx.library:get(key))
@@ -1372,7 +1314,7 @@ T.test("Pulizia: aprire e chiudere Serie e Download non lascia listener né salv
     UIManager:close(b)
     T.eq(b.closed, true)
     T.eq(listener_count(q), base, "chiusura esterna: listener tolto")
-    -- SimpleUI's tab switch goes through onClose
+    -- LibriMela's tab switch goes through onClose
     local c = App:new({ ctx = test_ctx })
     c:show()
     c:open_series(test_ctx.library:get(key))
@@ -1380,7 +1322,7 @@ T.test("Pulizia: aprire e chiudere Serie e Download non lascia listener né salv
     T.eq(listener_count(q), base)
 end)
 
-T.test("Continua: stessa proposta nella Home, nella scheda e nel modulo di SimpleUI", function()
+T.test("Continua: stessa proposta nella Home e nella scheda", function()
     local Bridge = require("tascabile/reader/bridge")
     local Resume = require("tascabile/ui/resume")
     local test_ctx = new_context(T.tmpdir("ui-resume"))
@@ -1411,17 +1353,11 @@ T.test("Continua: stessa proposta nella Home, nella scheda e nel modulo di Simpl
         a:open_series(lib:get(key))
         T.contains(S.render(a), "Leggi il successivo · Cap. 182")
         S.tap(a, "Leggi il successivo · Cap. 182")
-        -- SimpleUI Home module
-        local Modules = require("tascabile/ui/simpleui_modules")
-        local mod = Modules.reading_module(function() return test_ctx end, function() end)
-        local widget = mod.build(1000)
-        T.contains(S.render(widget), "Prossimo · Cap. 182")
-        S.tap(widget, "Berserk")
         a:close()
     end)
     Bridge.read = original
     T.ok(ok, err)
-    T.eq(table.concat(opened, " "), table.concat({ key .. "/c182", key .. "/c182", key .. "/c182" }, " "), "Home, scheda e modulo aprono lo stesso capitolo")
+    T.eq(table.concat(opened, " "), table.concat({ key .. "/c182", key .. "/c182" }, " "), "Home e scheda aprono lo stesso capitolo")
     T.eq(lib:is_read(key, "c1"), false, "nessun capitolo precedente segnato come letto")
 end)
 
@@ -1432,7 +1368,7 @@ local function add_series(lib, n, prefix)
     end
 end
 
-T.test("Libreria: colonne scelte rispettate (anche dentro SimpleUI), pager solo con più pagine", function()
+T.test("Libreria: colonne scelte rispettate, pager solo con più pagine", function()
     local Grid = require("tascabile/ui/grid")
     local test_ctx = new_context(T.tmpdir("ui-cols"))
     add_series(test_ctx.library, 2, "Poche")
@@ -1445,11 +1381,6 @@ T.test("Libreria: colonne scelte rispettate (anche dentro SimpleUI), pager solo 
         local txt = S.render(a)
         T.eq(txt:find("1 / 1", 1, true), nil, "una sola pagina: niente frecce né 1 / 1")
         T.eq(txt:find("Pagina 1 di 1", 1, true), nil)
-        -- inside SimpleUI (v0.9.0 forced 3 columns)
-        a:on_simpleui_inject()
-        a:switch("library")
-        T.eq(a:current().columns, cols, "dentro SimpleUI: " .. cols)
-        T.eq(S.render(a):find("Pagina 1 di 1", 1, true), nil, "dentro SimpleUI: niente «Pagina 1 di 1»")
         a:close()
     end
     T.eq(test_ctx.settings:get("library_columns"), 4, "la preferenza salvata non cambia")
@@ -1496,13 +1427,12 @@ T.test("Altro: gruppi e nessun titolo di sezione isolato in fondo a una pagina",
     local test_ctx = new_context(T.tmpdir("ui-more"))
     for _, size in ipairs({ { 1264, 1680 }, { 1072, 1448 }, { 1264, 900 } }) do
         S.SCREEN_W, S.SCREEN_H = size[1], size[2]
-        for _, integrated in ipairs({ false, true }) do
+        for _, integrated in ipairs({ false }) do -- inside LibriMela: see «Stile senza LibriMela»
             local a = App:new({ ctx = test_ctx })
             a:show()
-            if integrated then a:on_simpleui_inject() end
             a:switch("more")
             local root = a:current()
-            local label0 = size[1] .. "x" .. size[2] .. (integrated and " SimpleUI" or "")
+            local label0 = size[1] .. "x" .. size[2] .. (integrated and " LibriMela" or "")
             local titles = {}
             for _, r in ipairs(root:rows()) do if r.section then titles[#titles + 1] = r.section end end
             T.eq(table.concat(titles, ","), "Libreria,Preferenze,Servizi e dati", label0)
@@ -1529,7 +1459,7 @@ T.test("Altro: gruppi e nessun titolo di sezione isolato in fondo a una pagina",
                     if id == "aspetto" then
                         local found = false
                         for _, r in ipairs(rows) do if r.section == "Modalità autonoma" then found = true end end
-                        T.eq(found, integrated, label .. ": «Modalità autonoma» solo dentro SimpleUI")
+                        T.eq(found, integrated, label .. ": «Modalità autonoma» solo dentro LibriMela")
                     end
                     a:pop()
                 end
@@ -1603,7 +1533,7 @@ T.test("Scheda: pagine dei capitoli senza salti né doppioni (ordine, aggiorname
     check("ordine invertito")
     sc:toggle_order()
     check("ordine ripristinato")
-    -- resize (e.g. inside SimpleUI's bars)
+    -- resize (e.g. inside LibriMela's bars)
     a.dimen.h = 1200
     a:rebuild()
     check("altezza ridotta")
@@ -1633,72 +1563,6 @@ T.test("Scheda: pagine dei capitoli senza salti né doppioni (ordine, aggiorname
     T.contains(txt, "Vai al capitolo")
     T.contains(txt, "In lettura")
     a:close()
-end)
-
-T.test("Moduli di SimpleUI: misure a più larghezze, colori come l'app, notte", function()
-    local Modules = require("tascabile/ui/simpleui_modules")
-    local C = require("tascabile/ui/components")
-    local test_ctx = new_context(T.tmpdir("ui-modules"))
-    add_series(test_ctx.library, 6, "Lettura")
-    for i = 1, 6 do
-        local key = "mangaworld:" .. i .. "/Lettura"
-        test_ctx.library:set_chapters(key, require("tascabile/core/model").normalize_chapters(
-            { { id = "a", label = "Capitolo 1", number = 1 }, { id = "b", label = "Capitolo 2", number = 2 } }, "asc", "manga"))
-        test_ctx.library:set_progress(key, "a", 2, 10)
-    end
-    local get_ctx = function() return test_ctx end
-    local reading = Modules.reading_module(get_ctx, function() end)
-    local actions = Modules.actions_module(function() end, get_ctx)
-    for _, w in ipairs({ 1216, 800, 600, 420, 260 }) do
-        local L = Modules.layout(w)
-        T.ok(L.cols >= 1 and L.cols <= Modules.MAX_COLS, w .. ": colonne")
-        T.ok(L.cols * L.cell_w + (L.cols - 1) * L.gap <= w, w .. ": entra nella larghezza")
-        T.ok(L.cols == 1 or L.cell_w >= C.px(Modules.MIN_CELL), w .. ": copertine leggibili")
-        local widget = reading.build(w, { col_w = w })
-        T.ok(widget:getSize().w <= w + 2, w .. ": larghezza del modulo")
-        T.ok(widget:getSize().h <= reading.getHeight({ col_w = w }) + 2, w .. ": altezza dichiarata")
-        local aw = actions.build(w, { col_w = w })
-        T.ok(aw:getSize().w <= w + 2, w .. ": azioni in larghezza")
-        T.ok(aw:getSize().h <= actions.getHeight({ col_w = w }) + 2, w .. ": altezza delle azioni")
-    end
-    T.eq(Modules.layout(1216).cols, 5)
-    T.ok(Modules.layout(600).cols >= 3, "metà larghezza: almeno 3 copertine")
-    T.eq(Modules.actions_layout(1216).rows, 1)
-    T.ok(Modules.actions_layout(300).rows >= 2, "colonna stretta: azioni su più righe")
-    T.ok(Modules.actions_layout(300).h > Modules.actions_layout(1216).h, "l'altezza segue le righe")
-    T.contains(S.render(reading.build(1216, {})), "Cap. 1 · 20%")
-    -- colours: the app's choice also on SimpleUI's Home
-    test_ctx.settings:set("color_mode", "gray")
-    T.eq(Modules.color_enabled(test_ctx), false, "bianco e nero scelto in Tascabile")
-    local a = App:new({ ctx = test_ctx })
-    T.eq(a.theme.color, false, "e nell'app")
-    a:close()
-    test_ctx.settings:set("color_mode", "auto")
-    T.eq(Modules.color_enabled(test_ctx), true)
-    -- black-and-white screen (Paperwhite): one helper answers everywhere
-    local ThemeBN = require("tascabile/ui/theme")
-    S.COLOR = false
-    T.eq(ThemeBN.screen_color(), false, "schermo in bianco e nero")
-    T.eq(ThemeBN.use_color(test_ctx.settings), false, "niente colori con color_mode auto")
-    T.eq(Modules.color_enabled(test_ctx), false, "nemmeno nella Home di SimpleUI")
-    local bn = App:new({ ctx = test_ctx })
-    T.eq(bn.theme.color, false, "né nell'app")
-    bn:close()
-    S.COLOR = true
-    T.eq(ThemeBN.use_color(test_ctx.settings), true)
-    T.eq(ThemeBN.use_color(nil), true, "senza impostazioni decide lo schermo")
-    -- night mode: pre-inverted theme in the module too
-    local Theme = require("tascabile/ui/theme")
-    local screen = require("device").screen
-    local saved_night = screen.night_mode
-    screen.night_mode = true
-    local captured
-    local original = Theme.new
-    Theme.new = function(...) captured = original(...) return captured end
-    reading.build(1216, {})
-    Theme.new = original
-    screen.night_mode = saved_night
-    T.eq(captured and captured.night, true, "modalità notte anche nel modulo")
 end)
 
 T.test("Icone: tema chiaro invertito dallo schermo (LibriMela di notte) senza quadrati chiari", function()
@@ -1859,7 +1723,7 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     T.eq(log.opts.tab, "library")
     T.eq(b.tab, "library")
     b:close()
-    -- the Content API always says "library" (SimpleUI); LibriMela's own origin wins
+    -- the Content API always says "library"; LibriMela's own origin wins
     local h = App:new({ ctx = ctx })
     h.origin, h.host_origin = "library", "home"
     h:show()
@@ -2510,7 +2374,6 @@ T.test("Colore di richiamo: arancione solo con i colori, in grigio niente (inchi
     T.eq(Theme.new("contrast", true, Blitbuffer, false).highlight, nil, "High Contrast")
     -- TS-UI-04: at night the chosen theme keeps its own (absent) accent, not Scuro's green
     T.eq(Theme.new("contrast", true, Blitbuffer, true).highlight, nil, "High Contrast di notte")
-    T.eq(Theme.new("simpleui", true, Blitbuffer, true).highlight, nil, "SimpleUI di notte")
     T.ok(Theme.new("dark", true, Blitbuffer, true).highlight ~= nil, "Scuro scelto: il suo accento anche di notte")
     local night = Theme.new("mela", true, Blitbuffer, true)
     T.eq(night.highlight.r, 255 - 0xE8, "notte: dipinto già invertito, appare arancione")
@@ -3104,7 +2967,7 @@ end)
 T.test("Conferme: solo per cancellare file; «Togli dalla Libreria» subito con un avviso", function()
     local Screen = require("tascabile/ui/screens/library")
     local Series = require("tascabile/ui/screens/series")
-    local SUILibrary = require("tascabile/ui/simpleui_library")
+    local SUILibrary = require("tascabile/ui/librimela_library")
     local lib = ctx.library
     local key = lib:upsert({ source = "mangaworld", id = "g4/conferme", title = "Conferme", kind = "manga" }).key
     lib:set_chapters(key, {
@@ -3181,7 +3044,7 @@ T.test("Conferme: solo per cancellare file; «Togli dalla Libreria» subito con 
         T.eq(asked, nil)
         T.contains(table.concat(notices, "|"), "Tolta dalla Libreria e dai Preferiti")
         T.ok(not lib:get(key).favorite)
-        -- and in LibriMela/SimpleUI's unified Library
+        -- and in LibriMela's unified Library
         lib:add(key)
         for _, act in ipairs(SUILibrary.item_actions(ctx, key)) do
             if act.id == "library_remove" then
@@ -4451,24 +4314,6 @@ T.test("TS-UI-10: una copertina si decodifica una volta finché resta a schermo"
     app:pop()
     T.eq(log.live, 0)
     package.loaded["ui/renderimage"] = real
-end)
-
-T.test("TS-UI-11: un errore in getContentHeight di SimpleUI non interrompe l'integrazione", function()
-    local saved = package.loaded["infra/sui_core"]
-    package.loaded["infra/sui_core"] = {
-        BarInjection = { register = function() end, unregister = function() end },
-        getContentHeight = function() error("SimpleUI rotto") end,
-    }
-    local test_ctx = new_context(T.tmpdir("ts-ui-11"))
-    local a = App:new({ ctx = test_ctx })
-    a:show()
-    local ok, err = pcall(a.on_simpleui_inject, a)
-    package.loaded["infra/sui_core"] = saved
-    T.ok(ok, tostring(err))
-    T.eq(a.integrated, true)
-    T.ok(a.content_w and a.content_h and a.content_h > 0, "misure di ripiego")
-    T.contains(S.render(a), "Libreria")
-    a:close()
 end)
 
 T.test("TS-UI-12: il tema di LibriMela riparte dai valori predefiniti, non da quelli letti prima", function()

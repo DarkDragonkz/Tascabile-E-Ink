@@ -237,7 +237,7 @@ C._gray_image = gray_image
 -- is decoded and scaled once and kept, already at its size, in the window's cache
 -- while it stays on screen. Rebuilds (a cover arriving every 0.8 s, a filter) reuse
 -- it; C.covers_end frees the ones the new screen no longer shows. Outside a rebuild
--- (SimpleUI's modules, a live card) each cover is an ImageWidget of its own, as before.
+-- (a live card) each cover is an ImageWidget of its own, as before.
 local cover_cache      -- the rebuilding window's cache: key -> scaled image (owned there, never by the ImageWidget)
 local covers_used      -- keys used by the rebuild in progress; nil outside a rebuild
 local covers_depth = 0 -- a rebuild inside a rebuild keeps the outer one's covers
@@ -320,8 +320,7 @@ function C.cover(theme, path, w, h, title)
     local inner
     if path then C.images_drawn = true end
     local border = C.px(C.style.cover_border or 0)
-    local shadow_px = C.style.cover_shadow and math.max(2, C.px(4)) or 0
-    local iw, ih = w - shadow_px - border * 2, h - shadow_px - border * 2
+    local iw, ih = w - border * 2, h - border * 2
     if type(path) == "table" and path.bb then
         -- an image already in memory (a book cover from KOReader's cache), owned
         -- by this widget; in the gray theme turned to gray like the others
@@ -362,20 +361,6 @@ function C.cover(theme, path, w, h, title)
         inner = C.center(w, h, C.textbox(theme, textutil.truncate(title or "", 40), w - C.px(16), 14,
             { align = "center", color = theme.text2, bg = theme.surface, font = C.style.title_font }))
     end
-    if C.style.cover_shadow then
-        -- SimpleUI: thin black frame and a grey shadow offset to the bottom right,
-        -- inside the same w x h so layouts keep their size
-        local sh = math.max(2, C.px(4))
-        local fw, fh = w - sh, h - sh
-        local framed = FrameContainer:new({
-            bordersize = border, color = theme.text, padding = 0, margin = 0,
-            background = theme.surface, width = fw, height = fh,
-            C.center(fw - border * 2, fh - border * 2, inner),
-        })
-        local shadow = C.box(fw, fh, theme.separator)
-        shadow.overlap_offset = { sh, sh }
-        return C.overlap(w, h, { shadow, framed })
-    end
     return FrameContainer:new({
         bordersize = border, padding = 0, margin = 0,
         -- Mela: a thin grey line like LibriMela's covers; the other styles draw it in ink
@@ -387,7 +372,7 @@ function C.cover(theme, path, w, h, title)
     })
 end
 
---- Badge rotondo nero con un numero (capitoli nuovi), come nella libreria di SimpleUI.
+--- Badge rotondo nero con un numero (capitoli nuovi), stile Mela.
 function C.round_badge(theme, label, size)
     local t = C.text(theme, label, size or 14, { bold = true, color = theme.bg })
     local h = math.max(C.px(size and 22 or 26), t:getSize().h + C.px(4))
@@ -399,7 +384,7 @@ function C.round_badge(theme, label, size)
     })
 end
 
---- Bandierina nera con la percentuale letta, come nella cronologia di SimpleUI.
+--- Bandierina nera con la percentuale letta.
 function C.flag(theme, label)
     local t = C.text(theme, label, 13, { bold = true, color = theme.bg })
     local fw = t:getSize().w + C.px(12)
@@ -553,7 +538,7 @@ function C.button(theme, label, w, callback, opts)
     local fg = opts.primary and theme.bg or theme.text
     local border = math.max(1, C.px(C.style.button_border > 0 and C.style.button_border or 1.5))
     if C.style.secondary == "fill" then
-        -- SimpleUI's dialogs: black primary, light grey secondary, no outline
+        -- Mela: black primary, light grey secondary, no outline
         if not opts.primary then bg = theme.surface end
         border = 0
     end
@@ -1018,55 +1003,8 @@ local function action_slot(theme, a, slot, h, icon)
     return C.tap(inner, a.callback, a.hold, slot, h)
 end
 
---- Barra del titolo con schede, come la libreria di SimpleUI (Library · Authors ·
--- Series · Tags): la scheda attiva in grassetto e sottolineata, azioni a destra.
--- opts: { tabs = { { id, label } … }, active, on_tab, actions }
-function C.tab_bar(theme, w, opts)
-    if C.style.titlebar == "large" then
-        -- Mela: the active section as the large title, the sections as a segmented capsule
-        local title
-        for _, tab in ipairs(opts.tabs) do
-            if tab.id == opts.active then title = tab.label end
-        end
-        return C.large_header(theme, w, {
-            title = title or opts.title, actions = opts.actions,
-            segments = opts.tabs, active = opts.active, on_tab = opts.on_tab,
-        })
-    end
-    local h = opts.height or C.px(56)
-    local pad = C.px(16)
-    local icon = C.px(28)
-    local slot = C.px(48)
-    local actions = {}
-    for _, a in ipairs(opts.actions or {}) do
-        actions[#actions + 1] = action_slot(theme, a, slot, h, icon)
-    end
-    local items = { C.hspace(pad) }
-    local used = pad * 2 + slot * #actions
-    local gap = C.px(22)
-    for i, tab in ipairs(opts.tabs) do
-        local on = tab.id == opts.active
-        local t = C.text(theme, tab.label, 21, { bold = on })
-        local tw = t:getSize().w
-        local cell = C.vgroup({
-            C.vspace(math.floor((h - t:getSize().h) / 2) - C.px(2)),
-            t,
-            C.vspace(C.px(5)),
-            on and C.box(tw, C.px(3), theme.text) or C.vspace(C.px(3)),
-        })
-        local cw = tw + (i < #opts.tabs and gap or 0)
-        items[#items + 1] = C.tap(C.left(cw, h, cell), function() opts.on_tab(tab.id) end, nil, cw, h)
-        used = used + cw
-    end
-    items[#items + 1] = C.hspace(math.max(0, w - used))
-    for _, a in ipairs(actions) do items[#items + 1] = a end
-    items[#items + 1] = C.hspace(pad)
-    return C.hgroup(items)
-end
-
 --- Barra superiore: indietro (se serve), titolo, azioni.
 function C.top_bar(theme, w, opts)
-    if opts.tabs then return C.tab_bar(theme, w, opts) end
     if C.style.titlebar == "large" then return C.large_header(theme, w, opts) end
     local h = opts.height or C.px(64)
     local pad = C.px(12)
@@ -1089,7 +1027,7 @@ function C.top_bar(theme, w, opts)
     if C.style.label_caps then
         title = C.label_text(theme, opts.title or "", 18, { max_width = title_w })
     else
-        title = C.title_text(theme, opts.title or "", opts.title_size or (C.style.id == "simpleui" and 22 or 26), { max_width = title_w })
+        title = C.title_text(theme, opts.title or "", opts.title_size or 26, { max_width = title_w })
     end
     left_items[#left_items + 1] = C.left(title_w, h, title)
     for _, a in ipairs(actions) do left_items[#left_items + 1] = a end
@@ -1170,38 +1108,38 @@ function C.ask(title, hint, ok_text, on_ok, opts)
 end
 
 --- Barra delle pagine, con icone in ogni stile: indietro e avanti (pressione lunga:
--- prima e ultima pagina), nello stile SimpleUI anche «prima» e «ultima»; un tocco sul
+-- prima e ultima pagina), dentro LibriMela anche «prima» e «ultima»; un tocco sul
 -- numero chiede la pagina. Le frecce che non portano da nessuna parte non compaiono
 -- (il loro posto resta, così il numero non si sposta). Mela: pulsanti tondi grigi.
 function C.pager(theme, w, page, pages, on_change)
     local h = C.px(48)
-    local sui = C.style.pager == "sui"
-    if pages <= 1 and not sui then return C.vspace(h) end
-    local side = sui and C.px(64) or C.px(80)
+    local full = C.style.pager == "full"
+    if pages <= 1 and not full then return C.vspace(h) end
+    local side = full and C.px(64) or C.px(80)
     local function arrow(icon, enabled, target, hold_target)
         if not enabled then return C.hspace(side) end
         local face
         if C.style.mela then
             face = C.round_button(theme, icon, nil, { size = C.px(40), icon_size = C.px(22) })
         else
-            face = C.icon(theme, icon, C.px(sui and 26 or 30))
+            face = C.icon(theme, icon, C.px(full and 26 or 30))
         end
         return C.tap(C.center(side, h, face), function() on_change(target) end,
             hold_target and function() on_change(hold_target) end or nil, side, h)
     end
-    local mid = w - side * (sui and 4 or 2)
-    -- in words as in the mockup (Mela and SimpleUI); the other styles keep «1 / 151»
-    local label_text = (sui or C.style.mela) and string.format("Pagina %d di %d", page, math.max(1, pages))
+    local mid = w - side * (full and 4 or 2)
+    -- in words as in the mockup (Mela); the other styles keep «1 / 151»
+    local label_text = (full or C.style.mela) and string.format("Pagina %d di %d", page, math.max(1, pages))
         or string.format("%d / %d", page, pages)
     local label = C.tap(C.center(mid, h, C.text(theme, label_text, 16,
-        { color = (sui and pages > 1) and theme.text or theme.text2 })), function()
+        { color = (full and pages > 1) and theme.text or theme.text2 })), function()
         if pages <= 1 then return end
         C.ask("Vai alla pagina", string.format("1–%d", pages), "Vai", function(value)
             local n = tonumber(value)
             if n then on_change(math.max(1, math.min(pages, math.floor(n)))) end
         end, { number = true })
     end, nil, mid, h)
-    if sui then
+    if full then
         return C.hgroup({ arrow("first", page > 1, 1), arrow("back", page > 1, page - 1), label,
             arrow("next", page < pages, page + 1), arrow("last", page < pages, pages) })
     end

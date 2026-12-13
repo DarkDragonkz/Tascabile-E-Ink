@@ -107,8 +107,8 @@ function Grid.cell(app, screen, item, L, opts)
         marks[#marks + 1] = C.vgroup({ C.vspace(L.cover_h - ob:getSize().h - C.px(6)),
             C.hgroup({ C.hspace(C.px(6)), ob }) })
     end
-    if C.style.badge == "sui" then
-        -- SimpleUI: round count badge top-right (new chapters)
+    if C.style.badge == "round" then
+        -- Mela: round count badge top-right (new chapters)
         local new = item.badge and item.badge:match("^%+(%d+)$")
         if new then
             local mark = C.round_badge(theme, new)
@@ -131,12 +131,8 @@ function Grid.cell(app, screen, item, L, opts)
         marks[#marks + 1] = mark
     end
     if #marks > 1 then badge = C.overlap(L.cell_w, L.cover_h, marks) end
-    -- SimpleUI centres the captions under the covers
-    local function caption(widget)
-        -- (LibriMela aligns them on the left, like Apple Books)
-        if C.style.badge == "sui" and not C.style.mela then return C.center(L.cell_w, widget:getSize().h, widget) end
-        return widget
-    end
+    -- captions aligned on the left, like LibriMela and Apple Books
+    local function caption(widget) return widget end
     local lines = {
         badge or cover,
         C.vspace(C.px(6)),
@@ -145,7 +141,7 @@ function Grid.cell(app, screen, item, L, opts)
     if opts.subtitle ~= false and item.subtitle and item.subtitle ~= "" then
         lines[#lines + 1] = caption(C.text(theme, item.subtitle, 13, { color = theme.text2, max_width = L.cell_w }))
     end
-    if opts.progress and item.progress and C.style.badge ~= "sui" then
+    if opts.progress and item.progress and C.style.badge ~= "round" then
         lines[#lines + 1] = C.vspace(C.px(6))
         lines[#lines + 1] = C.progress(theme, L.cell_w, C.px(4), item.progress)
     end

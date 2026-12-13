@@ -72,11 +72,11 @@ scheda della serie affiancata, griglie a 4 colonne (test «UI: in orizzontale…
 | Separatori | `#E2E2E2` | `#BDBDBD` | `#C8C8C8` | `#000000` | `#555555` |
 
 Mela (dalla v0.12.0) usa i colori di LibriMela 4 (`UI.COLOR`), con bordi `#BDBDBD`. Dentro
-LibriMela si usa la palette interna `librimela`, aggiornata dai suoi token; con SimpleUI la
-palette `simpleui` (`ui/theme.lua`). **Colore di richiamo** (capitoli nuovi, percentuali, link):
+LibriMela si usa la palette interna `librimela`, aggiornata dai suoi token (`ui/theme.lua`).
+**Colore di richiamo** (capitoli nuovi, percentuali, link):
 l'arancione di LibriMela `#E8590C` con Mela e Bianco, solo con il rendering a colori; in bianco e
-nero resta l'**inchiostro nero** in grassetto. Paper e Scuro usano il loro verde, High Contrast e
-SimpleUI nessun colore (`Theme.HIGHLIGHTS`).
+nero resta l'**inchiostro nero** in grassetto. Paper e Scuro usano il loro verde, High Contrast
+nessun colore (`Theme.HIGHLIGHTS`).
 
 Dalla v0.8.2 niente tinte calde: il tema Sepia è stato tolto (richiesta dell'utente) e
 sfondi, superfici, testi e separatori sono grigi neutri; un test lo controlla.
@@ -200,7 +200,7 @@ Stati: ● non letto · ◐ parziale (con %) · ✓ letto · "Scaricato" · "In 
 Home, nel filtro della Libreria e in Gestisci fonti; quando il capitolo da leggere non è
 scaricato il pulsante grande è «Collega una fonte» (corto: in orizzontale sta nella colonna) (apre Gestisci fonti); i capitoli
 non scaricati dicono «Non scaricato» (non «Nessun file»: non è una cartella locale);
-«Scarica…» non c'è (spento nei pulsanti quadrati di Scaffale e SimpleUI); in orizzontale la
+«Scarica…» non c'è (spento nei pulsanti quadrati di Scaffale); in orizzontale la
 riga «MangaDot · non più disponibile» va a capo. Capitoli letti, progressi e capitoli
 scaricati restano e si aprono. Aggiornamenti non le salta: una riga «N serie da fonti non
 più disponibili» con «Apri».

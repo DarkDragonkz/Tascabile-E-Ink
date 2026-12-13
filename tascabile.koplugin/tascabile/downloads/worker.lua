@@ -69,7 +69,7 @@ function Worker.comic_info(series, chapter, page_count, rtl)
         '<ComicInfo xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">',
         "  <Series>" .. xml_escape(series.title) .. "</Series>",
         -- a real title stays as it is; a bare «Issue 6» / «Chapter 12» label is shown in Italian
-        -- by the readers that use it as the document title (SimpleUI, KOReader's history)
+        -- by the readers that use it as the document title (LibriMela, KOReader's history)
         "  <Title>" .. xml_escape((chapter.title and chapter.title ~= "") and chapter.title
             or text.chapter_label(chapter.label)) .. "</Title>",
     }

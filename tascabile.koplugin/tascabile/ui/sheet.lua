@@ -9,7 +9,7 @@ Fogli d'azione, conferme e avvisi con un solo aspetto per stile.
 - **Stile Mela senza LibriMela** (o con un LibriMela più vecchio): fogli costruiti
   qui, con le misure e i grigi di LibriMela (foglio in basso con «Annulla» a parte,
   avviso centrato con due pulsanti affiancati).
-- **Stili Scaffale, Indice e SimpleUI**: i widget di KOReader, come prima.
+- **Stili Scaffale e Indice**: i widget di KOReader, come prima.
 
 I campi di testo usano sempre InputDialog di KOReader (tastiera di sistema), con
 gli stessi testi ovunque: titolo, suggerimento, «Annulla» e il verbo dell'azione.

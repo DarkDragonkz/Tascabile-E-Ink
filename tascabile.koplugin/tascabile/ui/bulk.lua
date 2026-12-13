@@ -19,7 +19,7 @@ local KEEP = "Letture e progressi restano salvati."
 
 --- Toglie una serie dalla Libreria: nessun file cancellato, quindi subito, senza
 -- conferma, con un avviso (decisione dell'utente, gruppo 4). Stesso testo della
--- Libreria unificata di LibriMela (simpleui_library). `Library:remove` toglie anche il
+-- Libreria unificata di LibriMela (librimela_library). `Library:remove` toglie anche il
 -- preferito: l'avviso lo dice.
 Bulk.REMOVED = "Tolta dalla Libreria · progressi e capitoli restano"
 Bulk.REMOVED_FAVORITE = "Tolta dalla Libreria e dai Preferiti · progressi e capitoli restano"

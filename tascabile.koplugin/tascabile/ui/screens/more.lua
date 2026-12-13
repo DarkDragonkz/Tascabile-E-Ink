@@ -199,7 +199,7 @@ function More:root_rows()
     end
     section("Preferenze")
     self:category_row(row, "lettura", "Direzione, doppie pagine e fine capitolo")
-    self:category_row(row, "aspetto", app.integrated and "Colori e aggiornamento E-Ink; stile senza " .. (app.host_name or "SimpleUI")
+    self:category_row(row, "aspetto", app.integrated and "Colori e aggiornamento E-Ink; stile senza " .. (app.host_name or "LibriMela")
         or "Colori, aggiornamento E-Ink, stile e tema")
     self:category_row(row, "fonti", "Cataloghi, lingue e verifica delle fonti")
     self:category_row(row, "archivio", "Cartella, cache e spazio libero")
@@ -325,7 +325,7 @@ function More:rows()
         for _, n in ipairs({ 1, 3, 6, 10, 0 }) do choices[#choices + 1] = { n, n == 0 and "Mai" or ("Ogni " .. n) } end
         pick("Refresh completo", s:get("full_refresh_every"), choices, function(n) s:set("full_refresh_every", n) app:save_data(s) app:refresh() end)
     end })
-    -- style and theme: here without SimpleUI, in "Modalità autonoma" inside it
+    -- style and theme: here without LibriMela, in "Modalità autonoma" inside it
     if app.integrated then
         section("Modalità autonoma")
         self:style_rows(row, true)
@@ -414,8 +414,6 @@ function More:info_rows(section, row)
     if app.host == "librimela" then
         local minor = app.lm_api and tonumber(app.lm_api.MINOR)
         host = "LibriMela" .. (minor and (" · UI API 1." .. minor) or "")
-    elseif app.host == "simpleui" then
-        host = "SimpleUI"
     end
     row({ title = "Integrazione", subtitle = host and "Le schermate di Tascabile dentro l'altra interfaccia" or "Tascabile si apre da solo, dal menu di KOReader",
         right = host or "Nessuna", chevron = false })
@@ -438,12 +436,12 @@ function More:info_rows(section, row)
     row({ title = "Codice e segnalazioni", subtitle = "github.com/DarkDragonkz/Tascabile-E-Ink", chevron = false })
 end
 
---- Stile e tema. Dentro SimpleUI valgono solo quando Tascabile è aperto senza SimpleUI.
+--- Stile e tema. Dentro LibriMela valgono solo quando Tascabile è aperto senza LibriMela.
 function More:style_rows(row, standalone_only)
     local app, s = self.app, self.app.ctx.settings
     local Style = require("tascabile/ui/style")
     local style = Style.get(s:get("style"))
-    local host = app.host_name or "SimpleUI"
+    local host = app.host_name or "LibriMela"
     row({ title = standalone_only and ("Stile senza " .. host) or "Stile", subtitle = style.hint, subtitle_lines = 2,
         right = style.letter .. " · " .. style.name, callback = function()
         local items = {}

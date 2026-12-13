@@ -34,7 +34,7 @@ local files = {
     "test_gateway_images",
     "test_update",
     "test_ui_smoke",
-    "test_simpleui_library",
+    "test_librimela_library",
 }
 
 local only = os.getenv("TASCABILE_TEST")

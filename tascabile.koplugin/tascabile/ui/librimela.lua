@@ -2,7 +2,7 @@
 Integrazione grafica con LibriMela 4 (plugin `librimela.koplugin`), solo attraverso
 la sua **UI Integration API** pubblica e versionata (`librimela/integration/ui`,
 versione 1; contratto in `docs/development/UI_API.md` del repository LibriMela).
-È separata dalla Content API (`ui/simpleui_library.lua`), che dice *cosa* compare
+È separata dalla Content API (`ui/librimela_library.lua`), che dice *cosa* compare
 nelle liste di LibriMela; questa dice *come* appare Tascabile dentro LibriMela:
 
 - barra di stato di LibriMela in alto (tocco = pannello rapido di LibriMela) e la
@@ -11,7 +11,7 @@ nelle liste di LibriMela; questa dice *come* appare Tascabile dentro LibriMela:
 - colori, caratteri e misure di LibriMela (stile interno `librimela`);
 - menu contestuali come fogli d'azione di LibriMela.
 
-Se LibriMela non è installato, non è attivo (interfaccia nativa, SimpleUI acceso) o
+Se LibriMela non è installato, non è attivo (interfaccia nativa di KOReader) o
 ha un'altra versione dell'API, non succede niente: Tascabile resta com'è.
 Nessun `require` di LibriMela: si legge solo `package.loaded`.
 ]]

@@ -129,7 +129,7 @@ function Screen:manage_collections()
 end
 
 --- Pressione lunga su una serie: le stesse azioni della Libreria unificata di
--- LibriMela (simpleui_library.item_actions), più gli stati di lettura in chiaro.
+-- LibriMela (librimela_library.item_actions), più gli stati di lettura in chiaro.
 function Screen:entry_menu(entry)
     local app, lib = self.app, self.app.ctx.library
     local items = {}
@@ -171,7 +171,7 @@ function Screen:entry_menu(entry)
         end }
     end
     -- TS-UI-06: «Segna tutto come…» and «Elimina capitoli scaricati» as in LibriMela's
-    -- unified Library (simpleui_library.item_actions) and the series page; marking is
+    -- unified Library (librimela_library.item_actions) and the series page; marking is
     -- reversible (no confirmation), deleting files asks
     local total, done = tonumber(entry.chapter_count) or 0, tonumber(entry.completed_count) or 0
     if total > 0 and done < total then
@@ -276,7 +276,7 @@ function Screen:build(w, h)
         on_tap = function(item) app:open_series(item.entry) end,
         on_hold = function(item) self:entry_menu(item.entry) end,
     }
-    -- the user's column choice (with or without SimpleUI), reduced only when the
+    -- the user's column choice (with or without LibriMela), reduced only when the
     -- width cannot fit readable covers; the saved preference is not touched
     local cols = Grid.columns(w, s:get("library_columns"), h)
     self.columns = cols

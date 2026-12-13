@@ -21,8 +21,7 @@
 #
 # Profilo separato ($KO_HOME_TASC) con SimpleUI, Apple Books, TachiKindle e kindlemtp
 # disattivati: si prova Tascabile da solo. Con TASCABILE_ALL=1 restano tutti attivi.
-# SUI_DIR=/percorso/simpleui.koplugin: usa quella SimpleUI (es. un ramo di sviluppo)
-# al posto di quella in ~/koplugins, solo per questa sessione dell'emulatore.
+# (Tascabile non si integra più con SimpleUI dalla 0.37.0.)
 set -u
 source "$HOME/koreader-dev/env.sh"
 REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
@@ -45,11 +44,6 @@ sync_plugin() {
     mkdir -p "$PLUGINS_DIR/tascabile.koplugin"
     rsync -a --delete "$REPO/tascabile.koplugin/" "$PLUGINS_DIR/tascabile.koplugin/"
     "$KODEV/link-plugins.sh" >/dev/null
-    if [ -n "${SUI_DIR:-}" ]; then
-        ln -sfn "$SUI_DIR" "$KOREADER/plugins/simpleui.koplugin"
-    elif [ -d "$PLUGINS_DIR/simpleui.koplugin" ]; then
-        ln -sfn "$PLUGINS_DIR/simpleui.koplugin" "$KOREADER/plugins/simpleui.koplugin"
-    fi
 }
 
 profile() {
