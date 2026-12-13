@@ -160,18 +160,22 @@ elenco. Pressione lunga = azioni rapide.
 La ricerca globale mostra i risultati raggruppati per fonte; ogni gruppo ha il suo
 stato (in corso, errore esplicito, nessun risultato) e "Tutti ›" per la lista completa.
 
-Contenuti per adulti: opzione tolta (decisione dell'utente, 0.36.2). I titoli che le fonti segnano
-18+ non si mostrano e «Gestione delle fonti» non ha interruttori né conferme per adulti. Atsumaru
+Contenuti per adulti: opzione tolta (decisione dell'utente, 0.36.2). «Gestione delle fonti» non
+ha interruttori né conferme per adulti; ogni fonte mostra quello che mostra il suo sito in modalità
+normale. Atsumaru
 è sempre come «Safe» sul sito (elenchi senza `adult`, ricerca con `isAdult:=false`, nessun filtro
 nostro sui tag): un titolo Hentai o Smut che il sito non segna 18+ può comparire, negli elenchi e
-nella ricerca. MangaWorld esclude sempre i generi adulti (negli «Ultimi» della Home, che non hanno
-i generi, con l'elenco del sito filtrato su quei generi); WeebCentral chiede sempre
-`adult=False`, anche per gli «Ultimi aggiornamenti» (dalla ricerca del sito). Le serie 18+ già in
-Libreria restano.
+nella ricerca. MangaWorld mostra tutto il sito principale, senza filtri nostri: i contenuti per
+adulti di MangaWorld sono su un sito a parte che Tascabile non usa (decisione dell'utente,
+0.37.1; il genere «Adulti» del sito principale sono manga maturi come Gantz o Elfen Lied). I
+Generi dei filtri sono quelli del modulo del sito. WeebCentral chiede sempre `adult=False` (il
+filtro del sito stesso), anche per gli «Ultimi aggiornamenti» (dalla ricerca del sito). Le serie
+18+ già in Libreria restano.
 
 Copertine: sempre con le loro proporzioni, adattate al riquadro e centrate, mai stirate. Da una
-fonte si prende la copertina verticale quando c'è (Atsumaru: `mediumImage`/`posterMedium`, 2:3;
-la `small` del sito è un quadrato ritagliato). Il «18+» di atsu.moe mostra solo titoli per adulti: per questo non si copia.
+fonte si prende la copertina verticale quando c'è (Atsumaru: `mediumImage`/`posterMedium`, 2:3,
+360×540, anche nella scheda, nella Libreria e in «Continua»; la `small` del sito è un quadrato
+ritagliato, la grande pesa circa 10 volte tanto). Il «18+» di atsu.moe mostra solo titoli per adulti: per questo non si copia.
 
 ### Scheda della serie
 ```text

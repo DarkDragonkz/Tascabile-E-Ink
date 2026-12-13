@@ -163,7 +163,9 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   proporzioni. WeebCentral «Ultimi aggiornamenti» dalla ricerca con `adult=False` (la pagina
   `latest-updates` non segna il 18+; dal vivo aveva una serie adulta nelle prime due pagine).
   MangaWorld «Ultimi capitoli» senza i titoli dei generi adulti, letti dall'archivio filtrato su
-  quei generi (145 titoli, ~7 pagine, ~8 s la prima volta, poi in memoria per 6 ore). Documenti
+  quei generi (145 titoli; dal vivo erano 8 pagine, e la memoria «6 ore» non funzionava perché
+  veniva scritta nel sottoprocesso: ogni apertura rifaceva tutte le richieste. Filtro tolto nella
+  0.37.1). Documenti
   onesti sul «Safe» di Atsumaru. Uccise le due mutazioni sopravvissute della revisione (M8, M9) e
   altre 9 sulle correzioni nuove. Schermate prima e dopo con immagini sintetiche in
   `correzioni/screenshot/atsu-copertine-*.png` delle note condivise. 412 test.
@@ -214,6 +216,17 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   controllo aggiornamenti. Difetto trovato: la finestra dell'aggiornamento mostra i punti senza il
   titolo «Tolto», quindi il primo punto sembrava una novità. Corretto nel CHANGELOG (la release
   pubblicata resta com'è); d'ora in poi ogni punto si legge da solo.
+- **0.37.1 (13/12/2026), MangaWorld come il sito principale, revisione della 0.36.3.**
+  Decisione dell'utente: niente filtro 18+ su MangaWorld. Il genere «Adulti» del sito principale
+  sono manga maturi (Gantz, Elfen Lied, Battle Royale…), l'hentai vero è sul sito a parte di
+  MangaWorld, che Tascabile non usa. Tolti `ADULT_GENRES`, `exclude` nelle richieste, lo scarto
+  locale delle schede, l'elenco 18+ scaricato dall'archivio con la sua cache, «Riprova» e il
+  messaggio. Così spariscono anche il difetto alto (cache persa nel sottoprocesso, 9 richieste a
+  ogni apertura) e quello medio (elenco incompleto preso per completo) della revisione. I Generi
+  dei filtri ora sono i 36 del modulo del sito. «Ultimi» ha `site_count`. Atsumaru: copertina
+  media (360×540) anche nella scheda, quindi in Libreria e in «Continua» (la grande pesava ~700
+  KB); un campo copertina `null` o vuoto passa al successivo. Tolto `WeebCentral.parse_latest`,
+  codice morto. Test scritti prima del codice (7 rossi per il motivo giusto), 405 test, luacheck 0.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

@@ -22,7 +22,7 @@ T.test("MangaWorld: ricerca dall'archivio (fixture 11/2026)", function()
     T.eq(items[1].title, "Berserk")
     T.contains(items[1].cover_url, "https://cdn.mangaworld.me/mangas/")
     T.eq(items[1].status, "In corso")
-    T.eq(items[1].adult, false)
+    T.eq(items[1].adult, nil, "MangaWorld non segna più 18+ (0.37.1)")
 end)
 
 T.test("MangaWorld: archivio paginato e Home", function()
@@ -82,89 +82,65 @@ T.test("MangaWorld: pagine del lettore (style=list)", function()
     for _, p in ipairs(pages) do T.contains(p, "https://cdn.mangaworld.me/chapters/") end
 end)
 
-T.test("MangaWorld: richiesta di ricerca con esclusione dei generi 18+, sempre (opzione tolta nella 0.36.2)", function()
+T.test("MangaWorld: ricerca come sul sito, senza escludere generi (0.37.1: filtro 18+ tolto)", function()
     local seen
     local src = source_with(MangaWorld, setmetatable({}, { __index = function(_, u)
         seen = u
         return { fixture = "mangaworld/search-berserk-2026-11.html" }
     end }))
-    -- a caller still passing the old option changes nothing
-    local res = src:search("berserk", 1, { status = "ongoing" }, { show_adult = true })
+    local res = src:search("berserk", 1, { status = "ongoing" })
     T.eq(#res.items, 3)
     T.contains(seen, "https://www.mangaworld.me/archive?keyword=berserk")
     T.contains(seen, "status=ongoing")
-    T.contains(seen, "exclude=adulti")
-    T.contains(seen, "exclude=hentai")
+    T.ok(not seen:find("exclude=", 1, true), "nessuna esclusione: " .. seen)
     T.eq(res.items[1].key, "mangaworld:2278/berserk")
 end)
 
--- a card of the archive fixture turned into an adult one (genre «hentai»)
+-- a card of the archive fixture with the genre «Adulti» (mature manga on the main site)
 local function mw_adult_card(page)
     local first = page:find('<article class="card', 1, true)
     local stop = page:find('</article>', first, true)
-    local card = page:sub(first, stop):gsub("genre=[%w%-]+", "genre=hentai", 1)
+    local card = page:sub(first, stop):gsub("genre=[%w%-]+", "genre=adulti", 1)
     return page:sub(1, first - 1) .. card .. page:sub(stop + 1)
 end
 
-T.test("MangaWorld: una scheda con genere adulto si scarta anche se il sito la manda", function()
+T.test("MangaWorld: una scheda con genere Adulti resta, come sul sito principale", function()
     local page = mw_adult_card(T.fixture("mangaworld/search-berserk-2026-11.html"))
-    T.eq(MangaWorld.parse_cards(page)[1].adult, true, "la scheda è adulta")
     local src = source_with(MangaWorld, setmetatable({}, { __index = function() return { body = page } end }))
     local res = assert(src:search("berserk", 1, {}))
-    T.eq(#res.items, 2, "la scheda adulta resta fuori")
-    for _, it in ipairs(res.items) do T.ok(it.key ~= "mangaworld:2278/berserk") end
+    T.eq(#res.items, 3, "nessuna scheda scartata")
+    T.eq(res.items[1].key, "mangaworld:2278/berserk")
 end)
 
-T.test("MangaWorld: «Ultimi» senza i titoli dei generi adulti (elenco del sito, una volta per sessione)", function()
+T.test("MangaWorld: «Ultimi» come la Home del sito, con una richiesta sola e site_count", function()
     local home = T.fixture("mangaworld/home-2026-11.html")
     local _, grid = require("tascabile/util/html").element_by_id(home, "div", "latest-grid")
-    T.eq(MangaWorld.parse_cards(grid)[1].id, "2127/sugarless")
-    -- the site's archive filtered on the adult genres: one page that has the first latest title
-    local adult_page = T.fixture("mangaworld/search-berserk-2026-11.html")
-        :gsub("/manga/2278/berserk", "/manga/2127/sugarless")
+    local cards = #MangaWorld.parse_cards(grid)
     local asked = {}
     local src = source_with(MangaWorld, setmetatable({}, { __index = function(_, u)
         asked[#asked + 1] = u
         if u == "https://www.mangaworld.me/" then return { body = home } end
-        if u:find("/archive?", 1, true) and u:find("genre=adulti", 1, true) then return { body = adult_page } end
-        return { status = 404, body = "" }
-    end }))
-    local res = assert(src:catalog("latest", 1, {}))
-    for _, it in ipairs(res.items) do T.ok(it.key ~= "mangaworld:2127/sugarless", "titolo adulto negli Ultimi") end
-    T.ok(#res.items > 5)
-    local list_url
-    for _, u in ipairs(asked) do if u:find("genre=adulti", 1, true) then list_url = u end end
-    T.ok(list_url, "chiesto l'elenco dei generi adulti")
-    for _, g in ipairs({ "hentai", "smut" }) do T.contains(list_url, "genre=" .. g) end
-    local n = #asked
-    assert(src:catalog("latest", 1, {}))
-    T.eq(#asked, n + 1, "la seconda volta solo la Home: l'elenco resta in memoria")
-end)
-
-T.test("MangaWorld: una scheda della Home con genere adulto resta fuori dagli «Ultimi»", function()
-    local home = T.fixture("mangaworld/home-2026-11.html")
-    local s = home:find('<article class="card', home:find('id="latest-grid"', 1, true), true)
-    local e = home:find('</article>', s, true)
-    -- the first latest card gets an adult genre link (today the Home cards have none)
-    home = home:sub(1, e - 1) .. '<a href="https://www.mangaworld.me/archive?genre=smut">Smut</a>' .. home:sub(e)
-    local empty = '<div id="filters-grid"></div>'
-    local src = source_with(MangaWorld, setmetatable({}, { __index = function(_, u)
-        if u == "https://www.mangaworld.me/" then return { body = home } end
-        return { body = empty }
-    end }))
-    local res = assert(src:catalog("latest", 1, {}))
-    for _, it in ipairs(res.items) do T.ok(it.key ~= "mangaworld:2127/sugarless", "scheda adulta negli Ultimi") end
-end)
-
-T.test("MangaWorld: se l'elenco dei generi adulti non arriva, gli «Ultimi» non si mostrano senza filtro", function()
-    local home = T.fixture("mangaworld/home-2026-11.html")
-    local src = source_with(MangaWorld, setmetatable({}, { __index = function(_, u)
-        if u == "https://www.mangaworld.me/" then return { body = home } end
         return { status = 503, body = "" }
     end }))
-    local res, err = src:catalog("latest", 1, {})
-    T.eq(res, nil, "niente elenco senza il controllo")
-    T.contains(err.message, "adulti")
+    local res = assert(src:catalog("latest", 1, {}))
+    T.eq(#asked, 1, "solo la Home, nessun elenco da escludere")
+    T.eq(res.items[1].key, "mangaworld:2127/sugarless")
+    T.eq(res.site_count, cards, "site_count: le schede della pagina")
+    assert(src:catalog("latest", 1, {}))
+    T.eq(#asked, 2)
+end)
+
+T.test("MangaWorld: i Generi dei filtri sono quelli del modulo del sito", function()
+    local page = T.fixture("mangaworld/archive-most-read-2026-11.html")
+    local site = {}
+    for v in page:gmatch('name="genre" value="([^"]+)"') do site[#site + 1] = v end
+    T.eq(#site, 36)
+    local genre
+    for _, def in ipairs(MangaWorld.FILTERS) do if def.id == "genre" then genre = def end end
+    local ours = {}
+    for _, o in ipairs(genre.options) do ours[#ours + 1] = o[1] end
+    T.eq(table.concat(ours, ","), table.concat(site, ","))
+    T.eq(MangaWorld.ADULT_GENRES, nil, "nessun elenco di generi da escludere")
 end)
 
 T.test("MangaWorld: serie, capitoli e pagine via rete finta", function()
@@ -196,14 +172,8 @@ T.test("WeebCentral: ricerca e popolari (fixture 11/2026)", function()
     T.eq(#popular, 32)
 end)
 
-T.test("WeebCentral: ultimi aggiornamenti", function()
-    local items = WeebCentral.parse_latest(T.fixture("weebcentral/latest-1-2026-11.html"))
-    T.eq(#items, 32)
-    T.eq(items[1].title, "Rooster Fighter")
-    T.eq(items[1].id, "01J76XYE97GF66D54C26JH4Q6A")
-    T.eq(items[1].subtitle, "Chapter 66.1")
-    T.ok(items[1].updated_at)
-    T.eq(items[2].title, "I Don't Know Which Is Love", "entità decodificate")
+T.test("WeebCentral: «Ultimi aggiornamenti» viene dalla ricerca, il vecchio lettore della pagina è tolto", function()
+    T.eq(WeebCentral.parse_latest, nil, "codice morto dalla 0.36.3, tolto nella 0.37.1")
 end)
 
 T.test("WeebCentral: scheda della serie", function()

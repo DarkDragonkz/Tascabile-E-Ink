@@ -74,6 +74,15 @@ local function str(v)
     return v ~= "" and v or nil
 end
 
+-- the first field that holds a usable string (null and "" skipped, unlike `or`)
+local function first_str(...)
+    for i = 1, select("#", ...) do
+        local v = str((select(i, ...)))
+        if v then return v end
+    end
+    return nil
+end
+
 local function decode(body)
     local data = json.decode(body or "")
     if type(data) ~= "table" then return nil end
@@ -129,8 +138,8 @@ local function summary_of(m)
         title = title,
         -- the medium poster (360x540, 2:3): the small one is a 180x180 square cut by the
         -- site, which in a vertical frame looked squashed (0.36.3); the square only last
-        cover_url = Atsu.image(m.posterMedium or m.mediumImage or m.poster or m.image
-            or m.posterSmall or m.smallImage),
+        cover_url = Atsu.image(first_str(m.posterMedium, m.mediumImage, m.poster, m.image,
+            m.posterSmall, m.smallImage)),
         status = STATUS[str(m.status) or ""] or str(m.status),
         subtitle = #parts > 0 and table.concat(parts, " · ") or nil,
         adult = adult_of(m),
@@ -208,7 +217,11 @@ function Atsu.parse_series(body, series_id)
         key = model.series_key("atsu", id),
         title = title,
         alt_titles = alt,
-        cover_url = type(poster) == "table" and Atsu.image(poster.image) or Atsu.image(poster),
+        -- the medium poster here too (360x540, ~66 KB): the Library and «Continua» take
+        -- the series' cover from here, and the large JPG (720x972) is ~10 times the bytes
+        cover_url = type(poster) == "table"
+            and Atsu.image(first_str(poster.mediumImage, poster.image, poster.largeImage))
+            or Atsu.image(poster),
         author = people(m.authors, "Author"),
         artist = people(m.authors, "Artist"),
         genres = names(m.genres),

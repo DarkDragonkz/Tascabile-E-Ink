@@ -54,7 +54,9 @@ T.test("Atsu: scheda con id AniList, autori, disegnatori e titoli alternativi", 
     T.eq(s.type_label, "Manga")
     T.eq(s.status, "In corso")
     T.eq(s.year, 2019)
-    T.eq(s.cover_url, CDN .. "/static/posters/finto1.jpg", "la copertina grande è JPG")
+    -- the medium poster (360x540, ~66 KB) also here: the large JPG (720x972, ~700 KB) ended
+    -- up in the Library and in «Continua» for nothing (0.37.1)
+    T.eq(s.cover_url, CDN .. "/static/posters/finto1-medium.webp", "la media anche nella scheda")
     T.eq(s.url, BASE .. "/manga/aB3dE")
     T.eq(s.lang, "en")
     T.contains(s.description, "inventata")
@@ -65,6 +67,17 @@ T.test("Atsu: scheda con id AniList, autori, disegnatori e titoli alternativi", 
     T.eq(bare.anilist_id, nil)
     T.eq(bare.author, nil)
     T.eq(bare.cover_url, nil)
+    local big = Atsu.parse_series('{"mangaPage":{"id":"g","title":"G","poster":{"image":"posters/g.jpg"}}}', "g")
+    T.eq(big.cover_url, CDN .. "/static/posters/g.jpg", "senza la media: la grande")
+end)
+
+T.test("Atsu: un campo copertina null o vuoto passa al successivo (json.null)", function()
+    local res = Atsu.parse_items('{"items":[{"id":"n","title":"N","posterMedium":null,'
+        .. '"mediumImage":"","poster":"posters/n.jpg","posterSmall":"posters/n-small.webp"}]}', 24)
+    T.eq(res.items[1].cover_url, CDN .. "/static/posters/n.jpg", "null e stringa vuota saltati")
+    local s = Atsu.parse_series('{"mangaPage":{"id":"m","title":"M","poster":'
+        .. '{"mediumImage":null,"image":"posters/m.jpg"}}}', "m")
+    T.eq(s.cover_url, CDN .. "/static/posters/m.jpg")
 end)
 
 T.test("Atsu: l'id del capitolo è il numero, qualunque gruppo vinca (T-01)", function()

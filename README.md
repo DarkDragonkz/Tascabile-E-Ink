@@ -150,9 +150,14 @@ automatico non vede finché non viene resa «latest» a mano su GitHub. Passi co
 | BatCave | Inglese | Solo tramite il **tuo Network Gateway** (dal 30/11/2026): pagine, copertine e immagini passano dal tuo server. Senza gateway la fonte mostra un errore esplicito. Vedi [`docs/GATEWAY.md`](docs/GATEWAY.md). |
 
 Tascabile legge solo pagine pubbliche, non aggira DRM, paywall, CAPTCHA o verifiche
-anti-bot, non esegue codice dei siti e non invia dati a terzi. I titoli che le fonti
-segnano 18+ non si mostrano (dalla 0.36.2 non c'è più un'opzione per vederli). Atsumaru segue il
-suo «Safe» alla lettera: un titolo Hentai o Smut che il sito non segna 18+ può comparire.
+anti-bot, non esegue codice dei siti e non invia dati a terzi. Non c'è un'opzione per i
+contenuti per adulti (dalla 0.36.2). Ogni fonte mostra quello che mostra il suo sito in modalità
+normale:
+- Atsumaru segue il suo «Safe» alla lettera: un titolo Hentai o Smut che il sito non segna 18+ può
+  comparire;
+- WeebCentral chiede al sito solo le serie non per adulti;
+- MangaWorld mostra tutto il sito principale. I contenuti per adulti di MangaWorld sono su un sito
+  a parte, che Tascabile non usa (decisione dell'utente, 0.37.1).
 Sei responsabile del rispetto dei termini delle fonti e dei diritti sui contenuti.
 
 ## Sviluppo

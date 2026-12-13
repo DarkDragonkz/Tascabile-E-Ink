@@ -165,6 +165,7 @@ aggiornamento interrotto proprio tra le due rinomine (ripristino a mano), downlo
 reali non provati nello sviluppo per scelta del progetto.
 
 Contenuti per adulti: opzione tolta (decisione dell'utente, 0.36.2). Non va rimessa: il «18+» di
-atsu.moe è «solo adulti» e MangaWorld ha un sito a parte per i contenuti 18+. Atsumaru segue il
+atsu.moe è «solo adulti» e MangaWorld ha un sito a parte per i contenuti 18+. Dalla 0.37.1
+MangaWorld non ha più un filtro nostro: mostra il sito principale (decisione dell'utente). Atsumaru segue il
 «Safe» del sito alla lettera, quindi qualche titolo con tag Hentai o Smut che il sito non segna
 `isAdult` può comparire nella ricerca e negli elenchi (scelta accettata).

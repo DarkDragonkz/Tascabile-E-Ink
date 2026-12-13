@@ -4,6 +4,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.37.1] — 2026-12-13
+
+MangaWorld mostra tutto il suo sito principale, e le copertine di Atsumaru sono più leggere.
+
+### Da provare sul Kindle
+- MangaWorld: «Ultimi capitoli» si apre subito, anche la seconda volta, senza attese.
+- MangaWorld: «Più letti» e la ricerca mostrano anche manga maturi come Gantz o Elfen Lied. Nei
+  filtri, i Generi sono quelli del sito, compreso «Adulti».
+- Atsumaru: apri una serie, poi torna alla Libreria: la copertina è verticale e intera.
+
+### Cambiato
+- MangaWorld non ha più un filtro 18+ nostro: mostra quello che mostra il suo sito principale,
+  come Atsumaru con «Safe». Il genere «Adulti» di quel sito sono manga maturi; i contenuti per
+  adulti di MangaWorld sono su un sito a parte, che Tascabile non usa (decisione dell'utente).
+- MangaWorld: «Ultimi capitoli» è di nuovo una richiesta sola. Prima leggeva ogni volta circa 8
+  pagine di elenco 18+, perché la memoria di 6 ore non funzionava.
+- Atsumaru: la scheda della serie usa la copertina media (360×540), come gli elenchi. Libreria e
+  «Continua a leggere» la prendono da lì: circa un decimo dei byte della grande.
+
+### Corretto
+- Atsumaru: un campo copertina vuoto nella risposta del sito non fa più sparire la copertina:
+  si passa al campo successivo.
+- MangaWorld: una pagina di «Ultimi capitoli» vuota non chiude più l'elenco prima del tempo.
 ## [0.37.0] — 2026-12-13
 
 Plugin più leggero, primo passo: tolta l'integrazione con SimpleUI (decisione dell'utente, che non

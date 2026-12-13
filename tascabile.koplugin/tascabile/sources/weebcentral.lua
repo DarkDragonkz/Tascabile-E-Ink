@@ -135,37 +135,6 @@ function WeebCentral.parse_search(page)
     return items
 end
 
---- Ultimi aggiornamenti: serie con l'ultimo capitolo uscito.
-function WeebCentral.parse_latest(page)
-    local items = {}
-    for tag, inner in html.each_tag_elements(page, "article") do
-        local id
-        for a in html.each_tag(inner, "a") do
-            id = series_id_from(html.attr(a, "href"))
-            if id then break end
-        end
-        if id then
-            local img = inner:match("<img[^>]*>")
-            local title = html.attr(tag, "data-tip")
-            if not title then
-                local _, t = html.element_with_class(inner, "div", "truncate")
-                title = t and html.text(t)
-            end
-            local chapter = inner:match("<span>%s*([^<]-)%s*</span>")
-            local time_tag = inner:match("<time[^>]*>")
-            if title and title ~= "" then
-                items[#items + 1] = {
-                    source = "weebcentral", id = id, title = html.decode_entities(title, true),
-                    cover_url = img and html.attr(img, "src") or nil,
-                    subtitle = chapter and html.text(chapter) or nil,
-                    updated_at = time_tag and text.parse_iso_date(html.attr(time_tag, "datetime")) or nil,
-                }
-            end
-        end
-    end
-    return items
-end
-
 --- Scheda della serie.
 function WeebCentral.parse_series(page, series_id)
     local title
