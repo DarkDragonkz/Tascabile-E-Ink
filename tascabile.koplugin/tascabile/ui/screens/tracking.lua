@@ -97,18 +97,21 @@ function Tracking:search(query)
     self.search_token = token
     app:online(function()
         if self.search_token ~= token then return end
-        self.search_token = nil
         if not self.searching then
             self.searching, self.results, self.error = true, nil, nil
             app:refresh_if_current(self)
         end
         app:task(self, function() return client:search(query, 8) end, function(result, err)
+            -- revisione della 0.36.0: an older search finishing later is not shown
+            if self.search_token ~= token then return end
+            self.search_token = nil
             self.searching = false
             self.results = result or {}
             self.error = not result and C.error_title(err) or nil
             app:refresh_if_current(self)
         end)
     end, function(err)
+        if self.search_token ~= token then return end
         self.searching, self.results, self.error = false, {}, C.error_title(err)
     end)
     app:refresh()

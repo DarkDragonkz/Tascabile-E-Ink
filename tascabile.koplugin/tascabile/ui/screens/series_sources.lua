@@ -100,7 +100,6 @@ function SeriesSources:search(query)
     self.search_token = token
     app:online(function()
         if self.search_token ~= token then return end
-        self.search_token = nil
         if not self.searching then
             self.searching, self.found, self.error, self.failed = true, nil, nil, nil
             app:refresh_if_current(self)
@@ -122,6 +121,9 @@ function SeriesSources:search(query)
             end
             return { items = found, errors = errors }
         end, function(result, err)
+            -- revisione della 0.36.0: an older search finishing later is not shown
+            if self.search_token ~= token then return end
+            self.search_token = nil
             self.searching = false
             if result then
                 self.found = result.items
@@ -134,6 +136,7 @@ function SeriesSources:search(query)
             app:refresh_if_current(self)
         end)
     end, function(err)
+        if self.search_token ~= token then return end
         self.searching, self.found, self.error, self.failed = false, {}, C.error_title(err), true
     end)
     app:refresh()

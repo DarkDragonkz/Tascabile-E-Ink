@@ -4488,6 +4488,46 @@ T.test("T-23: il messaggio «No reader engine» si chiude con l'API pubblica di 
     T.ok(not src:find("_window_stack", 1, true), "niente campi privati di UIManager")
 end)
 
+T.test("revisione della 0.36.0: una ricerca vecchia che finisce dopo non sostituisce la nuova (Tracking, Fonti della serie)", function()
+    local test_ctx = new_context(T.tmpdir("g5c-stale"))
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    local entry = test_ctx.library:upsert({ source = "mangaworld", id = "1/b", title = "B", kind = "manga", lang = "it" })
+    local done = {}
+    a.task = function(_, _, _, on_done) done[#done + 1] = on_done return { done = false, cancel = function() end } end
+    -- Tracking (opening it may already start a search)
+    local tr = require("tascabile/ui/screens/tracking").new(a, entry.key)
+    a:push(tr)
+    local n = #done
+    tr:search("Primo titolo")
+    tr:search("Secondo titolo")
+    T.eq(#done, n + 2, "due ricerche partite")
+    done[n + 2]({ { id = 2, title = "Risultato del secondo" } })
+    done[n + 1]({ { id = 1, title = "Risultato del primo" } })
+    T.eq(tr.results[1].title, "Risultato del secondo", "Tracking: risultati della ricerca mostrata")
+    T.eq(tr.searching, false)
+    -- the old one finishing first does not end the new one's «Cerco…»
+    tr:search("Terzo")
+    tr:search("Quarto")
+    done[n + 3]({ { id = 3, title = "Risultato del terzo" } })
+    T.eq(tr.searching, true, "la ricerca nuova è ancora in corso")
+    T.eq(tr.results, nil)
+    done[n + 4]({ { id = 4, title = "Risultato del quarto" } })
+    T.eq(tr.results[1].title, "Risultato del quarto")
+    a:pop()
+    -- Fonti della serie
+    local ss = require("tascabile/ui/screens/series_sources").new(a, { key = entry.key, entry = entry })
+    a:push(ss)
+    n = #done
+    ss:search("Primo")
+    ss:search("Secondo")
+    T.eq(#done, n + 2)
+    done[n + 2]({ items = { { key = "x:2", title = "Secondo" } }, errors = {} })
+    done[n + 1]({ items = { { key = "x:1", title = "Primo" } }, errors = {} })
+    T.eq(ss.found[1].title, "Secondo", "Fonti della serie: risultati della ricerca mostrata")
+    a:close()
+end)
+
 T.test("T-06: progressi non salvati leggendo da fuori (LibriMela, cronologia): un avviso, una volta", function()
     local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
     Plugin._shared.ctx = ctx
