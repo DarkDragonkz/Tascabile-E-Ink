@@ -10,6 +10,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   Libreria dice davvero un'altra cosa (regressione della 0.36.0).
 - Tracking e «Fonti della serie»: una ricerca vecchia che finisce dopo una nuova non ne sostituisce
   più i risultati e non toglie il suo «Cerco…» (TS-UI-07, revisione della 0.36.0).
+- Se il Kindle non dà `boot_id`, un download rimasto da prima di un riavvio continua a non essere
+  fermato, ma ora il registro lo dice (T-11).
 
 ## [0.36.0] — 2026-12-13
 

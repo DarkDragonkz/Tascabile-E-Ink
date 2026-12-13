@@ -123,6 +123,13 @@ end
 function Queue:_note_worker(pid)
     local start = proc_identity(Queue.proc.stat(pid))
     local boot = Queue.proc.boot_id()
+    if not boot and not self.boot_warned then
+        -- revisione della 0.36.0: without it a download left by a restart is never
+        -- stopped (better than a wrong kill), but the log says why
+        self.boot_warned = true
+        require("tascabile/util/log").warn("coda: boot_id non leggibile, il pid del download non si annota:"
+            .. " dopo un riavvio di KOReader un download rimasto non verrà fermato")
+    end
     if not start or not boot then return end
     fs.mkdirp(self.ctx.data_dir .. "/cache")
     local ok, err = fs.write_atomic(self:_worker_note(),
@@ -144,7 +151,12 @@ function Queue:_stop_left_worker()
     if not pid or pid <= 1 then return end
     -- same boot of the Kindle (a note without it, from 0.35.x, is not trusted)
     local boot = Queue.proc.boot_id()
-    if not boot or note.boot ~= boot then return end
+    if not boot then
+        require("tascabile/util/log").warn("coda: boot_id non leggibile, il download rimasto (pid", pid,
+            ") non si ferma")
+        return
+    end
+    if note.boot ~= boot then return end
     local own_pid, own_group = Queue.proc.self_ids()
     if pid == own_pid or pid == own_group then return end
     local start, group = proc_identity(Queue.proc.stat(pid))

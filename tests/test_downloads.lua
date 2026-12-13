@@ -1346,6 +1346,22 @@ T.test("T-11: un download rimasto da prima del riavvio si ferma prima di riparti
         T.ok(done and fs.is_file(file), "annotato")
         done(nil, { kind = "integrity", message = "pagina guasta" })
         T.ok(not fs.is_file(file), "tolto alla fine del download")
+        -- revisione della 0.36.0: without boot_id nothing is stopped, but the log says so
+        local Log = require("tascabile/util/log")
+        Log.recent = {}
+        boot.id = nil
+        Async.run = function(_, callback) done = callback return { cancel = function() end, pid = 4247 } end
+        alive[4247] = stat_line(4247, 4247, 902)
+        q:enqueue(SERIES.key, { CHAPTER.id }, { force = true })
+        if not q.current then q:resume() end
+        Async.run = run
+        T.ok(not fs.is_file(file), "senza boot_id nessuna nota")
+        T.ok(Log.has("boot_id"), "e una riga nel registro")
+        T.ok(fs.write_atomic(file, 'return { pid = 4247, start = "902", boot = "boot-1" }'))
+        Log.recent = {}
+        Queue.new(ctx, { schedule = function() end })
+        T.eq(#killed, 0, "senza boot_id nessun kill")
+        T.ok(Log.has("boot_id"), "detto nel registro anche all'avvio")
     end)
     Queue.proc = proc
     assert(ok, err)
