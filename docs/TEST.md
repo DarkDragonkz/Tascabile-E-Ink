@@ -17,7 +17,7 @@ temporanea). Regole per test e fixture: `CONTRIBUTING.md`.
 
 ## Stato attuale
 
-In CI (LuaJIT, Linux) passano **405 test** (0.37.1: MangaWorld senza filtro 18+, copertine medie di Atsumaru); `luacheck` dà 0 avvisi. Nei file ci sono 405 `T.test`,
+In CI (LuaJIT, Linux) passano **406 test** (0.37.2: nome dei capitoli letti online per LibriMela); `luacheck` dà 0 avvisi. Nei file ci sono 406 `T.test`,
 tutti eseguiti. Con `lupa` su Windows alcuni test di
 `test_storage` e `test_downloads` falliscono per percorsi e rinomine di Windows: fa fede la CI.
 Gli esiti versione per versione fino alla 0.25.0 sono in

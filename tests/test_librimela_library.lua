@@ -261,6 +261,36 @@ T.test("LibriMela: describe() per la tendina del lettore (serie, capitolo, fonte
     T.eq(Provider.describe(ctx, nil), nil)
 end)
 
+T.test("LibriMela: describe() di un capitolo letto online anche dopo che la cache l'ha tolto", function()
+    -- LibriMela asks describe() for every row of its History, also for files that the
+    -- online cache has already deleted: their name is hash(serie, capitolo), not registered
+    -- anymore. Without this the row showed «22a498a6e414f874» and the stats «Senza titolo».
+    local ctx = new_context("lm-describe-online")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
+    local other = add_series(ctx, "mangaworld", "2/berserk", "Berserk", "manga", 5)
+    assert(ctx.library:set_progress(op, "c7", 2, 10))
+    assert(ctx.library:set_progress(other, "c1", 1, 10))
+    local Provider = require("tascabile/ui/librimela_library")
+    local hash = require("tascabile/util/hash")
+    local name = hash.key(op .. "\0" .. "c7")
+    for _, file in ipairs({ name .. ".cbz", name .. " (2).cbz" }) do
+        local path = ctx:online_dir() .. "/" .. file
+        T.eq(Provider.owns(ctx, path), true)
+        local d = Provider.describe(ctx, path)
+        T.ok(d, "descritto: " .. file)
+        T.eq(d.series, "One Piece")
+        T.eq(d.chapter, "Capitolo 7")
+        T.eq(d.source, "MangaWorld")
+    end
+    local b = Provider.describe(ctx, ctx:online_dir() .. "/" .. hash.key(other .. "\0" .. "c1") .. ".cbz")
+    T.eq(b and b.series, "Berserk", "anche l'altra serie")
+    -- a new reading after the first lookup is found too (the memo follows the history)
+    assert(ctx.library:set_progress(op, "c9", 1, 10))
+    local c = Provider.describe(ctx, ctx:online_dir() .. "/" .. hash.key(op .. "\0" .. "c9") .. ".cbz")
+    T.eq(c and c.chapter, "Capitolo 9")
+    T.eq(Provider.describe(ctx, ctx:online_dir() .. "/0123456789abcdef.cbz"), nil, "hash sconosciuto: nil")
+end)
+
 -- LibriMela 4.3 (Content API 1.1): azioni dichiarate, stato, avanzamento, provenienza
 local function fake_librimela11()
     local reg = fake_librimela()

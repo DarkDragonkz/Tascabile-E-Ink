@@ -234,6 +234,15 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   Tascabile, scheda della serie, ripresa online, 5 capitoli in coda poi scaricati (CBZ integri),
   capitolo scaricato aperto, AniList «Sincronizza ora» senza `mutation`. Nei dati cambiano solo le
   cose fatte nella prova e lo stato del controllo aggiornamenti.
+- **0.37.2 (13/12/2026), nome dei capitoli letti online in LibriMela.** La Cronologia di
+  LibriMela mostrava «22a498a6e414f874» e le Statistiche «Senza titolo»: LibriMela chiede
+  `describe(path)` a ogni ridisegno, e per un file della cache online già tolto il percorso non
+  era più registrato. Ora `describe` ricava serie e capitolo dal nome del file
+  (hash(serie, capitolo), con o senza « (N)») confrontandolo con la cronologia di lettura di
+  Tascabile (200 voci), con una mappa rifatta solo quando la cronologia cambia. Sui dati della
+  copia del Kindle 10 dei 13 nomi a hash si ritrovano, compreso quello segnalato; i 3 restanti non
+  sono nella cronologia di Tascabile. Test prima del codice (rosso per il motivo giusto), 406 test.
+  Coordinato con LibriMela, che salva l'alias e così il nome resta anche nelle Statistiche.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

@@ -392,6 +392,40 @@ end
 -- { series, chapter, source, cover_file } (stringhe, ognuna facoltativa) o nil.
 -- Solo dati locali: libreria, capitolo in lettura (file online), copertina in cache.
 -- Mai una percentuale: l'avanzamento che LibriMela mostra è quello del capitolo.
+-- A file of the online cache is named hash(serie, capitolo) (`downloads/queue.lua`), with
+-- « (N)» when the name was taken. Once the cache deletes it the path is not registered any
+-- more, but LibriMela keeps it in its History and asks describe() at every redraw: the
+-- chapter comes from Tascabile's reading history (every online reading writes there, up to
+-- 200 entries). The map is rebuilt only when the history changes.
+local online_memo = { sig = nil, map = nil }
+
+local function history_signature(history)
+    local h = history[1]
+    return h and table.concat({ #history, tostring(h.key), tostring(h.chapter), tostring(h.at) }, "|") or "0"
+end
+
+local function online_chapter(library, path)
+    local name = path:match("([^/]+)$") or ""
+    local id = name:match("^(%x+)%.cbz$") or name:match("^(%x+) %(%d+%)%.cbz$")
+    if not id then return nil end
+    local history = library.data.history or {}
+    local sig = history_signature(history)
+    if online_memo.sig ~= sig or online_memo.library ~= library then
+        local hash = require("tascabile/util/hash")
+        local map = {}
+        for _, h in ipairs(history) do
+            if h.key and h.chapter then
+                local k = hash.key(h.key .. "\0" .. h.chapter)
+                if not map[k] then map[k] = { h.key, h.chapter } end
+            end
+        end
+        online_memo.sig, online_memo.map, online_memo.library = sig, map, library
+    end
+    local hit = online_memo.map[id]
+    if hit then return hit[1], hit[2] end
+    return nil
+end
+
 -- `opts` come per `owns` (T-02: con `device`, anche le serie scaricate fuori dalla
 -- libreria, che il fornitore di LibriMela 1.1 dichiara sue).
 function M.describe(ctx, path, opts)
@@ -404,6 +438,9 @@ function M.describe(ctx, path, opts)
         local Bridge = package.loaded["tascabile/reader/bridge"]
         local r = Bridge and Bridge.state and Bridge.state.reading
         if r and r.path == path then key, chapter_id = r.key, r.chapter end
+    end
+    if not key then -- read online and already deleted by the cache: from the file name
+        key, chapter_id = online_chapter(library, path)
     end
     local entry = key and library:get(key)
     if not entry then return nil end

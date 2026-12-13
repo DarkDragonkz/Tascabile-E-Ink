@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.37.2] — 2026-12-13
+
+I capitoli letti online hanno il loro nome anche nella Cronologia e nelle Statistiche di LibriMela.
+
+### Da provare sul Kindle
+- LibriMela › Cronologia: un capitolo letto online da Tascabile compare come «Serie» con il
+  capitolo e la copertina della serie, non più come un codice tipo «22a498a6e414f874».
+- LibriMela › Statistiche › Più letti: niente più «Senza titolo» per quei capitoli.
+
+### Corretto
+- Un capitolo letto online, una volta tolto dalla cache, non aveva più nome per LibriMela. Ora
+  Tascabile lo ritrova dalla sua cronologia di lettura (le ultime 200 letture), anche per le
+  letture fatte prima di questa versione. Più vecchie di così restano senza nome.
 ## [0.37.1] — 2026-12-13
 
 MangaWorld mostra tutto il suo sito principale, e le copertine di Atsumaru sono più leggere.
