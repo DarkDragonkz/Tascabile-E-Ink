@@ -4,6 +4,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.37.6] — 2026-12-13
+
+Ritocchi della revisione della 0.37.3.
+
+### Da provare sul Kindle
+- Apri due volte LibriMela › Altro › Statistiche dopo un riavvio: la seconda volta, dopo il
+  riavvio, si apre subito anche con molte letture online vecchie.
+
+### Corretto
+- I nomi dei capitoli online letti prima della 0.37.5 si cercano nell'archivio della serie una
+  volta sola, poi Tascabile li ricorda: dal riavvio successivo Cronologia e Statistiche di
+  LibriMela non aprono più gli archivi (prova con 60 serie: da 1,35 s a 6 ms).
+- Una voce non valida nella mappa della cache online si scarta da sola, senza toccare le altre.
+
 ## [0.37.5] — 2026-12-13
 
 Pulizia del codice vecchio (gruppo 2) e ritocchi della revisione della 0.37.1 e 0.37.2. (Il tag
@@ -39,9 +53,9 @@ I nomi dei capitoli letti online restano anche dopo la pulizia della cache, e qu
   Cronologia di LibriMela non mostra i file che non ci sono più.)
 
 ### Corretto
-- Un capitolo letto online, tolto dalla cache, ora ha sempre il suo nome per LibriMela: Tascabile
-  ricorda quale serie e capitolo era ogni file (le ultime 500 letture online, in un file a parte).
-  Per le letture fatte prima di questa versione resta la ricerca nella cronologia di lettura.
+- Un capitolo letto online e poi tolto dalla cache conserva il suo nome per LibriMela, se è fra le
+  ultime 500 letture online (Tascabile ricorda serie e capitolo in un file a parte) oppure fra le
+  ultime 200 voci della cronologia di lettura di Tascabile. Più vecchio di così resta senza nome.
 - Le immagini non chiedono più ai siti il formato AVIF, che Tascabile non sa aprire.
 
 ### Tolto

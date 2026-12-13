@@ -265,13 +265,25 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   correzioni, tutte uccise. 410 test, luacheck 0. CI e ZIP a posto.
   Prova E-3 nell'emulatore con copia del Kindle (0.36.2 + LibriMela 4.10.22 → 0.37.3 dal menu):
   aggiornamento e riavvio senza errori; il capitolo 182 di One Piece letto online scrive la sua voce
-  nella mappa (serie e capitolo, nient'altro); dopo «Svuota» il file è tolto e la voce resta; Più
+  nella mappa (serie, capitolo e data del download, senza titoli né percorsi); dopo «Svuota» il file è tolto e la voce resta; Più
   letti senza «Senza titolo»; sincronizzazione AniList, 0 mutazioni; uscita dal menu di KOReader.
   Trovato: la Cronologia di LibriMela nasconde i file che non esistono più (`history_model.lua`),
   quindi la mappa serve alle statistiche (`Data.scanHistory` chiede `describe` anche per i file
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.37.6 (13/12/2026), revisione della 0.37.3.** `describe` ricorda nella mappa il nome dei
+  capitoli delle voci vecchie (`OnlineNames:learn`: in memoria, salvato dopo 5 s o con
+  `Context:save`), sia per le voci della 0.37.3 senza nome sia per le letture trovate nella
+  cronologia: l'archivio dei capitoli si apre una volta, poi più. Voci della mappa controllate una
+  a una (id esadecimale, serie, capitolo stringa o numero; nome facoltativo); un capitolo tabella è
+  rifiutato. Test sul limite predefinito di 500. Una formula sola per il codice di un capitolo
+  (`OnlineNames.chapter_code`): file online, file di avanzamento della coda e cartella di lavoro.
+  L'espulsione resta per data di download (scritto nel modulo e in ARCHITETTURA). CHANGELOG della
+  0.37.3 con i casi veri invece di «sempre». Misure: 60 serie da 1500 capitoli, 200 voci senza
+  nome: 0.37.5 1443 e 1353 ms (60 archivi a ogni avvio), 0.37.6 1254 ms al primo avvio e 5,6 ms
+  al secondo (0 archivi). Copia del Kindle (18 voci): 0.37.5 85 e 92 ms (11 archivi), 0.37.6 89 e
+  0,4 ms (0 archivi). Test prima del codice; 6 mutazioni, tutte uccise. 416 test, luacheck 0.
 - **0.37.5 (13/12/2026), pulizia gruppo 2 e revisione della 0.37.1-0.37.2.** Il tag v0.37.4 è
   senza release: `git add` si è fermato su un percorso già tolto e il commit «Tascabile 0.37.4»
   conteneva solo la fixture cancellata; la CI ha fermato la release (tag diverso dalla versione).

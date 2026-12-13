@@ -351,6 +351,62 @@ T.test("describe(): con la mappa non carica l'archivio dei capitoli e dà la cop
     T.eq(d.cover_file, cover, "copertina della serie anche per un capitolo già tolto")
 end)
 
+T.test("Mappa della cache online: 500 voci di serie, voci non valide scartate una a una", function()
+    local ctx = new_context("lm-names-valid")
+    local OnlineNames = require("tascabile/storage/online_names")
+    local path = ctx.data_dir .. "/online_names.lua"
+    local names = OnlineNames.open(path)
+    T.eq(names.max, 500, "limite predefinito")
+    for i = 1, 501 do names:learn(string.format("%016x.cbz", i), "mangaworld:1/a", "c" .. i, i) end
+    T.eq(names:count(), 500, "la più vecchia tolta anche senza max esplicito")
+    -- a chapter that is not a string or a number is refused, never stored as «table: 0x…»
+    T.eq((names:remember(string.format("%016x.cbz", 9999), "mangaworld:1/a", {}, 1)), nil)
+    T.eq(names:find(string.format("%016x.cbz", 9999)), nil)
+    -- a file with good and bad entries: only the bad ones go
+    local fs = require("tascabile/util/fs")
+    fs.mkdirp(ctx.data_dir)
+    local f = assert(io.open(path, "wb"))
+    f:write('return {_schema=1,names={["00000000000000aa"]={"mangaworld:1/a","c1",5,"Capitolo 1"},'
+        .. '["00000000000000bb"]="rotta",["00000000000000cc"]={"mangaworld:1/a",{},5},'
+        .. '["00000000000000dd"]={{},"c2",5},["non-hex"]={"mangaworld:1/a","c3",5},'
+        .. '["00000000000000ee"]={"mangaworld:1/a","c4",5,{}}}}')
+    f:close()
+    local again = OnlineNames.open(path)
+    T.eq(again:count(), 2, "restano la voce buona e quella con un nome non valido, senza il nome")
+    local k, c, l = again:find("00000000000000aa.cbz")
+    T.eq(k, "mangaworld:1/a"); T.eq(c, "c1"); T.eq(l, "Capitolo 1")
+    local _, c4, l4 = again:find("00000000000000ee.cbz")
+    T.eq(c4, "c4"); T.eq(l4, nil)
+end)
+
+T.test("describe(): le voci vecchie senza nome caricano l'archivio una volta, poi la mappa lo ricorda", function()
+    local ctx, root = new_context("lm-names-learn")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
+    assert(ctx.library:save())
+    local OnlineNames = require("tascabile/storage/online_names")
+    -- a 0.37.3 entry (no name) and a reading known only from the history (before 0.37.3)
+    local mapped = OnlineNames.file_name(op, "c4")
+    assert(ctx:online_names():remember(mapped, op, "c4", 100))
+    assert(ctx.library:set_progress(op, "c6", 1, 10))
+    assert(ctx.library:save())
+    local Provider = require("tascabile/ui/librimela_library")
+    local d1 = Provider.describe(ctx, ctx:online_dir() .. "/" .. mapped)
+    local d2 = Provider.describe(ctx, ctx:online_dir() .. "/" .. OnlineNames.file_name(op, "c6"))
+    T.eq(d1 and d1.chapter, "Capitolo 4")
+    T.eq(d2 and d2.chapter, "Capitolo 6")
+    assert(ctx:save())
+    -- a new start: the names come from the map, no chapter archive is opened
+    local Context = require("tascabile/core/context")
+    local ctx2 = Context.new({ data_dir = root .. "/tascabile", download_dir = root .. "/Tascabile",
+        transport = T.fake_transport({}), clock = function() return 6000 end, sleep = function() end })
+    ctx2.library.chapter_data = function() error("archivio dei capitoli caricato") end
+    local ok1, e1 = pcall(Provider.describe, ctx2, ctx2:online_dir() .. "/" .. mapped)
+    local ok2, e2 = pcall(Provider.describe, ctx2, ctx2:online_dir() .. "/" .. OnlineNames.file_name(op, "c6"))
+    T.ok(ok1, e1); T.ok(ok2, e2)
+    T.eq(e1.chapter, "Capitolo 4")
+    T.eq(e2.chapter, "Capitolo 6")
+end)
+
 T.test("Mappa dei file della cache online: limitata, salvata in modo atomico, letta da describe()", function()
     local ctx = new_context("lm-online-names")
     local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)

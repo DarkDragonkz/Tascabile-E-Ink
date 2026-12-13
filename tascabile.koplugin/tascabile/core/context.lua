@@ -17,7 +17,7 @@ local fs = require("tascabile/util/fs")
 local Context = {}
 Context.__index = Context
 
-Context.VERSION = "0.37.5"
+Context.VERSION = "0.37.6"
 
 local function default_download_dir()
     local ok_dev, Device = pcall(require, "device")
@@ -232,6 +232,11 @@ function Context:save()
     local ok1, e1 = self.library:save()
     local ok2, e2 = self.settings:save()
     local ok3, e3 = self.queue:save()
+    -- the online-cache map learnt by describe (a loss costs only a reload of an archive)
+    if self._online_names then
+        local okN, eN = self._online_names:save_if_dirty()
+        if not okN then require("tascabile/util/log").warn("mappa della cache online non salvata:", tostring(eN)) end
+    end
     -- T-18: the AniList queue too, its result no longer dropped
     local ok4, e4 = true, nil
     if self.tracker then

@@ -21,7 +21,6 @@ local Http = require("tascabile/network/http")
 local ImageSize = require("tascabile/util/imagesize")
 local Spread = require("tascabile/downloads/spread")
 local fs = require("tascabile/util/fs")
-local hash = require("tascabile/util/hash")
 local model = require("tascabile/core/model")
 local serialize = require("tascabile/util/serialize")
 local sha256 = require("tascabile/util/sha256")
@@ -55,7 +54,7 @@ function Worker.available_path(path, reserved)
 end
 
 function Worker.work_path(root, key, chapter_id)
-    return fs.join(root, hash.key(key .. "\0" .. chapter_id))
+    return fs.join(root, require("tascabile/storage/online_names").chapter_code(key, chapter_id))
 end
 
 local function xml_escape(s)

@@ -422,14 +422,14 @@ local function online_chapter(library, path)
                 -- today's name, and the one of 0.8.0 and earlier
                 for _, file in ipairs({ OnlineNames.file_name(h.key, chapter), OnlineNames.old_file_name(h.key, chapter) }) do
                     local k = OnlineNames.id_of(file)
-                    if not map[k] then map[k] = { h.key, chapter } end
+                    if not map[k] then map[k] = { h.key, chapter, h.at } end
                 end
             end
         end
         online_memo.sig, online_memo.map, online_memo.library = sig, map, library
     end
     local hit = online_memo.map[id]
-    if hit then return hit[1], hit[2] end
+    if hit then return hit[1], hit[2], hit[3] end
     return nil
 end
 
@@ -438,7 +438,8 @@ end
 function M.describe(ctx, path, opts)
     if not M.owns(ctx, path, opts) then return nil end
     local library = ctx.library
-    local key, chapter_id, label
+    local key, chapter_id, label, learn_at
+    local mapped, from_history = false, false
     local ref = library.data.paths and library.data.paths[path]
     if ref then key, chapter_id = ref.key, ref.chapter end
     if not key then -- capitolo letto online: lo sa il lettore (Bridge.state.reading)
@@ -449,10 +450,11 @@ function M.describe(ctx, path, opts)
     if not key and type(ctx.online_names) == "function" then
         -- read online and already deleted by the cache: the persistent map (0.37.3)
         local okN, k, c, l = pcall(function() return ctx:online_names():find(path) end)
-        if okN and k then key, chapter_id, label = k, c, l end
+        if okN and k then key, chapter_id, label, mapped = k, c, l, true end
     end
     if not key then -- readings from before 0.37.3: from Tascabile's reading history
-        key, chapter_id = online_chapter(library, path)
+        key, chapter_id, learn_at = online_chapter(library, path)
+        from_history = key ~= nil
     end
     local entry = key and library:get(key)
     if not entry then return nil end
@@ -463,6 +465,21 @@ function M.describe(ctx, path, opts)
         out.chapter = label
     elseif ch and (ch.label or ch.number) then
         out.chapter = ch.label and tostring(ch.label) or ("Capitolo " .. tostring(ch.number))
+        -- an old entry (0.37.3) or a reading known from the history: the map learns the name,
+        -- so the archive is opened once and not at the next start (revisione della 0.37.3)
+        if (mapped or from_history) and type(ctx.online_names) == "function" then
+            pcall(function()
+                local names = ctx:online_names()
+                local at
+                if mapped then
+                    local id = require("tascabile/storage/online_names").id_of(path)
+                    at = id and names.names[id] and names.names[id][3]
+                else
+                    at = learn_at
+                end
+                names:learn(path, key, chapter_id, at, out.chapter)
+            end)
+        end
     end
     out.source = source_name(entry.source)
     if entry.cover_url and ctx.covers then

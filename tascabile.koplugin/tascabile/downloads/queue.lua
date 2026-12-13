@@ -38,7 +38,6 @@ local Async = require("tascabile/network/async")
 local Store = require("tascabile/storage/store")
 local Worker = require("tascabile/downloads/worker")
 local fs = require("tascabile/util/fs")
-local hash = require("tascabile/util/hash")
 local serialize = require("tascabile/util/serialize")
 local text = require("tascabile/util/text")
 
@@ -561,7 +560,8 @@ function Queue:start()
     end
     job.state = "running"
     job.error = nil
-    local progress_path = ctx.data_dir .. "/cache/progress-" .. hash.key(job.key .. "\0" .. job.chapter) .. ".lua"
+    local progress_path = ctx.data_dir .. "/cache/progress-"
+        .. require("tascabile/storage/online_names").chapter_code(job.key, job.chapter) .. ".lua"
     local temporary = job.temporary
     local root = temporary and ctx:online_dir() or ctx:download_dir()
     local dest

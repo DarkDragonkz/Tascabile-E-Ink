@@ -227,6 +227,7 @@ Vedi l'intestazione di `tascabile/sources/base.lua`. Per aggiungere una fonte:
 | Dati (libreria, impostazioni, coda, copertine, cache) | `/mnt/us/koreader/settings/tascabile/` |
 | Download | `/mnt/us/Tascabile/Manga/` o `…/Comics/` (configurabile). I nuovi percorsi includono suffissi derivati dagli ID della serie e del capitolo. I percorsi registrati in precedenza restano validi. |
 | Capitoli letti online | `…/settings/tascabile/cache/online/` (limite predefinito 300 MB, superabile mentre un capitolo è in apertura o in lettura) |
+| Mappa dei file della cache online | `…/settings/tascabile/online_names.lua` (`storage/online_names.lua`): per ogni file a hash, serie, capitolo, data del download e nome del capitolo; al massimo 500 voci, tolte le più vecchie per data di download; scrittura atomica senza fsync. Resta quando la cache si svuota; si cancella con la cartella `settings/tascabile/`. |
 
 Su dispositivi diversi dal Kindle la cartella predefinita dei download è
 `<cartella home di KOReader>/Tascabile`.
