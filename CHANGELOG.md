@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- Atsumaru con i contenuti per adulti accesi: gli elenchi («Più letti», «Ultimi aggiornamenti»,
+  «Più votati», «Aggiunti di recente») mostravano solo titoli per adulti, perché per il sito
+  `adult=1` vuol dire «solo adulti». Ora sono gli elenchi normali del sito.
+- Atsumaru: le serie con `-` o `_` nell'id (molte sul sito) non si aprivano («ID Atsumaru non
+  valido») e una pagina d'elenco che ne conteneva una non si mostrava («non riesco a controllare i
+  contenuti per adulti»).
+
 ## [0.36.1] — 2026-12-13
 
 Correttiva della revisione della 0.36.0: 1 problema medio (una regressione della 0.36.0) e 2 bassi,

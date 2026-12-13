@@ -136,7 +136,7 @@ end
 -- the check of a list without 18+: which of these ids are for adults (flag or Hentai/Smut tag)
 local function adult_check_url(ids)
     return BASE .. "/collections/manga/documents/search?q=%2A&query_by=title&filter_by="
-        .. url.encode("id:[" .. table.concat(ids, ",") .. "] && (isAdult:=true || tags:=[Hentai,Smut])")
+        .. url.encode("id:[`" .. table.concat(ids, "`,`") .. "`] && (isAdult:=true || tags:=[Hentai,Smut])")
         .. "&include_fields=id&per_page=" .. #ids
 end
 local CHAPTERS = BASE .. "/api/manga/allChapters?mangaId=aB3dE"
@@ -154,7 +154,7 @@ T.test("Atsu: rete (ricerca, elenchi, scheda, capitoli, pagine)", function()
         [search_url("lanterna%20del%20porto", false)] = json_route("atsu/search-sintetico.json"),
         [BASE .. "/api/home2/recentlyUpdated?offset=0&limit=24&mediums=Comic"] = json_route("atsu/latest-sintetico.json"),
         [adult_check_url({ "aB3dE" })] = { status = 200, body = '{"found":0,"page":1,"hits":[]}' },
-        [BASE .. "/api/home2/popular?offset=48&limit=24&mediums=Comic&timeframe=weekly&adult=1"] = json_route("atsu/latest-sintetico.json"),
+        [BASE .. "/api/home2/popular?offset=48&limit=24&mediums=Comic&timeframe=weekly"] = json_route("atsu/latest-sintetico.json"),
         [BASE .. "/api/manga/page?id=aB3dE"] = json_route("atsu/series-sintetico.json"),
         [CHAPTERS] = function(req)
             asked = asked + 1
@@ -292,7 +292,65 @@ T.test("Atsu: gli elenchi senza 18+ tolgono anche i titoli con tag Hentai o Smut
     T.contains(err.message, "contenuti per adulti", "il messaggio dice perché l'elenco manca")
     T.ok(err.kind, "il tipo resta, per «Riprova»")
     -- with 18+ shown no check is asked
-    http = client({ [BASE .. "/api/home2/recentlyUpdated?offset=0&limit=24&mediums=Comic&adult=1"] = { status = 200, fixture = "atsu/latest-sintetico.json" } })
+    http = client({ [latest] = { status = 200, fixture = "atsu/latest-sintetico.json" } })
     src = Registry.instance("atsu", http)
     T.eq(#assert(src:catalog("latest", 1, {}, { show_adult = true })).items, 2)
+end)
+
+T.test("Atsu: con i 18+ accesi l'elenco è quello normale, mai adult=1 (per il sito: solo adulti)", function()
+    local asked = {}
+    local http = client(setmetatable({}, { __index = function(_, u)
+        asked[#asked + 1] = u
+        if u:find("adult=1", 1, true) then
+            -- what atsu.moe answers: adults only, in every list
+            return { status = 200, body = '{"items":[{"id":"x1","title":"Solo adulti","isAdult":true,"medium":"Comic"}]}' }
+        end
+        if u:find("/api/home2/", 1, true) then return { status = 200, fixture = "atsu/latest-sintetico.json" } end
+        return nil
+    end }))
+    local src = Registry.instance("atsu", http)
+    for _, listing in ipairs({ "latest", "popular", "top_rated", "recent" }) do
+        local res = assert(src:catalog(listing, 1, {}, { show_adult = true }))
+        T.eq(res.items[1] and res.items[1].title, "Lanterna del Porto", listing .. ": l'elenco normale del sito")
+    end
+    for _, u in ipairs(asked) do T.ok(not u:find("adult=", 1, true), "nessun adult= in " .. u) end
+end)
+
+T.test("Atsu: id con - e _ (comuni sul sito) non fermano l'elenco, e il controllo li trova", function()
+    local list = BASE .. "/api/home2/recentlyUpdated?offset=0&limit=24&mediums=Comic"
+    local body = '{"items":['
+        .. '{"id":"9hp_","title":"Uno","isAdult":false,"medium":"Comic"},'
+        .. '{"id":"-MDN","title":"Due","isAdult":false,"medium":"Comic"},'
+        .. '{"id":"aB3dE","title":"Tre","isAdult":false,"medium":"Comic"}]}'
+    local http = client({
+        [list] = { status = 200, body = body },
+        [adult_check_url({ "9hp_", "-MDN", "aB3dE" })] = { status = 200, body = '{"found":1,"page":1,"hits":[{"document":{"id":"-MDN"}}]}' },
+    })
+    local src = Registry.instance("atsu", http)
+    local res, err = src:catalog("latest", 1)
+    T.ok(res, "elenco mostrato: " .. tostring(err and err.message))
+    local titles = {}
+    for _, it in ipairs(res and res.items or {}) do titles[#titles + 1] = it.title end
+    T.eq(table.concat(titles, ","), "Uno,Tre", "tolto il titolo per adulti con il - nell'id")
+    -- an id that could break the filter still stops the list (never unchecked)
+    http = client({ [list] = { status = 200, body = '{"items":[{"id":"a`,b","title":"X","isAdult":false,"medium":"Comic"}]}' } })
+    local none = Registry.instance("atsu", http):catalog("latest", 1)
+    T.eq(none, nil, "un id con apici o virgole non va nel filtro")
+end)
+
+T.test("Atsu: una serie e un capitolo senza numero con - e _ nell'id si aprono e si scaricano", function()
+    local series = T.fixture("atsu/series-sintetico.json"):gsub("aB3dE", "9hp_")
+    local http = client({
+        [BASE .. "/api/manga/page?id=9hp_"] = { status = 200, body = series },
+        [BASE .. "/api/read/chapter?mangaId=9hp_&chapterId=-o_S"] = { status = 200, fixture = "atsu/read-sintetico.json" },
+    })
+    local src = Registry.instance("atsu", http)
+    local info, err = src:series_info("9hp_")
+    T.ok(info, "scheda: " .. tostring(err and err.message))
+    T.eq(info and info.id, "9hp_")
+    local pages, perr = src:pages("9hp_", "x-o_S", { id = "x-o_S", version = "-o_S" })
+    T.ok(pages, "pagine: " .. tostring(perr and perr.message))
+    -- still never a path in the URL
+    T.eq(select(2, src:pages("9hp_", "x../a")).kind, "parse")
+    T.eq(select(2, src:series_info("9hp_/../x")).kind, "parse")
 end)

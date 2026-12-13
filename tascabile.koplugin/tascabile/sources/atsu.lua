@@ -390,8 +390,8 @@ function Atsu:catalog(listing, page, filters, opts)
     local section = SECTIONS[listing] or SECTIONS.latest
     local body, err = self:get(BASE .. "/api/home2/" .. section .. "?" .. url.query({
         { "offset", tostring((page - 1) * LIST_PAGE) }, { "limit", tostring(LIST_PAGE) },
+        -- never `adult=1`: for the site it means adults only, not «adults too» (0.36.2)
         { "mediums", "Comic" }, { "timeframe", section == "popular" and "weekly" or nil },
-        { "adult", opts.show_adult and "1" or nil },
     }))
     if not body then return nil, err end
     local parsed = Atsu.parse_items(body, LIST_PAGE)
@@ -420,12 +420,14 @@ end
 --- Quali di questi id sono 18+ (segno del sito o tag Hentai/Smut): insieme di id, o nil
 -- ed errore. Senza risposta l'elenco non si mostra: niente titoli non controllati.
 function Atsu:_adult_ids(ids)
+    -- the site's ids have letters, digits, - and _ (0.36.2: «9hp_», «-MDN»); between
+    -- backticks for Typesense. Anything else would change the filter: the list stops.
     for _, id in ipairs(ids) do
-        if not tostring(id):match("^%w+$") then return nil, self:changed("id dell'elenco") end
+        if not tostring(id):match("^[%w_%-]+$") then return nil, self:changed("id dell'elenco") end
     end
     local body, err = self:get(BASE .. "/collections/manga/documents/search?" .. url.query({
         { "q", "*" }, { "query_by", "title" },
-        { "filter_by", "id:[" .. table.concat(ids, ",") .. "] && (isAdult:=true || tags:=[Hentai,Smut])" },
+        { "filter_by", "id:[`" .. table.concat(ids, "`,`") .. "`] && (isAdult:=true || tags:=[Hentai,Smut])" },
         { "include_fields", "id" }, { "per_page", tostring(#ids) },
     }))
     if not body then return nil, err end
@@ -457,8 +459,9 @@ function Atsu:search(query, page, filters, opts)
     return self:_result(parsed, opts.show_adult, query)
 end
 
+-- letters, digits, - and _: the site's ids («9hp_», «-MDN»), never a path (0.36.2)
 local function valid_id(series_id)
-    return tostring(series_id or ""):match("^[%w]+$")
+    return tostring(series_id or ""):match("^[%w_%-]+$")
 end
 
 --- Scheda senza capitoli (per l'importazione da AniList, che scarta i candidati con
@@ -519,7 +522,7 @@ end
 function Atsu:pages(series_id, chapter_id, chapter)
     local id = valid_id(series_id)
     chapter_id = tostring(chapter_id or "")
-    if not id or not (chapter_id:match("^%d+$") or chapter_id:match("^%d+%.%d+$") or chapter_id:match("^x[%w]+$")) then
+    if not id or not (chapter_id:match("^%d+$") or chapter_id:match("^%d+%.%d+$") or chapter_id:match("^x[%w_%-]+$")) then
         return nil, { kind = "parse", message = "Capitolo Atsumaru non valido." }
     end
     local hint = type(chapter) == "table" and type(chapter.version) == "string"
