@@ -287,7 +287,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (`hides_adult`); frasi del CHANGELOG [0.37.5]. Simula Colorsoft sulla copia del Kindle con
   LibriMela 4.10.29: croma media delle copertine di Tascabile da 8,5 (Spenta) a 11,1 (Media),
   quelle di LibriMela da 8,7 a 10,6. Test prima del codice; 14 mutazioni, 12 uccise (le
-  2 sopravvissute toglievano controlli ridondanti sul tema grigio, poi tolti dal codice). 419 test, luacheck 0.
+  2 sopravvissute toglievano controlli ridondanti sul tema grigio, poi tolti dal codice). 419 test, luacheck 0. CI
+  e ZIP a posto, controllo prima del tag superato. Prova E-3 nell'emulatore con copia del Kindle
+  (0.36.2 + LibriMela 4.10.22 → 0.38.0 dal menu): aggiornamento e riavvio senza errori; file
+  dell'account AniList invariato, ancora collegato, «Sincronizza ora» senza `mutation`; Più letti
+  senza «Senza titolo»; nei dati cambiano solo i contatori della serie e lo stato del controllo
+  aggiornamenti; uscita da Spegni › Esci da KOReader. (Con LibriMela 4.10.22 la Correzione colori
+  non c'è: le copertine restano com'erano, come previsto.)
 - **0.37.6 (13/12/2026), revisione della 0.37.3.** `describe` ricorda nella mappa il nome dei
   capitoli delle voci vecchie (`OnlineNames:learn`: in memoria, salvato dopo 5 s o con
   `Context:save`), sia per le voci della 0.37.3 senza nome sia per le letture trovate nella
