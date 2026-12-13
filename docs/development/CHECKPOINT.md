@@ -272,6 +272,19 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.40.1 (13/12/2026), revisione della 0.40.0.** R1: in notte le iniziali dei loghi a colori
+  si dipingono sopra il colore nel nero del testo (lo schermo le mostra bianche), non più come
+  buchi che mostravano lo sfondo, visto nero; `C.inverted`/`C.paint_hex` in `components.lua`,
+  `Logos.paint_colors` per il test di contrasto (≥ 3:1 per ogni logo, giorno e notte). R2:
+  senza LibriMela `open_section` cambia scheda solo per le voci della barra (Esplora, Altro);
+  Novità va sopra Esplora con la freccia indietro. R3, R7: testi di Altro › Download e Aspetto.
+  R4: README. R5: Altro › Raccolte (anche dentro LibriMela, Impostazioni Tascabile) con
+  Rinomina… e Elimina… (`Library:rename_collection`, nuovo; `delete_collection` lascia le serie
+  in Libreria). R6: «Colonne dei cataloghi» (2, 3, 4) in Aspetto, stessa chiave
+  `library_columns`. Test su `continue_reading` con una fonte non caricata (Z7). Commento di
+  `_requeue_sources_back` corretto. Restano, innocui, i rami `theme.dark`/`light_ink` in
+  `components.lua` e il caso R8 (LibriMela che rifiuta l'attach), solo annotato.
+  8 mutazioni (Z5, Z7, R1 ×2, R2, R5 ×2, R6), tutte uccise. 439 test, luacheck 0.
 - **0.40.0 (13/12/2026), gruppo 4: solo Mela, dentro LibriMela.** Decisione dell'utente del
   13/12/2026 («Togli tutto»): tolte Home, Libreria e Cronologia di Tascabile (`home.lua`,
   `library.lua`, `history.lua`), gli stili Scaffale e Indice e i temi Paper, Bianco, Alto

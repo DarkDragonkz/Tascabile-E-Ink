@@ -258,10 +258,16 @@ function App:settings_path(...)
     return table.concat(parts, " › ")
 end
 
---- Apre una sezione: come scheda in modalità autonoma, come pagina
--- dentro LibriMela (vedi App:hub).
+--- Apre una sezione: una scheda della barra in basso (Esplora, Altro) in modalità
+-- autonoma, altrimenti una pagina sopra la schermata attuale; dentro LibriMela
+-- sempre come pagina (vedi App:hub). 0.40.1: Novità senza LibriMela si apre sopra
+-- Esplora, con la freccia indietro (prima diventava una radice e la X chiudeva).
 function App:open_section(id)
-    if not self:hub() then return self:switch(id) end
+    if not self:hub() then
+        for _, item in ipairs(C.NAV_ITEMS) do
+            if item.id == id then return self:switch(id) end
+        end
+    end
     if id == self.tab then
         local stack = self:stack()
         while #stack > 1 do self:_leave(table.remove(stack)) end

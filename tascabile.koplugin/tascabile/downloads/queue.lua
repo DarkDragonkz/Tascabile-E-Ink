@@ -538,8 +538,8 @@ function Queue:_complete(job, info, cb)
     self:_continue()
 end
 
---- 0.40.0: a download failed because its source was missing (a file that did not load, or
--- a source turned off) goes back in the queue when the source is there again, for example
+--- 0.40.0: a download failed because its source was missing (a file that did not load)
+-- goes back in the queue when the source is there again, for example
 -- after a restart with the file repaired. A source taken out (MangaDot) stays failed.
 function Queue:_requeue_sources_back()
     for _, job in ipairs(self.store.data.jobs) do

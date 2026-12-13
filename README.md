@@ -18,9 +18,9 @@ smartphone o server sempre acceso.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.40.0** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> **Stato: v0.40.1** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Si usa dentro **LibriMela 4** (usa i componenti, i colori e le icone che la versione
-> installata offre; provata fino alla 4.10.29); da sola offre Esplora e Altro. Logica, parser e flussi sono coperti da 435 test automatici; luacheck in CI
+> installata offre; provata fino alla 4.10.29); da sola offre Esplora e Altro. Logica, parser e flussi sono coperti da 439 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza
 > (certificati HTTPS sempre verificati, indirizzi, backup, CBZ) e, nella 0.28.0, le ultime
 > richieste della Libreria di LibriMela (fonte locale, data di aggiornamento). La 0.28.1 corregge:
@@ -73,7 +73,10 @@ salvata prima si legge come Mela. Senza LibriMela attivo Tascabile si apre su Es
 Con **LibriMela 4** (dalla v0.12.0-alpha.1) le serie compaiono nella Home e nella
 Libreria di LibriMela accanto ai libri, senza patch: una voce per serie, con fonte e
 capitoli nuovi. Dentro LibriMela, Tascabile usa le sue barre, il suo aspetto e i suoi
-menu, e parte da Esplora: Libreria, Novità, Download e Impostazioni si aprono come pagine. Senza LibriMela, o con LibriMela spento, non cambia nulla. I contratti sono nel
+menu, e parte da Esplora: Novità, Download e Impostazioni si aprono come pagine; Libreria e
+Cronologia sono quelle di LibriMela. Senza LibriMela, o con LibriMela spento, Tascabile apre
+solo Esplora (Novità, ricerca, fonti) e Altro, con la riga «Per Libreria e Cronologia attiva
+LibriMela»; i dati della libreria restano. I contratti sono nel
 repository di LibriMela (`docs/development/CONTENT_API.md` e `UI_API.md`).
 
 Il plugin non modifica firmware, jailbreak o file di sistema: scrive solo nelle sue

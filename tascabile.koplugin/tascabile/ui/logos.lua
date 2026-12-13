@@ -27,19 +27,38 @@ function Logos.info(id, name)
     return { initials = label:sub(1, 2):upper(), color = "#4B5563", name = name or id }
 end
 
+--- Colori che si dipingono per il quadratino e per le iniziali, a colori (nil senza
+-- colori: inchiostro, che in notte lo schermo inverte tutto insieme). Di giorno le
+-- iniziali sono buchi nel quadratino colorato e mostrano lo sfondo chiaro; in notte
+-- (0.40.1) si dipingono sopra nel nero del testo, che lo schermo mostra bianco: come
+-- buchi mostravano lo sfondo, dipinto chiaro e quindi visto nero, e su un quadratino
+-- scuro (AniList, BatCave…) non si leggevano.
+function Logos.paint_colors(theme, id, name)
+    if not (theme and theme.color) then return nil end
+    local palette = theme.palette or {}
+    local letters = C.inverted(theme) and (palette.text or "#000000") or (palette.bg or "#FFFFFF")
+    return C.paint_hex(theme, Logos.info(id, name).color), letters
+end
+
 --- Il logo, quadrato di lato `size` (px logici).
 function Logos.widget(theme, id, size, name)
     local info = Logos.info(id, name)
     local side = C.px(size or 22)
-    local label = C.text(theme, info.initials, math.max(9, math.floor((size or 22) * 0.45)), { bold = true, color = theme.bg })
+    local text_size = math.max(9, math.floor((size or 22) * 0.45))
+    local on_top = theme and theme.color and C.inverted(theme)
+    local label = C.text(theme, info.initials, text_size, { bold = true, color = theme.bg })
     local FrameContainer = require("ui/widget/container/framecontainer")
     local badge = FrameContainer:new({
         bordersize = 0, padding = 0, margin = 0,
         radius = math.floor(side / 4), background = theme.text,
         width = side, height = side,
-        C.center(side, side, label),
+        on_top and C.hspace(1) or C.center(side, side, label),
     })
-    return C.tint_hex(theme, badge, info.color)
+    local tinted = C.tint_hex(theme, badge, info.color)
+    if not on_top then return tinted end
+    -- night with colours: the initials over the colour, in ink the screen shows white
+    return C.overlap(side, side, { tinted,
+        C.center(side, side, C.text(theme, info.initials, text_size, { bold = true, color = theme.text })) })
 end
 
 --- Lingua in breve per le capsule: «IT», «EN».

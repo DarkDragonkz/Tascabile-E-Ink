@@ -169,7 +169,40 @@ function More.color_description(screen_color, mode, night)
     if mode == "gray" then
         return "Copertine, icone e accenti in grigio anche sullo schermo a colori", "Bianco e nero"
     end
-    return "Copertine e accento a colori" .. (night and "; in modalità notte i colori sono attenuati" or ""), "A colori"
+    return "Copertine e accento a colori" .. (night and ", anche in modalità notte" or ""), "A colori"
+end
+
+--- Raccolte di Tascabile: scegline una, poi «Rinomina…» o «Elimina…». Eliminare una
+-- raccolta non tocca le serie, che restano nella Libreria.
+function More:collections_menu()
+    local app, lib = self.app, self.app.ctx.library
+    local items = {}
+    for _, name in ipairs(lib:collections()) do
+        items[#items + 1] = { text = name, callback = function() self:collection_actions(name) end }
+    end
+    app:menu("Raccolte", items)
+end
+
+function More:collection_actions(name)
+    local app, lib = self.app, self.app.ctx.library
+    app:menu("«" .. name .. "»", {
+        { text = "Rinomina…", callback = function()
+            app:prompt("Rinomina la raccolta", name, "Nome", "Rinomina", function(new)
+                local ok, err = lib:rename_collection(name, new)
+                if not ok then return app:notice("Raccolta non rinominata: " .. tostring(err)) end
+                if app:save_data(lib) then app:notice("Raccolta rinominata") end
+                app:refresh()
+            end)
+        end },
+        { text = "Elimina…", callback = function()
+            app:confirm("Eliminare la raccolta «" .. name .. "»? Le serie restano nella Libreria, "
+                .. "solo fuori da questa raccolta.", "Elimina", function()
+                lib:delete_collection(name)
+                if app:save_data(lib) then app:notice("Raccolta eliminata") end
+                app:refresh()
+            end, { title = "Elimina raccolta" })
+        end },
+    })
 end
 
 --- Riga di una categoria nella prima pagina: icona, nome, riassunto.
@@ -212,6 +245,13 @@ function More:root_rows()
         and ("Collegato" .. (user and user.name and (" come " .. user.name) or "") .. " · tracking dei manga")
         or (tracker and tracker.account:token() and "Accesso scaduto · collegati di nuovo")
         or "Facoltativo · tracking dei manga e importazione della lista")
+    local collections = ctx.library:collections()
+    if #collections > 0 then
+        -- 0.40.1: rename and delete (before, in Tascabile's Libreria); adding a series
+        -- to one stays in its page and in LibriMela's «Raccolte…»
+        row({ title = "Raccolte", subtitle = "Rinomina o elimina le raccolte di Tascabile", icon = "library",
+            right = tostring(#collections), callback = function() self:collections_menu() end })
+    end
     self:category_row(row, "dati", "Esporta, crea e ripristina backup")
     self:category_row(row, "aggiornamenti", "Versione installata " .. ctx.VERSION)
     self:category_row(row, "info", "Plugin, integrazione e licenze")
@@ -240,7 +280,7 @@ function More:rows()
     if cat == "archivio" then
     section("Download")
     local pending = queue:pending_count()
-    row({ title = "Coda dei download", subtitle = app.hub and app:hub() and "Anche dal pulsante Download in Esplora" or "Anche dal pulsante Download in Libreria",
+    row({ title = "Coda dei download", subtitle = app.hub and app:hub() and "Anche dal pulsante Download in Esplora" or "Anche dalla prima pagina di Altro",
         right = (pending > 0 and (pending .. " da scaricare") or "Vuota") .. (queue.paused and pending > 0 and " · in pausa" or ""),
         callback = function() app:push(require("tascabile/ui/screens/downloads").new(app)) end })
     row({ title = "Elimina capitoli già letti", subtitle = "In tutte le serie; i progressi restano",
@@ -318,6 +358,12 @@ function More:rows()
     else
         row({ title = "Colori", subtitle = desc, right = value, chevron = false })
     end
+    -- 0.40.1: was in Tascabile's Libreria (Scaffale set 4); the catalogues' grids keep it
+    row({ title = "Colonne dei cataloghi", subtitle = "Copertine per riga nei cataloghi delle fonti",
+        right = tostring(s:get("library_columns")), callback = function()
+        pick("Colonne dei cataloghi", s:get("library_columns"), { { 2, "2" }, { 3, "3" }, { 4, "4" } },
+            function(n) s:set("library_columns", n) app:save_data(s) app:refresh() end)
+    end })
     row({ title = "Refresh completo", subtitle = "Ogni quanti cambi di pagina pulire lo schermo",
         right = s:get("full_refresh_every") == 0 and "Mai" or ("Ogni " .. s:get("full_refresh_every")), callback = function()
         local choices = {}

@@ -422,6 +422,17 @@ function C.tint(theme, child)
     return Tint:new({ child, color = theme.highlight, light_ink = theme.dark and not theme.night })
 end
 
+--- Lo schermo inverte i colori (modalità notte): quello che si dipinge appare invertito.
+function C.inverted(theme)
+    return theme and (theme.night or theme.screen_inverted) and true or false
+end
+
+--- Colore da dipingere perché lo schermo mostri `hex`: in notte, invertito.
+function C.paint_hex(theme, hex)
+    if C.inverted(theme) then return require("tascabile/ui/theme").invert_hex(hex) end
+    return hex
+end
+
 --- Come C.tint, con un colore scelto ("#RRGGBB"): i loghi delle fonti e di AniList.
 -- Senza colori (Paperwhite, «bianco e nero») il widget resta in inchiostro.
 function C.tint_hex(theme, child, hex)
@@ -430,7 +441,7 @@ function C.tint_hex(theme, child, hex)
     if not ok or not Blitbuffer.ColorRGB32 then return child end
     local Theme = require("tascabile/ui/theme")
     -- under the night mode the screen inverts it: painted inverted, it shows as itself
-    if theme.night or theme.screen_inverted then hex = Theme.invert_hex(hex) end
+    hex = C.paint_hex(theme, hex)
     local r, g, b = Theme.hex_to_rgb(hex)
     return Tint:new({ child, color = Blitbuffer.ColorRGB32(r, g, b, 0xFF), light_ink = theme.dark and not theme.night })
 end

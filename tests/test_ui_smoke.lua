@@ -1620,6 +1620,100 @@ T.test("Scheda: pagine dei capitoli senza salti né doppioni (ordine, aggiorname
     a:close()
 end)
 
+T.test("Loghi: iniziali leggibili di giorno e in modalità notte, a colori (0.40.1, R1)", function()
+    local Theme = require("tascabile/ui/theme")
+    local Logos = require("tascabile/ui/logos")
+    local Blitbuffer = require("ffi/blitbuffer")
+    local ids = {}
+    for id in pairs(Logos.INFO) do ids[#ids + 1] = id end
+    ids[#ids + 1] = "sconosciuta"
+    for _, inverted in ipairs({ false, true }) do
+        local theme = Theme.new("mela", true, Blitbuffer, inverted)
+        -- what the screen shows: in night mode it inverts what is painted
+        local function shown(hex) return inverted and Theme.invert_hex(hex) or hex end
+        for _, id in ipairs(ids) do
+            local badge, letters = Logos.paint_colors(theme, id, "Sconosciuta")
+            local label = id .. (inverted and " di notte" or " di giorno")
+            T.eq(shown(badge), Logos.info(id, "Sconosciuta").color, label .. ": il quadratino nel suo colore")
+            local ratio = Theme.contrast_ratio(shown(letters), shown(badge))
+            T.ok(ratio >= 3, label .. ": iniziali " .. shown(letters) .. " su " .. shown(badge) .. ", contrasto " .. ratio)
+        end
+        local w = Logos.widget(theme, "anilist", 22)
+        T.contains(S.render(w), "AL")
+        T.eq(#w, inverted and 2 or 1, inverted and "di notte le iniziali sopra il colore" or "di giorno buchi nel colore")
+    end
+    T.eq(Logos.paint_colors(Theme.new("mela", false, Blitbuffer, true), "anilist"), nil, "bianco e nero: inchiostro")
+end)
+
+T.test("Senza LibriMela, Novità si apre sopra Esplora con la freccia indietro (0.40.1, R2)", function()
+    local a = App:new({ ctx = ctx })
+    a:show()
+    T.eq(a.tab, "explore")
+    a:open_section("updates")
+    T.eq(a.tab, "explore", "Esplora resta la scheda accesa")
+    T.eq(#a:stack(), 2, "Novità come pagina sopra Esplora")
+    T.contains(S.render(a), "Aggiornamenti")
+    local images = table.concat(S.images, "\n")
+    T.contains(images, "back.svg", "freccia indietro")
+    T.ok(not images:find("close.svg", 1, true), "niente X che chiude Tascabile")
+    S.tap(a, "back.svg")
+    T.ok(not a.closed, "Tascabile resta aperto")
+    T.eq(#a:stack(), 1)
+    a:open_section("more")
+    T.eq(a.tab, "more", "Altro resta una scheda")
+    a:close()
+end)
+
+T.test("Raccolte: rinomina ed elimina da Altro; colonne dei cataloghi in Aspetto (0.40.1, R5, R6)", function()
+    local More = require("tascabile/ui/screens/more")
+    local lib = ctx.library
+    local key = "mangaworld:2278/berserk"
+    lib:create_collection("Prova R5")
+    lib:set_in_collection(key, "Prova R5", true)
+    local a = App:new({ ctx = ctx })
+    a:show()
+    a:switch("more")
+    local root = a:current()
+    local found
+    for _, r in ipairs(root:rows()) do if r.title == "Raccolte" then found = r end end
+    T.ok(found, "riga Raccolte in Altro")
+    local menus, notices = {}, {}
+    a.menu = function(_, title, items) menus[#menus + 1] = { title = title, items = items } end
+    a.notice = function(_, text) notices[#notices + 1] = text end
+    a.prompt = function(_, _, value, _, _, on_ok) T.eq(value, "Prova R5") on_ok("  Rinominata R5 ") end
+    local asked
+    a.confirm = function(_, text, _, on_ok, opts) asked = { text = text, title = opts and opts.title } on_ok() end
+    found.callback()
+    local function pick(label)
+        for _, it in ipairs(menus[#menus].items) do if it.text == label then return it.callback() end end
+        error("voce mancante: " .. label)
+    end
+    pick("Prova R5")
+    pick("Rinomina…")
+    T.ok(lib:get(key).collections["Rinominata R5"], "la serie segue il nome nuovo")
+    T.eq(lib:get(key).collections["Prova R5"], nil)
+    T.contains(notices[#notices], "rinominata")
+    T.eq(select(2, lib:rename_collection("Rinominata R5", "")), "nome non valido")
+    root:collection_actions("Rinominata R5")
+    pick("Elimina…")
+    T.eq(asked.title, "Elimina raccolta")
+    T.contains(asked.text, "Le serie restano")
+    T.eq(lib:get(key).collections["Rinominata R5"], nil, "tolta dalla serie")
+    T.ok(lib:get(key).in_library, "la serie resta nella Libreria")
+    for _, name in ipairs(lib:collections()) do T.ok(name ~= "Rinominata R5") end
+    -- R6: the catalogues' columns, back in Aspetto
+    local saved_cols = ctx.settings:get("library_columns")
+    a:push(More.new(a, "aspetto"))
+    local cols
+    for _, r in ipairs(a:current():rows()) do if r.title == "Colonne dei cataloghi" then cols = r end end
+    T.ok(cols, "colonne dei cataloghi in Aspetto")
+    cols.callback()
+    pick("4")
+    T.eq(ctx.settings:get("library_columns"), 4)
+    ctx.settings:set("library_columns", saved_cols)
+    a:close()
+end)
+
 T.test("Icone: tema chiaro invertito dallo schermo (LibriMela di notte) senza quadrati chiari", function()
     local C = require("tascabile/ui/components")
     local i1 = C.icon({ night = false, screen_inverted = true, dark = false }, "search", 20)

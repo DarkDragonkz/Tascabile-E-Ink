@@ -702,3 +702,43 @@ T.test("Context.new: un errore nella sistemazione delle opere non impedisce di a
     for _, line in ipairs(warned) do if line:find("non sistemate", 1, true) then logged = true end end
     T.ok(logged, "scritto nel log")
 end)
+
+T.test("Continua a leggere: una fonte non caricata resta quella mostrata, non la sostituisce un'altra dell'opera (0.40.1, Z7)", function()
+    local lib, clock = new_library("works-continue-unloaded")
+    local Registry = require("tascabile/sources/registry")
+    local at = add_series(lib, "atsu", "C1", "en", { library = true, chapters = chapters("a", 1, 10) })
+    local wc = add_series(lib, "weebcentral", "C1", "en", { chapters = chapters("w", 1, 10) })
+    clock.t = 1000
+    lib:set_progress(at, "a2", 3, 20)
+    assert(lib:link(at, wc))
+    T.eq(lib:primary_key(wc), at, "Atsumaru principale")
+    clock.t = 2000
+    lib:set_progress(wc, "w5", 4, 20)
+    lib:get(at).last_read_at = 1500 -- read last on WeebCentral
+    -- WeebCentral's file did not load: no definition, marked unloaded
+    local real, real_def = Registry.unloaded, Registry.definition
+    Registry.unloaded = function(id) return id == "weebcentral" end
+    Registry.definition = function(id) if id ~= "weebcentral" then return real_def(id) end end
+    local ok, err = pcall(function()
+        T.ok(Registry.gone("weebcentral"), "WeebCentral non caricata")
+        T.ok(not Registry.retired("weebcentral"), "ma non tolta")
+        local list = lib:continue_reading(5)
+        T.eq(#list, 1, "un'opera, una voce")
+        T.eq(list[1].key, wc, "resta WeebCentral, letta per ultima")
+    end)
+    Registry.unloaded, Registry.definition = real, real_def
+    assert(ok, err)
+    -- a source taken out (MangaDot) is still replaced by the primary
+    local md = add_series(lib, "mangadot", "C2", "en", { chapters = chapters("m", 1, 10) })
+    local at2 = add_series(lib, "atsu", "C2", "en", { library = true, chapters = chapters("b", 1, 10) })
+    clock.t = 3000
+    lib:set_progress(at2, "b2", 3, 20)
+    assert(lib:link(at2, md))
+    clock.t = 4000
+    lib:set_progress(md, "m5", 4, 20)
+    lib:get(at2).last_read_at = 3000
+    local keys = {}
+    for _, e in ipairs(lib:continue_reading(5)) do keys[#keys + 1] = e.key end
+    T.ok(table.concat(keys, ","):find(at2, 1, true), "MangaDot: al suo posto la principale")
+    T.ok(not table.concat(keys, ","):find(md, 1, true))
+end)

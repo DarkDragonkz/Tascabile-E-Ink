@@ -4,6 +4,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.40.1] — 2026-12-13
+
+Correzioni della revisione della 0.40.0.
+
+### Corretto
+- In modalità notte i loghi scuri (AniList, BatCave, WeebCentral, ReadComicsOnline e il grigio
+  delle fonti senza logo) si leggono di nuovo: le iniziali appaiono bianche sopra il colore del
+  logo. Nella 0.40.0 apparivano nere su un quadratino scuro.
+- Senza LibriMela, Novità si apre sopra Esplora con la freccia indietro. Nella 0.40.0 diventava
+  la pagina di partenza e la X chiudeva Tascabile.
+- Le raccolte di Tascabile si possono di nuovo rinominare ed eliminare, da Altro › Raccolte
+  (dentro LibriMela: Impostazioni Tascabile). Eliminare una raccolta non toglie le serie dalla
+  Libreria.
+- Il numero di colonne dei cataloghi si sceglie di nuovo, in Altro › Aspetto. Prima si sceglieva
+  nella Libreria di Tascabile, tolta nella 0.40.0.
+- Testi: in Altro › Download il sottotitolo della coda non cita più la Libreria; in Aspetto non
+  si dice più che in modalità notte i colori sono attenuati.
+
+### Documenti
+- README: il paragrafo su LibriMela dice cosa offre Tascabile da sola.
+
+### Interno
+- Nuovi test: contrasto dei loghi di giorno e di notte; Novità senza LibriMela; rinomina ed
+  eliminazione delle raccolte; colonne dei cataloghi; «Continua a leggere» con una fonte non
+  caricata (resta quella letta per ultima). 439 test.
+
 ## [0.40.0] — 2026-12-13
 
 Gruppo 4 della pulizia: Tascabile si usa dentro LibriMela, con il solo stile Mela. Più i

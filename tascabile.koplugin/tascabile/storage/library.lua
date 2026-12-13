@@ -178,6 +178,29 @@ function Library:delete_collection(name)
     end
 end
 
+--- Rinomina una raccolta, anche nelle serie che ne fanno parte (0.40.1: la gestione
+-- delle raccolte è in Altro, la Libreria di Tascabile non c'è più).
+function Library:rename_collection(old, new)
+    new = text.trim(new or "")
+    if new == "" or #new > 60 then return nil, "nome non valido" end
+    if new == old then return true end
+    local at
+    for i, existing in ipairs(self.data.collections) do
+        if existing == new then return nil, "esiste già" end
+        if existing == old then at = i end
+    end
+    if not at then return nil, "raccolta non trovata" end
+    self.data.collections[at] = new
+    for _, entry in pairs(self.data.series) do
+        if entry.collections and entry.collections[old] then
+            entry.collections[old] = nil
+            entry.collections[new] = true
+        end
+    end
+    self.store:mark_dirty()
+    return true
+end
+
 function Library:set_in_collection(key, name, value)
     key = self:primary_key(key)
     local entry = self.data.series[key]
