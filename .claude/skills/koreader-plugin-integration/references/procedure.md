@@ -17,7 +17,8 @@ come lanciare un solo file. Per il resto vedi skill `koreader-emulator-testing`.
    *Controllo:* firma e valore d'errore coincidono con il documento. Se non coincidono, vale il
    codice: segnala la differenza all'utente, senza correggere LibriMela da Tascabile.
 3. **Passa da un cancello.** In `tascabile/ui/librimela.lua` usa il cancello della MINOR giusta
-   (`M.blocks`, `M.v13`, `M.v14`), oppure aggiungine uno uguale: `M.api()`, poi
+   (`M.blocks`, `M.v13`, `M.v14`, `v17`), oppure aggiungine uno uguale: `M.api()` (barre) o
+   `M.bricks_api()` (mattoni), poi
    `(tonumber(api.MINOR) or 0) >= N`, poi `type(api[name]) == "function"`, e restituisci
    `M.safe(api)`.
    *Controllo:* il cancello restituisce `nil` con MINOR più bassa, con funzione assente, con
@@ -26,7 +27,7 @@ come lanciare un solo file. Per il resto vedi skill `koreader-emulator-testing`.
    componente di Tascabile, con lo stesso comportamento per l'utente.
    *Controllo:* nei file toccati ogni chiamata `api.<funzione>(…)` sta dentro un `pcall` oppure
    passa da un cancello che restituisce `M.safe(api)`.
-5. **Aggiungi i test.** In `tests/test_ui_smoke.lua` o `tests/test_simpleui_library.lua`, con
+5. **Aggiungi i test.** In `tests/test_ui_smoke.lua` o `tests/test_librimela_library.lua`, con
    una finta API in `package.loaded["librimela/integration/ui"]`:
    - MINOR nuova: la funzione di LibriMela viene usata;
    - MINOR precedente: componente di Tascabile;
@@ -59,9 +60,9 @@ come lanciare un solo file. Per il resto vedi skill `koreader-emulator-testing`.
    *Controllo:* in `CONTENT_API.md` e `UI_API.md` nessuna riga presenta più il numero vecchio
    come MINOR attuale.
 6. **Aggiorna i test di LibriMela.** In `tools/test_standalone.lua` alcuni controlli confrontano
-   la MINOR con `==` (per esempio `R.MINOR == 2`): vanno portati al numero nuovo. Aggiungi un
-   caso per la funzione o il campo nuovo, con argomenti sbagliati e con un fornitore che non lo
-   dà.
+   la MINOR con `==` (per esempio `R.MINOR == 2`, `API.MINOR == 7`): vanno portati al numero
+   nuovo. Aggiungi un caso per la funzione o il campo nuovo, con argomenti sbagliati e con un
+   fornitore che non lo dà.
    *Controllo:* il file passa per intero.
 7. **Passa la mano a Tascabile.** Nel resoconto per l'utente scrivi: cosa è stato aggiunto, la
    MINOR, il cancello da usare, il ripiego e i quattro test della procedura A. Tascabile si
@@ -97,10 +98,10 @@ Per ogni punto in cui un plugin usa l'altro, controlla che esista un test per ci
 
 | Caso | Come si simula nei test di Tascabile | Atteso |
 |---|---|---|
-| LibriMela assente | `package.loaded["librimela/…"] = nil` | Tascabile da solo |
-| LibriMela spento, modo nativo, SimpleUI | `active = function() return false end` | Tascabile da solo |
-| MINOR più vecchia | `MINOR` abbassata nella finta API | componente di Tascabile |
-| Altra versione intera | `API_VERSION = 2` | nessuna registrazione, nessuna integrazione |
+| LibriMela assente | `package.loaded["librimela/…"] = nil` | Tascabile da solo: Esplora ridotta e Altro |
+| LibriMela spento, modo nativo, dentro un libro | `active = function() return false end` | Tascabile da solo; nel libro i fogli usano ancora i mattoni se `available()` (MINOR 6) |
+| MINOR più vecchia | `MINOR` abbassata nella finta API | componente di Tascabile; sotto la 7 Correzione colori «Spenta» |
+| Altra versione intera | `API_VERSION = 2` | nessuna registrazione, nessuna integrazione; Esplora e Altro chiedono di aggiornare LibriMela (`M.refused`) |
 | Errore dentro l'API | funzione che chiama `error()` | `nil`, componente di Tascabile, riga nel registro |
 | Tascabile senza LibriMela più recente | campi nuovi assenti nei `tokens()` | valori predefiniti di Tascabile (`M.palette`, `M.highlight`) |
 

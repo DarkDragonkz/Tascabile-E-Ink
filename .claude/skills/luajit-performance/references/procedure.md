@@ -21,6 +21,8 @@ I comandi sono copiati dagli script dei repository, che sono indicati accanto.
 3. **Riproduci sul PC** con la procedura B.
    - Fatto quando: hai un numero del PC, con macchina e interprete, oppure hai scritto perché
      il caso non si riproduce sul PC (sospensione, rete vera, Kaleido…).
+   - Un tempo misurato in WSL o nell'emulatore va confrontato solo con misure fatte dopo il
+     13/12/2026, quando il disco di WSL è passato su un HDD.
 4. **Proponi la correzione,** confrontandola con la soglia che riapre la voce. Esempio: L-02
    riapre l'indice persistente solo oltre circa 1 s sul Kindle.
 5. **Nel resoconto** separa ciò che è misurato (dove, con cosa), ciò che è dedotto e ciò che
@@ -39,8 +41,11 @@ I comandi sono copiati dagli script dei repository, che sono indicati accanto.
    - Le librerie finte sono file `.epub` vuoti in cartelle Autore/Serie
      (`docs/archivio/PERFORMANCE_REPORT.md`, storia). Nel repository non c'è uno script che le
      crei.
-   - L'istanza isolata usata finora stava in `~/koreader-dev`, che va ricreato: vedi skill
+   - L'istanza isolata sta in `~/koreader-dev` (ricreato il 09/12/2026): vedi skill
      `koreader-emulator-testing`.
+   - Il codice da misurare va in una copia dentro Linux, creata da Windows:
+     `git -C D:\... archive <tag> | wsl -d Ubuntu-24.04 -- bash -c 'mkdir -p ~/revX && tar -x -C ~/revX'`.
+     Mai `git` in WSL su `/mnt/c` o `/mnt/d`. Togli `~/revX` quando non serve più.
    - L'output è una riga separata da tabulazioni, con questi campi: N, titoli trovati, oltre il
      limite, prima scansione, mediana di 5 scansioni, ordine per titolo, ordine «Recenti»
      (mediane di 3), memoria Lua in KiB.
@@ -58,7 +63,12 @@ I comandi sono copiati dagli script dei repository, che sono indicati accanto.
    comandi dei test vedi skill `koreader-emulator-testing`.
 4. **Memoria.** I due benchmark stampano `collectgarbage("count")`, cioè solo l'heap di Lua: i
    `Blitbuffer` non ci sono.
-   - Fatto quando: ogni numero ha accanto «PC», la macchina, l'interprete e la data.
+5. **Correzione colori e refresh del Colorsoft.** LibriMela ha una simulazione per lo sviluppo:
+   `COLORSOFT_SIM=1 tools/emulatore.sh start` (`tools/colorsoft_sim/`, test in
+   `tools/test_colorsoft_sim.lua`). Dice quale waveform sceglierebbe il Kindle; i suoi tempi di
+   refresh sono un modello, non tempi del Kindle.
+   - Fatto quando: ogni numero ha accanto «PC» o «emulatore», la macchina, l'interprete e la
+     data.
 
 ## C. Scrivere codice che crea o riceve un `Blitbuffer`
 
@@ -85,11 +95,13 @@ I comandi sono copiati dagli script dei repository, che sono indicati accanto.
 ## D. Aggiungere una cache
 
 1. **Chiave di validità:** dimensione e data del file (`Library.check_file` di Tascabile),
-   durata (`Data.SCAN_TTL` di LibriMela) o chiave del contenuto.
+   durata (`Data.SCAN_TTL` di LibriMela) o chiave del contenuto. Un'immagine saturata dalla
+   Correzione colori ha il livello nella chiave (`cached_cover` in `ui/components.lua`).
 2. **Limite e chi lo applica:** numero di voci (`title_key` di Tascabile svuota oltre 5000) o
-   megabyte (`Queue:evict_online`).
+   megabyte (`Queue:evict_online`; `Data.IMAGE_CACHE_BYTES` di LibriMela).
    - Fatto quando: trovi con una ricerca nel codice la chiamata che applica il limite. Per
-     esempio, `Covers:trim` al commit `e70b214` non ha chiamate.
+     esempio, `Covers:trim` lo chiama `Context:trim_covers`, da `main.lua` e da
+     `ui/screens/updates.lua`.
 3. **Processo giusto.** Una cache in memoria va riempita nel processo principale: dentro un
    lavoro di `Async.run` si perde.
 4. **Su disco o in memoria.** Se deve sopravvivere al riavvio va su disco: vedi skill

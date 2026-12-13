@@ -1,6 +1,6 @@
 ---
 name: koreader-emulator-testing
-description: Prove di LibriMela e Tascabile E-Ink e dove registrarle. Test automatici su LuaJIT, luacheck, emulatore di KOReader in WSL, Kindle. Usala quando lanci o correggi i test, quando un test o la CI falliscono, quando avvii l'emulatore, fai screenshot o tocchi, quando provi Paperwhite, bianco e nero, offline o il gateway di prova, quando l'utente scrive «l'ho provata sul Kindle», e prima di scrivere in un resoconto che qualcosa funziona.
+description: Prove di LibriMela e Tascabile E-Ink e dove registrarle. Test automatici su LuaJIT, luacheck, emulatore di KOReader in WSL, Kindle. Usala quando lanci o correggi i test, quando un test o la CI falliscono, quando avvii l'emulatore, fai screenshot o tocchi, quando provi Paperwhite, bianco e nero, Colorsoft simulato, offline o il gateway di prova, quando prepari una copia in WSL per test o emulatore, quando l'utente scrive «l'ho provata sul Kindle», e prima di scrivere in un resoconto che qualcosa funziona.
 ---
 
 # Prove di LibriMela e Tascabile
@@ -31,7 +31,7 @@ test superati. Comandi esatti e punti di controllo: `references/procedure.md` §
 
 Il giudice finale è LuaJIT su Linux: CI o WSL. Con `lupa` su Windows alcuni test di Tascabile
 falliscono per percorsi e rinomine (`docs/TEST.md`). Prima di cercare un difetto, rilancia quei
-test su LuaJIT in WSL.
+test su LuaJIT in WSL, su una copia in `~/revX` (sezione WSL qui sotto).
 
 ## Emulatore: ognuno il suo
 
@@ -40,12 +40,15 @@ Tre script, tre display, profili separati (tabella in `references/riferimenti.md
 quelli dell'altra sessione.
 
 - **Tascabile:** `scripts/emu-iso.sh`, display :87. È l'emulatore da usare (`CONTRIBUTING.md`).
-  Ha una copia propria di KOReader e `stop` chiude solo i propri processi.
-- **LibriMela:** `tools/emulatore.sh`, display :78, oppure :79 con `SEP=1`. Senza `SEP=1`,
-  `stop` chiude con `pkill -f` **tutti** i processi `luajit.*reader`, compreso l'emulatore di
-  Tascabile. Lancialo da solo (`CLAUDE.md`).
+  Ha una copia propria di KOReader e `stop` chiude solo i propri processi. Per una prova nuova
+  dai a `KODEV`, `ISO`, `OUT` e `DISP` valori tuoi (vincoli più sotto).
+- **LibriMela:** `tools/emulatore.sh`, display :78, oppure :79 con `SEP=1`. Dalla 4.10.30 `stop`
+  chiude solo il KOReader del proprio profilo (`KO_HOME`) e lo schermo del proprio display; con
+  `SEP=1` il PID salvato. `CLAUDE.md` dice ancora «`pkill -f`: lanciarlo da solo»: per prudenza
+  non chiuderlo con altri emulatori accesi sullo stesso display.
 - `scripts/emulatore.sh` di Tascabile (display :77) usa le cartelle di plugin condivise
-  (`~/koplugins`, `~/koreader/plugins`). Serve solo per SimpleUI (`SUI_DIR=…`).
+  (`~/koplugins`, `~/koreader/plugins`). Non serve più per SimpleUI, tolto dalla 0.37.0:
+  preferisci `emu-iso.sh`.
 
 Il profilo di prova contiene libri e dati di prova, mai il profilo del Kindle dell'utente.
 Lo script scrive `settings.reader.lua` solo alla prima partenza di un profilo. Quando copi un
@@ -59,29 +62,53 @@ calibrazione (`CONTRIBUTING.md` di LibriMela).
 
 **Colore.** L'emulatore disegna sempre a colori. Il bianco e nero si simula: le regole sono
 nella skill `eink-ui-engineering`. Una prova «Paperwhite» nell'emulatore copre la risoluzione e
-la simulazione dei grigi, non lo schermo vero.
+la simulazione dei grigi, non lo schermo vero. Per il Colorsoft, LibriMela ha una simulazione
+del pannello solo per lo sviluppo: `COLORSOFT_SIM=1 tools/emulatore.sh start`, codice in
+`tools/colorsoft_sim/`, test in `tools/test_colorsoft_sim.lua`. Dice quale waveform userebbe il
+Kindle e quando lampeggia: resta un livello E, non una prova sul dispositivo.
 
 ## L'ambiente in WSL: controlla prima di avviare
 
-`~/koreader-dev` è stato cancellato l'08/12/2026 e ricreato il 09/12/2026 con `env.sh`,
-`link-plugins.sh` e `~/koplugins` (`NEXT_TASKS.md` di LibriMela, punto 3). `~/koreader` è il
-sorgente e la build dell'emulatore.
+`~/koreader-dev` è stato ricreato il 09/12/2026 con `env.sh`, `link-plugins.sh` e `~/koplugins`
+(`NEXT_TASKS.md` di LibriMela, punto 3). `~/koreader` è il sorgente e la build dell'emulatore.
+Dal 13/12/2026 il disco di WSL sta su un disco meccanico (HDD): confronta i tempi solo con
+misure fatte dopo lo spostamento.
+
+**`git` solo da Windows.** Mai `git` dentro WSL su `/mnt/c` o `/mnt/d`: è lentissimo. Le copie
+per test ed emulatore si fanno con `git` di Windows e `tar` in WSL:
+
+```text
+git -C D:\...\<repository> archive <tag o commit> | wsl -d Ubuntu-24.04 -- bash -c 'mkdir -p ~/revX && tar -x -C ~/revX'
+```
+
+Poi test ed emulatore girano su `~/revX`. `git archive` prende un commit: le modifiche non
+committate non ci sono. Dentro WSL `git` va bene solo su cartelle Linux. Togli le `~/rev…` quando
+non servono più. Dettagli: nota di sessione `wsl/regola-git-fuori-da-wsl.md`.
 
 - `tools/emulatore.sh` di LibriMela e `scripts/emulatore.sh` di Tascabile leggono
-  `~/koreader-dev/env.sh` e chiamano `link-plugins.sh`; senza quei file non partono.
+  `~/koreader-dev/env.sh` e chiamano `link-plugins.sh`; senza quei file non partono. `~/koreader`,
+  `env.sh` e `link-plugins.sh` non si modificano.
 - `scripts/emu-iso.sh` non legge `env.sh`: gli basta la build in `~/koreader` e ricrea da solo
   la copia (`setup`) e i profili `ko_home_iso_*`.
-- Lo `stop` di `tools/emulatore.sh` (senza `SEP=1`) uccide ogni `luajit.*reader`, anche gli
-  emulatori di Tascabile e la shell che l'ha lanciato: usalo con un solo emulatore acceso.
 
 Prima di avviare controlla i percorsi elencati in `references/riferimenti.md`: libri di prova,
 copia del Kindle e altri plugin in `~/koplugins` si creano solo quando servono.
 
+**Vincoli permanenti.**
+- `~/koreader-dev/emu-iso` e i profili `ko_home_iso_*` non si toccano.
+- Nessuno script e nessun comando scrive su `statistics.sqlite3`: si legge in sola lettura
+  (`?mode=ro`, come lo `stop` di `tools/emulatore.sh`). Nelle copie lo scrive solo KOReader,
+  durante la prova.
+- Niente si scrive sul Kindle.
+- Nelle copie del profilo del Kindle AniList resta in sola lettura, con le sincronizzazioni spente.
+  La copia di riferimento non si modifica: si prova su una copia nuova, cancellata dopo.
+- Le prove E-3 (aggiornamento dal menu) si fanno su una copia del Kindle in WSL, mai nei
+  repository.
+
 ## Prove sul Kindle: le fa l'utente
 
-L'utente installa e prova; l'assistente non copia niente sul Kindle se non gli viene chiesto
-(insidie di MTP: `AGENTS.md` §3). L'utente comunica l'esito in chat («provata la X, ok» oppure il
-problema). Registralo subito come riga della tabella «Prove sul Kindle» di
+L'utente installa e prova; l'assistente non scrive niente sul Kindle. L'utente comunica
+l'esito in chat («provata la X, ok» oppure il problema). Registralo subito come riga della tabella «Prove sul Kindle» di
 `docs/development/CHECKPOINT.md` del repository giusto, con versione, data ed esito. Se l'utente
 non dice la versione, scrivi «non indicata», come fanno le righe esistenti. Un problema va anche
 in `NEXT_TASKS.md`. Cosa chiedere di guardare sul dispositivo è nelle liste «K» di
@@ -92,8 +119,8 @@ in `NEXT_TASKS.md`. Cosa chiedere di guardare sul dispositivo è nelle liste «K
 Per ogni modifica scrivi:
 
 - i controlli e i test eseguiti, con il numero dei superati;
-- se e dove è stata vista nell'emulatore: script, dispositivo simulato, colore o bianco e nero,
-  stili (quali stili provare: skill `eink-ui-engineering`);
+- se e dove è stata vista nell'emulatore: script, dispositivo simulato, colore o bianco e nero;
+  per Tascabile, dentro LibriMela e, per Esplora e Altro, senza (`AGENTS.md` §2);
 - cosa resta da guardare sul Kindle.
 
 Ciò che non hai eseguito resta «non provato».
@@ -101,8 +128,8 @@ Ciò che non hai eseguito resta «non provato».
 ## Dove leggere il resto
 
 - `references/procedure.md`: comandi esatti e punti di controllo per i controlli statici e i
-  test dei due plugin, i due emulatori, il gateway di prova e la registrazione di una prova sul
-  Kindle.
+  test dei due plugin, la copia in WSL, i due emulatori, il gateway di prova e la registrazione
+  di una prova sul Kindle.
 - `references/riferimenti.md`: file e simboli dei test, controlli della CI, tabella degli
   emulatori (display, risoluzioni, profili, cartelle), variabili, stato di `~/koreader-dev`,
   dove si registrano gli esiti.

@@ -1,6 +1,6 @@
 ---
 name: koreader-release-engineering
-description: Release di LibriMela e Tascabile E-Ink. Copre versione, CHANGELOG «Non rilasciato», tag, pacchetto ZIP con SHA-256, workflow di release su GitHub, aggiornamento automatico dall'app (updater) provato nei due ordini, licenze nel pacchetto. Usala quando l'utente chiede di pubblicare, fare una release, un tag o una nuova versione; quando decidi se una modifica merita una release; quando tocchi `build.py`, `package.py`, `release.yml`, `ci.yml`, `CHANGELOG.md`, `updater.lua` o `THIRD_PARTY_NOTICES.md`; quando una release è fallita o l'aggiornamento dal Kindle non la trova.
+description: Release di LibriMela e Tascabile E-Ink. Copre versione, CHANGELOG «Non rilasciato», controllo prima del tag, tag, pacchetto ZIP con SHA-256, workflow di release su GitHub, aggiornamento dall'app (updater) provato sulla copia del Kindle in WSL (E-3) e nei due ordini, licenze nel pacchetto. Usala quando l'utente chiede di pubblicare, fare una release, un tag o una nuova versione; quando decidi se una modifica merita una release; quando tocchi `build.py`, `package.py`, `check_release.sh`, `release.yml`, `ci.yml`, `CHANGELOG.md`, `updater.lua` o `THIRD_PARTY_NOTICES.md`; quando una release è fallita o l'aggiornamento dal Kindle non la trova.
 ---
 
 # Release di LibriMela e Tascabile
@@ -28,22 +28,28 @@ Chi decide di pubblicare:
 
 | LibriMela | Tascabile |
 |---|---|
-| `CONTRIBUTING.md`: «Solo il manutentore pubblica le release». `CLAUDE.md` rimanda la procedura a `CONTRIBUTING.md` e non dice che l'assistente possa creare un tag da solo: **chiedi all'utente** prima del tag | `AGENTS.md` §2: tag e release ordinarie in autonomia, con l'aggiornamento provato nell'emulatore nei due ordini con LibriMela. Vale comunque la regola «meno release» |
+| Regola dell'utente in vigore: una release intermedia su `main`, con la CI verde, non chiede un sì per ogni tag; la revisione arriva dopo, dalla sessione coordinatrice. `CONTRIBUTING.md` («Solo il manutentore pubblica le release») e `CLAUDE.md` non lo scrivono ancora | `AGENTS.md` §2: tag e release ordinarie in autonomia, con l'aggiornamento provato nell'emulatore |
+
+In tutti e due vale comunque la regola «meno release»: un tag senza chiedere non vuol dire un tag
+per ogni correzione.
 
 ## Una release pubblicata non si tocca
 
 Una release pubblicata non si sovrascrive e non si cancella: una correzione è una versione nuova
-(`CONTRIBUTING.md` di LibriMela; in Tascabile la regola non è scritta: **da verificare**). Niente force
-push (`CLAUDE.md`, `AGENTS.md` §2), niente tag riscritti. Se il workflow
-fallisce prima di pubblicare, correggi la causa con un commit nuovo. Rifare il tag di una versione
-che GitHub non ha mai pubblicato è un caso **da verificare** con l'utente.
+(`CONTRIBUTING.md` di LibriMela, «Rilasci»; di Tascabile, «Regole»: niente tag o release
+cancellati). Niente force push e niente riscrittura della storia (`CLAUDE.md`, `AGENTS.md` §2).
+Un tag già spinto non si rifà, nemmeno se il workflow l'ha fermato prima di pubblicare: si
+corregge con un commit nuovo e si passa alla versione successiva. Esempio: il tag `v0.37.4` di
+Tascabile è rimasto senza release e la correzione è uscita come 0.37.5 (`CHANGELOG.md`).
 
 ## Il tag è la versione scritta nel codice
 
 Il tag `vX.Y.Z` deve coincidere con la versione dentro il plugin. La CI lo controlla e si ferma,
 e anche l'updater rifiuta un pacchetto la cui versione interna è diversa dal tag. I file da
 cambiare per plugin sono in `references/riferimenti.md`. In LibriMela `tools/build.py` si ferma
-se i tre numeri non coincidono.
+se i tre numeri non coincidono. In Tascabile, prima del tag, `scripts/check_release.sh X.Y.Z`
+controlla il commit di versione, la versione, il CHANGELOG, lo «Stato» del README e che il tag
+non esista già; non crea tag. È nato dall'incidente del `v0.37.4`.
 
 Un tag con «-» (`v4.0.0-alpha.9`) diventa una **prerelease**: non è mai «latest», quindi
 l'aggiornamento dal Kindle non la propone. Serve per una prova sul Kindle prima della stabile.
@@ -78,15 +84,28 @@ aggiorna più. Le differenze fra i due updater
 LibriMela, rifai i casi di regressione elencati in `CONTRIBUTING.md`. Gli agganci che un plugin
 usa per l'aggiornamento dell'altro sono nella skill `koreader-plugin-integration`.
 
-## Dopo la pubblicazione: l'aggiornamento nei due ordini
+## Dopo la pubblicazione: la prova E-3
 
 Una release si considera pronta quando l'aggiornamento dall'app è riuscito nell'emulatore e i dati
-dell'utente sono rimasti identici. «Due ordini» vuol dire: prima LibriMela poi Tascabile, e il
-contrario. Il dettaglio è in `references/procedure.md` §4.
+sono rimasti identici. Oggi i due plugin fanno la prova **E-3** così: dal menu della versione
+installata sul Kindle, aggiornamento alla release nuova, su una copia del Kindle in WSL. Il
+dettaglio è in `references/procedure.md` §4.
 
 | LibriMela | Tascabile |
 |---|---|
-| Prova E-3 (`CONTRIBUTING.md`): aggiornamento dall'app e confronto prima/dopo di impostazioni, `history.lua`, `.sdr` e statistiche. Due ordini con Tascabile: `docs/08-matrice-compatibilita.md` li registra per la 4.10.10 | Due ordini con LibriMela dopo ogni release (`AGENTS.md`, `CONTRIBUTING.md` passo 6). Ultima prova: 0.30.0 con LibriMela 4.10.13 (`CHECKPOINT.md`) |
+| E-3 (`CONTRIBUTING.md`, «Prima di un tag»): aggiornamento dall'app e confronto prima/dopo di impostazioni, `history.lua`, `.sdr` e statistiche. Si fa su un'istanza di prova e sulla copia del Kindle (`CHECKPOINT.md`, sezioni delle versioni) | E-3 sulla copia del Kindle a ogni release (`CHECKPOINT.md`, voci delle versioni). I due ordini con LibriMela (`AGENTS.md` §2, `CONTRIBUTING.md` passo 6) l'ultima volta: 0.37.0 con LibriMela 4.10.27 |
+
+Regole fisse per queste prove:
+
+- Solo in WSL, su copie: mai dentro i repository, mai sul Kindle. Il Kindle non si scrive mai.
+- Una copia di un tag si crea con `git` da Windows e `tar` in WSL:
+  `git -C D:\... archive <tag> | wsl -d Ubuntu-24.04 -- bash -c 'mkdir -p ~/revX && tar -x -C ~/revX'`.
+  Mai `git` dentro WSL su `/mnt/c` o `/mnt/d` (note della sessione, `wsl/regola-git-fuori-da-wsl.md`).
+- `statistics.sqlite3` si legge e si confronta soltanto, mai si scrive. Sulla copia del Kindle
+  AniList resta in sola lettura.
+- Non toccare `~/koreader-dev/emu-iso` né i profili `ko_home_iso_*`.
+- WSL sta su un disco meccanico dal 13/12/2026: confronta i tempi solo con misure fatte dopo lo
+  spostamento.
 
 L'installazione sul Kindle la fa solo l'utente. Il suo esito va nella tabella «Prove sul Kindle»:
 vedi skill `koreader-emulator-testing`.
@@ -103,7 +122,7 @@ GPL-3.0-or-later, Tascabile AGPL-3.0-or-later.
 ## Dove leggere il resto
 
 - `references/procedure.md`: decidere se pubblicare, release di LibriMela, release di Tascabile,
-  prova dell'aggiornamento nei due ordini, cosa fare se una release fallisce.
+  prova dell'aggiornamento (E-3 e due ordini), cosa fare se una release fallisce.
 - `references/riferimenti.md`: dove sta il numero di versione, formato del CHANGELOG, contenuto
   dei pacchetti e asset, workflow, confronto dei due updater, prove già registrate.
 - Controlli e test che precedono ogni release: skill `koreader-emulator-testing`.

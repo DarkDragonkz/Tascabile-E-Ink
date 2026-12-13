@@ -1,12 +1,13 @@
-Verificato su LibriMela `2ade17c`, Tascabile `e70b214`, KOReader v2026.07.2.
+Verificato su LibriMela `ed65ddf` (4.10.33), Tascabile `46dd66c` (0.40.4), KOReader v2026.07.2.
 
 # Riferimenti: koreader-development
 
 I numeri di riga valgono per i commit indicati sopra. Se il codice cambia, cerca il simbolo.
+Per i file dei plugin che cambiano spesso si citano file e simbolo, senza riga.
 
 ## KOReader: simboli usati dai due plugin
 
-Percorsi relativi all'albero di KOReader, sorgenti in `C:\Users\kirol\.koreader-luals\api\v2026.07.2\`.
+Percorsi relativi all'albero di KOReader, sorgenti in `%USERPROFILE%\.koreader-luals\api\v2026.07.2\`.
 
 | File | Simbolo | Riga | Nota |
 |---|---|---|---|
@@ -51,12 +52,12 @@ ignora già.
 | Cosa | LibriMela | Tascabile |
 |---|---|---|
 | `_meta.lua` | `name`, `fullname`, `description`, `version` | `fullname`, `description` |
-| Classe del plugin | `main.lua:74`, `WidgetContainer:extend{ name = "librimela", is_doc_only = false, version }` | `main.lua:25`, `WidgetContainer:extend({ name = "tascabile", is_doc_only = false })` |
-| `init` | `LibriMela:init` (`main.lua:176`): `initReader` se c'è `self.ui.document`, altrimenti `initFileManager` | stato condiviso fra le istanze in `shared` (`main.lua:31`) |
-| `package.path` | nessuna modifica | `main.lua:13–16`: cartella del plugin in testa, solo se manca (di fatto non scatta: riga sotto) |
+| Classe del plugin | `main.lua:68`, `WidgetContainer:extend{ name = "librimela", is_doc_only = false, version }` | `main.lua:27`, `WidgetContainer:extend({ name = "tascabile", is_doc_only = false })` |
+| `init` | `LibriMela:init` (`main.lua:163`): `initReader` se c'è `self.ui.document`, altrimenti `initFileManager` | stato condiviso fra le istanze in `shared` (`main.lua:33`) |
+| `package.path` | nessuna modifica | `main.lua:15–18`: cartella del plugin in testa, solo se manca (di fatto non scatta: riga sotto) |
 | Moduli caricati subito | vedi skill `luajit-performance` («Avvio: require pigri») | vedi skill `luajit-performance` |
-| Commento sul PluginLoader | — | `main.lua:4–8` e `AGENTS.md` §3: «aggiunge la cartella solo durante il caricamento». È vero per `_load`, ma `loadPlugins` la rimette in coda (tabella sopra). Il prepend di `main.lua` non scatta: durante il `dofile` la cartella è già in testa (`_load`, riga 242), quindi `package.path:find(plugin_dir .. "/?.lua", 1, true)` la trova; e alla riga 269 `_load` rimette comunque `package.path` com'era. Dedotto dal codice, non provato nell'emulatore. |
-| Nomi dei campi che UIManager legge | — | avvertenza in `tascabile/ui/app.lua:33` |
+| Commento sul PluginLoader | — | `main.lua:4–10` e `AGENTS.md` §3: in testa durante il caricamento, poi in coda (`loadPlugins`); il prepend «non scatta mai». Coincide con il codice: durante il `dofile` la cartella è già in testa (`_load`, riga 242) e alla riga 269 `_load` rimette `package.path` com'era. Dedotto dal codice, non provato nell'emulatore. |
+| Nomi dei campi che UIManager legge | — | avvertenza in `tascabile/ui/app.lua:35` |
 
 ## Hook
 
@@ -65,20 +66,20 @@ ignora già.
 | File | Simbolo o riga | Cosa |
 |---|---|---|
 | `src/koreader/plugins/librimela.koplugin/librimela/hooks.lua` | `H.hook` (14), `H.unhook` (24) | `H.hook` restituisce `false` se la classe o il metodo mancano; `H.unhook` va dal più recente e rimette l'originale solo se lo slot contiene ancora il wrapper |
-| `librimela/dialogs.lua` | `DL._hooks` (508), `DL.install` (516), `installAll` (526), `DL.uninstall` (611), `DL.installed` (617) | schema di riferimento: guardia, `pcall`, tutto o niente, `after` con `DL.enabled()` |
+| `librimela/dialogs.lua` | `DL._hooks`, `DL.install`, `installAll`, `DL.uninstall`, `DL.installed` | schema di riferimento: guardia, `pcall`, tutto o niente, `after` con `DL.enabled()` |
 | `librimela/touch_menu.lua`, `librimela/annotations.lua` | `TMR._hooks`, `AN._hooks` | stesso helper |
-| `librimela/reader_tab.lua` | `RT._orig`, `RT._mine` (700–708), `RT.install` (719) | originali per classe, senza `hooks.lua` |
-| `main.lua` | `standaloneOn` (143), `installClassHooks` (148), `installDrawer` (161), `installStandaloneHooks` (171) | ordine: `touch_menu`, `annotations`, `dialogs`, poi la tendina, che avvolge `TouchMenu.updateItems` sopra `touch_menu` |
-| `main.lua` | `LibriMela.HOOK_MODULES` (1320), `hookStatusLines` | stato degli hook nella Diagnostica |
-| `tools/test_librimela.lua` | blocco «Metodi di KOReader agganciati» (2138–2195, fino a `end`), `mods` (2154) | installa `dialogs`, `touch_menu`, `annotations` e `reader_tab` su classi che registrano, scrive l'elenco con `LM_WRITE_HOOKS=1` (2182), lo confronta (2187) |
+| `librimela/reader_tab.lua` | `RT._orig`, `RT._mine`, `RT.install`, `RT.installFM`, `RT.uninstall` | originali per classe, senza `hooks.lua` |
+| `main.lua` | `LibriMela.standaloneOn`, `installClassHooks`, `installDrawer`, `installStandaloneHooks` | ordine: `touch_menu`, `annotations`, `dialogs`, poi la tendina, che avvolge `TouchMenu.updateItems` sopra `touch_menu` |
+| `main.lua` | `LibriMela.HOOK_MODULES`, `LibriMela.hookStatusLines` | stato degli hook nella Diagnostica |
+| `tools/test_librimela.lua` | blocco «Metodi di KOReader agganciati» (cerca il `print` con questo titolo), elenco `mods` | installa `dialogs`, `touch_menu`, `annotations` e `reader_tab` su classi che registrano, scrive l'elenco con `LM_WRITE_HOOKS=1`, lo confronta («hook list: … matches the hook modules») |
 | `tools/koreader-hooks.txt` | 44 metodi | generato, non si scrive a mano |
 | `tools/check_koreader_hooks.py` | `defines`, `parents`, `has_method` (`MAX_DEPTH = 6`) | controllo statico sul testo del sorgente, segue `Parent:extend` |
-| `.github/workflows/ci.yml` | job `koreader-hooks` (45–67) | clone parziale di ogni tag di `tools/koreader-versions.txt`, poi `check_koreader_hooks.py` |
+| `.github/workflows/ci.yml` | job `koreader-hooks` | clone parziale di ogni tag di `tools/koreader-versions.txt`, poi `check_koreader_hooks.py` |
 
 ### Metodi privati agganciati
 
 Sono i più esposti ai cambi di KOReader. Il test controlla che gli ultimi tre (`readermenu`,
-`keyvaluepage`, `button`) restino nell'elenco (`tools/test_librimela.lua`, 2189–2190).
+`keyvaluepage`, `button`) restino nell'elenco (`tools/test_librimela.lua`, controlli «hook list: …» in fondo al blocco).
 
 | Modulo di KOReader | Metodo |
 |---|---|
@@ -93,14 +94,14 @@ Sono i più esposti ai cambi di KOReader. Il test controlla che gli ultimi tre (
 |---|---|---|
 | LibriMela | `fm.onHome` del FileManager (originale in `fm._lm_orig_onHome`) | `ARCHITECTURE.md`, «Hook»; `Glue.unhookHomeIcon` |
 | LibriMela | `onCloseWidget` della sola finestra dell'ospite (D47) | `integration/ui.lua` |
-| Tascabile | `status.onEndOfBook` di `ReaderStatus` | `Tascabile:install_chapter_end`, `main.lua:412–424` |
+| Tascabile | `status.onEndOfBook` di `ReaderStatus` | `Tascabile:install_chapter_end` (`main.lua`) |
 
 ## Versioni di KOReader supportate
 
 | | LibriMela | Tascabile |
 |---|---|---|
 | Regola | D83: stabili degli ultimi 12 mesi, controllo in CI | stessa decisione (`AGENTS.md` §1, `NEXT_TASKS.md` §5) |
-| Elenco | `tools/koreader-versions.txt`: v2026.03, v2026.07, v2026.07.1, v2026.07.2 | nessuno; `README.md` e `docs/SIMPLEUI.md` citano solo v2026.07.1 |
+| Elenco | `tools/koreader-versions.txt`: v2026.03, v2026.07, v2026.07.1, v2026.07.2 | nessuno; `README.md` cita solo v2026.07.1 |
 | Minimo scritto anche in | `main.lua` (intestazione), `README.md`, `docs/06-installazione.md`, `docs/08-matrice-compatibilita.md` | — |
 
 ## luacheck
@@ -117,7 +118,7 @@ Sono i più esposti ai cambi di KOReader. Il test controlla che gli ultimi tre (
 
 | Voce | Valore |
 |---|---|
-| Cartella | `C:\Users\kirol\.koreader-luals\` (`README.md`, `koreader.luarc.json`, `lsp-probe.js`, `defs/koreader-globals.lua`, `api/v2026.07.2/`) |
+| Cartella | `%USERPROFILE%\.koreader-luals\` (`README.md`, `koreader.luarc.json`, `lsp-probe.js`, `defs/koreader-globals.lua`, `api/v2026.07.2/`) |
 | Versione | Lua Language Server 3.19.2, installato con winget (`LuaLS.lua-language-server`) |
 | Librerie | `api/v2026.07.2/frontend`, `base`, `plugins`, `reader.lua`, `setupkoenv.lua`, `datastorage.lua`, `defaults.lua`, `defs` |
 | Cartelle ignorate | `dist`, `tools`, `tests`, `.old`, `fixtures`, `.git`, `.claude`: gli stub dei test ridefiniscono le classi di KOReader |
@@ -131,7 +132,7 @@ Sono i più esposti ai cambi di KOReader. Il test controlla che gli ultimi tre (
 | Regole per gli assistenti | `CLAUDE.md` | `AGENTS.md` |
 | Stato | `docs/development/CHECKPOINT.md` | `docs/development/CHECKPOINT.md` |
 | Lavori decisi | `docs/development/NEXT_TASKS.md` | `docs/development/NEXT_TASKS.md` |
-| Decisioni | `docs/development/DECISIONS.md` (D1–D85) | «Decisioni di design» in `CHECKPOINT.md`; ADR-001–ADR-011 in `docs/ARCHITETTURA.md` |
+| Decisioni | `docs/development/DECISIONS.md` (D1–D90) | «Decisioni di design» in `CHECKPOINT.md`; ADR-001–ADR-011 in `docs/ARCHITETTURA.md` |
 | Limiti accettati | `docs/development/KNOWN_LIMITATIONS.md` | `docs/development/KNOWN_LIMITATIONS.md` |
 | Architettura | `docs/development/ARCHITECTURE.md`, `NATIVE_MENUS.md` | `docs/ARCHITETTURA.md` |
 | Storia | `docs/archivio/`, `dist/` | `docs/archivio/`, `dist/` |

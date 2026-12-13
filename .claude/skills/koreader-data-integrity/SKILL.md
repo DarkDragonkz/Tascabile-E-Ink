@@ -1,6 +1,6 @@
 ---
 name: koreader-data-integrity
-description: I dati dell'utente in LibriMela e Tascabile E-Ink (plugin KOReader) non si perdono mai - libri, avanzamento, note, segnalibri, statistiche, libreria e capitoli di Tascabile. Usala quando una modifica scrive, sposta, rinomina o cancella un file; quando tocchi impostazioni, sidecar `.sdr`, `statistics.sqlite3` o la libreria di Tascabile; quando cambi uno schema o aggiungi una migrazione, un backup, un ripristino o un'azione «Elimina»; quando l'utente disinstalla, torna a una versione precedente o trova dati spariti o corrotti.
+description: I dati dell'utente in LibriMela e Tascabile E-Ink (plugin KOReader) non si perdono mai - libri, avanzamento, note, segnalibri, statistiche, libreria e capitoli di Tascabile. Usala quando una modifica scrive, sposta, rinomina o cancella un file; quando tocchi impostazioni, sidecar `.sdr`, `statistics.sqlite3` o la libreria di Tascabile; quando cambi uno schema o aggiungi una migrazione, un backup, un ripristino o un'azione «Elimina»; quando togli una fonte, un'opzione o una schermata che aveva dati; quando lavori su una copia dei dati dell'utente; quando l'utente disinstalla, torna a una versione precedente o trova dati spariti o corrotti.
 ---
 
 # Integrità dei dati: niente si perde
@@ -28,7 +28,9 @@ che l'utente ha chiesto di cambiare o che sono ancora vuoti. Esempi nel codice: 
 Libreria di LibriMela scrive solo `summary.status` con `filemanagerutil.saveSummary`
 (`Data.setBookStatus`, D76); Tascabile prepara il sidecar di un suo capitolo solo per le chiavi
 ancora `nil` (`seed_doc_settings` in `reader/bridge.lua`). `statistics.sqlite3` si apre in sola
-lettura (`"ro"` in `standalone/data.lua`).
+lettura (`"ro"` in `standalone/data.lua`). LibriMela scrive nel sidecar anche alcune chiavi sue
+(`abx_…`, `librimela_color_…`): l'elenco sta nel commento in testa a `librimela/backup.lua`, e
+una chiave nuova va aggiunta lì e in `docs/07`.
 
 ### 2. Scrittura atomica: il file vecchio resta finché il nuovo è completo
 
@@ -72,7 +74,7 @@ Mai una scrittura a ogni pagina (ADR-002 di `docs/ARCHITETTURA.md`).
 | | LibriMela | Tascabile |
 |---|---|---|
 | Versione | nessuno schema: chiavi nuove facoltative; una versione vecchia ignora quelle che non conosce (`docs/07`) | `_schema` in ogni file, `schema` e `migrations` passati a `Store.open` |
-| Migrazione | una volta sola, con una chiave-bandiera (`migrated_v3`, `migrated_from`); istantanee con forma versionata (`v = 2`, che legge anche la forma vecchia) | passi numerati `[n] = function(data)`, eseguiti in ordine fino a `schema` |
+| Migrazione | nessuna migrazione attiva: quella dalla 2.x è tolta dalla 4.10.24 (D89). Le forme vecchie si leggono come sono: istantanee versionate (`v = 2`, che legge anche la forma senza `v`), nomi dei temi 2.x (`Themes.LEGACY`) | passi numerati `[n] = function(data)`, eseguiti in ordine fino a `schema` |
 | File di una versione più nuova | ignorato senza danni | `read_only`: niente salvataggi, niente ripristini |
 
 Per Tascabile: per cambiare la forma dei dati aumenta `schema` e aggiungi il passo; i dati
@@ -81,11 +83,22 @@ Ricorda il prezzo: dopo l'aumento, un Tascabile più vecchio apre quel file in s
 questo le impostazioni usano una bandiera una tantum invece di un passo di schema
 (`Settings._mela_once`).
 
+Togliere una funzione non toglie i dati. Modelli in Tascabile:
+- **Fonte tolta** (MangaDot, 12/12/2026): le sue serie restano con letture, progressi, download
+  e AniList, come fonte «non più disponibile» (`Registry.gone`, `Registry.retired`,
+  `FORMER_NAMES`). Lo spostamento automatico su Atsumaru è tolto (0.39.0). All'apertura
+  `settle_gone_works` sistema le opere con più fonti, una per una e tutto o niente; non tocca
+  una libreria in sola lettura. Una fonte che non si carica per un errore non è «tolta»
+  (`Registry.unloaded`): niente si sposta.
+- **Opzione tolta:** le chiavi restano nel file e si ignorano (stile e tema dalla 0.40.0: si
+  leggono come Mela, e chi torna a una versione vecchia ritrova la sua scelta). Si tolgono solo
+  se lasciarle sarebbe sbagliato, una volta all'avvio (18+ dalla 0.36.2, `Settings._no_adult`).
+
 ### 6. Un file illeggibile si mette da parte, non si sovrascrive
 
 | | LibriMela | Tascabile |
 |---|---|---|
-| Copia del file guasto | `librimela.lua.corrupt-<data>` (`Settings.openSafe`) | `<file>.corrupt` (`Store:load`) |
+| Copia del file guasto | `librimela.lua.corrupt-<data>` (`Settings.openSafe`); se la copia non si scrive, il file si sposta (`moveCorrupt`) | `<file>.corrupt`, o `.corrupt-<data>` se ce n'è già una (`Store:_set_aside`) |
 | Da dove riparte | `.old` di KOReader (`LuaSettings:open`), poi vuoto | `<file>.bak` del giorno, poi i valori predefiniti |
 
 Prima di riscrivere un file che non si legge, conserva la sua copia: dentro ci possono essere i
@@ -103,11 +116,13 @@ valori originali dell'utente.
 
 - «Segna tutto come letto» e «come non letto» sono reversibili: **mai** una conferma (decisione
   dell'utente, `AGENTS.md`).
-- «Togli dalla Libreria» di Tascabile tiene progressi e capitoli (`Library:remove`): **niente
-  conferma**, solo un avviso che dice cosa resta (decisione dell'utente del 12/12/2026). Per la
-  Content API l'azione `library_remove` va dichiarata `destructive = false`, altrimenti LibriMela
-  aggiunge la sua conferma generica. Se toglie anche i file scaricati, allora conferma.
-  Dimenticare un file non lo cancella (`Library:forget_file`).
+- «Togli dalla Libreria» di Tascabile (nella scheda della serie e nel menu della Libreria di
+  LibriMela) tiene progressi e capitoli (`Library:remove`): **niente conferma**, solo un avviso
+  che dice cosa resta (decisione dell'utente del 12/12/2026). Per la Content API l'azione
+  `library_remove` va dichiarata `destructive = false`, altrimenti LibriMela aggiunge la sua
+  conferma generica. Se toglie anche i file scaricati, allora conferma.
+  Dimenticare un file non lo cancella (`Library:forget_file`). Eliminare una raccolta toglie solo
+  il nome: le serie restano in Libreria (`Library:delete_collection`, 0.40.1).
 - Regola generale dei due plugin: chiede conferma **solo** chi cancella file dal Kindle; un'azione
   che non ha nulla da fare non chiede nulla.
 - Cancellare file scaricati è distruttivo: conferma, e il testo dice cosa resta («Letture e
@@ -132,6 +147,15 @@ Il test sostituisce la funzione che fallisce (`io.open`, `fs.replace`, `fs.copy`
 Windows `fs.replace` usa `MoveFileExA`, non `os.rename`, e `tests/test_storage.lua` sceglie il
 bersaglio giusto (`replace_target`). I test che sostituiscono solo `os.rename` falliscono su
 Windows con lupa.
+
+### 11. Copie e prove: mai sui dati veri
+
+- Mai scrivere su `statistics.sqlite3` né sul Kindle: le copie sul Kindle le fa l'utente.
+- Una prova con i dati dell'utente usa una copia in WSL, mai dentro i repository, con AniList in
+  sola lettura (nessuna `mutation`) e le sincronizzazioni spente.
+- Non toccare `~/koreader-dev/emu-iso` e i profili `ko_home_iso_*` (emulatore isolato di
+  Tascabile).
+- Niente force push, niente riscrittura di release o tag pubblicati: la storia resta com'è.
 
 ## Fuori da questa skill
 

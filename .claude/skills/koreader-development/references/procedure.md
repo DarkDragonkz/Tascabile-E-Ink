@@ -6,7 +6,7 @@ I comandi sono copiati dai documenti e dagli script dei repository, che sono ind
 ## A. Cercare un'API nei sorgenti di KOReader
 
 1. **Cerca nel sorgente locale.** È KOReader v2026.07.2, in
-   `C:\Users\kirol\.koreader-luals\api\v2026.07.2\` (`frontend/`, `plugins/`, `base/ffi/`).
+   `%USERPROFILE%\.koreader-luals\api\v2026.07.2\` (`frontend/`, `plugins/`, `base/ffi/`).
    Cerca la definizione `function NomeClasse:metodo(` oppure `metodo = function`.
    - Fatto quando: hai il percorso relativo all'albero di KOReader e il nome del simbolo, per
      esempio `frontend/ui/uimanager.lua`, `UIManager:show`.
@@ -17,7 +17,8 @@ I comandi sono copiati dai documenti e dagli script dei repository, che sono ind
 3. **Controlla le altre versioni supportate** (elenco: `tools/koreader-versions.txt` di
    LibriMela).
    - In WSL, nel clone `~/koreader` da cui vengono i sorgenti locali (README di
-     `.koreader-luals`), leggi lo stesso file al tag voluto con `git show`.
+     `.koreader-luals`), leggi lo stesso file al tag voluto con `git show`. È una cartella
+     Linux, quindi lì `git` in WSL va bene.
    - In alternativa, usa il clone parziale del job `koreader-hooks` (`.github/workflows/ci.yml`
      di LibriMela). Scarica il sorgente da GitHub:
 
@@ -54,7 +55,8 @@ I comandi sono copiati dai documenti e dagli script dei repository, che sono ind
    - Fatto quando: un errore nel tuo codice lascia il widget nativo, e una seconda
      installazione non cambia niente.
 4. **Se il modulo è nuovo**, collegalo in tre punti:
-   - a `LibriMela:installClassHooks` (`main.lua`), così si installa solo nel modo autonomo;
+   - all'elenco di `LibriMela:installClassHooks` (`main.lua`), così si installa solo nel modo
+     autonomo;
    - a `LibriMela.HOOK_MODULES`, così lo stato compare nella Diagnostica;
    - all'elenco `mods` del blocco «Metodi di KOReader agganciati» in `tools/test_librimela.lua`.
      Senza questo, i suoi metodi non entrano in `tools/koreader-hooks.txt` e la CI non li
@@ -76,8 +78,8 @@ I comandi sono copiati dai documenti e dagli script dei repository, che sono ind
    python -I tools/check_koreader_hooks.py <koreader source dir> [hooks file]
    ```
    - Fatto quando: stampa `N/N hooked methods found` per ogni tag di
-     `tools/koreader-versions.txt`. Con i sorgenti locali v2026.07.2 l'08/12/2026 dava
-     `44/44`.
+     `tools/koreader-versions.txt`. L'elenco ha 44 metodi (14/12/2026); con i sorgenti locali
+     v2026.07.2 l'08/12/2026 dava `44/44`.
 7. **Prove e documenti.** Aggiorna la riga della matrice in `NATIVE_MENUS.md` e l'elenco in
    `ARCHITECTURE.md`. Per test ed emulatore vedi skill `koreader-emulator-testing`.
 
@@ -99,8 +101,8 @@ I comandi sono copiati dai documenti e dagli script dei repository, che sono ind
      `docs/08-matrice-compatibilita.md`.
    - Fatto quando: il job `koreader-hooks` della CI passa su tutti i tag dell'elenco.
 2. **Tascabile:** non ha elenco né job. Il lavoro aperto è `NEXT_TASKS.md` §5: scrivere la
-   regola dei 12 mesi dove oggi c'è solo v2026.07.1 (`README.md`, `docs/SIMPLEUI.md`) e
-   valutare un job di CI. Proponilo, ma non farlo senza che l'utente lo chieda.
+   regola dei 12 mesi dove oggi c'è solo v2026.07.1 (`README.md`) e valutare un job di CI.
+   Proponilo, ma non farlo senza che l'utente lo chieda.
 3. **Sorgenti locali e Lua Language Server:** segui «Aggiornare la versione di KOReader» nel
    README di `.koreader-luals`, poi aggiorna i percorsi in `koreader.luarc.json`.
 
@@ -131,6 +133,24 @@ I comandi sono copiati dai documenti e dagli script dei repository, che sono ind
 5. **Decisione nuova dell'utente.** In LibriMela aggiungi una riga con il numero D seguente in
    `DECISIONS.md`. In Tascabile scrivila in «Decisioni di design» di `CHECKPOINT.md`, oppure
    come ADR in `docs/ARCHITETTURA.md` se riguarda l'architettura.
-6. **Commit piccolo e push su `main`,** senza chiedere e senza force push.
+6. **Commit piccolo e push su `main`,** senza chiedere e senza force push. `git` da Windows
+   (`git -C D:\Documents\GitHub\<repository> …`), mai in WSL su `/mnt/d`.
    - Fatto quando: `git status` è pulito e il push è riuscito. Il resoconto dice i file
      cambiati, i controlli eseguiti e cosa resta da guardare sul Kindle.
+
+## G. Copiare un commit in WSL per test ed emulatore
+
+Regola completa nelle note della sessione «Sistemare il WSL» (`wsl/regola-git-fuori-da-wsl.md`).
+
+1. **Copia da Windows** (PowerShell 7.4 o successivo, oppure Git Bash: Windows PowerShell 5.1
+   altera i byte nella pipe fra due programmi e il `tar` arriva rovinato), con il tag o il
+   commit voluto:
+
+   ```powershell
+   git -C D:\Documents\GitHub\Tascabile-E-Ink archive v0.40.4 | wsl -d Ubuntu-24.04 -- bash -c 'mkdir -p ~/revX && tar -x -C ~/revX'
+   ```
+2. **Lavora in WSL su `~/revX`**: luajit, test, emulatore. Niente `git` su `/mnt/c` o `/mnt/d`.
+3. **Pulisci.** Le cartelle `~/rev…` le toglie la sessione che le ha create, quando non servono
+   più. Non toccare `~/koreader-dev/emu-iso` né i profili `ko_home_iso_*`.
+   - Fatto quando: la copia ha i file del commit voluto e nessun comando `git` è partito in WSL
+     su un disco di Windows.

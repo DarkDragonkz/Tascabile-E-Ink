@@ -1,6 +1,6 @@
 ---
 name: koreader-plugin-integration
-description: Contratti fra LibriMela e Tascabile E-Ink, i due plugin KOReader che si parlano senza dipendere l'uno dall'altro - Content Provider API (le serie di Tascabile nelle liste di LibriMela e di SimpleUI), UI Integration API (la finestra di Tascabile dentro LibriMela) e agganci sull'istanza. Usala quando un plugin chiama l'altro o deve funzionare senza; quando aggiungi o cambi un campo, un'azione o una funzione di un'API (MINOR); quando una voce di Tascabile dentro LibriMela mostra un dato sbagliato (didascalia, stato, avanzamento, menu, scheda accesa) e non sai da quale parte sta il difetto.
+description: Contratti fra LibriMela e Tascabile E-Ink, i due plugin KOReader che si parlano senza dipendere l'uno dall'altro - Content Provider API (le serie di Tascabile nelle liste di LibriMela), UI Integration API (la finestra di Tascabile dentro LibriMela, Correzione colori compresa) e agganci sull'istanza. Usala quando un plugin chiama l'altro o deve funzionare senza; quando aggiungi o cambi un campo, un'azione o una funzione di un'API (MINOR); quando una voce di Tascabile dentro LibriMela mostra un dato sbagliato (didascalia, stato, avanzamento, menu, scheda accesa) e non sai da quale parte sta il difetto.
 ---
 
 # Contratti fra LibriMela e Tascabile
@@ -10,12 +10,17 @@ tutti descritti nel repository di LibriMela (`docs/development/`):
 
 | Canale | Chi offre | Chi usa | Contratto |
 |---|---|---|---|
-| Content Provider API | LibriMela (`librimela/content/registry.lua`); lo stesso contratto lo offre SimpleUI con `features/library/sui_external_content` | Tascabile, come **fornitore** (`tascabile/ui/simpleui_library.lua`) | `CONTENT_API.md` |
+| Content Provider API | LibriMela (`librimela/content/registry.lua`) | Tascabile, come **fornitore** (`tascabile/ui/librimela_library.lua`) | `CONTENT_API.md` |
 | UI Integration API | LibriMela (`librimela/integration/ui.lua`) | Tascabile, come **ospite** (`tascabile/ui/librimela.lua`) | `UI_API.md` |
 | Agganci sull'istanza | Tascabile (metodi su `self` in `main.lua`, eventi del Dispatcher) | LibriMela | `UI_API.md`, «Agganci sull'istanza di Tascabile» |
 
 LibriMela è il **padrone di casa**: tiene il registro, le barre, il foglio d'azioni. Tascabile
 porta i dati e la sua finestra. Il resto della skill usa questi tre nomi.
+
+Tascabile si usa dentro LibriMela 4 (UI API 1), con il solo stile Mela: dalla 0.40.0 non ha
+Home, Libreria, Cronologia, stili o temi propri. Senza LibriMela attivo si apre su Esplora
+ridotta (Novità, ricerca, fonti) e Altro. L'integrazione con SimpleUI è stata tolta dai due
+plugin (Tascabile 0.37.0, LibriMela 4.10.23-4.10.28): nessun controllo né ripiego per SimpleUI.
 
 ## Principi
 
@@ -39,13 +44,15 @@ Una funzione si usa solo se valgono tutte e tre le condizioni:
 3. `type(api.<funzione>) == "function"`.
 
 Per la UI API conta anche `api.active()` («Come trovarla» di `UI_API.md`): vale `false` in modo
-nativo, con SimpleUI al comando, con LibriMela spento e, dalla 4.10.14, **dentro un libro**
-(FileManager chiuso). Serve per `attach` e per le barre. Per i soli mattoni (fogli, token, icone)
-dalla MINOR 6 basta `api.available()`, che resta `true` anche nel lettore. In Tascabile
+nativo, con LibriMela spento e, dalla 4.10.14, **dentro un libro** (FileManager chiuso). Serve
+per `attach` e per le barre. Per i soli mattoni (fogli, token, icone, Correzione colori) dalla
+MINOR 6 basta `api.available()`, che resta `true` anche nel lettore. In Tascabile
 (`ui/librimela.lua`) `M.api` controlla `active()` ed è il cancello di `attach`, barre e cassetto;
-`M.bricks_api` usa `available()` con MINOR ≥ 6 (prima `active()`) ed è il cancello dei mattoni. Il controllo della funzione oltre alla MINOR il documento lo chiede
-esplicitamente dalla MINOR 3; Tascabile lo fa in `M.blocks`, `M.v13` e `M.v14` (`M.v15` guarda
-solo la MINOR).
+`M.bricks_api` usa `available()` con MINOR ≥ 6 (prima `active()`) ed è il cancello dei mattoni.
+`M.refused` riconosce un LibriMela acceso con un'API che Tascabile non sa usare: Esplora e Altro
+chiedono di aggiornarlo. Il controllo della funzione oltre alla MINOR il documento lo chiede
+esplicitamente dalla MINOR 3; Tascabile lo fa in `M.blocks`, `M.v13`, `M.v14` e `v17` (MINOR 7);
+`M.v15` guarda solo la MINOR.
 
 ### 3. Protezione dai due lati
 
@@ -53,12 +60,12 @@ Il padrone di casa protegge le chiamate al fornitore: in `registry.lua` ogni `it
 `owns`, `run` gira in `pcall`. Anche l'ospite protegge **ogni** chiamata verso LibriMela, perché
 non tutte le funzioni dell'API hanno un `pcall` interno (per esempio `tokens()` e `area()`).
 
-In Tascabile i modi sono due, e la vecchia skill sbagliava a dire che tutto passa da `M.safe`:
+In Tascabile i modi sono due: non tutto passa da `M.safe`.
 
 | Modo | Dove |
 |---|---|
 | Involucro `M.safe` (ogni funzione in `pcall`, errore → `nil`) | i cancelli `M.blocks`, `M.v13`, `M.v14` di `ui/librimela.lua` |
-| `pcall` diretto sulla tabella dell'API | `M.api` (`active`) e `M.icon_file` (`iconFile`) in `ui/librimela.lua`; `App:_attach_librimela` (`attach`, `setTab`), `App:_load_theme` (`tokens`) e il ridisegno (`update`) in `ui/app.lua`; `Sheet.menu` (`menu`) in `ui/sheet.lua` |
+| `pcall` diretto sulla tabella dell'API | in `ui/librimela.lua`: `M.api`, `M.refused` e `M.bricks_api` (`active`/`available`), `M.icon_file` (`iconFile`), `M.color_level`, `M.saturate`, `M.refresh_mode` (MINOR 7); `App:_attach_librimela` (`attach`, `setTab`), `App:_load_theme` (`tokens`) e `App:rebuild` (`update`) in `ui/app.lua`; `Sheet.menu` (`menu`) in `ui/sheet.lua` |
 
 Elenco con le righe in `references/riferimenti.md`. Per codice nuovo: passa da un cancello che
 restituisce `M.safe(api)`, oppure usa `pcall` e tratta il fallimento come `nil`.
@@ -69,11 +76,13 @@ Al contrario, LibriMela protegge le callback di navigazione dell'ospite (`on_tab
 
 ### 4. Ripiego sempre pronto
 
-Ogni chiamata ha un'alternativa: `nil` da LibriMela vuol dire «usa il componente di Tascabile».
-I casi da coprire sono sei: LibriMela assente, spento, in modo nativo o sotto SimpleUI
-(`active() == false`), MINOR più vecchia, `API_VERSION` diversa, errore dentro la funzione.
-Anche LibriMela ha i suoi ripieghi: senza fornitore registrato esclude i file della cartella di
-download di Tascabile (D14 in `DECISIONS.md`).
+Ogni chiamata ha un'alternativa: `nil` da LibriMela vuol dire «usa il componente di Tascabile»
+(nello stile Mela). I casi da coprire sono sei: LibriMela assente, spento, in modo nativo o
+dentro un libro (`active() == false`), MINOR più vecchia, `API_VERSION` diversa, errore dentro
+la funzione. Senza LibriMela attivo resta Esplora ridotta con Altro. Senza la MINOR 7 la
+Correzione colori vale «Spenta» (`M.color_level` → `"off"`). Dal lato di LibriMela, dalla
+4.10.25 non c'è più ripiego senza fornitore (D14 tolto, D89): se Tascabile non si registra, i
+suoi file compaiono come file normali (`CONTENT_API.md`, «Senza fornitore»).
 
 ### 5. Chi decide il dato
 
@@ -83,7 +92,7 @@ in LibriMela, guarda prima la funzione del fornitore che produce quel campo.
 
 Esempio, chiuso: «Da leggere» restava dopo «Segna tutto come letto». LibriMela svuotava la cache
 e rileggeva le voci correttamente; la causa era la regola di `M.caption` e di `unread` in
-Tascabile. Oggi entrambe usano `M.untouched` di `simpleui_library.lua`. Il contratto non è
+Tascabile. Oggi entrambe usano `M.untouched` di `librimela_library.lua`. Il contratto non è
 cambiato: `changed = true` bastava già.
 
 ### 6. Cache e `changed`
@@ -100,8 +109,8 @@ uno. Un cambiamento che rompe gli ospiti farebbe salire `API_VERSION`, e i Tasca
 installati smetterebbero di usare l'API: prima di arrivarci, chiedi all'utente.
 
 - Il documento del contratto cambia nello **stesso commit** del codice.
-- La Content API è la stessa di SimpleUI: un campo nuovo deve poter essere ignorato da SimpleUI
-  e dalle LibriMela più vecchie.
+- Un campo nuovo deve poter essere ignorato dalle LibriMela più vecchie, e un Tascabile più
+  vecchio deve funzionare senza darlo.
 - Prima di aggiungere, controlla se i campi esistenti bastano. Nel caso «Da leggere» bastavano.
 - Le richieste di Tascabile a LibriMela passavano da `LIBRIMELA_API_REQUESTS.md`, oggi in
   `docs/archivio/` di Tascabile. Il `NEXT_TASKS.md` di Tascabile dice se ce n'è una aperta.
@@ -118,7 +127,7 @@ cosa deve cambiare l'altro repository, con il test da aggiungere: lo adegua una 
 |---|---|---|
 | Cosa è vero | registro e API reali | fornitore e adattatore reali |
 | Cosa è finto | un fornitore o un ospite di prova | `package.loaded["librimela/…"]` con `API_VERSION`, `MINOR` e funzioni scelte dal test |
-| Dove | `tools/test_standalone.lua`, sezioni «Content Provider API…» e «…UI Integration API…» | `tests/test_simpleui_library.lua`, `tests/test_ui_smoke.lua` (test «LibriMela…»), `tests/test_update.lua` |
+| Dove | `tools/test_standalone.lua`, sezioni «Content Provider API…» e «…UI Integration API…» | `tests/test_librimela_library.lua`, `tests/test_ui_smoke.lua` (test «LibriMela…»), `tests/test_update.lua` |
 | Casi minimi | MINOR attesa, funzione presente, argomenti sbagliati → `nil` | MINOR nuova, MINOR vecchia, API assente o `API_VERSION = 2`, errore dentro l'API → ripiego |
 
 Ogni modifica a un contratto aggiunge un caso su **tutti e due** i lati. Il lato che non puoi

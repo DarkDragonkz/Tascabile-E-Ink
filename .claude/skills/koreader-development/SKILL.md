@@ -1,6 +1,6 @@
 ---
 name: koreader-development
-description: Regole di base per scrivere codice nei plugin KOReader LibriMela e Tascabile E-Ink. Copre il core di KOReader da lasciare intatto, le API da verificare nel sorgente, la struttura del plugin (`_meta.lua`, `main.lua`, moduli), gli hook e i wrapper sui metodi di KOReader, le versioni di KOReader supportate, luacheck e Lua Language Server, Git e i documenti di lavoro (CHECKPOINT, NEXT_TASKS, DECISIONS). Usala quando scrivi Lua che chiama KOReader; quando agganci, avvolgi o sostituisci un metodo di una classe di KOReader; quando ti chiedi se un'API esiste e da quale versione; quando esce una nuova stabile di KOReader; quando luacheck o il job di CI `koreader-hooks` falliscono; quando riprendi il lavoro o chiudi un incremento. Vale anche per richieste brevi come «aggancia…», «esiste un metodo per…», «funziona con KOReader 2026.03?».
+description: Regole di base per scrivere codice nei plugin KOReader LibriMela e Tascabile E-Ink. Copre il core di KOReader da lasciare intatto, le API da verificare nel sorgente, la struttura del plugin (`_meta.lua`, `main.lua`, moduli), gli hook e i wrapper sui metodi di KOReader, le versioni di KOReader supportate, luacheck e Lua Language Server, Git (solo da Windows, copie in WSL con git archive) e i documenti di lavoro (CHECKPOINT, NEXT_TASKS, DECISIONS). Usala quando scrivi Lua che chiama KOReader; quando agganci, avvolgi o sostituisci un metodo di una classe di KOReader; quando ti chiedi se un'API esiste e da quale versione; quando esce una nuova stabile di KOReader; quando luacheck o il job di CI `koreader-hooks` falliscono; quando riprendi il lavoro o chiudi un incremento. Vale anche per richieste brevi come «aggancia…», «esiste un metodo per…», «funziona con KOReader 2026.03?».
 ---
 
 # Sviluppo su KOReader: regole di base
@@ -55,6 +55,7 @@ Le regole qui valgono per tutti e due i plugin. Per gli altri temi:
 |---|---|---|
 | Cartella del plugin | `src/koreader/plugins/librimela.koplugin/` | `tascabile.koplugin/` |
 | Moduli | `librimela/…`, `librimela/standalone/…` | `tascabile/<livello>/…` (livelli in `docs/ARCHITETTURA.md`) |
+| Interfaccia | Home, Libreria, Cronologia e Altro propri (modo `standalone`) | solo dentro LibriMela 4 (UI API 1), stile Mela; senza LibriMela, Esplora ridotta e Altro. Niente Home, Libreria, Cronologia, stili o temi propri (0.40.0) |
 | `name` in `_meta.lua` | sì, uguale alla cartella | no |
 | `package.path` | lasciato al PluginLoader | `main.lua` la mette in testa solo se manca; durante il caricamento c'è già, quindi resta al PluginLoader (riferimenti) |
 | Hook su KOReader | di classe, solo nel modo `standalone` | solo su un'istanza (`ReaderStatus.onEndOfBook`) |
@@ -108,8 +109,13 @@ le altre versioni segui la procedura.
 ## Git e documenti di lavoro
 
 - **Git.** Si lavora solo su `main`, con commit piccoli e push senza chiedere. Niente force
-  push: la cronologia pubblicata resta com'è. Dal repository dell'altro plugin si legge
-  soltanto.
+  push, e release o tag pubblicati non si riscrivono: la cronologia pubblicata resta com'è.
+  Dal repository dell'altro plugin si legge soltanto.
+- **Git solo da Windows.** I repository stanno su `D:\`: `git` si lancia da Windows
+  (`git -C D:\Documents\GitHub\... log`), mai dentro WSL su `/mnt/c` o `/mnt/d` (lento). In WSL
+  `git` va bene solo su cartelle Linux (`~/koreader`, `~/revX`). Le copie per test ed emulatore si
+  fanno con `git archive` da Windows e `tar` in WSL (procedura G). Dal 13/12/2026 il disco di WSL
+  è su un HDD: confronta i tempi solo con misure fatte dopo lo spostamento.
 - **Ripresa del lavoro.** LibriMela (`CLAUDE.md`): `docs/development/CHECKPOINT.md`, poi
   `NEXT_TASKS.md`, poi `git log -5`. Tascabile (`AGENTS.md` §4): `AGENTS.md`,
   `docs/ARCHITETTURA.md` e i moduli coinvolti; stato in `CHECKPOINT.md`.
@@ -129,6 +135,6 @@ le altre versioni segui la procedura.
 
 - `references/procedure.md`: cercare un'API nei sorgenti, aggiungere o cambiare un hook,
   aggiungere una versione di KOReader, usare luacheck e Lua Language Server, chiudere un
-  incremento.
+  incremento, copiare un commit in WSL.
 - `references/riferimenti.md`: file e simboli dei due repository e di KOReader con i numeri di
   riga, metodi privati agganciati, configurazioni, differenze fra le versioni di KOReader.

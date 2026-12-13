@@ -22,6 +22,11 @@ di fatti:
   misura la giustificherebbe. Esempio: un indice persistente della Libreria si riapre solo se il
   Kindle supera circa 1 s (L-02, D73).
 - **Ogni numero dice dove è stato misurato:** PC, emulatore o Kindle, e con quale interprete.
+- **WSL è su un disco meccanico dal 13/12/2026** (`Ubuntu-24.04` spostato su E:). Un tempo
+  misurato in WSL o nell'emulatore si confronta solo con misure fatte dopo lo spostamento.
+- **Le copie per misurare si fanno da Windows:**
+  `git -C D:\... archive <tag> | wsl -d Ubuntu-24.04 -- bash -c 'mkdir -p ~/revX && tar -x -C ~/revX'`.
+  Mai `git` dentro WSL su `/mnt/c` o `/mnt/d`: è lento e falsa le misure.
 
 ## Memoria delle immagini
 
@@ -51,11 +56,16 @@ di fatti:
 ## Cache
 
 Una cache serve solo con una **chiave di validità** e un **limite**, e il limite deve avere chi
-lo applica. In Tascabile `Covers:trim` esiste, ma al commit `e70b214` nessuno lo chiama: la
-cartella delle copertine non ha un limite effettivo. L'utente ha deciso (08/12/2026) che il limite
-sia di 60 MB e che non tolga mai le copertine delle serie in Libreria; la correzione è ancora da
-fare. L'elenco delle cache dei due plugin, con
-chiavi e limiti, è in `references/riferimenti.md`.
+lo applica. Esempi:
+- Tascabile tiene le copertine su disco entro 60 MB (`Covers:trim`, dalla 0.32.0). La pulizia
+  la chiama `Context:trim_covers`, una volta per sessione e a fine aggiornamenti; non toglie
+  mai le copertine delle serie in Libreria, in «Continua a leggere» o con capitoli sul
+  dispositivo.
+- LibriMela tiene in memoria le copertine dei fornitori già ridimensionate, entro 16 MB in
+  tutto e 3 MB l'una (4.10.31-4.10.32), e le libera quando si apre un libro.
+- Una copertina che dipende dalla Correzione colori ha il livello nella chiave.
+
+L'elenco delle cache dei due plugin, con chiavi e limiti, è in `references/riferimenti.md`.
 
 ## Avvio: require pigri
 
@@ -100,6 +110,10 @@ chiavi e limiti, è in `references/riferimenti.md`.
   dei titoli (D73 in LibriMela, CHANGELOG 0.23.0 in Tascabile).
 - **Calcola una volta per cambiamento, non a ogni ridisegno.** Esempi: la ricerca nell'indice
   di `header.lua` e la copertina della tendina, letta una volta per menu.
+- **Correzione colori di LibriMela:** decide pagina per pagina e, dalla 4.10.31, guarda la
+  pagina che KOReader ha già preparato, senza disegnarla una seconda volta. Tascabile satura
+  ogni copertina una volta sola, già alla sua misura. Le regole cambiano ancora (4.10.34 in
+  corso): leggile in D90, L-05 e `librimela/colorfix.lua`, non copiarle qui.
 - **Limita i cicli sui dati dell'utente:** la Libreria di LibriMela legge al massimo 10 000
   file e 8 livelli (L-01). Oltre il limite lo dice, non tace.
 - **Niente lavoro inutile sul processore dell'e-reader:**
@@ -110,14 +124,15 @@ chiavi e limiti, è in `references/riferimenti.md`.
 ## LuaJIT e FFI
 
 - **L'FFI diretta è rara:** si usa solo in `downloads/zip.lua` e in `util/fs.lua` (`M.replace`,
-  solo su Windows) di Tascabile e in `tools/bench_library.lua`. Il resto passa dai moduli
+  solo su Windows) di Tascabile, e negli strumenti di sviluppo di LibriMela
+  (`tools/bench_library.lua`, la simulazione `tools/colorsoft_sim/`). Il resto passa dai moduli
   `ffi/…` di KOReader.
 - **I colori di KOReader sono cdata.** LuaJIT chiama il loro `__eq` anche in un confronto con
   `nil`, e `__eq` fallisce. Un campo che può contenere un colore si confronta con
   `type(x) == "nil"` (D62).
 - **«Principio generale»:**
   - nei cicli caldi tieni le funzioni in variabili locali, come `util/sha256.lua`
-    (`local band = bit.band`);
+    (`local band, bor, bxor, bnot = bit.band, bit.bor, bit.bxor, bit.bnot`);
   - costruisci le stringhe lunghe con `table.concat`;
   - fuori dai cicli caldi preferisci il codice chiaro: misura prima di ottimizzare.
 

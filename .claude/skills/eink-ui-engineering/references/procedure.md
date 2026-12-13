@@ -31,18 +31,23 @@ skill `koreader-emulator-testing`: qui si dice solo **che cosa** provare.
 
    | Evento | Chiamata |
    |---|---|
-   | cambio di pagina, schermata, filtro, ordinamento | `app:refresh("flip")` |
+   | vero cambio pagina di una schermata (griglia, elenco a pagine) | `app:refresh("page")` |
+   | cambio di schermata, scheda, filtro, ordinamento | `app:refresh("flip")` |
    | aggiornamento sul posto di tutta la schermata | `app:refresh()` |
    | aggiornamento di un solo widget già disposto | `app:refresh_region(widget)` |
    | dati che arrivano a pezzi (copertine) | `app:refresh_soon(screen)` |
    | callback asincrono | `app:refresh_if_current(screen, mode)` |
-   | tema, stile, colori | `app:refresh("full")` |
+   | colori, notte, livello della Correzione colori | `app:refresh("full")` |
 
-2. **LibriMela:** `setDirty` sul widget di finestra (`self` o `self.show_parent`), mai su un
-   sottowidget.
-   - `onShow` di una schermata intera: `"flashui"` su `self.dimen`;
-   - ridisegno: `"ui"` su `self.dimen` o sulla zona che cambia;
-   - quarto argomento `true` se ci sono immagini o colori (`self.has_images or W.colorOn()`);
+   `"page"` è l'unico che a Forte può diventare un lampo a colori: non usarlo per aprire, tornare
+   indietro o cambiare scheda.
+2. **LibriMela:** le schermate passano da `UI.refresh(self, mode, opts)` (`librimela/ui.lua`), che
+   sceglie il dithering con `UI.dither` e chiede il modo a `colorfix.refreshMode`.
+   - `onShow` di una schermata intera: `UI.refresh(self, "flashui")`;
+   - ridisegno: `UI.refresh(self, "ui")`;
+   - cambio pagina: con `page_change` (l'unico refresh che a Forte lampeggia);
+   - altri widget (fogli, pannello, tendina): `setDirty` sul widget di finestra (`self` o
+     `self.show_parent`), mai su un sottowidget;
    - cambio di tema: un solo `"full"`.
 3. **Niente timer** che ridisegnano da soli. Un ritardo che raggruppa ridisegni causati da dati
    (`refresh_soon`) va bene.
@@ -73,8 +78,9 @@ skill `koreader-emulator-testing`: qui si dice solo **che cosa** provare.
 
 1. **Misure:** larghezza e altezza da `Screen`, lunghezze con `UI.px`, `W.px` o `C.px`. Nessun
    numero di pixel legato a una risoluzione.
-2. **Tascabile:** aggiungi la schermata a `tests/test_ui_smoke.lua` con `assert_fits`. Il ciclo
-   delle risoluzioni dei tre stili prova 1264×1680 e 1072×1448: 1272×1696 e 1236×1648 non ci sono.
+2. **Tascabile:** aggiungi la schermata a `tests/test_ui_smoke.lua` con `assert_fits`. Il test
+   «UI: Mela × Colorsoft e Paperwhite…» prova 1264×1680 e 1072×1448: 1272×1696 e 1236×1648 non
+   ci sono.
 3. **LibriMela:** non c'è un controllo generale. Ci sono casi singoli in
    `tools/test_standalone.lua` (per esempio `More.fits`): aggiungine uno se la schermata ha un
    limite di altezza.
@@ -99,14 +105,15 @@ skill `koreader-emulator-testing`: qui si dice solo **che cosa** provare.
 
 ## 6. Stile Kindle: impostare il lavoro
 
-Si fa quando l'utente lo chiede, dopo il modulo unico di colori e misure (LibriMela
-`NEXT_TASKS.md`, punti 5 e 6). Valori: palette B in `riferimenti.md`.
+Si fa quando l'utente lo chiede, in LibriMela, dopo il modulo unico di colori e misure
+(LibriMela `NEXT_TASKS.md`, punti 5 e 6; Tascabile `NEXT_TASKS.md` §2). Valori: palette B in
+`riferimenti.md`.
 
 1. **Token una volta sola, nella UI API di LibriMela** (D80). È un'aggiunta al contratto: vedi
    skill `koreader-plugin-integration`.
 2. **Mappa i ruoli di D85 sulle chiavi esistenti.** Proposta da confermare con l'utente:
 
-   | Chiave Tascabile (`Theme.PALETTES`) | Chiave LibriMela (`API.COLORS`) | Ruolo D85 | Valore |
+   | Chiave Tascabile (palette `librimela`, da `M.palette`) | Chiave LibriMela (`API.COLORS`) | Ruolo D85 | Valore |
    |---|---|---|---|
    | `bg` | `bg` | sfondo | `#FFFFFF` |
    | `surface`, `card` | `card`, `fill` | superfici | `#EEEEEE` |
@@ -121,12 +128,27 @@ Si fa quando l'utente lo chiede, dopo il modulo unico di colori e misure (LibriM
    Mela.
 3. **LibriMela** oggi non ha una scelta di stile: dove metterla e come si chiama la decide
    l'utente.
-4. **Tascabile:** una voce in `Style.DEFS` e in `Style.ORDER`, una palette in
-   `Theme.PALETTES` e in `Theme.ORDER`, il `preset` che la propone. Nessuna voce in
-   `Theme.HIGHLIGHTS`: lo stile non ha accento.
+4. **Tascabile:** nessuno stile né tema nuovo (`AGENTS.md`). Dentro LibriMela la palette arriva
+   dai token (`M.palette` in `App:_load_theme`); fuori da LibriMela resta Mela. Se servono ruoli
+   che i token non hanno, chiedili come campo nuovo della UI API. L'accento spento lo dicono i
+   token (`highlight_on`, MINOR 5).
 5. **Copertine:** restano a colori sul Colorsoft. Lo stile non deve impostare
    `color_mode = "gray"`.
-6. **Test:** la palette nuova entra nei controlli di contrasto e dei grigi neutri;
-   `assert_fits` per lo stile nuovo, come per gli altri tre.
-7. **Controllo:** foto dall'emulatore di tutti gli stili, a colori e in bianco e nero. Mela,
-   Scaffale e Indice restano come prima.
+6. **Test:** in Tascabile la palette dai token entra nei controlli di contrasto e dei grigi neutri
+   di `tests/test_ui_smoke.lua`, con un host finto che dà i token Kindle.
+7. **Controllo:** foto dall'emulatore, a colori e in bianco e nero. Mela resta come prima.
+
+## 7. Toccare la Correzione colori
+
+1. **Il lato giusto:** le regole sono di LibriMela (`librimela/colorfix.lua`, `UI.refresh`,
+   MINOR 7 in `integration/ui.lua`). Tascabile legge e basta (`M.color_level`, `M.saturate`,
+   `M.refresh_mode` in `ui/librimela.lua`): non copiarci soglie né regole.
+2. **Leggi lo stato prima di cambiare:** D90, L-05 di `KNOWN_LIMITATIONS.md` e le ultime voci del
+   `CHANGELOG.md`. Il riconoscimento delle pagine cambia spesso (4.10.34 in corso).
+3. **Test:** LibriMela ha controlli in `tools/test_librimela.lua` e `tools/test_standalone.lua`;
+   lo schermo simulato in `tools/test_colorsoft_sim.lua`. Tascabile ha i test «0.38.x» della
+   Correzione colori in `tests/test_ui_smoke.lua`, con un host finto.
+4. **Emulatore:** `COLORSOFT_SIM=1` con libri sintetici (`tools/colorsoft_sim/manga_sintetici.py`),
+   mai libri veri dell'utente. Prova Spenta e Media, e Forte se tocchi le schermate con copertine.
+5. **Controllo:** nel resoconto ci sono i livelli provati e la riga «da guardare sul Kindle»
+   (lampi e colori veri).

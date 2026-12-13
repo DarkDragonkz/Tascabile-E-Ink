@@ -82,7 +82,7 @@ per il resto vedi skill `koreader-emulator-testing`.
 2. **Cosa resta.** Scrivi quali dati sopravvivono (letture, progressi, file importati) e
    verificalo nel codice dell'azione.
 3. **Conferma.** Solo per le azioni distruttive, con un testo che dice cosa si perde e cosa resta
-   (modello: `x_delete` in `M.item_actions` di `ui/simpleui_library.lua`). Le azioni reversibili
+   (modello: `x_delete` in `M.item_actions` di `ui/librimela_library.lua`). Le azioni reversibili
    restano senza conferma.
 4. **Confini.** In Tascabile ogni percorso da cancellare deve stare dentro la cartella del plugin
    (`text.is_inside`, `fs.remove_tree` con `guard_root`). I file importati non si toccano.
@@ -90,6 +90,12 @@ per il resto vedi skill `koreader-emulator-testing`.
    KOReader (D87). «Da leggere» cambia solo lo stato. Spostare, rinominare o azzerare le
    impostazioni del libro restano fuori (EX-15): una richiesta contraria va all'utente prima
    di scrivere codice.
+6. **Togliere una funzione** (fonte, opzione, schermata) non è un'azione che cancella: i dati
+   restano. Una fonte tolta va in `FORMER_NAMES` e le sue serie si mostrano «non più
+   disponibili»; un'opzione tolta lascia le sue chiavi nel file, salvo un passo una tantum
+   all'avvio quando lasciarle sarebbe sbagliato (`Settings._no_adult`).
+   *Controllo:* un test apre dati scritti dalla versione prima e trova letture, progressi e
+   download intatti (modelli in `tests/test_works.lua`, test «MangaDot» e «0.39.4»).
 
 ## E. Scrivere il test con guasti simulati
 
@@ -117,11 +123,14 @@ per il resto vedi skill `koreader-emulator-testing`.
    |---|---|
    | KOReader | `<file>.old` accanto a `settings.reader.lua` e ai sidecar `metadata.*.lua` |
    | LibriMela | `settings/librimela.lua.old`, `settings/librimela.lua.corrupt-*`, `settings/librimela_backup/<data>/` |
-   | Tascabile | in `settings/tascabile/`: `*.bak`, `*.corrupt`, `library/before-restore.lua`, `*.restore-old`, `*.before-restore`; il backup completo nella cartella dei download |
+   | Tascabile | in `settings/tascabile/`: `*.bak`, `*.corrupt`, `*.corrupt-<data>`, `library/before-restore.lua`, `*.restore-old`, `*.before-restore`; il backup completo nella cartella dei download |
 
 3. **Leggi il registro di KOReader** (`crash.log`): `LuaSettings` scrive «Failed reading» e «read
-   from backup file»; LibriMela «file unreadable, copy kept in»; Tascabile
-   «backup senza … riferimenti a file non coerenti».
-4. **Ricostruisci la sequenza** fino al punto di salvataggio che doveva scrivere il dato.
+   from backup file»; LibriMela «file unreadable»; Tascabile «file illeggibile, ripreso dal
+   backup», «file di una versione più recente, in sola lettura», «backup senza … riferimenti a
+   file non coerenti», «opera con MangaDot non sistemata».
+4. **Ricostruisci la sequenza** fino al punto di salvataggio che doveva scrivere il dato. Per
+   riprodurla usa una copia in WSL, mai il Kindle: AniList in sola lettura, sincronizzazioni
+   spente, `statistics.sqlite3` mai scritto (principio 11 di `../SKILL.md`).
 5. **Proponi il recupero** all'utente con passi a KOReader chiuso (modello: livello 5 di
    `docs/07`). Le copie sul Kindle le fa l'utente.
