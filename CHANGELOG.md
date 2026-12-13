@@ -4,6 +4,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.39.0] — 2026-12-13
+
+Pulizia, gruppo 3: tolti gli avanzi di MangaDot.
+
+### Da provare sul Kindle
+- Apri Tascabile: non compare più la domanda sullo spostamento delle serie MangaDot.
+- Apri una serie MangaDot dalla Libreria: si apre senza errori, dice «MangaDot · non più
+  disponibile», i capitoli letti restano letti e quelli scaricati si aprono.
+
+### Tolto
+- Lo spostamento automatico delle serie MangaDot su Atsumaru, con la domanda all'apertura.
+  Le serie MangaDot che hai ancora restano in Libreria come fonte non più disponibile, con
+  tutto: letture, avanzamento, capitoli scaricati, stato in Libreria e collegamento ad AniList.
+  Non si cancella niente. Per continuarne una, collegala ad Atsumaru o a un'altra fonte da
+  «Gestisci fonti»; se non ti serve più, toglila dalla Libreria a mano.
+
 ## [0.38.3] — 2026-12-13
 
 Ritocchi della revisione della 0.38.1 e della 0.38.2.

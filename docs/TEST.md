@@ -18,7 +18,7 @@ temporanea). Regole per test e fixture: `CONTRIBUTING.md`.
 
 ## Stato attuale
 
-In CI (LuaJIT, Linux) passano **426 test** (0.38.3: «page» solo se la pagina cambia, date nel futuro, paginatori, refresh completo); `luacheck` dà 0 avvisi. Nei file ci sono 426 `T.test`,
+In CI (LuaJIT, Linux) passano **417 test** (0.39.0: tolto lo spostamento da MangaDot e i suoi 10 test, uno passato in test_works; le serie MangaDot restano con tutti i dati); `luacheck` dà 0 avvisi. Nei file ci sono 417 `T.test`,
 tutti eseguiti. Con `lupa` su Windows alcuni test di
 `test_storage` e `test_downloads` falliscono per percorsi e rinomine di Windows: fa fede la CI.
 Gli esiti versione per versione fino alla 0.25.0 sono in
@@ -56,7 +56,6 @@ Uso, tocchi e screenshot nell'intestazione di `scripts/emu-iso.sh`. Procedure e 
 | `test_storage.lua` | scrittura atomica e backup, **ripristino da file corrotto**, **migrazioni** e blocco dei downgrade, impostazioni, libreria (stati, preferiti, raccolte), **progressi**/letti/non letti, nuovi capitoli, ordinamenti, persistenza, **progressi conservati dopo l'eliminazione del CBZ**, backup/ripristino, esportazione JSON, importazione cartelle locali |
 | `test_sources.lua` | **parser su pagine reali**: MangaWorld (ricerca, archivio, Home, scheda, 403 capitoli con volumi, 24 pagine del lettore), WeebCentral (ricerca, popolari, ultimi aggiornamenti, scheda, 403 capitoli, 24 pagine), Read Comics Online (elenco, ricerca, titoli doppiamente codificati, scheda, issue/annual, 45 pagine); parametri di rete (esclusione 18+, paginazione); Cloudflare → errore esplicito; contratto del registro |
 | `test_atsu.lua` | Atsumaru su **risposte sintetiche** (`fixtures/atsu/*-sintetico.json`): ricerca e elenchi solo fumetti, copertine mai AVIF, scheda con id AniList, **id del capitolo = numero** anche quando cambia il gruppo (T-01), versione da scaricare per numero, pagine solo dal CDN, rete con trasporto finto, importazione AniList |
-| `test_source_move.lua` | spostamento MangaDot → Atsumaru: serie candidate, letture per numero, capitolo in corso con la pagina, campi della Libreria, vecchia fonte scollegata con letture e CBZ, opera con un'altra principale, unione automatica che non sceglie una fonte tolta, rifiuti senza modifiche |
 | `test_downloads.lua` | ZIP: scrittura, elenco, **verifica CRC** e rilevamento di un byte corrotto, nomi pericolosi, file troncati; download di un capitolo completo in CBZ verificato con `ComicInfo.xml`; **ripresa dopo interruzione** senza riscaricare; immagini non valide, troppo grandi, capitolo oltre il limite, **spazio insufficiente**, host non consentito, percorsi sicuri |
 
 Le fixture sono pagine reali: MangaWorld e WeebCentral catturate il 28/11/2026,

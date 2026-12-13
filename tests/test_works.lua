@@ -189,3 +189,19 @@ T.test("Fonti: id AniList dalla scheda di MangaWorld e di WeebCentral", function
     local w = WeebCentral.parse_series(T.fixture("weebcentral/detail-berserk-2026-11.html"), "01J76XY7E9FNDZ1DBBM6PBJPFK")
     T.eq(w.anilist_id, 30002)
 end)
+
+T.test("Unione automatica: una serie di una fonte tolta (MangaDot) non torna principale", function()
+    -- (was in test_source_move, removed in 0.39.0 with the move: the merge rule stays)
+    local lib, clock = new_library("works-gone-primary")
+    local md = lib:upsert({ source = "mangadot", id = "501", title = "Lanterna del Porto", lang = "en", kind = "manga",
+        anilist_id = 424242 }).key
+    lib:set_chapters(md, model.normalize_chapters({ { id = "u1", number = 1 }, { id = "u2", number = 2 } }, "asc", "manga"))
+    lib:add(md)
+    clock.t = 5000
+    lib:set_progress(md, "u2", 1, 10) -- MangaDot read more recently
+    clock.t = 6000
+    local at = lib:upsert({ source = "atsu", id = "aB3dE", title = "Lanterna del Porto", lang = "en", kind = "manga",
+        anilist_id = 424242 }).key
+    lib:add(at)
+    T.eq(lib:primary_key(md), at, "la fonte esistente vince su quella tolta")
+end)

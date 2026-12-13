@@ -17,7 +17,7 @@ local fs = require("tascabile/util/fs")
 local Context = {}
 Context.__index = Context
 
-Context.VERSION = "0.38.3"
+Context.VERSION = "0.39.0"
 
 local function default_download_dir()
     local ok_dev, Device = pcall(require, "device")
@@ -91,7 +91,7 @@ function Context:online_names()
 end
 
 --- Istanza (memorizzata) di una fonte.
---- La fonte è stata tolta da Tascabile? { name, successor } oppure nil.
+--- La fonte è stata tolta da Tascabile? { name } oppure nil.
 function Context:gone(id)
     return Registry.gone(id)
 end

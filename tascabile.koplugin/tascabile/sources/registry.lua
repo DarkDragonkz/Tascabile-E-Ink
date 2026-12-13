@@ -15,12 +15,11 @@ Registry.MODULES = {
     "tascabile/sources/batcave",
 }
 
---- Fonti tolte (12/12/2026: MangaDot, sostituita da Atsumaru). Le loro serie restano
--- in Libreria con letture, progressi e download; la scheda le mostra «non più
--- disponibili» e lo spostamento le collega alla fonte che le sostituisce.
-Registry.RETIRED = {
-    mangadot = { name = "MangaDot", successor = "atsu" },
-}
+--- Nomi delle fonti tolte, solo per mostrarli (12/12/2026: MangaDot). Le loro serie restano
+-- in Libreria con letture, progressi, download e id AniList; la scheda le mostra «non più
+-- disponibili». Dalla 0.39.0 non si spostano più da sole: si collegano a un'altra fonte da
+-- «Gestisci fonti» o si tolgono dalla Libreria.
+local FORMER_NAMES = { mangadot = "MangaDot" }
 
 local definitions
 
@@ -42,19 +41,18 @@ function Registry.definition(id)
 end
 
 --- Fonte tolta (o sconosciuta, per esempio da un backup di una versione più nuova):
--- { name, successor } oppure nil per una fonte esistente e per le serie locali.
+-- { name } oppure nil per una fonte esistente e per le serie locali.
 function Registry.gone(id)
     if id == nil or id == "local" or Registry.definition(id) then return nil end
-    local retired = Registry.RETIRED[id]
-    return { name = retired and retired.name or tostring(id), successor = retired and retired.successor or nil }
+    return { name = FORMER_NAMES[id] or tostring(id) }
 end
 
 --- Messaggio per una serie di una fonte tolta.
 function Registry.gone_message(id)
     local gone = Registry.gone(id)
     if not gone then return nil end
-    return gone.name .. " non è più disponibile: collega la serie a un'altra fonte da «Gestisci fonti»."
-        .. " Letture e capitoli scaricati restano."
+    return gone.name .. " non è più disponibile: collega la serie a un'altra fonte da «Gestisci fonti»,"
+        .. " oppure puoi toglierla dalla Libreria. Letture e capitoli scaricati restano."
 end
 
 --- Client HTTP condiviso con gli intervalli minimi dichiarati dalle fonti.

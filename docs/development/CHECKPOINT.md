@@ -272,6 +272,20 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.39.0 (13/12/2026), gruppo 3: avanzi di MangaDot.** Scelta dell'utente («Toglile pure»),
+  passata dalla sessione di analisi, con 21 serie MangaDot non spostate sulla copia del Kindle.
+  Tolti `core/source_move.lua` (97 righe), `ui/source_move.lua` (173), `Registry.RETIRED` e la
+  domanda all'apertura in `main.lua`. `Registry.gone` dà solo `{ name }`; il nome «MangaDot»
+  resta in `FORMER_NAMES` (solo per i messaggi e il filtro «Fonte» di LibriMela). Il messaggio di
+  una fonte tolta aggiunge «oppure puoi toglierla dalla Libreria». `moved_to` resta letto in
+  `continue_reading` (librerie spostate dalla 0.31 alla 0.38). Restano `Registry.gone` e le frasi
+  «non più disponibile» (valgono anche per una fonte sconosciuta da un backup), il logo e le
+  regole delle opere. Test: tolti `test_source_move` (5) e i 5 test dello spostamento in
+  `test_ui_smoke`; il test dell'unione automatica che non sceglie una fonte tolta è passato in
+  `test_works`; il test della serie MangaDot ora controlla id AniList, stato, letture, niente
+  `source_moves`, moduli assenti e la rimozione a mano dalla Libreria. 4 mutazioni (senza il
+  nome, messaggio senza Libreria, fonte tolta principale, MangaDot come fonte esistente), tutte
+  uccise. 417 test, luacheck 0.
 - **0.38.3 (13/12/2026), revisione della 0.38.1–0.38.2.** `C.pager`: «Vai alla pagina» con la
   pagina mostrata non chiama `on_change`. `Catalog:on_page` oltre la fine di un elenco senza
   `has_more`: nessun refresh. `OnlineNames:_set`: una data nel futuro diventa `clock()`.

@@ -40,9 +40,10 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
 - Fonti approvate: **MangaWorld** (priorità: è la fonte italiana), **Atsumaru** (`atsu.moe`, dal
   12/12/2026, prima fonte inglese, al posto di MangaDot), **WeebCentral**, **Read Comics Online** e
   **BatCave** (queste due tramite il Network Gateway). comix.to scartato: token anti-bot sull'API.
-  MangaDot tolta il 12/12/2026 (più lingue, id dei capitoli legati al gruppo di traduttori): è in
-  `Registry.RETIRED`, le sue serie restano «non più disponibili» con tutti i dati e si spostano
-  con `core/source_move.lua`. Una fonte tolta va in `Registry.RETIRED`, mai cancellata dai dati.
+  MangaDot tolta il 12/12/2026 (più lingue, id dei capitoli legati al gruppo di traduttori): le sue
+  serie restano «non più disponibili» con tutti i dati (`Registry.gone`); lo spostamento automatico
+  su Atsumaru è stato tolto nella 0.39.0. Una fonte tolta resta solo come nome da mostrare
+  (`FORMER_NAMES` in `sources/registry.lua`), mai cancellata dai dati.
   Una fonte con più versioni dello stesso capitolo (gruppi) usa il **numero** come id del
   capitolo e sceglie la versione solo al download (vedi `sources/atsu.lua`). Nessuna nuova fonte senza
   autorizzazione. Estensioni delle fonti solo descrittive in JSON (indirizzi, selettori, filtri):

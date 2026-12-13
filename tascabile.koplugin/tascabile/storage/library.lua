@@ -745,7 +745,8 @@ function Library:continue_reading(limit)
             and entry.reading_status ~= "dropped" and entry.reading_status ~= "completed" then
             local work = self:work(entry.key) and entry.work
             if not work then
-                -- moved to another source (core/source_move.lua): the new entry stands for it
+                -- moved to another source by the 0.31–0.38 move from MangaDot: the new entry
+                -- stands for it (the field stays in libraries moved back then)
                 if not (entry.moved_to and self.data.series[entry.moved_to]) then list[#list + 1] = entry end
             elseif not best[work] or entry.last_read_at > best[work].last_read_at then
                 best[work] = entry

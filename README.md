@@ -18,9 +18,9 @@ smartphone o server sempre acceso.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.38.3** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> **Stato: v0.39.0** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Funziona da sola, con **LibriMela 4** (usa i componenti, i colori e le icone che la versione
-> installata offre; provata fino alla 4.10.29). Logica, parser e flussi sono coperti da 426 test automatici; luacheck in CI
+> installata offre; provata fino alla 4.10.29). Logica, parser e flussi sono coperti da 417 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza
 > (certificati HTTPS sempre verificati, indirizzi, backup, CBZ) e, nella 0.28.0, le ultime
 > richieste della Libreria di LibriMela (fonte locale, data di aggiornamento). La 0.28.1 corregge:
@@ -150,7 +150,7 @@ automatico non vede finché non viene resa «latest» a mano su GitHub. Passi co
 | --- | --- | --- |
 | MangaWorld | Italiano | Raggiungibile da client HTTP semplice; il sito ora è su `mangaworld.me` ed è HTML puro (i parser sono nuovi). |
 | Atsumaru (`atsu.moe`) | Inglese | Raggiungibile (12/12/2026) senza gateway: API JSON con l'id AniList in ogni scheda, solo fumetti (i romanzi del sito si scartano), copertine WebP/JPG. Lista dei capitoli leggera (One Piece: 282 KB). L'id di un capitolo è il suo numero: il gruppo di traduttori si sceglie al download. |
-| MangaDot | Inglese | **Tolta il 12/12/2026** (più lingue, capitoli che cambiavano identità con il gruppo). Le serie restano in Libreria «non più disponibili», con letture e download; lo spostamento su Atsumaru è offerto una volta all'apertura, oppure a mano da «Gestisci fonti». |
+| MangaDot | Inglese | **Tolta il 12/12/2026** (più lingue, capitoli che cambiavano identità con il gruppo). Le serie restano in Libreria «non più disponibili», con letture, download e id AniList; si collegano a un'altra fonte a mano da «Gestisci fonti» o si tolgono dalla Libreria (lo spostamento automatico su Atsumaru è stato tolto nella 0.39.0). |
 | WeebCentral | Inglese | Raggiungibile; Tascabile distanzia le richieste (≥ 2 s) e scarica un capitolo alla volta. |
 | Read Comics Online | Inglese | **Verifica Cloudflare** su ogni pagina per i client non browser: KOReader non può completarla e Tascabile **non la aggira**. La fonte è visibile con l'avviso. Se il tuo Network Gateway ha la fonte nel suo registro, le pagine passano dal gateway e, quando dichiara `images: true`, anche tavole e copertine (dalla 0.21.0). |
 | BatCave | Inglese | Solo tramite il **tuo Network Gateway** (dal 30/11/2026): pagine, copertine e immagini passano dal tuo server. Senza gateway la fonte mostra un errore esplicito. Vedi [`docs/GATEWAY.md`](docs/GATEWAY.md). |

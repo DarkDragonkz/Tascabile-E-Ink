@@ -253,14 +253,8 @@ function Tascabile:open(series_key, tab, opts)
         if imported then
             app:alert(imported)
         else
-            -- a source taken out of Tascabile (MangaDot, 12/12/2026): moving its series is
-            -- offered once, before the update check (one question at a time)
-            local ok_move, asked = pcall(require("tascabile/ui/source_move").offer, app)
-            if not ok_move then logger.warn("Tascabile: spostamento delle serie non riuscito:", asked) end
-            if not (ok_move and asked) then
-                -- at most once a day, only with the network already on; installing asks first
-                require("tascabile/core/updater").auto_check(app)
-            end
+            -- at most once a day, only with the network already on; installing asks first
+            require("tascabile/core/updater").auto_check(app)
         end
         -- downloads left in the queue resume when the user comes back
         if #ctx.queue:jobs() > 0 and not ctx.queue.paused then ctx.queue:start() end
