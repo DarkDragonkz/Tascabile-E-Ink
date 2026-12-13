@@ -4,9 +4,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.36.3] — 2026-12-13
+
+Copertine di Atsumaru non più schiacciate, e gli ultimi due elenchi senza filtro 18+ (revisione
+della 0.36.2).
+
+### Da provare sul Kindle
+- Atsumaru: in «Più letti» e nella ricerca le copertine sono verticali e intere, non più basse e
+  tagliate sopra e sotto.
+- MangaWorld: «Ultimi capitoli» si apre (la prima volta qualche secondo in più).
+- WeebCentral: «Ultimi aggiornamenti» si apre e scorre alla pagina successiva.
+
+### Corretto
+- Atsumaru: negli elenchi e nella ricerca la copertina era la miniatura quadrata del sito (180×180,
+  ritagliata al centro): nel riquadro verticale sembrava schiacciata e perdeva titolo e piede. Ora
+  è la copertina verticale (360×540); la quadrata resta solo se il sito non dà altro.
+- WeebCentral: «Ultimi aggiornamenti» mostrava anche le serie 18+, perché quella pagina non le
+  segna. Ora l'elenco viene dalla ricerca del sito ordinata per aggiornamento, con `adult=False`
+  come gli altri elenchi; non mostra più il numero dell'ultimo capitolo sotto il titolo.
+- MangaWorld: negli «Ultimi capitoli» della Home il filtro 18+ non faceva nulla (le schede della
+  Home non hanno i generi). Ora i titoli dei generi adulti si leggono dall'archivio del sito filtrato
+  su quei generi (circa 7 pagine, una volta per sessione) e restano fuori. Se quell'elenco non
+  arriva, gli «Ultimi capitoli» non si mostrano e lo dice, con «Riprova».
+- Documenti: non dicono più che nessun titolo 18+ può comparire. Atsumaru segue il suo «Safe» alla
+  lettera, quindi un titolo Hentai o Smut che il sito non segna 18+ può comparire, anche negli
+  elenchi. Le serie 18+ già in Libreria (aggiunte con l'interruttore acceso) restano dove sono.
+
 ## [0.36.2] — 2026-12-13
 
-Contenuti per adulti tolti da tutte le fonti, su decisione dell'utente: il «18+» di atsu.moe mostra
+Opzione «Contenuti per adulti» tolta da tutte le fonti, su decisione dell'utente: il «18+» di atsu.moe mostra
 solo titoli per adulti, e MangaWorld ha un sito a parte per quei contenuti.
 
 ### Da provare sul Kindle
@@ -16,8 +42,8 @@ solo titoli per adulti, e MangaWorld ha un sito a parte per quei contenuti.
   WeebCentral.
 
 ### Cambiato
-- Contenuti per adulti: opzione tolta (decisione dell'utente). Nessuna fonte mostra più titoli 18+
-  e in «Gestione delle fonti» non ci sono più interruttori né la conferma. Chi li aveva accesi torna
+- Contenuti per adulti: opzione tolta (decisione dell'utente). I titoli che le fonti segnano 18+ non
+  si mostrano più e in «Gestione delle fonti» non ci sono più interruttori né la conferma. Chi li aveva accesi torna
   a spento: le impostazioni vecchie si tolgono da sole all'avvio, senza domande.
 - Atsumaru è sempre come «Safe» sul sito: elenchi senza `adult` e ricerca con `isAdult:=false`, come
   fa il sito. Tolto il filtro in più su Hentai e Smut, con la sua richiesta di verifica e

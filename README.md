@@ -149,8 +149,9 @@ automatico non vede finché non viene resa «latest» a mano su GitHub. Passi co
 | BatCave | Inglese | Solo tramite il **tuo Network Gateway** (dal 30/11/2026): pagine, copertine e immagini passano dal tuo server. Senza gateway la fonte mostra un errore esplicito. Vedi [`docs/GATEWAY.md`](docs/GATEWAY.md). |
 
 Tascabile legge solo pagine pubbliche, non aggira DRM, paywall, CAPTCHA o verifiche
-anti-bot, non esegue codice dei siti e non invia dati a terzi. I titoli segnalati 18+
-dalle fonti non si mostrano mai (dalla 0.36.2 non c'è più un'opzione per vederli).
+anti-bot, non esegue codice dei siti e non invia dati a terzi. I titoli che le fonti
+segnano 18+ non si mostrano (dalla 0.36.2 non c'è più un'opzione per vederli). Atsumaru segue il
+suo «Safe» alla lettera: un titolo Hentai o Smut che il sito non segna 18+ può comparire.
 Sei responsabile del rispetto dei termini delle fonti e dei diritti sui contenuti.
 
 ## Sviluppo

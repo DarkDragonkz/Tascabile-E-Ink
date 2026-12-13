@@ -127,7 +127,10 @@ local function summary_of(m)
         source = "atsu",
         id = id,
         title = title,
-        cover_url = Atsu.image(m.posterSmall or m.smallImage or m.poster or m.image),
+        -- the medium poster (360x540, 2:3): the small one is a 180x180 square cut by the
+        -- site, which in a vertical frame looked squashed (0.36.3); the square only last
+        cover_url = Atsu.image(m.posterMedium or m.mediumImage or m.poster or m.image
+            or m.posterSmall or m.smallImage),
         status = STATUS[str(m.status) or ""] or str(m.status),
         subtitle = #parts > 0 and table.concat(parts, " · ") or nil,
         adult = adult_of(m),

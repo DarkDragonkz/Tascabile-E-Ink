@@ -160,11 +160,18 @@ elenco. Pressione lunga = azioni rapide.
 La ricerca globale mostra i risultati raggruppati per fonte; ogni gruppo ha il suo
 stato (in corso, errore esplicito, nessun risultato) e "Tutti ›" per la lista completa.
 
-Contenuti per adulti: opzione tolta (decisione dell'utente, 0.36.2). Nessuna fonte mostra titoli
-18+ e «Gestione delle fonti» non ha interruttori né conferme per adulti. Atsumaru è sempre come
-«Safe» sul sito (elenchi senza `adult`, ricerca con `isAdult:=false`, nessun filtro nostro sui
-tag); MangaWorld esclude sempre i generi adulti ed hentai, WeebCentral chiede sempre
-`adult=False`. Il «18+» di atsu.moe mostra solo titoli per adulti: per questo non si copia.
+Contenuti per adulti: opzione tolta (decisione dell'utente, 0.36.2). I titoli che le fonti segnano
+18+ non si mostrano e «Gestione delle fonti» non ha interruttori né conferme per adulti. Atsumaru
+è sempre come «Safe» sul sito (elenchi senza `adult`, ricerca con `isAdult:=false`, nessun filtro
+nostro sui tag): un titolo Hentai o Smut che il sito non segna 18+ può comparire, negli elenchi e
+nella ricerca. MangaWorld esclude sempre i generi adulti (negli «Ultimi» della Home, che non hanno
+i generi, con l'elenco del sito filtrato su quei generi); WeebCentral chiede sempre
+`adult=False`, anche per gli «Ultimi aggiornamenti» (dalla ricerca del sito). Le serie 18+ già in
+Libreria restano.
+
+Copertine: sempre con le loro proporzioni, adattate al riquadro e centrate, mai stirate. Da una
+fonte si prende la copertina verticale quando c'è (Atsumaru: `mediumImage`/`posterMedium`, 2:3;
+la `small` del sito è un quadrato ritagliato). Il «18+» di atsu.moe mostra solo titoli per adulti: per questo non si copia.
 
 ### Scheda della serie
 ```text

@@ -315,16 +315,10 @@ end
 
 function WeebCentral:catalog(listing, page, filters)
     page = page or 1
-    if listing == "latest" then
-        local body, err = self:fetch(BASE .. "/latest-updates/" .. page)
-        if not body then return nil, err end
-        local items = {}
-        for _, item in ipairs(WeebCentral.parse_latest(body)) do items[#items + 1] = self:summary(item) end
-        -- the latest updates are never empty: none recognised means the page changed
-        return self:list_result(items, body:find("/latest%-updates/" .. (page + 1)) ~= nil, false,
-            "pagina degli ultimi aggiornamenti")
-    end
-    local sort = ({ popular = "Popularity", subscribed = "Subscribers", recent = "Recently Added" })[listing] or "Popularity"
+    -- «latest» too from the search, sorted by update with adult=False: the
+    -- /latest-updates page has no 18+ mark (0.36.3, one adult series on its first pages)
+    local sort = ({ latest = "Latest Updates", popular = "Popularity", subscribed = "Subscribers",
+        recent = "Recently Added" })[listing] or "Popularity"
     return self:_search({ sort = sort }, page, filters)
 end
 

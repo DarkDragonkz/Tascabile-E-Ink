@@ -10,14 +10,15 @@ local Registry = require("tascabile/sources/registry")
 local BASE = "https://atsu.moe"
 local CDN = "https://cdn.atsu.moe"
 
-T.test("Atsu: ricerca solo fumetti, copertine WebP al posto di AVIF", function()
+T.test("Atsu: ricerca solo fumetti, copertine verticali (media) in WebP al posto di AVIF", function()
     local res = Atsu.parse_search(T.fixture("atsu/search-sintetico.json"))
     T.eq(#res.items, 3, "il romanzo e la riga senza id si scartano")
     T.eq(res.has_more, true, "30 risultati, pagina 1 da 24")
     local a = res.items[1]
     T.eq(a.id, "aB3dE")
     T.eq(a.title, "Lanterna del Porto")
-    T.eq(a.cover_url, CDN .. "/static/posters/finto1-small.webp", "mai AVIF: Tascabile non lo decodifica")
+    -- posterSmall is a 180x180 square cut by the site: in a vertical frame it looked squashed
+    T.eq(a.cover_url, CDN .. "/static/posters/finto1-medium.webp", "verticale 2:3, mai AVIF")
     T.eq(a.status, "In corso")
     T.eq(a.subtitle, "Manga · 2019")
     T.eq(a.adult, false)
@@ -25,6 +26,7 @@ T.test("Atsu: ricerca solo fumetti, copertine WebP al posto di AVIF", function()
     T.eq(b.cover_url, nil)
     T.eq(b.status, "Completato")
     T.eq(res.items[3].adult, true)
+    T.eq(res.items[3].cover_url, CDN .. "/static/posters/finto4-small.webp", "solo la quadrata: meglio di niente")
     T.eq(res.items[3].status, "In pausa")
     T.eq(Atsu.parse_search("<html>cambiato</html>"), nil)
     T.eq(Atsu.parse_search('{"message":"x"}'), nil)
@@ -33,7 +35,8 @@ T.test("Atsu: ricerca solo fumetti, copertine WebP al posto di AVIF", function()
     local latest = Atsu.parse_items(T.fixture("atsu/latest-sintetico.json"), 24)
     T.eq(#latest.items, 2)
     T.eq(latest.has_more, false, "meno voci del limite: ultima pagina")
-    T.eq(latest.items[1].cover_url, CDN .. "/static/posters/finto1-small.webp")
+    T.eq(latest.items[1].cover_url, CDN .. "/static/posters/finto1-medium.webp", "smallImage è quadrata: si usa mediumImage")
+    T.eq(latest.items[2].cover_url, CDN .. "/static/posters/finto4.jpg", "senza la media: la grande, verticale, prima della quadrata")
     T.eq(os.date("!%Y-%m-%d", latest.items[1].updated_at), "2026-12-06")
     T.eq(Atsu.parse_items('{"items":[{"id":"q","title":"Q","medium":"Novel"}]}', 1).items[1], nil, "niente romanzi")
     T.eq(Atsu.parse_items('{"error":1}', 24), nil)
@@ -144,7 +147,6 @@ T.test("Atsu: rete (ricerca, elenchi, scheda, capitoli, pagine)", function()
     end
     local http = client({
         [search_url("lanterna%20del%20porto", true)] = json_route("atsu/search-sintetico.json"),
-        [search_url("lanterna%20del%20porto", false)] = json_route("atsu/search-sintetico.json"),
         [BASE .. "/api/home2/recentlyUpdated?offset=0&limit=24&mediums=Comic"] = json_route("atsu/latest-sintetico.json"),
         [BASE .. "/api/home2/popular?offset=48&limit=24&mediums=Comic&timeframe=weekly"] = json_route("atsu/latest-sintetico.json"),
         [BASE .. "/api/manga/page?id=aB3dE"] = json_route("atsu/series-sintetico.json"),

@@ -294,6 +294,31 @@ end
 
 -- ------------------------------------------------------------------ rete --
 
+MangaWorld.ADULT_LIST_PAGES = 20 -- 140 titles (7 pages) on 13/12/2026
+MangaWorld.ADULT_LIST_TTL = 6 * 3600
+
+--- Ids of the titles in the adult genres, from the archive filtered on them (the site
+-- joins repeated `genre`), kept in memory for a few hours. nil, error if a page fails.
+function MangaWorld:_adult_ids()
+    local now = os.time()
+    if self.adult_ids and now - (self.adult_ids_at or 0) < MangaWorld.ADULT_LIST_TTL then return self.adult_ids end
+    local ids = {}
+    for page = 1, MangaWorld.ADULT_LIST_PAGES do
+        local q = { { "genre", MangaWorld.ADULT_GENRES }, { "sort", "newest" } }
+        if page > 1 then q[#q + 1] = { "page", tostring(page) } end
+        local body, err = self:fetch(BASE .. "/archive?" .. url.query(q, true))
+        if not body then return nil, err end
+        local cards = MangaWorld.parse_cards(body)
+        if #cards == 0 and not body:find('id="filters-grid"', 1, true) then
+            return nil, self:changed("elenco dei titoli per adulti")
+        end
+        for _, item in ipairs(cards) do ids[item.id] = true end
+        if not MangaWorld.parse_has_next(body, page) then break end
+    end
+    self.adult_ids, self.adult_ids_at = ids, now
+    return ids
+end
+
 -- 18+ always excluded (0.36.2: the option is gone, the user's decision)
 function MangaWorld:_archive(params, page, filters)
     filters = filters or {}
@@ -325,9 +350,18 @@ function MangaWorld:catalog(listing, page, filters)
         if not body then return nil, err end
         local _, grid = html.element_by_id(body, "div", "latest-grid")
         if not grid then return nil, self:changed("griglia degli ultimi capitoli") end
+        -- the Home cards have no genres: the titles of the adult genres come from the
+        -- site's archive filtered on them (a few pages, once per session; 0.36.3)
+        local adult, aerr = self:_adult_ids()
+        if not adult then
+            local why = type(aerr) == "table" and aerr.message or tostring(aerr or "")
+            return nil, { kind = type(aerr) == "table" and aerr.kind or "network",
+                message = "Ultimi capitoli non mostrati: non riesco a leggere l'elenco dei titoli per adulti da escludere ("
+                    .. why:gsub("%.$", "") .. "). Riprova, oppure apri «Più letti»." }
+        end
         local items = {}
         for _, item in ipairs(MangaWorld.parse_cards(grid)) do
-            if not item.adult then items[#items + 1] = self:summary(item) end
+            if not item.adult and not adult[item.id] then items[#items + 1] = self:summary(item) end
         end
         return { items = Base.unique(items), has_more = MangaWorld.parse_has_next(body, page) }
     end

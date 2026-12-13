@@ -101,7 +101,9 @@ T.test("contenuti per adulti: opzione tolta (0.36.2); chi l'aveva accesa torna a
     T.eq(Settings.DEFAULTS.show_adult, nil)
     T.ok(st:save())
     T.ok(not fs.read(path):find("adult", 1, true), "salvato senza le chiavi")
-    T.eq(Settings.open(path):get("theme"), "dark")
+    local again = Settings.open(path)
+    T.eq(again:get("theme"), "dark")
+    T.eq(again.store.dirty, false, "la seconda apertura non riscrive le impostazioni")
 end)
 
 T.test("settings: tema Mela una sola volta (0.12.0), le scelte esplicite restano", function()

@@ -4,7 +4,7 @@
   "out_of": 41000,
   "search_time_ms": 1,
   "hits": [
-    {"document": {"id": "aB3dE", "title": "Lanterna del Porto", "otherNames": "[\"Harbor Lantern\"]", "medium": "Comic", "type": "Manga", "isAdult": false, "hidden": false, "status": "Ongoing", "chapterCount": 6, "releaseYear": 2019, "poster": "/static/posters/finto1.jpg", "posterSmall": "/static/posters/finto1-small.avif"}},
+    {"document": {"id": "aB3dE", "title": "Lanterna del Porto", "otherNames": "[\"Harbor Lantern\"]", "medium": "Comic", "type": "Manga", "isAdult": false, "hidden": false, "status": "Ongoing", "chapterCount": 6, "releaseYear": 2019, "poster": "/static/posters/finto1.jpg", "posterSmall": "/static/posters/finto1-small.avif", "posterMedium": "/static/posters/finto1-medium.avif"}},
     {"document": {"id": "zZ9yY", "title": "Lanterna del Porto: Extra", "medium": "Comic", "type": "Manhwa", "isAdult": false, "hidden": false, "status": "Completed", "chapterCount": null, "releaseYear": 2021, "posterSmall": null}},
     {"document": {"id": "nV1nV", "title": "Lanterna (romanzo)", "medium": "Novel", "type": "Novel", "isAdult": false, "hidden": false, "posterSmall": "/static/posters/finto3-small.avif"}},
     {"document": {"id": "aD1lT", "title": "Lanterna Rossa", "medium": "Comic", "type": "Manga", "isAdult": true, "hidden": false, "status": "Hiatus", "posterSmall": "/static/posters/finto4-small.avif"}},

@@ -139,8 +139,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   risposta «Annulla» allo spostamento e il giorno del backup; nessuna `tascabile.koplugin.old`
   né `.update` (resta `librimela.koplugin.old`, voluta); la finestra dell'aggiornamento non mostra
   «Da provare sul Kindle»; Libreria e AniList si aprono senza errori.
-- **0.36.2 (13/12/2026), contenuti per adulti tolti (decisione dell'utente):** nessuna fonte
-  mostra più titoli 18+, niente interruttori né conferma in «Gestione delle fonti»; le chiavi
+- **0.36.2 (13/12/2026), contenuti per adulti tolti (decisione dell'utente):** i titoli che le
+  fonti segnano 18+ non si mostrano (Atsumaru: il «Safe» del sito alla lettera; gli «Ultimi» di
+  MangaWorld e WeebCentral sono filtrati dalla 0.36.3), niente interruttori né conferma in
+  «Gestione delle fonti»; le chiavi
   `show_adult` e `adult_sources` si tolgono all'apertura delle impostazioni. Atsumaru come «Safe»
   del sito alla lettera (elenchi senza `adult`, ricerca con `isAdult:=false`, tolto il filtro su
   Hentai e Smut); MangaWorld e WeebCentral sempre filtrati. Corretti gli id Atsumaru con `-` e `_`.
@@ -154,6 +156,17 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   «Gestione delle fonti» senza interruttori 18+; in `library.lua` cambiano solo la registrazione
   del CBZ, la risposta «Annulla» allo spostamento e il giorno del backup; nessuna
   `tascabile.koplugin.old` né `.update`; Libreria e AniList si aprono senza errori.
+- **0.36.3 (13/12/2026), revisione della 0.36.2 e copertine di Atsumaru:** negli elenchi e nella
+  ricerca Atsumaru dà una miniatura quadrata (180×180, ritaglio centrale del sito), che nel
+  riquadro verticale sembrava schiacciata: ora la copertina verticale (`mediumImage` /
+  `posterMedium`, 360×540). Tascabile e LibriMela non stirano: ogni ridimensionamento tiene le
+  proporzioni. WeebCentral «Ultimi aggiornamenti» dalla ricerca con `adult=False` (la pagina
+  `latest-updates` non segna il 18+; dal vivo aveva una serie adulta nelle prime due pagine).
+  MangaWorld «Ultimi capitoli» senza i titoli dei generi adulti, letti dall'archivio filtrato su
+  quei generi (145 titoli, ~7 pagine, ~8 s la prima volta, poi in memoria per 6 ore). Documenti
+  onesti sul «Safe» di Atsumaru. Uccise le due mutazioni sopravvissute della revisione (M8, M9) e
+  altre 9 sulle correzioni nuove. Schermate prima e dopo con immagini sintetiche in
+  `correzioni/screenshot/atsu-copertine-*.png` delle note condivise. 412 test.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
