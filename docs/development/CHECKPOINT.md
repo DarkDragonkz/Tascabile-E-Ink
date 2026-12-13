@@ -282,7 +282,19 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   che rimette la 0.40.1 uccisa). Provato prima del rilascio sulla copia con la 0.40.1 e il solo
   `logos.lua` nuovo: di notte MW `#B45309`, WC `#1E3A8A`, AL `#1F2937`, iniziali `#FFFFFF`.
   439 test, luacheck 0.
-  RISULTATI_0402
+  CI e ZIP a posto (`sha256sum -c` OK, versione interna 0.40.2, stesso contenuto del tag più
+  LICENSE e THIRD_PARTY_NOTICES), `check_release.sh 0.40.2` OK. Prova E-3 nell'emulatore con
+  copia del Kindle (0.36.2 + LibriMela 4.10.22 → 0.40.2 dal menu): installazione e riavvio senza
+  errori; Libreria di LibriMela con le serie di Tascabile; One Piece aperta: di giorno loghi
+  giusti; modalità notte attivata da Controlli con la scheda aperta: MW `#B45309`, WC `#1E3A8A`,
+  AL `#1F2937`, iniziali `#FFFFFF`. Esplora con il solo gruppo Novità; Impostazioni Tascabile ›
+  Aspetto con «Colonne dei cataloghi: 4» (il valore salvato dallo Scaffale) e «Copertine e
+  accento a colori, anche in modalità notte»; nessuna riga Raccolte, perché la copia non ha
+  raccolte. `style = "scaffale"` e `theme = "bianco"` intatti, `settings.lua` con le stesse
+  chiavi. Dopo l'uscita dal menu dati MangaDot uguali a prima (21, 21 AniList, 7 in Libreria, 0
+  in opere, 14 `moved_to`, 1 `source_moves`), `anilist.lua` e `queue.lua` invariati, nessun
+  errore nel log. Non provato sulla copia: Tascabile da solo (R2, coperto dal test) e rinomina o
+  eliminazione di una raccolta (coperte dal test).
 - **0.40.1 (13/12/2026), revisione della 0.40.0.** R1: in notte le iniziali dei loghi a colori
   si dipingono sopra il colore nel nero del testo (lo schermo le mostra bianche), non più come
   buchi che mostravano lo sfondo, visto nero; `C.inverted`/`C.paint_hex` in `components.lua`,
