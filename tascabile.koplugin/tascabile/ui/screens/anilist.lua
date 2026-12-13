@@ -46,6 +46,8 @@ function Account:on_restore()
         self.app.ctx.tracker:on_change(self.listener)
     end
     if self.qr and self.qr.state == "waiting" then self:poll_later() end
+    -- a request in flight was cancelled with the window
+    if self.qr and self.qr.state == "asking" then self.qr = nil end
 end
 
 function Account:on_leave()
@@ -70,9 +72,18 @@ function Account:start_qr()
         self.qr = { state = "error", message = "Nessun Network Gateway impostato: usa il file anilist.txt." }
         return app:refresh()
     end
+    local token = {}
+    self.qr_token = token
     self.qr = { state = "asking" }
     app:refresh()
     app:online(function()
+        -- revisione della 0.35.0: the Wi-Fi came on after the offline notice
+        if self.qr_token ~= token then return end
+        self.qr_token = nil
+        if not (self.qr and self.qr.state == "asking") then
+            self.qr = { state = "asking" }
+            app:refresh_if_current(self)
+        end
         app:task(self, function() return gateway:anilist_login() end, function(res, err)
             if not res then
                 self.qr = { state = "error", message = C.error_title(err) }

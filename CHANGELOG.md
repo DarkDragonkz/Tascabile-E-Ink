@@ -10,6 +10,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   tardi (1, 5, 15 minuti, poi ogni ora). Si toglie solo un manga che AniList non trova più, dopo 3
   risposte uguali, e l'utente lo sa: «Stato di «X» non inviato ad AniList». Al pull uno stato della
   Libreria che non è arrivato su AniList torna in coda, come già il capitolo letto (T-17).
+- Senza rete, verifica di una fonte, codice QR, ricerca e collegamento di una fonte mostrano
+  l'avviso offline e, se poi il Wi-Fi si accende, tornano «in corso» e partono una volta sola
+  (due tocchi senza rete non fanno più due collegamenti). In «Fonti della serie» non compare più
+  «Collegamento non riuscito» prima della risposta sul Wi-Fi (TS-UI-03).
+- Dopo una lettura, Tracking non resta su «Cerco…», l'accesso con il codice QR non resta «in
+  corso» e la verifica di una fonte non resta in attesa (TS-UI-07/08).
 
 ## [0.35.1] — 2026-12-13
 

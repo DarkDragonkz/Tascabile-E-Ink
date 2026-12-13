@@ -48,6 +48,11 @@ function SeriesSources:on_enter()
     if not self.found and not self.searching then self:search() end
 end
 
+--- Ritorno dalla lettura: ricerca e collegamento in volo sono stati annullati.
+function SeriesSources:on_restore()
+    self.searching, self.linking = false, nil
+end
+
 --- Al ritorno nella scheda della serie: fonti e intestazione da rimisurare.
 function SeriesSources:on_leave()
     local series = self.series
@@ -91,7 +96,15 @@ function SeriesSources:search(query)
     self.query = query
     self.searching, self.found, self.error, self.failed = true, nil, nil, nil
     local sources = SeriesSources.search_sources(app.ctx)
+    local token = {}
+    self.search_token = token
     app:online(function()
+        if self.search_token ~= token then return end
+        self.search_token = nil
+        if not self.searching then
+            self.searching, self.found, self.error, self.failed = true, nil, nil, nil
+            app:refresh_if_current(self)
+        end
         app:task(self, function()
             local found, errors = {}, {}
             for _, source in ipairs(sources) do
@@ -134,7 +147,16 @@ function SeriesSources:link(item)
     if not source then return app:notice("Fonte non attiva") end
     self.linking = item.key
     app:refresh()
+    -- revisione della 0.35.0: two taps while offline, then the Wi-Fi: one link only
+    local token = {}
+    self.link_token = token
     app:online(function()
+        if self.link_token ~= token then return end
+        self.link_token = nil
+        if self.linking ~= item.key then
+            self.linking = item.key
+            app:refresh_if_current(self)
+        end
         app:task(self, function() return source:series(item.id) end, function(result, err)
             self.linking = nil
             if not result then
@@ -155,9 +177,11 @@ function SeriesSources:link(item)
             app:refresh_if_current(self)
         end)
     end, function(err)
+        -- not «non riuscito» yet: KOReader is asking to turn the Wi-Fi on, and if it
+        -- comes on the link starts by itself
         self.linking = nil
-        app:refresh_if_current(self) -- TS-UI-03: the alert alone repaints the old tree
-        app:alert(C.error_title(err), "Collegamento non riuscito")
+        app:refresh_if_current(self)
+        app:notice(C.error_title(err))
     end)
 end
 

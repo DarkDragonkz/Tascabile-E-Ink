@@ -107,11 +107,29 @@ function Sources:build_mela(w, h)
     return C.vgroup({ body, C.pager(theme, w, self.page, self.pages, function(pg) self.page = pg app:refresh("flip") end) })
 end
 
+--- Ritorno dalla lettura: una verifica in volo è stata annullata con la finestra.
+function Sources:on_restore()
+    for id, check in pairs(self.checks) do
+        if check.running then self.checks[id] = nil end
+    end
+end
+
 function Sources:check(source)
     local app = self.app
+    -- revisione della 0.35.0: KOReader runs `fn` later if the Wi-Fi comes on after the
+    -- offline notice; only the latest request runs, and it shows «in corso» again
+    local token = {}
+    self.check_tokens = self.check_tokens or {}
+    self.check_tokens[source.id] = token
     self.checks[source.id] = { running = true }
     app:refresh()
     app:online(function()
+        if self.check_tokens[source.id] ~= token then return end
+        self.check_tokens[source.id] = nil
+        if not (self.checks[source.id] and self.checks[source.id].running) then
+            self.checks[source.id] = { running = true }
+            app:refresh_if_current(self)
+        end
         local gateway = source.gateway
         app:task(self, function()
             local listing = source.listings[1]
@@ -131,7 +149,7 @@ function Sources:check(source)
         end)
     end, function(err)
         self.checks[source.id] = { ok = false, err = err }
-        app:refresh_if_current(self) -- TS-UI-03: not «in corso» after a refused Wi-Fi
+        app:refresh_if_current(self) -- TS-UI-03: not «in corso» while the Wi-Fi is off
     end)
 end
 

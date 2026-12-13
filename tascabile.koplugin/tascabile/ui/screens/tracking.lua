@@ -47,6 +47,8 @@ end
 
 --- Ritorno dalla lettura (TS-UI-08): di nuovo il listener, senza rileggere AniList.
 function Tracking:on_restore()
+    -- a search in flight was cancelled with the window (revisione della 0.35.0)
+    self.searching = false
     if not self.listener then
         self.listener = function() self.app:refresh_soon(self) end
         tracker_of(self.app):on_change(self.listener)
@@ -91,7 +93,15 @@ function Tracking:search(query)
     query = query or self.query or (e and e.title) or ""
     self.query, self.searching, self.results, self.error = query, true, nil, nil
     local client = tracker_of(app):client()
+    local token = {}
+    self.search_token = token
     app:online(function()
+        if self.search_token ~= token then return end
+        self.search_token = nil
+        if not self.searching then
+            self.searching, self.results, self.error = true, nil, nil
+            app:refresh_if_current(self)
+        end
         app:task(self, function() return client:search(query, 8) end, function(result, err)
             self.searching = false
             self.results = result or {}
