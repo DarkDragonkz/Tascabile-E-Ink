@@ -4430,6 +4430,44 @@ T.test("TS-UI-10: una copertina si decodifica una volta finché resta a schermo"
     package.loaded["ui/renderimage"] = real
 end)
 
+T.test("TS-UI-11: un errore in getContentHeight di SimpleUI non interrompe l'integrazione", function()
+    local saved = package.loaded["infra/sui_core"]
+    package.loaded["infra/sui_core"] = {
+        BarInjection = { register = function() end, unregister = function() end },
+        getContentHeight = function() error("SimpleUI rotto") end,
+    }
+    local test_ctx = new_context(T.tmpdir("ts-ui-11"))
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    local ok, err = pcall(a.on_simpleui_inject, a)
+    package.loaded["infra/sui_core"] = saved
+    T.ok(ok, tostring(err))
+    T.eq(a.integrated, true)
+    T.ok(a.content_w and a.content_h and a.content_h > 0, "misure di ripiego")
+    T.contains(S.render(a), "Libreria")
+    a:close()
+end)
+
+T.test("TS-UI-12: il tema di LibriMela riparte dai valori predefiniti, non da quelli letti prima", function()
+    local Theme = require("tascabile/ui/theme")
+    local default_bg, default_hl = Theme.PALETTES.librimela.bg, Theme.HIGHLIGHTS.librimela
+    local test_ctx = new_context(T.tmpdir("ts-ui-12"))
+    local a = App:new({ ctx = test_ctx })
+    local tokens = { colors = { bg = "#112233", highlight = "#445566" } }
+    a.integrated, a.host = true, "librimela"
+    a.lm_api = { tokens = function() return tokens end }
+    a:_load_theme()
+    T.eq(Theme.PALETTES.librimela.bg, "#112233")
+    T.eq(Theme.HIGHLIGHTS.librimela, "#445566")
+    -- LibriMela stops sending the two fields: back to Tascabile's defaults
+    tokens = { colors = {} }
+    a:_load_theme()
+    T.eq(Theme.PALETTES.librimela.bg, default_bg)
+    T.eq(Theme.HIGHLIGHTS.librimela, default_hl)
+    a.integrated, a.host, a.lm_api = nil, nil, nil
+    a:_load_theme()
+end)
+
 T.test("T-06: progressi non salvati leggendo da fuori (LibriMela, cronologia): un avviso, una volta", function()
     local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
     Plugin._shared.ctx = ctx

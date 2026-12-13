@@ -26,6 +26,8 @@ local VerticalGroup = require("ui/widget/verticalgroup")
 local Async = require("tascabile/network/async")
 local C = require("tascabile/ui/components")
 local Theme = require("tascabile/ui/theme")
+-- TS-UI-12: LibriMela's colours always start from these, never from the ones read last time
+local LM_DEFAULT = { palette = Theme.PALETTES.librimela, highlight = Theme.HIGHLIGHTS.librimela }
 local Sheet = require("tascabile/ui/sheet")
 
 local Screen = Device.screen
@@ -89,7 +91,17 @@ function App:on_simpleui_inject()
     self.integrated = true
     self.host, self.host_name = "simpleui", "SimpleUI"
     local core = require("tascabile/ui/simpleui").core()
-    local h = core and type(core.getContentHeight) == "function" and core.getContentHeight()
+    -- TS-UI-11: like every other call into SimpleUI, protected; a failure is nil
+    -- (the fallbacks below), not an integration stopped halfway
+    local h
+    if core and type(core.getContentHeight) == "function" then
+        local okh, value = pcall(core.getContentHeight)
+        if okh and type(value) == "number" and value > 0 then
+            h = value
+        elseif not okh then
+            logger.warn("Tascabile: altezza del contenuto di SimpleUI non letta:", value)
+        end
+    end
     self.content_w = Screen:getWidth()
     self.content_h = h or (self.root.dimen and self.root.dimen.h) or Screen:getHeight()
     if self.tab == "home" then
@@ -164,7 +176,7 @@ function App:_load_theme()
             local okT, t = pcall(self.lm_api.tokens)
             if okT and type(t) == "table" then tokens = t end
         end
-        Theme.PALETTES.librimela = LM.palette(tokens, Theme.PALETTES.librimela)
+        Theme.PALETTES.librimela = LM.palette(tokens, LM_DEFAULT.palette)
         self.theme = Theme.new("librimela", color, Blitbuffer, false)
         -- light palette, but the screen inverts it: icons follow the screen (no light squares)
         self.theme.screen_inverted = Screen.night_mode and true or false
@@ -175,7 +187,7 @@ function App:_load_theme()
         -- LibriMela's orange (colour rendering only), pre-inverted under the night mode.
         -- UI API 1.5 (request 10): the colour and when to use it come from its tokens
         local hl_hex, hl_on = LM.highlight(tokens)
-        if hl_hex then Theme.HIGHLIGHTS.librimela = hl_hex end
+        Theme.HIGHLIGHTS.librimela = hl_hex or LM_DEFAULT.highlight
         self.theme.highlight = hl_on ~= false
             and Theme.highlight_color("librimela", color, Blitbuffer, self.theme.screen_inverted) or nil
         local Style = require("tascabile/ui/style")

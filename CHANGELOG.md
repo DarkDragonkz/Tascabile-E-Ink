@@ -25,6 +25,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   visibili. In «bianco e nero» si converte in grigio la miniatura, non l'immagine intera (TS-UI-10).
 - Con copertine a schermo o con i colori Tascabile chiede a KOReader il dithering hardware, anche
   quando si chiude un pannello sopra la finestra (TS-UI-02).
+- Dentro SimpleUI, un errore nel leggere l'altezza del contenuto non lascia l'integrazione a metà:
+  si usa l'altezza di ripiego (TS-UI-11).
+- Dentro LibriMela, i colori che LibriMela smette di mandare tornano a quelli predefiniti di
+  Tascabile, non a quelli letti la volta prima (TS-UI-12).
 - Download rimasto da prima di un riavvio: la nota del processo ricorda anche l'avvio del Kindle
   (`boot_id`). Dopo un riavvio del Kindle non si ferma nessun processo, e mai KOReader o il suo
   gruppo (T-11, rafforzamento).
