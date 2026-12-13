@@ -11,13 +11,14 @@ python scripts/package.py             # crea dist/tascabile-e-ink-v<versione>.zi
 luajit tests/bench.lua                # misure del modello, non è un test (dalla 0.23.0)
 ```
 
-Un solo file: `TASCABILE_TEST=test_sources luajit tests/run.lua`. La CI usa
+Un solo file: `TASCABILE_TEST=test_sources luajit tests/run.lua` (dalla 0.38.1 vale per ogni
+file: il runner installa da sé gli stub di KOReader). La CI usa
 `luajit tests/run.lua . "$RUNNER_TEMP/tascabile-tests"` (secondo argomento: cartella
 temporanea). Regole per test e fixture: `CONTRIBUTING.md`.
 
 ## Stato attuale
 
-In CI (LuaJIT, Linux) passano **419 test** (0.38.0: copertine con la Correzione colori di LibriMela, refresh a colori a Forte, on_refresh, niente client_id di AniList); `luacheck` dà 0 avvisi. Nei file ci sono 419 `T.test`,
+In CI (LuaJIT, Linux) passano **423 test** (0.38.1: mappa salvata all'uscita e col timer, file ancora in cache, mappa piena, formule dei percorsi); `luacheck` dà 0 avvisi. Nei file ci sono 423 `T.test`,
 tutti eseguiti. Con `lupa` su Windows alcuni test di
 `test_storage` e `test_downloads` falliscono per percorsi e rinomine di Windows: fa fede la CI.
 Gli esiti versione per versione fino alla 0.25.0 sono in

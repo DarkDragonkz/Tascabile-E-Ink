@@ -264,6 +264,8 @@ T.test("worker: riutilizza solo pagine della ripresa con URL e contenuto invaria
     local _, err = Worker.download(job)
     T.eq(err.kind, "network")
     local work = Worker.work_path(job.work_root, SERIES.key, CHAPTER.id)
+    -- the formula of 0.37.5 and before, written here: a new one would restart a half download
+    T.eq(work, job.work_root .. "/" .. require("tascabile/util/hash").key(SERIES.key .. "\0" .. CHAPTER.id))
     T.ok(fs.write_atomic(work .. "/0001.jpg", T.JPEG .. "X")) -- still has a JPEG signature
     source.urls = { "page-a", "page-d", "page-c" }
     source.images["page-c"], source.images["page-d"] = T.JPEG .. "C", T.JPEG .. "D"
@@ -646,6 +648,9 @@ T.test("coda §27: la pausa ricorda le pagine già scaricate, senza inventarle",
     local ok, err = pcall(function()
         queue:enqueue(SERIES.key, { "cap-1", "cap-2" })
         T.eq(#started, 1)
+        -- the progress file keeps the name of 0.37.5 and before (formula written here)
+        T.eq(queue.current.progress_path, ctx.data_dir .. "/cache/progress-"
+            .. require("tascabile/util/hash").key(SERIES.key .. "\0" .. "cap-1") .. ".lua")
         -- nothing counted yet: no pages to show
         local job, p = queue:focus()
         T.eq(job.chapter, "cap-1")

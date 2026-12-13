@@ -120,20 +120,32 @@ function OnlineNames:save_if_dirty()
     return self:save()
 end
 
--- Sets an entry in memory; true when valid.
+-- Sets an entry in memory. true when it is in the map; false, "invalid" for a bad entry;
+-- false, "older" when the map is full of newer entries (it would go out at once).
 function OnlineNames:_set(name, key, chapter, at, label)
     local id = OnlineNames.id_of(name)
     chapter = chapter_text(chapter)
-    if not id or type(key) ~= "string" or key == "" or not chapter then return false end
+    if not id or type(key) ~= "string" or key == "" or not chapter then return false, "invalid" end
+    local before = self.names[id]
     self.names[id] = { key, chapter, tonumber(at) or self.clock(), label_text(label) }
     self:_trim()
+    if not self.names[id] then
+        self.names[id] = before -- what was there stays as it was
+        if before then self:_trim() end
+        return false, "older"
+    end
     return true
 end
 
 --- Ricorda che il file `name` è il capitolo `chapter` della serie `key` (`label`: il nome
 -- del capitolo da mostrare, così `describe` non carica l'archivio dei capitoli), e salva.
 function OnlineNames:remember(name, key, chapter, at, label)
-    if not self:_set(name, key, chapter, at, label) then return nil, "nome non valido" end
+    local ok, why = self:_set(name, key, chapter, at, label)
+    if not ok then
+        -- older than the 500 kept: nothing to write, and not an error for the queue
+        if why == "older" then return true end
+        return nil, "nome non valido"
+    end
     return self:save()
 end
 

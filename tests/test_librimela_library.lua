@@ -379,6 +379,92 @@ T.test("Mappa della cache online: 500 voci di serie, voci non valide scartate un
     T.eq(c4, "c4"); T.eq(l4, nil)
 end)
 
+T.test("describe(): i nomi imparati si salvano col timer, che si riprogramma, e tengono la loro data", function()
+    local S = require("stubs/koreader")
+    S.flush()
+    local ctx, root = new_context("lm-names-timer")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
+    assert(ctx.library:save())
+    local OnlineNames = require("tascabile/storage/online_names")
+    local mapped = OnlineNames.file_name(op, "c4")
+    assert(ctx:online_names():remember(mapped, op, "c4", 100)) -- a 0.37.3 entry: no name
+    assert(ctx.library:set_progress(op, "c6", 1, 10))
+    local read_at = ctx.library.data.history[1].at
+    assert(ctx.library:save())
+    local Provider = require("tascabile/ui/librimela_library")
+    local file = ctx.data_dir .. "/online_names.lua"
+    T.eq((Provider.describe(ctx, ctx:online_dir() .. "/" .. mapped)).chapter, "Capitolo 4")
+    T.eq(#S.scheduled, 1, "un salvataggio rimandato")
+    T.eq((OnlineNames.open(file):find(mapped)), op)
+    T.eq(select(3, OnlineNames.open(file):find(mapped)), nil, "non ancora scritto")
+    S.flush()
+    T.eq(select(3, OnlineNames.open(file):find(mapped)), "Capitolo 4", "il timer scrive il file")
+    -- another name learnt later: a new timer (the first one has run)
+    local hist = OnlineNames.file_name(op, "c6")
+    T.eq((Provider.describe(ctx, ctx:online_dir() .. "/" .. hist)).chapter, "Capitolo 6")
+    T.eq(#S.scheduled, 1, "il timer si riprogramma")
+    S.flush()
+    local again = OnlineNames.open(file)
+    T.eq(select(3, again:find(hist)), "Capitolo 6")
+    -- the dates stay those of the download and of the reading (the eviction order)
+    T.eq(again.names[OnlineNames.id_of(mapped)][3], 100, "la voce della 0.37.3 tiene la sua data")
+    T.eq(again.names[OnlineNames.id_of(hist)][3], read_at, "la lettura dalla cronologia tiene la sua data")
+    local _ = root
+end)
+
+T.test("describe(): un file ancora nella cache online prende il nome dalla mappa e lo impara", function()
+    local ctx, root = new_context("lm-names-cached")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
+    local OnlineNames = require("tascabile/storage/online_names")
+    local fs = require("tascabile/util/fs")
+    -- a file still in the cache, registered in the library (downloaded before 0.37.3: no map entry)
+    local name = OnlineNames.file_name(op, "c8")
+    local path = ctx:online_dir() .. "/" .. name
+    fs.mkdirp(ctx:online_dir())
+    assert(fs.write_atomic(path, "cbz"))
+    ctx.library.data.paths[path] = { key = op, chapter = "c8" }
+    assert(ctx.library:save())
+    local Provider = require("tascabile/ui/librimela_library")
+    ctx:online_names().clock = function() return 1 end -- "now" far from the file's date
+    T.eq((Provider.describe(ctx, path)).chapter, "Capitolo 8")
+    T.eq(select(3, ctx:online_names():find(name)), "Capitolo 8", "la mappa impara il nome")
+    T.eq(ctx:online_names().names[OnlineNames.id_of(name)][3], fs.mtime(path), "con la data del file")
+    assert(ctx:save())
+    local Context = require("tascabile/core/context")
+    local ctx2 = Context.new({ data_dir = root .. "/tascabile", download_dir = root .. "/Tascabile",
+        transport = T.fake_transport({}), clock = function() return 6000 end, sleep = function() end })
+    ctx2.library.chapter_data = function() error("archivio dei capitoli caricato") end
+    local ok, d = pcall(Provider.describe, ctx2, path)
+    T.ok(ok, d)
+    T.eq(d.chapter, "Capitolo 8", "dal riavvio: dalla mappa, senza archivio")
+    -- a map entry for another chapter under the same name is not trusted over the library
+    ctx2.library.data.paths[path] = { key = op, chapter = "c9" }
+    ctx2.library.chapter_data = nil
+    T.eq((Provider.describe(ctx2, path)).chapter, "Capitolo 9")
+end)
+
+T.test("Mappa piena di voci più nuove: una voce vecchia non entra e non fa riscrivere il file", function()
+    local S = require("stubs/koreader")
+    S.flush()
+    local ctx = new_context("lm-names-full")
+    local OnlineNames = require("tascabile/storage/online_names")
+    local names = OnlineNames.open(ctx.data_dir .. "/online_names.lua", { max = 3 })
+    for i = 1, 3 do assert(names:remember(string.format("%016x.cbz", i), "mangaworld:1/a", "c" .. i, 1000 + i)) end
+    names.dirty = nil
+    T.eq(names:learn(string.format("%016x.cbz", 9), "mangaworld:1/a", "c9", 5, "Capitolo 9"), false)
+    T.eq(names.dirty, nil, "niente da salvare")
+    T.eq(#S.scheduled, 0, "nessun salvataggio rimandato")
+    T.eq(names:count(), 3)
+    T.eq(names:find(string.format("%016x.cbz", 1)), "mangaworld:1/a", "le voci più nuove restano")
+    -- remember of a download older than all: not an error for the queue
+    T.ok(names:remember(string.format("%016x.cbz", 8), "mangaworld:1/a", "c8", 4))
+    T.eq(names:find(string.format("%016x.cbz", 8)), nil)
+    -- a newer one still goes in and the oldest goes out
+    T.eq(names:learn(string.format("%016x.cbz", 7), "mangaworld:1/a", "c7", 2000, "Capitolo 7"), true)
+    T.eq(names:find(string.format("%016x.cbz", 1)), nil)
+    S.flush()
+end)
+
 T.test("describe(): le voci vecchie senza nome caricano l'archivio una volta, poi la mappa lo ricorda", function()
     local ctx, root = new_context("lm-names-learn")
     local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)

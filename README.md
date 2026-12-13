@@ -18,9 +18,9 @@ smartphone o server sempre acceso.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.38.0** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> **Stato: v0.38.1** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Funziona da sola, con **LibriMela 4** (usa i componenti, i colori e le icone che la versione
-> installata offre; provata fino alla 4.10.29). Logica, parser e flussi sono coperti da 419 test automatici; luacheck in CI
+> installata offre; provata fino alla 4.10.29). Logica, parser e flussi sono coperti da 423 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza
 > (certificati HTTPS sempre verificati, indirizzi, backup, CBZ) e, nella 0.28.0, le ultime
 > richieste della Libreria di LibriMela (fonte locale, data di aggiornamento). La 0.28.1 corregge:
@@ -41,6 +41,12 @@ smartphone o server sempre acceso.
 
 Requisiti: Kindle con jailbreak e **KOReader** installato (versione di riferimento
 v2026.07.1, pacchetto `kindlehf` per il Colorsoft).
+
+Con **LibriMela** (facoltativo):
+- **4.3** o più nuova perché le serie e le azioni di Tascabile compaiano nella sua Libreria
+  (Content API 1.1); con la 4.2 o più vecchia le azioni non compaiono;
+- **4.10.29** o più nuova perché le copertine di Tascabile seguano la sua Correzione colori
+  (UI API MINOR 7); con una versione più vecchia restano com'erano.
 
 1. Scarica `tascabile-e-ink-v<versione>.zip` dalla pagina
    [Releases](https://github.com/DarkDragonkz/Tascabile-E-Ink/releases) (o crealo con
@@ -114,8 +120,8 @@ della v0.11.1 la propone (le 0.12.0-alpha andavano installate a mano).
 
 ### Pubblicare una versione (sviluppo)
 
-Aggiorna `Context.VERSION` e `CHANGELOG.md`, poi crea il tag `vX.Y.Z` su `main` e
-pubblicalo: la CI esegue sintassi, luacheck e test, ricostruisce lo ZIP (non compresso, così
+Aggiorna `Context.VERSION` e `CHANGELOG.md`, fai commit e push, controlla con
+`scripts/check_release.sh X.Y.Z`, poi crea il tag `vX.Y.Z` su `main` e pubblicalo: la CI esegue sintassi, luacheck e test, ricostruisce lo ZIP (non compresso, così
 il plugin lo legge senza librerie esterne) e pubblica la release con il file `.sha256`.
 Un tag con «-» (es. `v0.12.0-alpha.4`) diventa una prerelease, che l'aggiornamento
 automatico non vede finché non viene resa «latest» a mano su GitHub. Passi completi in

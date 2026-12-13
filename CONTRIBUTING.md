@@ -52,7 +52,12 @@ python3 scripts/package.py                           # ZIP installabile in dist/
 1. Aggiornare `Context.VERSION` in `tascabile.koplugin/tascabile/core/context.lua`.
 2. In `CHANGELOG.md` spostare le voci di «Non rilasciato» in una sezione
    `## [X.Y.Z] — AAAA-MM-GG`. Questa sezione diventa il testo della release.
-3. Commit su `main`, poi tag `vX.Y.Z` sullo stesso commit e push del tag.
+3. Commit «Tascabile X.Y.Z» su `main` e push. Prima del tag: `scripts/check_release.sh X.Y.Z`.
+   Si ferma se l'albero di lavoro non è pulito, se il commit di versione non contiene
+   `context.lua`, `CHANGELOG.md`, `README.md`, `docs/TEST.md` e `CHECKPOINT.md`, se VERSION,
+   CHANGELOG o lo «Stato» del README non dicono X.Y.Z, se il commit non è ancora sul remoto o
+   se il tag esiste già, in locale o sul remoto (`git ls-remote --tags`). Solo con «OK»: tag
+   `vX.Y.Z` sullo stesso commit e push del tag.
 4. Il workflow «CI e release» esegue il job `check` (sintassi, luacheck, test, pacchetto, e per
    un tag il controllo che sia uguale a `v` + `Context.VERSION`), con un token in sola lettura.
    Solo se riesce, il job `release`, che non esegue codice del progetto, scarica lo ZIP costruito

@@ -506,8 +506,26 @@ function Tascabile:onCloseDocument()
     end
 end
 
+--- What waits on a timer in memory (the online-cache map learnt by describe, saved 5 s
+-- later): KOReader drops pending timers when it exits, so FlushSettings and Suspend save
+-- it now. No context yet: nothing to save (never created just for this).
+local function flush_pending()
+    local ctx = shared.ctx
+    local names = ctx and ctx._online_names
+    if not names then return end
+    local ok, saved, err = pcall(names.save_if_dirty, names)
+    if not (ok and saved) then
+        logger.warn("Tascabile: mappa della cache online non salvata:", tostring(ok and err or saved))
+    end
+end
+
+function Tascabile:onFlushSettings()
+    flush_pending()
+end
+
 function Tascabile:onSuspend()
     if self.ui.document and self:tracking() then pcall(function() self:save_progress() end) end
+    flush_pending()
 end
 
 --- N-14: the network changed (Wi-Fi on or off, back from sleep): the screens ask

@@ -4,6 +4,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.38.1] — 2026-12-13
+
+Ritocchi della revisione della 0.37.6.
+
+### Da provare sul Kindle
+- Apri Statistiche o Cronologia di LibriMela e spegni o chiudi KOReader subito dopo: alla
+  riapertura i nomi dei capitoli online sono già noti e le schermate si aprono subito.
+
+### Corretto
+- I nomi dei capitoli online imparati da Cronologia e Statistiche di LibriMela si salvano anche
+  se KOReader si chiude o va in sospensione entro pochi secondi.
+- Anche i capitoli online ancora nella cache prendono il nome da Tascabile senza aprire
+  l'archivio della serie, dal secondo avvio in poi (prova con 60 serie: da 1,38 s a 8 ms).
+- Con 500 letture online più recenti, una lettura vecchia non fa più riscrivere ogni volta il file
+  dei nomi.
+
+### Documenti
+- README: LibriMela 4.3 o più nuova per comparire nella sua Libreria, 4.10.29 o più nuova per la
+  Correzione colori.
+
 ## [0.38.0] — 2026-12-13
 
 Correzione colori di LibriMela anche nelle schermate di Tascabile, e ritocchi della revisione

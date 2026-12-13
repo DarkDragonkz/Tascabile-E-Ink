@@ -272,6 +272,20 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.38.1 (13/12/2026), revisione della 0.37.6.** `main.lua`: `onFlushSettings` e `onSuspend`
+  salvano la mappa della cache online se ha modifiche in sospeso (KOReader butta i timer
+  all'uscita); senza contesto non lo creano. Caso D: un file ancora nella cache (registrato in
+  `paths`) prende il nome dalla mappa se la voce è dello stesso capitolo, altrimenti lo impara
+  con la data del file (`mtime`). Caso E: con la mappa piena una voce più vecchia di tutte non
+  entra, `learn` dà false senza `dirty` e `remember` non lo tratta come errore. Test contro
+  M1–M5 della revisione (timer che salva e si riprogramma, formule di cartella di lavoro e
+  avanzamento scritte nel test, date conservate). `tests/run.lua` installa gli stub con
+  `TASCABILE_TEST`: ogni file gira da solo (somma 423). `scripts/check_release.sh` nel
+  repository (anche tag sul remoto con `git ls-remote`, «Stato» del README, commit già sul
+  remoto), citato in CONTRIBUTING e README. README: LibriMela 4.3+ (Content API 1.1) e 4.10.29+
+  (MINOR 7). Misure caso D, 60 serie e 200 file in cache: 0.38.0 1460 e 1381 ms (60 archivi a
+  ogni avvio), 0.38.1 1262 e 7,8 ms (0 archivi al secondo). 12 mutazioni, tutte uccise. 423
+  test, luacheck 0.
 - **0.38.0 (13/12/2026), colori.** UI API MINOR 7 di LibriMela 4.10.29 (`ui/librimela.lua`:
   `color_level`, `saturate`, `refresh_mode`, solo con la MINOR 7, ognuna in `pcall`; un livello
   sconosciuto vale Spenta). Le copertine in cache (`C.covers_begin(cache, fix)`) hanno il livello

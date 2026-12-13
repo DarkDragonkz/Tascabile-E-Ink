@@ -38,6 +38,9 @@ local files = {
 }
 
 local only = os.getenv("TASCABILE_TEST")
+-- one file alone (docs/TEST.md): the KOReader stubs that test_ui_smoke installs in the full
+-- run must be there for the files after it (they are idempotent: test_ui_smoke installs them again)
+if only then require("stubs/koreader").install(tmp .. "/solo-koreader") end
 for _, name in ipairs(files) do
     if not only or only == name then
         T.current_file = name

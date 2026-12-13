@@ -409,6 +409,28 @@ T.test("UI: lettura online → CBZ temporaneo → lettore KOReader (manga RTL)",
     local _ = screen
 end)
 
+T.test("Uscita da KOReader o sospensione: la mappa della cache online imparata si salva", function()
+    -- KOReader drops pending timers when it exits: FlushSettings and Suspend save the map
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    local test_ctx = new_context(T.tmpdir("flush-names"))
+    Plugin._shared.ctx = test_ctx
+    local OnlineNames = require("tascabile/storage/online_names")
+    local file = test_ctx.data_dir .. "/online_names.lua"
+    local plugin = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+    for i, event in ipairs({ "onFlushSettings", "onSuspend" }) do
+        local name = string.format("%016x.cbz", i)
+        T.ok(test_ctx:online_names():learn(name, "mangaworld:1/a", "c" .. i, i, "Capitolo " .. i))
+        T.eq(OnlineNames.open(file):find(name), nil, "ancora solo in memoria")
+        plugin[event](plugin)
+        T.eq(select(3, OnlineNames.open(file):find(name)), "Capitolo " .. i, event .. " salva la mappa")
+    end
+    -- nothing pending, or no context yet: nothing written, no error
+    Plugin._shared.ctx = nil
+    T.ok(pcall(plugin.onFlushSettings, plugin))
+    T.eq(Plugin._shared.ctx, nil, "non crea il contesto solo per salvare")
+    S.flush()
+end)
+
 T.test("Lettore: progressi salvati alla chiusura e ritorno a Tascabile", function()
     local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
     Plugin._shared.ctx = ctx

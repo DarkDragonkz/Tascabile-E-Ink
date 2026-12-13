@@ -439,9 +439,12 @@ function M.describe(ctx, path, opts)
     if not M.owns(ctx, path, opts) then return nil end
     local library = ctx.library
     local key, chapter_id, label, learn_at
-    local mapped, from_history = false, false
+    local mapped, from_history, cached = false, false, false
     local ref = library.data.paths and library.data.paths[path]
     if ref then key, chapter_id = ref.key, ref.chapter end
+    local OnlineNames = require("tascabile/storage/online_names")
+    local online = type(ctx.online_dir) == "function" and ctx:online_dir() or nil
+    local in_cache = online and path:sub(1, #online + 1) == online .. "/" and OnlineNames.id_of(path) ~= nil
     if not key then -- capitolo letto online: lo sa il lettore (Bridge.state.reading)
         local Bridge = package.loaded["tascabile/reader/bridge"]
         local r = Bridge and Bridge.state and Bridge.state.reading
@@ -455,6 +458,15 @@ function M.describe(ctx, path, opts)
     if not key then -- readings from before 0.37.3: from Tascabile's reading history
         key, chapter_id, learn_at = online_chapter(library, path)
         from_history = key ~= nil
+    elseif in_cache and not mapped and type(ctx.online_names) == "function" then
+        -- a file still in the online cache (revisione della 0.37.6, caso D): the map's name,
+        -- if it is the same chapter; otherwise the map learns it below
+        local okN, k, c, l = pcall(function() return ctx:online_names():find(path) end)
+        if okN and k == key and c == tostring(chapter_id) and l then
+            label = l
+        else
+            cached = true
+        end
     end
     local entry = key and library:get(key)
     if not entry then return nil end
@@ -467,13 +479,16 @@ function M.describe(ctx, path, opts)
         out.chapter = ch.label and tostring(ch.label) or ("Capitolo " .. tostring(ch.number))
         -- an old entry (0.37.3) or a reading known from the history: the map learns the name,
         -- so the archive is opened once and not at the next start (revisione della 0.37.3)
-        if (mapped or from_history) and type(ctx.online_names) == "function" then
+        if (mapped or from_history or cached) and type(ctx.online_names) == "function" then
             pcall(function()
                 local names = ctx:online_names()
                 local at
                 if mapped then
-                    local id = require("tascabile/storage/online_names").id_of(path)
+                    local id = OnlineNames.id_of(path)
                     at = id and names.names[id] and names.names[id][3]
+                elseif cached then
+                    -- the download date: the file's own (the eviction order stays true)
+                    at = require("tascabile/util/fs").mtime(path) or 0
                 else
                     at = learn_at
                 end
