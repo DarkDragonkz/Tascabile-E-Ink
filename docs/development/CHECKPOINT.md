@@ -282,7 +282,12 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `peek_chapter_data` e apre `chapter_data` solo per scrivere; test di riapertura senza
   salvataggi né file dei capitoli tenuti aperti. R4: `Context.new` salta `settle_gone_works` con
   l'indice in sola lettura, e la protegge con un `pcall`. 5 mutazioni (registro della 0.39.3,
-  log, riga dell'idempotenza, `peek`, sola lettura), tutte uccise. 434 test, luacheck 0.
+  log, riga dell'idempotenza, `peek`, sola lettura), tutte uccise. 434 test, luacheck 0. CI e
+  ZIP a posto, `check_release.sh 0.39.4` OK. Prova E-3 nell'emulatore con copia del Kindle
+  (0.36.2 + LibriMela 4.10.22 → 0.39.4 dal menu): riavvio senza errori, nessun avviso «fonte non
+  caricata» nel log (tutte le fonti si caricano); Home come prima; dopo l'uscita dal menu dati
+  MangaDot uguali a `library.lua.bak` (21, 21 AniList, 7 in Libreria, 0 in opere, 14
+  `moved_to`); mappa 13/13 con nome; account AniList invariato; log pulito.
 - **0.39.3 (13/12/2026), revisione della 0.39.2.** Q1: `link` legge le date di lettura di
   tutte le voci prima dell'unione (`before`); `carry_progress(old, new, before)` non torna mai
   indietro (nuova già a un numero uguale o più alto, o letta più di recente secondo `before`).
