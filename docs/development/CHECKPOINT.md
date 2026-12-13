@@ -132,6 +132,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   riga nel registro). Test per le 10 mutazioni della revisione (tra cui le copertine in cache
   liberate dal widget: gli stub liberano come KOReader) e 4 sulle correzioni nuove: tutte e 14
   fanno fallire la suite. 403 test.
+  ZIP della release controllato (SHA-256, versione, contenuto del tag più LICENSE e
+  THIRD_PARTY_NOTICES). Aggiornamento dall'app provato nell'emulatore nei due ordini con LibriMela
+  (0.36.0 → 0.36.1, 4.10.21 → 4.10.22), dallo ZIP della 0.36.0 con dati inventati e un CBZ:
+  CBZ identico; in `library.lua` cambiano solo la registrazione del CBZ al primo avvio, la
+  risposta «Annulla» allo spostamento e il giorno del backup; nessuna `tascabile.koplugin.old`
+  né `.update` (resta `librimela.koplugin.old`, voluta); la finestra dell'aggiornamento non mostra
+  «Da provare sul Kindle»; Libreria e AniList si aprono senza errori.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
