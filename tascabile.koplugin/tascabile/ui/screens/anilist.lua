@@ -123,7 +123,7 @@ function Account:build(w, h)
         blocks[#blocks + 1] = C.group(theme, w, { C.row(theme, inner, { title = "Esci dall'account",
             subtitle = "Il token si cancella da questo Kindle", callback = function() self:confirm_logout() end }) })
     end
-    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("flip") end)
+    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("page") end)
 end
 
 function Account:show_file_help()

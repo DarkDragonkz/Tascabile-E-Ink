@@ -4,6 +4,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.38.2] — 2026-12-13
+
+Ritocchi della revisione della 0.38.0.
+
+### Da provare sul Kindle
+- Kindle Colorsoft, Correzione colori Forte: lo schermo lampeggia a colori solo quando giri
+  pagina in una griglia di copertine. Aprire una schermata, tornare indietro, cambiare scheda,
+  filtro, ordine o colonne non lampeggia.
+- Con il tema in bianco e nero nessun lampo a colori, nemmeno a Forte.
+
+### Corretto
+- A Forte il lampo a colori arrivava anche aprendo una schermata, tornando indietro, cambiando
+  scheda o cambiando filtro, ordine o colonne della Libreria: ora solo al vero cambio pagina,
+  come vuole LibriMela 4.10.29.
+- Con il tema in bianco e nero a Forte non c'è più un lampo a colori sulle copertine grigie.
+
+### Tolto
+- Tolto un ramo del codice delle copertine che nessuna schermata usava (copertine già in
+  memoria).
+
 ## [0.38.1] — 2026-12-13
 
 Ritocchi della revisione della 0.37.6.
@@ -30,8 +50,9 @@ Correzione colori di LibriMela anche nelle schermate di Tascabile, e ritocchi de
 della 0.37.5.
 
 ### Da provare sul Kindle
-- Kindle Colorsoft con LibriMela 4.10.29: cambia Altro › Correzione colori fra Spenta, Leggera,
-  Media e Forte e riapri Esplora › Libreria di Tascabile. Le copertine diventano più vive a ogni
+- Kindle Colorsoft con LibriMela 4.10.29: nelle impostazioni di LibriMela, Schermo e refresh ›
+  Correzione colori, scegli fra Spenta, Leggera, Media e Forte e riapri Esplora › Libreria di
+  Tascabile. Le copertine diventano più vive a ogni
   livello. A Forte, girando pagina in una griglia di copertine lo schermo lampeggia una volta.
 - Kindle in bianco e nero: niente cambia.
 

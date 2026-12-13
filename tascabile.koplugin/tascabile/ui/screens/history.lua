@@ -25,7 +25,7 @@ end
 
 function History:on_page(delta)
     local target = self.page + delta
-    if target >= 1 and target <= (self.pages or 1) then self.page = target self.app:refresh("flip") end
+    if target >= 1 and target <= (self.pages or 1) then self.page = target self.app:refresh("page") end
 end
 
 --- Giorno di `at` rispetto a `now`: «Oggi», «Ieri», «5 dicembre» (con l'anno se diverso).

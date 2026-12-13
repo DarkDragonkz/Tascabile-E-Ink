@@ -219,7 +219,7 @@ function SeriesSources:on_page(delta)
     local target = self.page + delta
     if target >= 1 and target <= (self.pages or 1) then
         self.page = target
-        self.app:refresh("flip")
+        self.app:refresh("page")
     end
 end
 
@@ -309,7 +309,7 @@ function SeriesSources:build(w, h)
         end,
     }) })
 
-    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("flip") end)
+    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("page") end)
 end
 
 return SeriesSources

@@ -272,6 +272,16 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.38.2 (13/12/2026), revisione della 0.38.0.** `App:refresh("page")`: il vero cambio pagina
+  di una schermata (23 chiamate dei paginatori: `self.page = target|pg|p`); conta per il refresh
+  completo come "flip". Solo "page", con copertine e tema a colori, chiede `refreshMode("ui",
+  true, true)`; "flip" (aprire una schermata, indietro, scheda, filtro, ordine, colonne, vista)
+  non lo chiede più. Tema grigio: mai flashui. Tolto il ramo `path.bb` di `C.cover` (nessuno lo
+  usava). Test: casi che non lampeggiano (apertura, indietro, scheda, filtro, ordine, colonne),
+  controllo statico dei paginatori, tema grigio delle copertine (X1, X2). CHANGELOG [0.38.0] con
+  il menu giusto (Schermo e refresh › Correzione colori); commento del test sulla MINOR 6. 7
+  mutazioni, tutte uccise. 424 test, luacheck 0. (I punti della revisione 0.37.6 erano già nella
+  0.38.1.)
 - **0.38.1 (13/12/2026), revisione della 0.37.6.** `main.lua`: `onFlushSettings` e `onSuspend`
   salvano la mappa della cache online se ha modifiche in sospeso (KOReader butta i timer
   all'uscita); senza contesto non lo creano. Caso D: un file ancora nella cache (registrato in
@@ -295,8 +305,8 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `color_level`, `saturate`, `refresh_mode`, solo con la MINOR 7, ognuna in `pcall`; un livello
   sconosciuto vale Spenta). Le copertine in cache (`C.covers_begin(cache, fix)`) hanno il livello
   nella chiave: un livello nuovo decodifica e satura una volta, le copertine del livello di prima
-  si liberano; a Spenta `saturate` non si chiama. Saturate anche le copertine in memoria di
-  KOReader (tema a colori). `App:refresh("flip")` chiede `refreshMode("ui", true, true)` solo se
+  si liberano; a Spenta `saturate` non si chiama. (Il ramo delle copertine in memoria di KOReader, saturato
+  qui, non lo usava nessuna schermata: tolto nella 0.38.2.) `App:refresh("flip")` chiede `refreshMode("ui", true, true)` solo se
   la schermata ha copertine: a Forte "flashui", altrimenti "partial" come prima. Il livello si
   rilegge a ogni ricostruzione, quindi anche con `on_refresh`. Nei capitoli aperti nessuna regola
   di Tascabile: decide LibriMela pagina per pagina. Revisione 0.37.5: tolti `client_id`,

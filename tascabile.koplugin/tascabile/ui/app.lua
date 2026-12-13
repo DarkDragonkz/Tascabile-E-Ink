@@ -390,13 +390,14 @@ function App:rebuild()
     self.dithered = (C.images_drawn or theme.color) and true or nil
 end
 
---- Ridisegna. `mode`: "ui" (predefinito), "flip" (cambio schermata/pagina,
--- conta per il refresh completo periodico), "full".
+--- Ridisegna. `mode`: "ui" (predefinito), "flip" (cambio di schermata, scheda, filtro:
+-- conta per il refresh completo periodico), "page" (vero cambio pagina di una schermata:
+-- come "flip", e a Forte LibriMela può farne un refresh a colori), "full".
 function App:refresh(mode)
     if self.closed then return end
     self:rebuild()
     local refresh = "ui"
-    if mode == "flip" then
+    if mode == "flip" or mode == "page" then
         self.refresh_count = self.refresh_count + 1
         local every = self.ctx.settings:get("full_refresh_every") or 6
         if every > 0 and self.refresh_count >= every then
@@ -405,8 +406,10 @@ function App:refresh(mode)
         else
             refresh = "partial"
             -- 0.38.0: at Forte LibriMela turns a page change of a screen with covers
-            -- into a colour refresh; the rule is LibriMela's (refreshMode, page_change)
-            if C.images_drawn and require("tascabile/ui/librimela").refresh_mode("ui", true, true) == "flashui" then
+            -- into a colour refresh; the rule is LibriMela's (refreshMode, page_change).
+            -- 0.38.2: only a real page change, and never with the gray theme
+            if mode == "page" and C.images_drawn and self.theme.color
+                and require("tascabile/ui/librimela").refresh_mode("ui", true, true) == "flashui" then
                 refresh = "flashui"
             end
         end

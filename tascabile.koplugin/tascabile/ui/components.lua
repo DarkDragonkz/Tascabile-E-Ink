@@ -330,24 +330,7 @@ function C.cover(theme, path, w, h, title)
     if path then C.images_drawn = true end
     local border = C.px(C.style.cover_border or 0)
     local iw, ih = w - border * 2, h - border * 2
-    if type(path) == "table" and path.bb then
-        -- an image already in memory (a book cover from KOReader's cache), owned
-        -- by this widget; in the gray theme turned to gray like the others
-        local Blitbuffer = require("ffi/blitbuffer")
-        local bb = path.bb
-        if not theme.color and bb.getType and bb:getType() ~= Blitbuffer.TYPE_BB8 then
-            local gray = Blitbuffer.new(bb:getWidth(), bb:getHeight(), Blitbuffer.TYPE_BB8)
-            gray:blitFrom(bb)
-            bb:free()
-            bb = gray
-        elseif theme.color and cover_fix and cover_fix.level ~= "off" and cover_fix.saturate then
-            pcall(cover_fix.saturate, bb) -- 0.38.0: this copy belongs to the widget
-        end
-        inner = ImageWidget:new({
-            image = bb, image_disposable = true,
-            width = iw, height = ih, scale_factor = 0,
-        })
-    elseif type(path) == "string" and cached_cover(path, iw, ih, not theme.color) then
+    if type(path) == "string" and cached_cover(path, iw, ih, not theme.color) then
         -- already fitted: drawn as it is (scale 1) and centred by the frame; the
         -- image belongs to the cache, the widget must not free it
         local bb = cached_cover(path, iw, ih, not theme.color) -- the same entry

@@ -601,7 +601,7 @@ function Series:on_page(delta)
     if target ~= self.page then
         self.page = target
         self.anchor_id = nil
-        self.app:refresh("flip")
+        self.app:refresh("page")
     end
 end
 

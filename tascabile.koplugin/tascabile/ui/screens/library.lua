@@ -201,7 +201,7 @@ function Screen:on_page(delta)
     local target = self.page + delta
     if target < 1 or target > (self.pages or 1) then return end
     self.page = target
-    self.app:refresh("flip")
+    self.app:refresh("page")
 end
 
 --- Riepilogo dell'ultima importazione da AniList (mockup «Libreria»): resta finché

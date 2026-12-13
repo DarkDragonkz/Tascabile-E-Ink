@@ -29,7 +29,7 @@ function ImportMissing:on_page(delta)
     local target = self.page + delta
     if target >= 1 and target <= (self.pages or 1) then
         self.page = target
-        self.app:refresh("flip")
+        self.app:refresh("page")
     end
 end
 
@@ -76,7 +76,7 @@ function ImportMissing:build(w, h)
     if #left.missing + #left.unreachable == 0 then
         blocks[#blocks + 1] = C.note(theme, w, "Nessun manga da aggiungere: sono tutti in Tascabile.")
     end
-    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("flip") end)
+    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("page") end)
 end
 
 return ImportMissing

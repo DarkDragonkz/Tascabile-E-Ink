@@ -18,9 +18,9 @@ smartphone o server sempre acceso.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.38.1** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> **Stato: v0.38.2** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Funziona da sola, con **LibriMela 4** (usa i componenti, i colori e le icone che la versione
-> installata offre; provata fino alla 4.10.29). Logica, parser e flussi sono coperti da 423 test automatici; luacheck in CI
+> installata offre; provata fino alla 4.10.29). Logica, parser e flussi sono coperti da 424 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza
 > (certificati HTTPS sempre verificati, indirizzi, backup, CBZ) e, nella 0.28.0, le ultime
 > richieste della Libreria di LibriMela (fonte locale, data di aggiornamento). La 0.28.1 corregge:

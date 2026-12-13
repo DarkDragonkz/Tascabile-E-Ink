@@ -280,7 +280,7 @@ function Tracking:build(w, h)
         }) }),
         C.vgroup(found),
     })
-    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("flip") end)
+    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("page") end)
 end
 
 return Tracking

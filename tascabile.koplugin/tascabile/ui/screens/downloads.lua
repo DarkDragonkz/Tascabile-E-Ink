@@ -160,7 +160,7 @@ function Downloads:on_page(delta)
     local target = self.page + delta
     if target >= 1 and target <= (self.pages or 1) then
         self.page = target
-        self.app:refresh("flip")
+        self.app:refresh("page")
     end
 end
 

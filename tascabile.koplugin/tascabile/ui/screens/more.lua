@@ -465,7 +465,7 @@ function More:on_page(delta)
     local target = self.page + delta
     if target < 1 or target > (self.pages or 1) then return end
     self.page = target
-    self.app:refresh("flip")
+    self.app:refresh("page")
 end
 
 --- Divide le righe in pagine misurando i widget veri; un titolo di sezione non

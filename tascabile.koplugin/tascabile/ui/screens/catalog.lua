@@ -138,12 +138,12 @@ function Catalog:on_page(delta)
             self.page = target
             self:load_more()
         end
-        return self.app:refresh("flip")
+        return self.app:refresh("page")
     end
     self.page = target
     -- prefetch the next site page when the user reaches the last loaded page
     if target * per >= #self.items and self.has_more then self:load_more() end
-    self.app:refresh("flip")
+    self.app:refresh("page")
 end
 
 function Catalog:edit_filters()

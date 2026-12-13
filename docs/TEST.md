@@ -18,7 +18,7 @@ temporanea). Regole per test e fixture: `CONTRIBUTING.md`.
 
 ## Stato attuale
 
-In CI (LuaJIT, Linux) passano **423 test** (0.38.1: mappa salvata all'uscita e col timer, file ancora in cache, mappa piena, formule dei percorsi); `luacheck` dà 0 avvisi. Nei file ci sono 423 `T.test`,
+In CI (LuaJIT, Linux) passano **424 test** (0.38.2: lampo a colori solo al vero cambio pagina, tema grigio); `luacheck` dà 0 avvisi. Nei file ci sono 424 `T.test`,
 tutti eseguiti. Con `lupa` su Windows alcuni test di
 `test_storage` e `test_downloads` falliscono per percorsi e rinomine di Windows: fa fede la CI.
 Gli esiti versione per versione fino alla 0.25.0 sono in

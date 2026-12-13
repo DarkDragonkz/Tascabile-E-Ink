@@ -172,7 +172,7 @@ function Explore:paged_sources(w, h, head, parts)
         return C.vgroup(out)
     end
     return C.chunk_pages(self.app.theme, w, h, head, #sources, chunk, self,
-        function(pg) self.page = pg self.app:refresh("flip") end)
+        function(pg) self.page = pg self.app:refresh("page") end)
 end
 
 --- Mela: search capsule, then «Cerca in» and the sources as rounded groups.

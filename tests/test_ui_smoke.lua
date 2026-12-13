@@ -4435,7 +4435,7 @@ T.test("0.38.0: copertine in cache saturate col livello di LibriMela, il livello
     app:refresh()
     T.eq(st.calls, 4, "livello sconosciuto: niente saturazione")
     app:pop()
-    -- LibriMela 4.10.28 or older (MINOR 6): no colour correction from Tascabile
+    -- LibriMela 4.10.27 or older (MINOR 6; the 4.10.28 is already MINOR 7): no colour correction
     S.COLOR = true
     app:_load_theme()
     local old = fake_colorfix(6)
@@ -4453,14 +4453,27 @@ T.test("0.38.0: copertine in cache saturate col livello di LibriMela, il livello
     T.ok(okp, errp)
     app:pop()
     T.eq(log.live, 0)
-    package.loaded["ui/renderimage"] = real
-    -- gray theme (the stub renderer cannot make gray images): covers never saturated
+    -- gray theme: the covers are gray (the stub's images count as gray already), never
+    -- saturated, and the level is not in their key (a new level decodes nothing)
+    local BB = package.loaded["ffi/blitbuffer"]
+    local bb8 = BB.TYPE_BB8
+    BB.TYPE_BB8 = 5
     package.loaded[LM.MODULE] = st.api
     S.COLOR = false
     app:_load_theme()
+    st.level = "medium"
+    local calls, decoded = st.calls, log.decoded
     app:push(cover_screen(paths))
-    T.eq(#st.saturated, 4, "tema grigio: niente saturazione")
+    T.eq(log.decoded, decoded + 2, "copertine grigie in cache")
+    T.eq(st.calls, calls, "tema grigio: saturate non chiesta")
+    st.level = "strong"
+    app:refresh()
+    T.eq(log.decoded, decoded + 2, "tema grigio: il livello non è nella chiave")
+    T.eq(st.calls, calls)
     app:pop()
+    T.eq(log.live, 0)
+    BB.TYPE_BB8 = bb8
+    package.loaded["ui/renderimage"] = real
     package.loaded[LM.MODULE] = saved
     S.COLOR = was
     app:_load_theme()
@@ -4471,6 +4484,9 @@ T.test("0.38.0: refresh a colori delle griglie solo a Forte, solo al cambio pagi
     local UIManager = require("ui/uimanager")
     local saved, real, realR = package.loaded[LM.MODULE], UIManager.setDirty, package.loaded["ui/renderimage"]
     package.loaded["ui/renderimage"] = (fake_render())
+    local was = S.COLOR
+    S.COLOR = true
+    app:_load_theme()
     local asked
     UIManager.setDirty = function(_, _w, fn) asked = { fn() } end
     local st = fake_colorfix(7)
@@ -4478,25 +4494,45 @@ T.test("0.38.0: refresh a colori delle griglie solo a Forte, solo al cambio pagi
     package.loaded[LM.MODULE] = st.api
     local dir = T.tmpdir("cf-refresh")
     local f = io.open(dir .. "/c.jpg", "wb") f:write("x") f:close()
-    app:push(cover_screen({ dir .. "/c.jpg" }))
+    -- opening a screen with covers is not a page change: no colour flash, nothing asked
     app.refresh_count = 0
-    app:refresh("flip")
+    app:push(cover_screen({ dir .. "/c.jpg" }))
+    T.ok(asked[1] ~= "flashui", "aprire una schermata non lampeggia")
+    T.eq(#st.modes, 0, "refreshMode non chiesto aprendo una schermata")
+    app.refresh_count = 0
+    app:refresh("page")
     T.eq(asked[1], "flashui", "Forte, cambio pagina con copertine: refresh a colori")
     T.eq(st.modes[#st.modes][1], "ui")
     T.eq(st.modes[#st.modes][2], true)
     T.eq(st.modes[#st.modes][3], true, "la regola la decide LibriMela, con page_change")
+    app.refresh_count = 0
+    app:refresh("flip")
+    T.eq(asked[1], "partial", "un cambio di schermata o di filtro non lampeggia")
+    T.eq(#st.modes, 1, "e non chiede refreshMode")
     app:refresh()
     T.eq(asked[1], "ui", "un ridisegno qualsiasi resta ui")
     app:refresh("full")
     T.eq(asked[1], "full", "il refresh completo resta completo")
     st.level = "medium"
     app.refresh_count = 0
-    app:refresh("flip")
+    app:refresh("page")
     T.eq(asked[1], "partial", "Media: nessun refresh a colori")
-    app:pop()
+    -- gray theme («bianco e nero»): gray covers, never a colour flash
     st.level = "strong"
+    S.COLOR = false
+    app:_load_theme()
+    local n = #st.modes
     app.refresh_count = 0
-    app:refresh("flip")
+    app:refresh("page")
+    T.eq(asked[1], "partial", "tema grigio: niente flashui")
+    T.eq(#st.modes, n, "tema grigio: refreshMode non chiesto")
+    S.COLOR = true
+    app:_load_theme()
+    app.refresh_count = 0
+    app:pop()
+    T.ok(asked[1] ~= "flashui", "tornare indietro non lampeggia")
+    app.refresh_count = 0
+    app:refresh("page")
     T.eq(asked[1], "partial", "senza copertine: nessun refresh a colori")
     -- MINOR 6: Tascabile's refreshes as before
     local old = fake_colorfix(6)
@@ -4504,13 +4540,68 @@ T.test("0.38.0: refresh a colori delle griglie solo a Forte, solo al cambio pagi
     package.loaded[LM.MODULE] = old.api
     app:push(cover_screen({ dir .. "/c.jpg" }))
     app.refresh_count = 0
-    app:refresh("flip")
+    app:refresh("page")
     T.eq(asked[1], "partial")
     T.eq(#old.modes, 0)
     app:pop()
     package.loaded[LM.MODULE] = saved
     package.loaded["ui/renderimage"] = realR
     UIManager.setDirty = real
+    S.COLOR = was
+    app:_load_theme()
+end)
+
+T.test("0.38.2: solo il vero cambio pagina è un «page»; schede, indietro, filtri, ordine e colonne no", function()
+    local modes = {}
+    app.refresh = function(self, m)
+        modes[#modes + 1] = m or "ui"
+        return getmetatable(self).__index.refresh(self, m)
+    end
+    local captured
+    app.menu = function(_, _title, items) captured = items end
+    local ok, err = pcall(function()
+        app:switch("library")
+        T.eq(modes[#modes], "flip", "cambio di scheda")
+        local lib = app:current()
+        lib.pages = 3
+        lib:on_page(1)
+        T.eq(modes[#modes], "page", "pagina della griglia")
+        lib:choose_filter()
+        captured[1].callback()
+        T.eq(modes[#modes], "flip", "filtro")
+        lib:choose_sort()
+        captured[1].callback()
+        T.eq(modes[#modes], "flip", "ordine")
+        lib:choose_sort()
+        captured[#captured].callback()
+        T.eq(modes[#modes], "flip", "colonne")
+        app:push(cover_screen({}))
+        T.eq(modes[#modes], "flip", "aprire una schermata")
+        app:pop()
+        T.eq(modes[#modes], "flip", "tornare indietro")
+    end)
+    app.refresh, app.menu = nil, nil
+    app.ctx.settings:set("library_filter", "all")
+    app.ctx.settings:set("library_columns", 3)
+    app:switch("home")
+    T.ok(ok, err)
+    -- every pager of a screen asks "page", never "flip" (a static check of the sources)
+    local bad = {}
+    local dir = T.root .. "/tascabile.koplugin/tascabile/ui/screens/"
+    for _, file in ipairs({ "catalog.lua", "details.lua", "downloads.lua", "files.lua", "home.lua",
+        "import_missing.lua", "library.lua", "more.lua", "series.lua", "series_sources.lua", "sources.lua",
+        "textpage.lua", "anilist.lua", "explore.lua", "history.lua", "updates.lua", "device.lua", "tracking.lua" }) do
+        local fh = assert(io.open(dir .. file))
+        local text = fh:read("*a")
+        fh:close()
+        for line in text:gmatch("[^\n]+") do
+            if line:find("self.page = target", 1, true) or line:find("self.page = pg", 1, true)
+                or line:find("self.page = p ", 1, true) then
+                if line:find('refresh("flip")', 1, true) then bad[#bad + 1] = file .. ": " .. line end
+            end
+        end
+    end
+    T.same(bad, {}, "un cambio pagina chiamato «flip»")
 end)
 
 T.test("0.38.0: on_refresh di LibriMela ridisegna le copertine col livello nuovo", function()

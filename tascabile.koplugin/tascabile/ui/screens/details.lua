@@ -30,7 +30,7 @@ function Details:on_page(delta)
     local target = self.page + delta
     if target >= 1 and target <= (self.pages or 1) then
         self.page = target
-        self.app:refresh("flip")
+        self.app:refresh("page")
     end
 end
 
@@ -198,7 +198,7 @@ function Details:build(w, h)
     if self.page > self.pages then self.page = self.pages end
     local body = C.top(w, #pages > 1 and h - ph or h, C.vgroup(pages[self.page]))
     if #pages == 1 then return body end
-    return C.vgroup({ body, C.pager(theme, w, self.page, self.pages, function(p) self.page = p self.app:refresh("flip") end) })
+    return C.vgroup({ body, C.pager(theme, w, self.page, self.pages, function(p) self.page = p self.app:refresh("page") end) })
 end
 
 return Details

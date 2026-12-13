@@ -16,7 +16,7 @@ function Sources:on_page(delta)
     local target = self.page + delta
     if target >= 1 and target <= (self.pages or 1) then
         self.page = target
-        self.app:refresh("flip")
+        self.app:refresh("page")
     end
 end
 
@@ -86,7 +86,7 @@ function Sources:build_mela(w, h)
     if self.page > self.pages then self.page = self.pages end
     local body = C.top(w, #pages > 1 and h - ph or h, C.vgroup(pages[self.page]))
     if #pages == 1 then return body end
-    return C.vgroup({ body, C.pager(theme, w, self.page, self.pages, function(pg) self.page = pg app:refresh("flip") end) })
+    return C.vgroup({ body, C.pager(theme, w, self.page, self.pages, function(pg) self.page = pg app:refresh("page") end) })
 end
 
 --- Ritorno dalla lettura: una verifica in volo è stata annullata con la finestra.
@@ -180,7 +180,7 @@ function Sources:build(w, h)
     blocks[#blocks + 1] = C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(C.px(16)), C.textbox(theme,
         "Tascabile legge solo pagine pubbliche delle fonti, non aggira paywall o DRM e non esegue codice dei siti. Le verifiche anti-bot passano solo dal tuo Network Gateway, se lo imposti.",
         w - C.px(32), 14, { color = theme.text2 }) }) })
-    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("flip") end)
+    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("page") end)
 end
 
 return Sources

@@ -128,7 +128,7 @@ end
 
 function Updates:on_page(delta)
     local target = self.page + delta
-    if target >= 1 and target <= (self.pages or 1) then self.page = target self.app:refresh("flip") end
+    if target >= 1 and target <= (self.pages or 1) then self.page = target self.app:refresh("page") end
 end
 
 function Updates:build(w, h)
