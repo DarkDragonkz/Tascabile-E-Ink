@@ -72,13 +72,30 @@ end
 -- `cache/download-worker.lua`; alla ripartenza della coda, se lo stesso processo è
 -- ancora vivo (stesso pid, capo del suo gruppo, stessa ora di avvio: mai un processo
 -- estraneo che ha avuto lo stesso pid) si ferma prima di riprendere il capitolo.
+local function read_proc(path)
+    local f = io.open(path, "rb")
+    if not f then return nil end
+    local content = f:read("*a")
+    f:close()
+    return content
+end
+
+local proc_identity
+
 Queue.proc = {
-    stat = function(pid)
-        local f = io.open("/proc/" .. tostring(pid) .. "/stat", "rb")
-        if not f then return nil end
-        local line = f:read("*a")
-        f:close()
-        return line
+    stat = function(pid) return read_proc("/proc/" .. tostring(pid) .. "/stat") end,
+    -- revisione della 0.35.0: the start time counts from the boot; after a restart of
+    -- the Kindle a note from before means nothing (a new process could match by chance)
+    boot_id = function()
+        local id = read_proc("/proc/sys/kernel/random/boot_id")
+        return id and id:match("%S+") or nil
+    end,
+    --- pid e gruppo di KOReader stesso: mai da fermare.
+    self_ids = function()
+        local stat = read_proc("/proc/self/stat")
+        local pid = stat and tonumber(stat:match("^(%d+)"))
+        local _, group = proc_identity(stat)
+        return pid, group
     end,
     kill_group = function(pid)
         local ok_ffi, ffi = pcall(require, "ffi")
@@ -90,7 +107,7 @@ Queue.proc = {
 }
 
 --- Ora di avvio (campo 22) e gruppo (campo 5) da una riga di /proc/<pid>/stat.
-local function proc_identity(stat)
+proc_identity = function(stat)
     if type(stat) ~= "string" then return nil end
     local after = stat:match("^.*%)%s+(.*)$") -- the name may contain spaces and parentheses
     if not after then return nil end
@@ -105,10 +122,11 @@ end
 
 function Queue:_note_worker(pid)
     local start = proc_identity(Queue.proc.stat(pid))
-    if not start then return end
+    local boot = Queue.proc.boot_id()
+    if not start or not boot then return end
     fs.mkdirp(self.ctx.data_dir .. "/cache")
     local ok, err = fs.write_atomic(self:_worker_note(),
-        string.format("return { pid = %d, start = %q }\n", pid, start), { sync = false })
+        string.format("return { pid = %d, start = %q, boot = %q }\n", pid, start, boot), { sync = false })
     if not ok then require("tascabile/util/log").warn("coda: pid del download non annotato:", tostring(err)) end
 end
 
@@ -124,6 +142,11 @@ function Queue:_stop_left_worker()
     local ok, note = pcall(setfenv(chunk, {}))
     local pid = ok and type(note) == "table" and tonumber(note.pid)
     if not pid or pid <= 1 then return end
+    -- same boot of the Kindle (a note without it, from 0.35.x, is not trusted)
+    local boot = Queue.proc.boot_id()
+    if not boot or note.boot ~= boot then return end
+    local own_pid, own_group = Queue.proc.self_ids()
+    if pid == own_pid or pid == own_group then return end
     local start, group = proc_identity(Queue.proc.stat(pid))
     if start and start == note.start and group == pid then
         Queue.proc.kill_group(pid)

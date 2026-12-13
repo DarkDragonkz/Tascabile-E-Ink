@@ -487,6 +487,13 @@ T.test("T-21: dopo un cambio della fonte principale coda e domande seguono la se
     -- a pending question survives the change of primary source
     env.tracker.data.pending = { { kind = "local_back", key = env.mw, from = 6, to = 3 } }
     T.ok(env.tracker:question(env.tracker.data.pending[1]), "la domanda resta")
+    -- and its answer goes to the series' primary source of today
+    env.net.online = false
+    env.tracker:answer({ kind = "local_status_back", key = env.mw, from = "CURRENT", to = "PAUSED" }, "lower")
+    local op = env.tracker.data.queue["30002"]
+    T.ok(op, "la risposta mette in coda l'invio")
+    T.eq(op and op.key, wc, "con la fonte principale di oggi")
+    T.eq(op and op.status, "PAUSED")
 end)
 
 T.test("T-19: pull non tiene in memoria i capitoli di tutte le serie collegate", function()

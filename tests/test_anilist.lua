@@ -319,4 +319,15 @@ T.test("T-20: importazione, un errore su un manga si vede e va nel registro; fin
     assert(ok, err)
     T.eq(#alerts, 0, "nessun avviso a finestra chiusa")
     T.eq(Import.running, false)
+    -- closed during the first batch: the next batches are not searched at all
+    coll = {}
+    for i = 1, Import.BATCH + 2 do coll[100 + i] = item(100 + i, "CURRENT", 1, "Manga " .. i) end
+    app.closed = nil
+    local searched = 0
+    Import.find = function() searched = searched + 1 app.closed = true return { missing = true } end
+    ok, err = pcall(Import.start, app)
+    Import.find = find
+    assert(ok, err)
+    T.eq(searched, Import.BATCH, "solo il lotto già partito")
+    T.eq(#alerts, 0)
 end)

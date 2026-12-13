@@ -1273,15 +1273,18 @@ T.test("T-11: un download rimasto da prima del riavvio si ferma prima di riparti
     local proc, killed = Queue.proc, {}
     -- /proc/<pid>/stat: pid (comm) state ppid pgrp … field 22 = start time
     local function stat_line(pid, pgrp, start)
-        local f = { tostring(pid), "(luajit)", "S", "1", tostring(pgrp) }
+        -- a name with spaces and parentheses: the fields count after the last ")"
+        local f = { tostring(pid), "(lua jit) (x))", "S", "1", tostring(pgrp) }
         for _ = 6, 21 do f[#f + 1] = "0" end
         f[#f + 1] = tostring(start)
         return table.concat(f, " ")
     end
-    local alive = {}
+    local alive, boot = {}, { id = "boot-1" }
     Queue.proc = {
         stat = function(pid) return alive[pid] end,
         kill_group = function(pid) killed[#killed + 1] = pid end,
+        boot_id = function() return boot.id end,
+        self_ids = function() return 100, 100 end,
     }
     local ok, err = pcall(function()
         local ctx = queue_context()
@@ -1301,15 +1304,28 @@ T.test("T-11: un download rimasto da prima del riavvio si ferma prima di riparti
         T.eq(again.store.data.jobs[1].state, "queued", "il capitolo riparte dalla coda")
         -- same pid, another process (start time differs): never touched
         killed = {}
-        T.ok(fs.write_atomic(file, 'return { pid = 4242, start = "111" }'))
+        T.ok(fs.write_atomic(file, 'return { pid = 4242, start = "111", boot = "boot-1" }'))
         Queue.new(ctx, { schedule = function() end })
         T.eq(#killed, 0, "un processo estraneo con lo stesso pid non si tocca")
         T.ok(not fs.is_file(file))
         -- a process that is not the group leader: not ours either
         alive[4243] = stat_line(4243, 1, 777)
-        T.ok(fs.write_atomic(file, 'return { pid = 4243, start = "777" }'))
+        T.ok(fs.write_atomic(file, 'return { pid = 4243, start = "777", boot = "boot-1" }'))
         Queue.new(ctx, { schedule = function() end })
         T.eq(#killed, 0)
+        -- the Kindle restarted: the start times count from the new boot, never trusted
+        alive[4245] = stat_line(4245, 4245, 777)
+        T.ok(fs.write_atomic(file, 'return { pid = 4245, start = "777", boot = "boot-0" }'))
+        Queue.new(ctx, { schedule = function() end })
+        T.eq(#killed, 0, "dopo un riavvio del Kindle nessun kill")
+        T.ok(fs.write_atomic(file, 'return { pid = 4245, start = "777" }'))
+        Queue.new(ctx, { schedule = function() end })
+        T.eq(#killed, 0, "nota senza avvio (versione precedente): nessun kill")
+        -- never KOReader itself or its group
+        alive[100] = stat_line(100, 100, 777)
+        T.ok(fs.write_atomic(file, 'return { pid = 100, start = "777", boot = "boot-1" }'))
+        Queue.new(ctx, { schedule = function() end })
+        T.eq(#killed, 0, "mai il processo o il gruppo di KOReader")
         -- finished or stopped normally: the note goes away
         local q = Queue.new(ctx, { schedule = function() end })
         ctx.queue = q
@@ -1321,6 +1337,15 @@ T.test("T-11: un download rimasto da prima del riavvio si ferma prima di riparti
         T.ok(fs.is_file(file))
         q:pause()
         T.ok(not fs.is_file(file), "tolto alla pausa")
+        -- and at the end of the download
+        local done
+        Async.run = function(_, callback) done = callback return { cancel = function() end, pid = 4246 } end
+        alive[4246] = stat_line(4246, 4246, 901)
+        q:resume()
+        Async.run = run
+        T.ok(done and fs.is_file(file), "annotato")
+        done(nil, { kind = "integrity", message = "pagina guasta" })
+        T.ok(not fs.is_file(file), "tolto alla fine del download")
     end)
     Queue.proc = proc
     assert(ok, err)

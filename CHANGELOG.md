@@ -17,6 +17,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 - Dopo una lettura, Tracking non resta su «Cerco…», l'accesso con il codice QR non resta «in
   corso» e la verifica di una fonte non resta in attesa (TS-UI-07/08).
 
+### Cambiato
+- Download rimasto da prima di un riavvio: la nota del processo ricorda anche l'avvio del Kindle
+  (`boot_id`). Dopo un riavvio del Kindle non si ferma nessun processo, e mai KOReader o il suo
+  gruppo (T-11, rafforzamento).
+- Test più stretti sui punti in cui la revisione della 0.35.0 ha visto passare le mutazioni:
+  numero di errori prima di togliere una voce AniList, 429 durante il salvataggio, risposta dopo
+  un cambio di fonte principale, importazione a finestra chiusa, nome del processo con spazi e
+  parentesi, nota tolta a fine download, ripresa dell'attesa del codice QR.
+
 ## [0.35.1] — 2026-12-13
 
 Ritocchi della revisione della 0.34.0 (gruppo 5, blocco A): 2 problemi medi e 4 bassi.
