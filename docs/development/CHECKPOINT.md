@@ -283,7 +283,11 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   della mappa spostato (la cronologia usa quello della libreria); uscita senza modifiche che non
   scrive e errore di `save_if_dirty` che non esce. 10 mutazioni (data nel futuro, stessa pagina,
   catalogo oltre la fine, Q6, Q1, Q1b, Q1c, M5b, N2, N6), tutte uccise. 426 test, luacheck 0.
-  Gruppo 3 fermo: sulla copia del Kindle ci sono 21 serie MangaDot non spostate.
+  Gruppo 3 fermo: sulla copia del Kindle ci sono 21 serie MangaDot non spostate. CI e ZIP a posto,
+  `check_release.sh 0.38.3` OK. Prova E-3 nell'emulatore con copia del Kindle (0.36.2 +
+  LibriMela 4.10.22 → 0.38.3 dal menu): aggiornamento e riavvio senza errori; Più letti e uscita
+  dal menu: mappa con 13 voci, tutte col nome; file dell'account AniList invariato; nessun errore
+  nel log.
 - **0.38.2 (13/12/2026), revisione della 0.38.0.** `App:refresh("page")`: il vero cambio pagina
   di una schermata (23 chiamate dei paginatori: `self.page = target|pg|p`); conta per il refresh
   completo come "flip". Solo "page", con copertine e tema a colori, chiede `refreshMode("ui",
