@@ -272,7 +272,7 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
-- **Dopo la 0.40.2 (non rilasciato), revisione della 0.40.2.** Q1: il test dei loghi disegna
+- **0.40.3 (13/12/2026), revisione della 0.40.2.** Q1: il test dei loghi disegna
   il widget con `S.render_painted` (nuovo negli stub: un buffer che registra ogni
   `colorblitFromRGB32`), controlla una sola tinta del lato del logo nel colore di
   `Logos.paint_colors` e, di notte, l'inchiostro delle iniziali sovrapposte; di giorno le
@@ -282,7 +282,9 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   test sulle larghezze. Punto 4 della richiesta: gli stub misuravano già il `FrameContainer` dal
   contenuto (Q5 della revisione); il buco era il disegno senza buffer, coperto da
   `S.render_painted` per i loghi. 7 mutazioni (M1, M2, M3, i tre bordi, tinta non invertita),
-  tutte uccise. 440 test, luacheck 0. Da rilasciare con la prossima versione, con la sua E-3.
+  tutte uccise. 440 test, luacheck 0. `C.offline_badge` non ha più chiamanti raggiungibili:
+  lo disegnava solo la griglia della Libreria di Tascabile, tolta nella 0.40.0 (i cataloghi non
+  segnano `offline`); corretto comunque, resta per una pulizia futura.
 - **0.40.2 (13/12/2026), loghi in notte.** Nella prova E-3 della 0.40.1 (copia del Kindle,
   modalità notte attivata da Controlli di LibriMela) i loghi della scheda serie erano quadratini
   bianchi senza lettere. Causa: il quadratino conteneva solo uno spazio di 1 px, e in KOReader

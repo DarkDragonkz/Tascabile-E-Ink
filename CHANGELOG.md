@@ -4,6 +4,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.40.3] — 2026-12-13
+
+Correzioni della revisione della 0.40.2.
+
 ### Corretto
 - Fogli e avvisi senza LibriMela: le righe di separazione non escono più di 2 pixel dal bordo
   destro della scheda, e «Annulla» ha l'altezza giusta.
