@@ -167,6 +167,11 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   onesti sul «Safe» di Atsumaru. Uccise le due mutazioni sopravvissute della revisione (M8, M9) e
   altre 9 sulle correzioni nuove. Schermate prima e dopo con immagini sintetiche in
   `correzioni/screenshot/atsu-copertine-*.png` delle note condivise. 412 test.
+  ZIP della release controllato. Aggiornamento dall'app provato nell'emulatore nei due ordini con
+  LibriMela (0.36.2 → 0.36.3; LibriMela da 4.10.21 alla più recente del momento, 4.10.24 e
+  4.10.25), dallo ZIP della 0.36.2 con dati inventati e un CBZ: CBZ integro; in `library.lua`
+  cambiano solo la registrazione del CBZ, la risposta «Annulla» allo spostamento e il giorno del
+  backup; nessuna `tascabile.koplugin.old` né `.update`; Libreria e AniList senza errori.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
