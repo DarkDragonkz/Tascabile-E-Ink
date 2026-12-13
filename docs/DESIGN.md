@@ -201,7 +201,10 @@ Stati: ● non letto · ◐ parziale (con %) · ✓ letto · "Scaricato" · "In 
 
 **Fonte non più disponibile** (MangaDot, tolta il 12/12/2026; nome in `FORMER_NAMES` di
 `sources/registry.lua`, e lo stesso vale per una fonte sconosciuta): la riga della fonte dice «MangaDot · non più disponibile», anche in
-Home, nel filtro della Libreria e in Gestisci fonti; quando il capitolo da leggere non è
+Home e in Gestisci fonti (il menu del filtro della Libreria elenca solo le fonti attive: il nome
+compare solo se quel filtro era già scelto; nel filtro «Fonte» di LibriMela c'è); collegando
+un'altra fonte da Gestisci fonti quella diventa la principale e prende il capitolo in corso
+(0.39.2); quando il capitolo da leggere non è
 scaricato il pulsante grande è «Collega una fonte» (corto: in orizzontale sta nella colonna) (apre Gestisci fonti); i capitoli
 non scaricati dicono «Non scaricato» (non «Nessun file»: non è una cartella locale);
 «Scarica…» non c'è (spento nei pulsanti quadrati di Scaffale); in orizzontale la

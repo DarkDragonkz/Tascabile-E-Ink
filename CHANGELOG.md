@@ -4,10 +4,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.39.2] — 2026-12-13
+
+Ritocchi della revisione della 0.39.0 e della 0.39.1.
+
+### Da provare sul Kindle
+- Una serie MangaDot in lettura: dalla scheda tocca «Collega una fonte», collega Atsumaru e
+  torna indietro. La scheda mostra Atsumaru, e «Continua a leggere» riprende dal capitolo in
+  corso, alla stessa pagina.
+
 ### Corretto
-- Le novità nel dialogo di aggiornamento: una riga che citava «## [» la scambiava per
-  l'inizio di una sezione e mostrava solo i punti dopo (successo con la 0.39.1, che ne
-  mostrava uno solo).
+- Collegare un'altra fonte a una serie MangaDot (o di un'altra fonte tolta) ora basta per
+  continuarla: la fonte nuova diventa la principale, con stato, Libreria, preferito e
+  collegamento ad AniList, e prende il capitolo in corso con la pagina. Prima MangaDot restava
+  principale e «Riprendi» chiedeva di collegare una serie già collegata.
+- «Continua a leggere» riprende da una fonte che c'è, non dalla voce MangaDot della stessa
+  serie.
+- Anche l'unione automatica per id AniList toglie MangaDot dal ruolo di principale di una serie
+  con più fonti.
+- Le copertine delle serie MangaDot non ancora salvate non vengono più chieste al sito MangaDot:
+  resta il segnaposto.
+- Nel menu ⋯ di LibriMela le serie MangaDot non hanno più «Scarica capitoli…».
+- Le novità nel dialogo di aggiornamento: un titolo di sezione citato dentro una riga
+  tagliava l'elenco (successo con la 0.39.1, che mostrava un punto solo).
 
 ## [0.39.1] — 2026-12-13
 

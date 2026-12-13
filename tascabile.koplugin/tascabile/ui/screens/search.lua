@@ -222,7 +222,7 @@ function Search:_mela_groups(w, inner, row_h, thumb_w, thumb_h, per_of, compact)
         else
             for i = 1, math.min(per, count) do
                 local item = group.result.items[i]
-                local path = app:cover_path(self, item.cover_url, Grid.referer_for(item.source or source.id))
+                local path = app:cover_path(self, item.cover_url, Grid.referer_for(item.source or source.id), item.source or source.id)
                 rows[#rows + 1] = C.row(theme, inner, { title = item.title, subtitle = item.subtitle,
                     right = self:library_mark(item, source), height = row_h, leading = C.cover(theme, path, thumb_w, thumb_h, ""), leading_w = thumb_w + C.px(12),
                     callback = function() app:open_series(item) end })

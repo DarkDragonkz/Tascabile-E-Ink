@@ -96,7 +96,7 @@ end
 --- Cella: copertina + didascalia.
 function Grid.cell(app, screen, item, L, opts)
     local theme = app.theme
-    local cover_path = app:cover_path(screen, item.cover_url, referer_for(item.source))
+    local cover_path = app:cover_path(screen, item.cover_url, referer_for(item.source), item.source)
     local cover = C.cover(theme, cover_path, L.cell_w, L.cover_h, item.title)
     -- Cover marks only for news (top) and offline availability (bottom-left), so
     -- they never overlap; the reading position is written in the caption.
@@ -191,7 +191,7 @@ function Grid.build_list(app, screen, items, page, w, h, opts)
     for i = first, math.min(#items, first + L.per_page - 1) do
         local item = items[i]
         local thumb_w, thumb_h = C.px(56), C.px(84)
-        local path = app:cover_path(screen, item.cover_url, referer_for(item.source))
+        local path = app:cover_path(screen, item.cover_url, referer_for(item.source), item.source)
         -- V-11: say what is on the device instead of a bare "Offline"
         local right = item.badge or (item.offline and Grid.offline_label(item)) or nil
         rows[#rows + 1] = C.row(theme, w, {

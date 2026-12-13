@@ -244,7 +244,8 @@ function M.item_actions(tctx, key)
     if (tonumber(entry.new_chapters) or 0) > 0 then
         out[#out + 1] = { id = "x_news", icon = "clock", text = "Mostra le novità (" .. entry.new_chapters .. ")" }
     end
-    if entry.source and entry.source ~= "local" then
+    -- 0.39.2: nothing to download from a source taken out of Tascabile (MangaDot)
+    if entry.source and entry.source ~= "local" and not tctx:gone(entry.source) then
         out[#out + 1] = { id = "download", text = "Scarica capitoli…" }
     end
     out[#out + 1] = { id = entry.favorite and "unfavorite" or "favorite" }

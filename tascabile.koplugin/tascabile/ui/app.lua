@@ -460,7 +460,12 @@ function App:refresh_soon(screen)
 end
 
 --- Percorso della copertina; se manca la scarica e ridisegna `screen` dopo.
-function App:cover_path(screen, cover_url, referer)
+function App:cover_path(screen, cover_url, referer, source_id)
+    -- 0.39.2: a source taken out of Tascabile (MangaDot) is never contacted, not even
+    -- for a cover: only the one already in the cache, else the placeholder
+    if source_id and self.ctx:gone(source_id) then
+        return cover_url and cover_url ~= "" and self.ctx.covers:path(cover_url) or nil
+    end
     return self.ctx.covers:request(cover_url, referer, function()
         self:refresh_soon(screen)
     end)

@@ -180,7 +180,7 @@ function Home:build_library(w, h)
         local thumb_w, thumb_h = C.px(44), C.px(66)
         for i = 1, math.min(3, #updated) do
             local e = updated[i]
-            local path = app:cover_path(self, e.cover_url, Grid.referer_for(e.source))
+            local path = app:cover_path(self, e.cover_url, Grid.referer_for(e.source), e.source)
             add_row(C.row(theme, row_w, {
                 title = e.title, subtitle = source_name(ctx, e), right = new_label(e.new_chapters),
                 height = C.px(80), leading = C.cover(theme, path, thumb_w, thumb_h, ""), leading_w = thumb_w + C.px(14),

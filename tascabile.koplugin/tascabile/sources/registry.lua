@@ -51,8 +51,9 @@ end
 function Registry.gone_message(id)
     local gone = Registry.gone(id)
     if not gone then return nil end
-    return gone.name .. " non è più disponibile: collega la serie a un'altra fonte da «Gestisci fonti»,"
-        .. " oppure puoi toglierla dalla Libreria. Letture e capitoli scaricati restano."
+    return gone.name .. " non è più disponibile: collega la serie a un'altra fonte da «Gestisci fonti»"
+        .. " (diventa la principale e riprende dal capitolo in corso), oppure toglila dalla Libreria."
+        .. " Letture e capitoli scaricati restano."
 end
 
 --- Client HTTP condiviso con gli intervalli minimi dichiarati dalle fonti.

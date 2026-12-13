@@ -272,6 +272,21 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.39.2 (13/12/2026), revisione della 0.39.0–0.39.1.** P1: `Works:link` chiama
+  `_replace_gone_primary(work, other)` (anche nel ramo «stessa opera»): una principale di una
+  fonte tolta passa a `other` se attiva, altrimenti alla migliore delle attive
+  (`M.better_primary`), con `make_primary` (stato, Libreria, preferito, raccolte,
+  tracciamento) e `carry_progress` (capitolo in corso per numero, con pagina; ripresa dalla
+  vecchia `core/source_move.lua`). Vale per Gestisci fonti e per l'unione automatica (P5).
+  `continue_reading`: in un'opera vince una fonte attiva, poi l'ultima letta. `SeriesSources`
+  all'uscita porta la scheda sulla nuova principale. P2: `App:cover_path(screen, url, referer,
+  source)`: fonte tolta → solo la cache (10 chiamate aggiornate). P3: test di `moved_to`. P6:
+  niente «download» in `item_actions` per una fonte tolta. P7: messaggio «…oppure toglila dalla
+  Libreria», con «diventa la principale e riprende dal capitolo in corso». P8: commento del test.
+  P4: K15, README (blocco storico), DESIGN (filtro della Libreria). Dentro anche 60ef12c
+  (`excerpt`); nel CHANGELOG niente «## [» citato, perché le versioni installate hanno ancora
+  il difetto. 12 mutazioni (P1 ×3, stessa opera, Continua a leggere, moved_to, scheda, P2
+  ×3, P6), tutte uccise. 423 test, luacheck 0.
 - **0.39.1 (13/12/2026), revisione della 0.38.3.** `check_release.sh`: di nuovo ancoraggi
   (`^…$`) con i punti della versione protetti (`${V//./\\.}`): fermano «### [V]», VERSION in un
   commento o con testo dopo, README fuori dalla riga «> **Stato»; provati su file finti. Test:

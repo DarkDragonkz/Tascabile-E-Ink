@@ -185,7 +185,7 @@ function Updates:rows(list, w, body_h)
     for i = first, math.min(#list, first + per_page - 1) do
         local e = list[i]
         local src = e.source and app.ctx:source(e.source)
-        local path = app:cover_path(self, e.cover_url, Grid.referer_for(e.source))
+        local path = app:cover_path(self, e.cover_url, Grid.referer_for(e.source), e.source)
         out[#out + 1] = C.row(theme, row_w, {
             title = e.title or e.key,
             subtitle = src and src.name or nil,

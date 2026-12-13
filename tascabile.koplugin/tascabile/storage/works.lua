@@ -129,8 +129,61 @@ function Methods:_merge_library(work, keys)
     end
 end
 
+local function is_gone(entry)
+    return entry ~= nil and require("tascabile/sources/registry").gone(entry.source) ~= nil
+end
+
+--- Capitolo in corso di `old_key` → lo stesso numero in `new_key` (pagina e percentuale),
+-- se la nuova voce non ha una lettura più recente. Era dello spostamento da MangaDot
+-- (0.31–0.38); dalla 0.39.2 lo usa il collegamento a una serie di una fonte tolta.
+function Methods:carry_progress(old_key, new_key)
+    local old, new = self.data.series[old_key], self.data.series[new_key]
+    local last = old and old.last_chapter
+    if not (new and last and tonumber(last.number)) then return false end
+    if new.last_chapter and (new.last_read_at or 0) > (old.last_read_at or 0) then return false end
+    local data, store = self:chapter_data(new_key)
+    for _, ch in ipairs(data.chapters) do
+        if tonumber(ch.number) == tonumber(last.number) then
+            local p = self:progress(old_key, last.id)
+            if p and not data.read[ch.id] then
+                data.progress[ch.id] = { page = p.page, pages = p.pages, percent = p.percent, at = p.at }
+                store:mark_dirty()
+            end
+            new.last_chapter = { id = ch.id, label = ch.label, order = ch.order, number = ch.number,
+                page = last.page, pages = last.pages, percent = last.percent }
+            new.last_read_at = math.max(new.last_read_at or 0, old.last_read_at or 0)
+            self.store:mark_dirty()
+            return true
+        end
+    end
+    return false
+end
+
+--- Una principale di una fonte tolta (MangaDot) lascia il posto a una fonte che c'è:
+-- `prefer` se è attiva, altrimenti la migliore delle altre. Stato, Libreria e tracciamento
+-- passano con `make_primary`, il capitolo in corso per numero.
+function Methods:_replace_gone_primary(work, prefer)
+    local old_key = work.primary
+    if not is_gone(self.data.series[old_key]) then return end
+    local best
+    if prefer and prefer ~= old_key and self.data.series[prefer] and not is_gone(self.data.series[prefer]) then
+        best = prefer
+    else
+        for _, k in ipairs(work.members) do
+            local e = self.data.series[k]
+            if e and k ~= old_key and not is_gone(e) and (not best or M.better_primary(e, self.data.series[best])) then
+                best = k
+            end
+        end
+    end
+    if not best then return end
+    self:make_primary(best)
+    self:carry_progress(old_key, best)
+end
+
 --- Collega `other` all'opera di `key` (la crea se serve). Le opere di entrambi si
 -- uniscono. `opts.primary`: la fonte principale (altrimenti resta quella di `key`).
+-- Una principale di una fonte tolta passa comunque a una fonte che c'è (0.39.2).
 function Methods:link(key, other, opts)
     opts = opts or {}
     if key == other then return nil, "è la stessa serie" end
@@ -142,6 +195,7 @@ function Methods:link(key, other, opts)
     local wb, idb = self:work(other)
     if wa and wa == wb then
         if opts.primary then self:make_primary(opts.primary) end
+        self:_replace_gone_primary(wa, other)
         return wa
     end
     local work, id = wa, ida
@@ -179,6 +233,7 @@ function Methods:link(key, other, opts)
     self:_merge_library(work, work.members)
     self:_mirror(work.primary)
     self:_sync_reads(work)
+    self:_replace_gone_primary(work, other)
     self.store:mark_dirty()
     self:_emit("linked", work.primary)
     return work
@@ -352,7 +407,7 @@ end
 --- Fonte principale scelta per l'unione automatica: quella dell'opera già esistente,
 -- poi una fonte che Tascabile ha ancora (MangaDot, tolta, non torna principale), poi
 -- la più letta di recente, poi quella in Libreria, poi quella in italiano.
-local function better_primary(a, b)
+function M.better_primary(a, b)
     local Registry = require("tascabile/sources/registry")
     local gone_a, gone_b = Registry.gone(a.source) ~= nil, Registry.gone(b.source) ~= nil
     if gone_a ~= gone_b then return gone_b end
@@ -376,7 +431,7 @@ function Methods:_auto_link(key)
             local primary
             if wa then primary = wa.primary
             elseif wb then primary = wb.primary
-            else primary = better_primary(entry, other) and key or k end
+            else primary = M.better_primary(entry, other) and key or k end
             self:link(key, k, { primary = primary })
         end
     end

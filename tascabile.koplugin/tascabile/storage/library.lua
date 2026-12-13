@@ -738,8 +738,15 @@ end
 -- completate o abbandonate restano nella cronologia ma non qui.
 function Library:continue_reading(limit)
     local list = {}
-    -- a work with more sources counts once: the source read most recently
+    -- a work with more sources counts once: a source Tascabile still has (0.39.2: not a
+    -- MangaDot entry, which cannot open what is not downloaded), then the one read last
     local best = {}
+    local Registry = require("tascabile/sources/registry")
+    local function better(e, b)
+        local gone_e, gone_b = Registry.gone(e.source) ~= nil, Registry.gone(b.source) ~= nil
+        if gone_e ~= gone_b then return gone_b end
+        return e.last_read_at > b.last_read_at
+    end
     for _, entry in pairs(self.data.series) do
         if entry.last_read_at and entry.last_chapter
             and entry.reading_status ~= "dropped" and entry.reading_status ~= "completed" then
@@ -748,7 +755,7 @@ function Library:continue_reading(limit)
                 -- moved to another source by the 0.31–0.38 move from MangaDot: the new entry
                 -- stands for it (the field stays in libraries moved back then)
                 if not (entry.moved_to and self.data.series[entry.moved_to]) then list[#list + 1] = entry end
-            elseif not best[work] or entry.last_read_at > best[work].last_read_at then
+            elseif not best[work] or better(entry, best[work]) then
                 best[work] = entry
             end
         end

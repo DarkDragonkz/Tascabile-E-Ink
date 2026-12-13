@@ -334,7 +334,7 @@ function Downloads:build_mela(w, h, rows, downloaded)
         for i = 1, shown do
             local e = downloaded[i]
             list[#list + 1] = C.row(theme, inner, { title = e.title, subtitle = Device.describe(e),
-                height = C.px(64), leading = C.cover(theme, app:cover_path(self, e.cover_url, Grid.referer_for(e.source)), C.px(32), C.px(48), ""),
+                height = C.px(64), leading = C.cover(theme, app:cover_path(self, e.cover_url, Grid.referer_for(e.source), e.source), C.px(32), C.px(48), ""),
                 leading_w = C.px(46), callback = function() app:open_series(e) end })
         end
         if #downloaded == 0 then
@@ -423,7 +423,7 @@ function Downloads:build(w, h)
     local first = downloaded[1]
     local function first_row(width)
         return C.row(theme, width, { title = first.title, subtitle = require("tascabile/ui/screens/device").describe(first),
-            leading = C.cover(theme, app:cover_path(self, first.cover_url, Grid.referer_for(first.source)), C.px(40), C.px(60), ""),
+            leading = C.cover(theme, app:cover_path(self, first.cover_url, Grid.referer_for(first.source), first.source), C.px(40), C.px(60), ""),
             leading_w = C.px(52), callback = function() app:open_series(first) end })
     end
     if C.style.mela then return self:build_mela(w, h, rows, downloaded) end

@@ -25,7 +25,7 @@ local ROW_H = 84
 function SeriesSources:thumb(series, name)
     local app, theme = self.app, self.app.theme
     local tw, th, out = C.px(46), C.px(68), C.px(6)
-    local path = series.cover_url and app:cover_path(self, series.cover_url, Grid.referer_for(series.source)) or nil
+    local path = series.cover_url and app:cover_path(self, series.cover_url, Grid.referer_for(series.source), series.source) or nil
     local cover = C.cover(theme, path, tw, th, "")
     local logo = Logos.widget(theme, series.source, 22, name)
     local ls = logo:getSize()
@@ -62,7 +62,12 @@ function SeriesSources:on_leave()
         local members = lib:members(series.key)
         local still = false
         for _, k in ipairs(members) do if k == series.key then still = true end end
-        if not still then series:switch_source(members[1]) end
+        if not still then
+            series:switch_source(members[1])
+        elseif series.gone and lib:primary_key(series.key) ~= series.key then
+            -- 0.39.2: a source that is gone was replaced as primary: the page shows the new one
+            series:switch_source(lib:primary_key(series.key))
+        end
         series.entry = lib:get(series.key) or series.entry
         series.header_cache = nil
     end

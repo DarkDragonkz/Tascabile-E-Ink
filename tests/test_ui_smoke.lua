@@ -3668,7 +3668,7 @@ T.test("UI: le serie MangaDot restano come fonte che non c'è più, con tutti i 
     local lib = test_ctx.library
     local model = require("tascabile/core/model")
     local key = lib:upsert({ source = "mangadot", id = "501", title = "Lanterna del Porto", kind = "manga", lang = "en",
-        anilist_id = 424242 }).key
+        anilist_id = 424242, cover_url = "https://mangadot.example/cover/501.jpg" }).key
     lib:add(key)
     lib:set_status(key, "reading")
     lib:set_chapters(key, model.normalize_chapters({ { id = "u9001", number = 1 }, { id = "u9002", number = 2 } }, "asc", "manga"))
@@ -3680,7 +3680,8 @@ T.test("UI: le serie MangaDot restano come fonte che non c'è più, con tutti i 
     T.eq((pcall(require, "tascabile/ui/source_move")), false, "lo spostamento non c'è più")
     T.eq((pcall(require, "tascabile/core/source_move")), false)
     T.eq(require("tascabile/sources/registry").RETIRED, nil)
-    -- opening Tascabile asks nothing about MangaDot and changes nothing in the library
+    -- the library holds nothing about a move (main.lua no longer offers one at opening:
+    -- that path is not run here)
     local before = lib:get(key)
     T.eq(before.anilist_id, 424242)
     T.eq(lib.data.source_moves, nil)
@@ -3690,9 +3691,26 @@ T.test("UI: le serie MangaDot restano come fonte che non c'è più, con tutti i 
 
     local a = App:new({ ctx = test_ctx })
     a:show()
+    local requested = {}
+    local real_request = test_ctx.covers.request
+    test_ctx.covers.request = function(c, url, ...) requested[#requested + 1] = url return real_request(c, url, ...) end
     a:open_series(lib:get(key))
     local txt = S.render(a)
     T.contains(txt, "MangaDot · non più disponibile")
+    a:refresh()
+    T.same(requested, {}, "nessuna richiesta della copertina a una fonte tolta (P2)")
+    -- nor in the Library, as a grid and as a list
+    local series_screen = a:current()
+    for _, view in ipairs({ "grid", "list" }) do
+        test_ctx.settings:set("library_view", view)
+        a:switch("library")
+        S.render(a)
+    end
+    T.same(requested, {}, "nemmeno nella Libreria, a griglia o a elenco")
+    a:switch("explore")
+    test_ctx.settings:set("library_view", "grid")
+    a:push(series_screen)
+    test_ctx.covers.request = nil
     T.ok(not txt:find("File locali", 1, true), "non è una serie locale")
     T.contains(txt, "Collega una fonte", "il capitolo da leggere non è scaricato: il pulsante porta a Gestisci fonti")
     T.ok(not txt:find("Ricontrolla", 1, true), "niente «Ricontrolla»: non è una cartella")
@@ -3718,7 +3736,7 @@ T.test("UI: le serie MangaDot restano come fonte che non c'è più, con tutti i 
     a:current():download_menu()
     T.contains(said, "MangaDot non è più disponibile")
     T.contains(said, "Gestisci")
-    T.contains(said, "toglierla dalla Libreria")
+    T.contains(said, "toglila dalla Libreria")
     a.notice = nil
     -- the data stay: AniList id, status, readings, in the library
     local e = lib:get(key)
@@ -3742,6 +3760,51 @@ T.test("UI: le serie MangaDot restano come fonte che non c'è più, con tutti i 
     T.eq(#u.gone, 1, "la serie non si salta in silenzio")
     T.eq(u.gone[1].key, key)
     T.contains(S.render(a), "1 serie da una fonte non più disponibile")
+    a:close()
+    S.flush()
+end)
+
+T.test("UI: collegare Atsumaru a una serie MangaDot da Gestisci fonti basta per continuarla (0.39.2)", function()
+    local test_ctx = new_context(T.tmpdir("ui-gone-link"))
+    local lib = test_ctx.library
+    local model = require("tascabile/core/model")
+    local md = lib:upsert({ source = "mangadot", id = "501", title = "Lanterna del Porto", kind = "manga", lang = "en",
+        anilist_id = 424242 }).key
+    lib:add(md)
+    lib:set_status(md, "reading")
+    lib:set_chapters(md, model.normalize_chapters({ { id = "u1", number = 1 }, { id = "u2", number = 2 } }, "asc", "manga"))
+    lib:set_read(md, "u1", true)
+    lib:set_progress(md, "u2", 4, 12)
+    -- Atsumaru answers with the series and its chapters (no network)
+    local fake = setmetatable({ series = function(_, id)
+        return { source = "atsu", id = id, key = "atsu:" .. id, title = "Lanterna del Porto", kind = "manga", lang = "en",
+            anilist_id = 424242, chapters = model.normalize_chapters({ { id = "a1", number = 1 }, { id = "a2", number = 2 },
+                { id = "a3", number = 3 } }, "asc", "manga") }
+    end }, { __index = test_ctx:source("atsu") })
+    local real_source = test_ctx.source
+    test_ctx.source = function(c, id) if id == "atsu" then return fake end return real_source(c, id) end
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    a.online = function(_, fn) return fn() end
+    a.task = function(_, _, work, done) done(work()) end
+    a:open_series(lib:get(md))
+    local series = a:current()
+    series:manage_sources()
+    a:current():link({ source = "atsu", id = "aB3dE", key = "atsu:aB3dE" })
+    T.eq(lib:primary_key(md), "atsu:aB3dE", "Atsumaru diventa principale")
+    a:pop() -- back to the series page
+    T.eq(series.key, "atsu:aB3dE", "la scheda passa alla fonte nuova")
+    local txt = S.render(a)
+    T.ok(not txt:find("non più disponibile", 1, true), "la scheda non dice più «non più disponibile»")
+    T.ok(not txt:find("Collega una fonte", 1, true))
+    -- «Continua a leggere» resumes chapter 2 on Atsumaru, page 4
+    local cont = lib:continue_reading(5)
+    T.eq(cont[1] and cont[1].key, "atsu:aB3dE")
+    local info = require("tascabile/ui/resume").for_series(lib, cont[1].key)
+    T.eq(info.action, "resume")
+    local r = lib:resume(cont[1].key)
+    T.eq(r.chapter.id, "a2", "capitolo 2 di Atsumaru")
+    T.eq(r.progress and r.progress.page, 4, "alla pagina giusta")
     a:close()
     S.flush()
 end)

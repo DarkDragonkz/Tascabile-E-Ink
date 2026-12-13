@@ -598,6 +598,12 @@ T.test("LibriMela 1.1: azioni della serie e loro esecuzione", function()
     T.ok(ids(Provider.item_actions(ctx, op)).collections, "con una raccolta: Raccolte…")
     local b = ids(Provider.item_actions(ctx, outside))
     T.ok(b.library_add and not b.library_remove and not b.x_status, "serie fuori libreria: Aggiungi")
+    -- 0.39.2 (P6): a series of a source that is gone (MangaDot) has nothing to download
+    local md = ctx.library:upsert({ source = "mangadot", id = "501", title = "Lanterna", kind = "manga", lang = "en" }).key
+    ctx.library:add(md)
+    local m = ids(Provider.item_actions(ctx, md))
+    T.eq(m.download, nil, "niente «Scarica capitoli…» per una fonte tolta")
+    T.ok(m.info and m.library_remove, "la scheda e «Togli dalla Libreria» restano")
     -- run
     local opened = {}
     local function open(key, tab, opts) opened[#opened + 1] = { key = key, tab = tab, opts = opts } end

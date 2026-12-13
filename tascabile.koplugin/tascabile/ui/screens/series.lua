@@ -631,7 +631,7 @@ end
 function Series:header_data()
     local app, entry = self.app, self.entry
     local d = { entry = entry }
-    d.cover_path = app:cover_path(self, entry.cover_url, Grid.referer_for(entry.source))
+    d.cover_path = app:cover_path(self, entry.cover_url, Grid.referer_for(entry.source), entry.source)
     d.source_name = self.source and self.source.name
         or (self.gone and (self.gone.name .. " · non più disponibile")) or "File locali"
     d.meta = {}

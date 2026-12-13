@@ -91,7 +91,7 @@ function History:items(inner)
     local out = {}
     local cover_w, cover_h = C.px(32), C.px(48)
     local function cover(entry)
-        return C.cover(theme, app:cover_path(self, entry.cover_url, Grid.referer_for(entry.source)), cover_w, cover_h, "")
+        return C.cover(theme, app:cover_path(self, entry.cover_url, Grid.referer_for(entry.source), entry.source), cover_w, cover_h, "")
     end
     if self.view == "series" then
         out[#out + 1] = { section = "Serie lette di recente" }

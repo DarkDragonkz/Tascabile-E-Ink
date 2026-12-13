@@ -205,3 +205,112 @@ T.test("Unione automatica: una serie di una fonte tolta (MangaDot) non torna pri
     lib:add(at)
     T.eq(lib:primary_key(md), at, "la fonte esistente vince su quella tolta")
 end)
+
+-- 0.39.2 (revisione della 0.39.0, P1, P3, P5): a series of a source that is gone
+local function mangadot_reading(lib, clock)
+    local md = lib:upsert({ source = "mangadot", id = "501", title = "Lanterna del Porto", lang = "en", kind = "manga",
+        anilist_id = 424242 }).key
+    lib:set_chapters(md, model.normalize_chapters({ { id = "u1", number = 1 }, { id = "u2", number = 2 },
+        { id = "u3", number = 3 } }, "asc", "manga"))
+    lib:add(md)
+    lib:set_status(md, "reading")
+    lib:set_favorite(md, true)
+    lib:get(md).tracking = { service = "anilist", id = 424242 }
+    lib:set_read(md, "u1", true)
+    clock.t = 5000
+    lib:set_progress(md, "u2", 7, 20) -- chapter 2 in progress, page 7 of 20
+    return md
+end
+
+local function atsu_series(lib)
+    local at = lib:upsert({ source = "atsu", id = "aB3dE", title = "Lanterna del Porto", lang = "en", kind = "manga",
+        anilist_id = 424242 }).key
+    lib:set_chapters(at, model.normalize_chapters({ { id = "a1", number = 1 }, { id = "a2", number = 2 },
+        { id = "a3", number = 3 }, { id = "a4", number = 4 } }, "asc", "manga"))
+    return at
+end
+
+T.test("Collegare una fonte a una serie MangaDot: la nuova diventa principale e riprende dal capitolo giusto", function()
+    local lib, clock = new_library("works-gone-link")
+    local md = mangadot_reading(lib, clock)
+    clock.t = 6000
+    local at = atsu_series(lib)
+    assert(lib:link(md, at)) -- as «Gestisci fonti» does: no primary chosen
+    T.eq(lib:primary_key(md), at, "la fonte che c'è diventa principale")
+    local e = lib:get(at)
+    T.eq(e.in_library, true, "in Libreria")
+    T.eq(e.reading_status, "reading", "con lo stato di MangaDot")
+    T.eq(e.favorite, true)
+    T.eq(e.tracking and e.tracking.id, 424242, "il tracciamento passa alla nuova")
+    T.eq(lib:get(md).tracking, nil)
+    T.eq(e.last_chapter and e.last_chapter.id, "a2", "capitolo in corso per numero")
+    T.eq(e.last_chapter.page, 7)
+    local p = lib:progress(at, "a2")
+    T.eq(p and p.page, 7, "pagina del capitolo in corso")
+    T.ok(lib:is_read(at, "a1"), "letture per numero")
+    -- «Continua a leggere» shows the new entry, and resumes chapter 2 on Atsumaru
+    local list = lib:continue_reading(10)
+    T.eq(#list, 1)
+    T.eq(list[1].key, at, "Continua a leggere riprende dalla voce Atsumaru")
+    local r = lib:resume(list[1].key)
+    T.eq(r.action, "resume")
+    T.eq(r.chapter.id, "a2", "al capitolo giusto")
+    -- MangaDot keeps its data as a secondary source
+    T.eq(lib:get(md).anilist_id, 424242)
+    T.ok(lib:is_read(md, "u1"))
+end)
+
+T.test("Unione automatica in un'opera con MangaDot principale: MangaDot non resta principale (P5)", function()
+    local lib, clock = new_library("works-gone-work")
+    local md = mangadot_reading(lib, clock)
+    local mw = lib:upsert({ source = "mangaworld", id = "1/lanterna", title = "Lanterna del Porto", lang = "it",
+        kind = "manga" }).key
+    lib:set_chapters(mw, model.normalize_chapters({ { id = "m1", number = 1 } }, "asc", "manga"))
+    -- a work linked before 12/12/2026, with MangaDot as primary
+    local works = lib:_works()
+    works.w9 = { primary = md, members = { md, mw } }
+    lib:get(md).work, lib:get(mw).work = "w9", "w9"
+    clock.t = 6000
+    local at = atsu_series(lib)
+    lib:add(at) -- same AniList id: joins the work by itself
+    local primary = lib:primary_key(md)
+    T.ok(primary ~= md, "MangaDot non è più principale: " .. tostring(primary))
+    T.eq(lib:get(primary).reading_status, "reading", "lo stato passa alla nuova principale")
+    T.eq(#lib:members(md), 3)
+end)
+
+T.test("Continua a leggere: le voci spostate (moved_to) e quelle di fonti tolte in un'opera (P3)", function()
+    local lib, clock = new_library("works-moved-to")
+    -- a library moved by 0.31–0.38: the old MangaDot entry points to the new one
+    local old = lib:upsert({ source = "mangadot", id = "7", title = "Vecchia", lang = "en", kind = "manga" }).key
+    lib:set_chapters(old, model.normalize_chapters({ { id = "o1", number = 1 } }, "asc", "manga"))
+    local new = lib:upsert({ source = "atsu", id = "N7", title = "Vecchia", lang = "en", kind = "manga" }).key
+    lib:set_chapters(new, model.normalize_chapters({ { id = "n1", number = 1 } }, "asc", "manga"))
+    clock.t = 3000
+    lib:set_progress(old, "o1", 2, 10)
+    clock.t = 3500
+    lib:set_progress(new, "n1", 3, 10)
+    lib:get(old).moved_to = new
+    local keys = {}
+    for _, e in ipairs(lib:continue_reading(10)) do keys[#keys + 1] = e.key end
+    T.same(keys, { new }, "la voce spostata non compare")
+    -- moved_to pointing to a series that is not there any more: the old entry is back
+    lib:get(old).moved_to = "atsu:sparita"
+    keys = {}
+    for _, e in ipairs(lib:continue_reading(10)) do keys[#keys + 1] = e.key end
+    table.sort(keys)
+    T.same(keys, { new, old }, "con moved_to verso una serie sparita torna")
+end)
+
+T.test("Collegare di nuovo una fonte già nell'opera di una MangaDot principale: diventa principale", function()
+    local lib, clock = new_library("works-gone-same")
+    local md = mangadot_reading(lib, clock)
+    local at = atsu_series(lib)
+    -- an old work, linked before 12/12/2026, with MangaDot as primary and Atsumaru in it
+    local works = lib:_works()
+    works.w5 = { primary = md, members = { md, at } }
+    lib:get(md).work, lib:get(at).work = "w5", "w5"
+    assert(lib:link(md, at))
+    T.eq(lib:primary_key(md), at, "la fonte che c'è diventa principale")
+    T.eq(lib:get(at).last_chapter and lib:get(at).last_chapter.id, "a2")
+end)
