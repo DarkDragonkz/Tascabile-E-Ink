@@ -227,6 +227,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   media (360×540) anche nella scheda, quindi in Libreria e in «Continua» (la grande pesava ~700
   KB); un campo copertina `null` o vuoto passa al successivo. Tolto `WeebCentral.parse_latest`,
   codice morto. Test scritti prima del codice (7 rossi per il motivo giusto), 405 test, luacheck 0.
+  ZIP della release uguale al repository (tranne LICENSE e THIRD_PARTY_NOTICES). **Emulatore con
+  copia del Kindle** (0.36.2 + LibriMela 4.10.22, copia nuova): aggiornata dal menu alla 0.37.1,
+  riavvio senza errori. MangaWorld «Ultimi capitoli» pieno in meno di 2 s la prima volta e in
+  meno di 1 s la seconda, senza richieste all'archivio 18+. Ok anche Libreria di LibriMela e di
+  Tascabile, scheda della serie, ripresa online, 5 capitoli in coda poi scaricati (CBZ integri),
+  capitolo scaricato aperto, AniList «Sincronizza ora» senza `mutation`. Nei dati cambiano solo le
+  cose fatte nella prova e lo stato del controllo aggiornamenti.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
