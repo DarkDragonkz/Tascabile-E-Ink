@@ -127,7 +127,12 @@ function OnlineNames:_set(name, key, chapter, at, label)
     chapter = chapter_text(chapter)
     if not id or type(key) ~= "string" or key == "" or not chapter then return false, "invalid" end
     local before = self.names[id]
-    self.names[id] = { key, chapter, tonumber(at) or self.clock(), label_text(label) }
+    -- 0.38.3: a date in the future (a wrong Kindle clock) counts as now, so the entry
+    -- does not stay on top of the map for ever
+    local now = self.clock()
+    at = tonumber(at)
+    if not at or at > now then at = now end
+    self.names[id] = { key, chapter, at, label_text(label) }
     self:_trim()
     if not self.names[id] then
         self.names[id] = before -- what was there stays as it was

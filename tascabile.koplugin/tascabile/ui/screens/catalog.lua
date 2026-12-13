@@ -134,10 +134,10 @@ function Catalog:on_page(delta)
     local target = self.page + delta
     if target < 1 then return end
     if (target - 1) * per >= #self.items then
-        if self.has_more then
-            self.page = target
-            self:load_more()
-        end
+        -- 0.38.3: past the end of a finished list the page does not change: no redraw
+        if not self.has_more then return end
+        self.page = target
+        self:load_more()
         return self.app:refresh("page")
     end
     self.page = target

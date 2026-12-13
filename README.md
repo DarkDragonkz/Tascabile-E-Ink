@@ -18,9 +18,9 @@ smartphone o server sempre acceso.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.38.2** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> **Stato: v0.38.3** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Funziona da sola, con **LibriMela 4** (usa i componenti, i colori e le icone che la versione
-> installata offre; provata fino alla 4.10.29). Logica, parser e flussi sono coperti da 424 test automatici; luacheck in CI
+> installata offre; provata fino alla 4.10.29). Logica, parser e flussi sono coperti da 426 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza
 > (certificati HTTPS sempre verificati, indirizzi, backup, CBZ) e, nella 0.28.0, le ultime
 > richieste della Libreria di LibriMela (fonte locale, data di aggiornamento). La 0.28.1 corregge:
@@ -43,10 +43,11 @@ Requisiti: Kindle con jailbreak e **KOReader** installato (versione di riferimen
 v2026.07.1, pacchetto `kindlehf` per il Colorsoft).
 
 Con **LibriMela** (facoltativo):
-- **4.3** o più nuova perché le serie e le azioni di Tascabile compaiano nella sua Libreria
-  (Content API 1.1); con la 4.2 o più vecchia le azioni non compaiono;
-- **4.10.29** o più nuova perché le copertine di Tascabile seguano la sua Correzione colori
-  (UI API MINOR 7); con una versione più vecchia restano com'erano.
+- **4.0** o più nuova perché le serie di Tascabile compaiano nella sua Libreria e si aprano con un
+  tocco; **4.3** o più nuova anche per le azioni della pressione lunga (Content API 1.1);
+- **4.10.28** o più nuova perché le copertine di Tascabile seguano la sua Correzione colori
+  (UI API MINOR 7). Consigliata la **4.10.29** o più nuova, che decide il lampo a colori
+  pagina per pagina (nella 4.10.28 lampeggiavano anche pagine in bianco e nero).
 
 1. Scarica `tascabile-e-ink-v<versione>.zip` dalla pagina
    [Releases](https://github.com/DarkDragonkz/Tascabile-E-Ink/releases) (o crealo con

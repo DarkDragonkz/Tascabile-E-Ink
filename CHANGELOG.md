@@ -4,6 +4,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.38.3] — 2026-12-13
+
+Ritocchi della revisione della 0.38.1 e della 0.38.2.
+
+### Da provare sul Kindle
+- Kindle Colorsoft, Correzione colori Forte: in fondo a un catalogo o a una ricerca finiti, uno
+  scorrimento in avanti non ridisegna lo schermo; «Vai alla pagina» con la pagina in cui sei non
+  fa niente.
+
+### Corretto
+- Scorrere oltre l'ultima pagina di un catalogo finito, o chiedere con «Vai alla pagina» la pagina
+  già mostrata, ridisegnava lo schermo (a Forte con un lampo a colori): ora non succede niente.
+- Un capitolo online scaricato con l'orologio del Kindle avanti nel tempo non resta più per sempre
+  in cima alla mappa dei nomi: la sua data vale «adesso».
+
+### Documenti
+- README: con LibriMela le serie compaiono dalla 4.0 e le azioni dalla 4.3; la Correzione colori
+  c'è dalla 4.10.28, consigliata la 4.10.29.
+
 ## [0.38.2] — 2026-12-13
 
 Ritocchi della revisione della 0.38.0.

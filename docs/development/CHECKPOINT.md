@@ -272,6 +272,18 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.38.3 (13/12/2026), revisione della 0.38.1–0.38.2.** `C.pager`: «Vai alla pagina» con la
+  pagina mostrata non chiama `on_change`. `Catalog:on_page` oltre la fine di un elenco senza
+  `has_more`: nessun refresh. `OnlineNames:_set`: una data nel futuro diventa `clock()`.
+  `check_release.sh`: il commit deve essere in cima al ramo sul remoto (`git ls-remote origin
+  refs/heads/<ramo>`, non più `@{u}`); confronti con `grep -F`. README: LibriMela 4.0 (serie),
+  4.3 (azioni), 4.10.28 (Correzione colori; consigliata 4.10.29). Test: controllo statico su
+  tutto il corpo di ogni `on_page` e di ogni callback `function(pg|p) self.page = …` (≥ 23);
+  refresh completo dopo `full_refresh_every` cambi «page»; data della cronologia con l'orologio
+  della mappa spostato (la cronologia usa quello della libreria); uscita senza modifiche che non
+  scrive e errore di `save_if_dirty` che non esce. 10 mutazioni (data nel futuro, stessa pagina,
+  catalogo oltre la fine, Q6, Q1, Q1b, Q1c, M5b, N2, N6), tutte uccise. 426 test, luacheck 0.
+  Gruppo 3 fermo: sulla copia del Kindle ci sono 21 serie MangaDot non spostate.
 - **0.38.2 (13/12/2026), revisione della 0.38.0.** `App:refresh("page")`: il vero cambio pagina
   di una schermata (23 chiamate dei paginatori: `self.page = target|pg|p`); conta per il refresh
   completo come "flip". Solo "page", con copertine e tema a colori, chiede `refreshMode("ui",

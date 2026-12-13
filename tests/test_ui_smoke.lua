@@ -424,7 +424,25 @@ T.test("Uscita da KOReader o sospensione: la mappa della cache online imparata s
         plugin[event](plugin)
         T.eq(select(3, OnlineNames.open(file):find(name)), "Capitolo " .. i, event .. " salva la mappa")
     end
-    -- nothing pending, or no context yet: nothing written, no error
+    -- nothing pending: the file is not written again
+    local fs = require("tascabile/util/fs")
+    local function content() local fh = assert(io.open(file, "rb")) local t = fh:read("*a") fh:close() return t end
+    local before = content()
+    local names = test_ctx:online_names()
+    local real_save = names.save
+    local writes = 0
+    names.save = function(self) writes = writes + 1 return real_save(self) end
+    plugin:onSuspend()
+    plugin:onFlushSettings()
+    T.eq(writes, 0, "senza modifiche non scrive")
+    T.eq(content(), before)
+    T.ok(fs.exists(file))
+    -- an error while saving stays inside Tascabile (logged), never reaches KOReader
+    names.save_if_dirty = function() error("disco pieno") end
+    T.ok(pcall(plugin.onSuspend, plugin), "un errore nel salvataggio non esce")
+    T.ok(pcall(plugin.onFlushSettings, plugin))
+    names.save, names.save_if_dirty = nil, nil
+    -- no context yet: nothing written, no error
     Plugin._shared.ctx = nil
     T.ok(pcall(plugin.onFlushSettings, plugin))
     T.eq(Plugin._shared.ctx, nil, "non crea il contesto solo per salvare")
@@ -4585,23 +4603,88 @@ T.test("0.38.2: solo il vero cambio pagina è un «page»; schede, indietro, fil
     app.ctx.settings:set("library_columns", 3)
     app:switch("home")
     T.ok(ok, err)
-    -- every pager of a screen asks "page", never "flip" (a static check of the sources)
-    local bad = {}
+    -- every pager of a screen asks "page", never "flip": the whole body of each on_page and
+    -- each page callback (`function(pg|p) self.page = … end`), in every screen
+    local bad, seen = {}, 0
     local dir = T.root .. "/tascabile.koplugin/tascabile/ui/screens/"
-    for _, file in ipairs({ "catalog.lua", "details.lua", "downloads.lua", "files.lua", "home.lua",
-        "import_missing.lua", "library.lua", "more.lua", "series.lua", "series_sources.lua", "sources.lua",
-        "textpage.lua", "anilist.lua", "explore.lua", "history.lua", "updates.lua", "device.lua", "tracking.lua" }) do
-        local fh = assert(io.open(dir .. file))
-        local text = fh:read("*a")
-        fh:close()
-        for line in text:gmatch("[^\n]+") do
-            if line:find("self.page = target", 1, true) or line:find("self.page = pg", 1, true)
-                or line:find("self.page = p ", 1, true) then
-                if line:find('refresh("flip")', 1, true) then bad[#bad + 1] = file .. ": " .. line end
+    local p = io.popen('ls "' .. dir .. '"')
+    for file in p:lines() do
+        if file:match("%.lua$") then
+            local fh = assert(io.open(dir .. file))
+            local text = fh:read("*a")
+            fh:close()
+            for body in text:gmatch("\nfunction [%w_]+:on_page%(.-\nend") do
+                seen = seen + 1
+                if body:find('refresh("flip")', 1, true) then bad[#bad + 1] = file .. ": on_page" end
+                if body:find("refresh%(") and not body:find('refresh("page")', 1, true) then
+                    bad[#bad + 1] = file .. ": on_page senza «page»"
+                end
+            end
+            for cb in text:gmatch("function%(pg?%)%s*self%.page = [^\n]-end") do
+                seen = seen + 1
+                if not cb:find('refresh("page")', 1, true) then bad[#bad + 1] = file .. ": " .. cb end
             end
         end
     end
-    T.same(bad, {}, "un cambio pagina chiamato «flip»")
+    p:close()
+    T.same(bad, {}, "un cambio pagina che non chiede «page»")
+    T.ok(seen >= 23, "visti tutti i paginatori: " .. seen)
+end)
+
+T.test("0.38.3: «page» solo se la pagina cambia; conta per il refresh completo", function()
+    local modes = {}
+    app.refresh = function(self, m)
+        modes[#modes + 1] = m or "ui"
+        return getmetatable(self).__index.refresh(self, m)
+    end
+    local ok, err = pcall(function()
+        -- «Vai alla pagina» with the page already shown: nothing happens
+        local asked_page
+        local real_ask = C.ask
+        C.ask = function(_, _, _, fn) fn(tostring(asked_page)) end
+        local changes = {}
+        local function taps(w, out)
+            out = out or {}
+            if type(w) ~= "table" then return out end
+            if w.callback then out[#out + 1] = w end
+            for _, child in ipairs(w) do taps(child, out) end
+            return out
+        end
+        asked_page = 2
+        local bar = C.pager(app.theme, 600, 2, 3, function(n) changes[#changes + 1] = n end)
+        for _, t in ipairs(taps(bar)) do t.callback() end
+        C.ask = real_ask
+        T.same(changes, { 1, 3 }, "le frecce cambiano pagina; la stessa pagina no")
+        -- Catalogue: past the last page of a finished list nothing is redrawn
+        local Catalog = require("tascabile/ui/screens/catalog")
+        local fake = setmetatable({ catalog = function() return {
+            items = { { key = "mangaworld:x", source = "mangaworld", id = "x", title = "Unico" } },
+            has_more = false, site_count = 1 } end }, { __index = ctx:source("mangaworld") })
+        local cat = Catalog.new(app, { source = fake, listing = { id = "latest" } })
+        app:push(cat)
+        S.flush()
+        local n = #modes
+        cat:on_page(1)
+        T.eq(#modes, n, "oltre l'ultima pagina di un elenco finito: niente refresh")
+        T.eq(cat.page, 1)
+        app:pop()
+        -- "page" counts for the periodic full refresh, like "flip"
+        local UIManager = require("ui/uimanager")
+        local real = UIManager.setDirty
+        local asked
+        UIManager.setDirty = function(_, _w, fn) asked = { fn() } end
+        local every = ctx.settings:get("full_refresh_every")
+        ctx.settings:set("full_refresh_every", 3)
+        app.refresh_count = 0
+        local got = {}
+        for i = 1, 3 do app:refresh("page") got[i] = asked[1] end
+        ctx.settings:set("full_refresh_every", every)
+        UIManager.setDirty = real
+        T.eq(got[3], "full", "il terzo cambio pagina dà il refresh completo")
+        T.ok(got[1] ~= "full" and got[2] ~= "full")
+    end)
+    app.refresh = nil
+    T.ok(ok, err)
 end)
 
 T.test("0.38.0: on_refresh di LibriMela ridisegna le copertine col livello nuovo", function()

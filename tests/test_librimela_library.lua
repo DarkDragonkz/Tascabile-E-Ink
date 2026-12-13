@@ -2,7 +2,8 @@
 -- (`ui/librimela_library.lua`, Content API 1 e 1.1), SIMULATO contro un registro finto
 -- che rispetta il contratto. Fino alla 0.36 lo stesso fornitore andava anche nella
 -- Library di SimpleUI: tolto nella 0.37.0.
--- Usa gli stub di KOReader installati da test_ui_smoke (che gira prima).
+-- Usa gli stub di KOReader: nella suite li installa test_ui_smoke (che gira prima), da solo
+-- (TASCABILE_TEST) tests/run.lua.
 local T = require("t")
 local fs = require("tascabile/util/fs")
 local model = require("tascabile/core/model")
@@ -401,6 +402,8 @@ T.test("describe(): i nomi imparati si salvano col timer, che si riprogramma, e 
     T.eq(select(3, OnlineNames.open(file):find(mapped)), "Capitolo 4", "il timer scrive il file")
     -- another name learnt later: a new timer (the first one has run)
     local hist = OnlineNames.file_name(op, "c6")
+    -- "now" moves on: the reading keeps its own date, not today's
+    ctx:online_names().clock = function() return read_at + 4000 end
     T.eq((Provider.describe(ctx, ctx:online_dir() .. "/" .. hist)).chapter, "Capitolo 6")
     T.eq(#S.scheduled, 1, "il timer si riprogramma")
     S.flush()
@@ -425,7 +428,8 @@ T.test("describe(): un file ancora nella cache online prende il nome dalla mappa
     ctx.library.data.paths[path] = { key = op, chapter = "c8" }
     assert(ctx.library:save())
     local Provider = require("tascabile/ui/librimela_library")
-    ctx:online_names().clock = function() return 1 end -- "now" far from the file's date
+    local later = (fs.mtime(path) or 0) + 1000000
+    ctx:online_names().clock = function() return later end -- "now" far from the file's date
     T.eq((Provider.describe(ctx, path)).chapter, "Capitolo 8")
     T.eq(select(3, ctx:online_names():find(name)), "Capitolo 8", "la mappa impara il nome")
     T.eq(ctx:online_names().names[OnlineNames.id_of(name)][3], fs.mtime(path), "con la data del file")
@@ -857,4 +861,20 @@ T.test("LibriMela: le serie di una fonte tolta (MangaDot) tengono il nome della 
     T.eq(Provider.source_name("mangaworld"), "MangaWorld")
     T.eq(Provider.source_name("local"), "File locali")
     T.eq(Provider.source_name(nil), nil)
+end)
+
+T.test("Mappa della cache online: una data nel futuro vale «adesso»", function()
+    local OnlineNames = require("tascabile/storage/online_names")
+    local dir = T.tmpdir("names-future")
+    local now = 1000
+    local names = OnlineNames.open(dir .. "/online_names.lua", { clock = function() return now end, max = 3 })
+    for i = 1, 3 do assert(names:learn(string.format("%016x.cbz", i), "mangaworld:1/a", "c" .. i, 900 + i)) end
+    -- a file dated a year ahead (the Kindle clock was wrong): it counts as now, not forever on top
+    assert(names:learn(string.format("%016x.cbz", 9), "mangaworld:1/a", "c9", now + 365 * 86400))
+    T.eq(names.names[OnlineNames.id_of(string.format("%016x.cbz", 9))][3], now, "data limitata ad adesso")
+    -- later downloads are newer than it, so it goes out in its turn
+    now = 2000
+    for i = 10, 12 do assert(names:learn(string.format("%016x.cbz", i), "mangaworld:1/a", "c" .. i)) end
+    T.eq(names:find(string.format("%016x.cbz", 9)), nil, "esce quando arrivano voci più nuove")
+    T.eq(names:count(), 3)
 end)

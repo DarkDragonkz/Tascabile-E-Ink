@@ -1130,7 +1130,9 @@ function C.pager(theme, w, page, pages, on_change)
         if pages <= 1 then return end
         C.ask("Vai alla pagina", string.format("1–%d", pages), "Vai", function(value)
             local n = tonumber(value)
-            if n then on_change(math.max(1, math.min(pages, math.floor(n)))) end
+            n = n and math.max(1, math.min(pages, math.floor(n)))
+            -- 0.38.3: the page already shown is not a page change (no redraw, no flash)
+            if n and n ~= page then on_change(n) end
         end, { number = true })
     end, nil, mid, h)
     if full then
