@@ -290,7 +290,19 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `settle_gone_works` opera per opera, tutto o niente; P4 `peek_chapter_data` ripara una volta
   un file danneggiato; P5 `Context.new` regge un errore di `settle_gone_works`. 16 mutazioni
   (P1–P4 e gruppo 4), tutte uccise dopo due test rafforzati (avvio della coda, opera
-  ripristinata). 435 test, luacheck 0.
+  ripristinata). 435 test, luacheck 0. CI e ZIP a posto (`sha256sum -c` OK, versione interna
+  0.40.0, stesso contenuto del tag più LICENSE e THIRD_PARTY_NOTICES), `check_release.sh 0.40.0`
+  OK. Prova E-3 nell'emulatore con copia del Kindle (0.36.2 + LibriMela 4.10.22 → 0.40.0 dal
+  menu): riavvio senza errori; nella cartella installata non restano `home.lua`, `library.lua`
+  né `history.lua`. Dentro LibriMela come prima: Home e Libreria di LibriMela con le serie di
+  Tascabile, One Piece aperta dalla Libreria (scheda Mela, «Riprendi · Cap. 181»), indietro
+  torna alla Libreria di LibriMela; in Esplora il gruppo «Tascabile» ha solo Novità, senza la
+  riga «Per Libreria e Cronologia attiva LibriMela». La copia aveva salvati `style = "scaffale"`
+  e `theme = "bianco"`: letti come Mela, e `settings.lua` non è stato riscritto dalla 0.40.0
+  (stesse chiavi, stessi valori, ultima scrittura prima dell'installazione). Dopo l'uscita dal
+  menu dati MangaDot uguali a prima (21, 21 AniList, 7 in Libreria, 0 in opere, 14 `moved_to`,
+  1 `source_moves`), `anilist.lua` e `queue.lua` invariati, nessun errore nel log. Non provato
+  qui: Tascabile da solo (senza LibriMela) sulla copia, e la modalità notte.
 - **0.39.4 (13/12/2026), revisione della 0.39.3.** R1: `Registry.definitions()` carica ogni
   modulo con `pcall(require)`, salta quello rotto (un avviso nel log, l'elenco si costruisce una
   volta) e assegna comunque l'elenco: in LuaJIT un `require` fallito resta fallito, e la 0.39.3
