@@ -383,6 +383,8 @@ function App:rebuild()
     local top = make_bar()
     local nav = not self.integrated and C.bottom_nav(theme, w, self.tab, function(id) self:switch(id) end) or nil
     local content_h = h - top:getSize().h - (nav and nav:getSize().h or 0)
+    self.cover_cache = self.cover_cache or {}
+    C.covers_begin(self.cover_cache)
     local ok, content = xpcall(screen.build, debug.traceback, screen, w, content_h)
     if ok and screen.top_bar then
         -- build() may change the screen's state (a series page: «Vai a…» picks the
@@ -401,12 +403,24 @@ function App:rebuild()
     local root = self.root
     root.background = theme.bg
     root.width, root.height = w, h
+    local old = root[1]
     root[1] = VerticalGroup:new({
         align = "left",
         top,
         C.top(w, content_h, content),
         nav,
     })
+    -- TS-UI-01: the old tree's images and text buffers are C memory the GC does not
+    -- see: free them now, not at the next collection
+    if old and old.free then
+        local okf, err = pcall(old.free, old)
+        if not okf then logger.warn("Tascabile: albero di prima non liberato:", err) end
+    end
+    -- TS-UI-10: the cached covers this screen no longer shows (the old tree is gone)
+    C.covers_end()
+    -- TS-UI-02: covers or colours on screen: ask the hardware dithering (UIManager
+    -- reads `dithered` for this window, also when a sheet above it closes)
+    self.dithered = (C.images_drawn or theme.color) and true or nil
 end
 
 --- Ridisegna. `mode`: "ui" (predefinito), "flip" (cambio schermata/pagina,
@@ -433,7 +447,7 @@ function App:refresh(mode)
     -- from the top of the screen: refresh the whole screen, or the bottom strip
     -- (Tascabile's pager) is never redrawn (seen in the emulator on 05/12/2026)
     local region = self.integrated and Geom:new({ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }) or self.dimen
-    UIManager:setDirty(self, function() return refresh, region end)
+    UIManager:setDirty(self, function() return refresh, region, self.dithered end)
 end
 
 --- Ridisegna sullo schermo solo la zona di `widget` (già disposto: C.live), senza
@@ -442,7 +456,9 @@ function App:refresh_region(widget)
     if self.closed or not self.shown then return end
     local d = widget and widget.dimen
     if self.integrated or not d then return self:refresh() end
-    UIManager:setDirty(self, function() return "ui", Geom:new({ x = d.x, y = d.y, w = d.w, h = d.h }) end)
+    UIManager:setDirty(self, function()
+        return "ui", Geom:new({ x = d.x, y = d.y, w = d.w, h = d.h }), self.dithered
+    end)
 end
 
 --- Ridisegna solo se `screen` è ancora quella visibile (per callback asincroni).
@@ -718,6 +734,8 @@ function App:_teardown()
     self.stacks = {}
     for owner in pairs(self.tasks) do self:cancel_tasks(owner) end
     self.ctx.covers:clear_pending()
+    -- the cached covers belong to no widget: free them with the window (TS-UI-10)
+    if self.cover_cache then C.covers_free(self.cover_cache) end
     return true
 end
 

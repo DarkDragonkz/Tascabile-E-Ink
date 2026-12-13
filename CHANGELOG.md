@@ -18,6 +18,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   corso» e la verifica di una fonte non resta in attesa (TS-UI-07/08).
 
 ### Cambiato
+- Memoria delle schermate: a ogni ridisegno l'albero di prima viene liberato subito
+  (copertine e testi in memoria C), non più al passaggio del GC (TS-UI-01).
+- Copertine: ognuna si decodifica e si scala una volta sola finché resta a schermo; i ridisegni
+  (una copertina che arriva, un filtro) la riusano, e il cambio di pagina libera quelle non più
+  visibili. In «bianco e nero» si converte in grigio la miniatura, non l'immagine intera (TS-UI-10).
+- Con copertine a schermo o con i colori Tascabile chiede a KOReader il dithering hardware, anche
+  quando si chiude un pannello sopra la finestra (TS-UI-02).
 - Download rimasto da prima di un riavvio: la nota del processo ricorda anche l'avvio del Kindle
   (`boot_id`). Dopo un riavvio del Kindle non si ferma nessun processo, e mai KOReader o il suo
   gruppo (T-11, rafforzamento).

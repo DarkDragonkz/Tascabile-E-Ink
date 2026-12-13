@@ -4321,6 +4321,115 @@ T.test("TS-UI-07/08: dopo la lettura nessuna schermata resta «in corso»; l'att
     S.flush()
 end)
 
+T.test("TS-UI-01: il ridisegno libera l'albero dei widget di prima", function()
+    app:refresh()
+    local old = app.root[1]
+    local freed = 0
+    old.free = function() freed = freed + 1 end
+    app:refresh()
+    T.ok(app.root[1] ~= old, "albero nuovo")
+    T.eq(freed, 1, "il vecchio va liberato una volta")
+end)
+
+-- a fake decoder: counts decodes and the images freed (TS-UI-10)
+local function fake_render()
+    local log = { decoded = 0, freed = 0, live = 0 }
+    local function bb(w, h)
+        log.live = log.live + 1
+        return { w = w, h = h, getWidth = function(s) return s.w end, getHeight = function(s) return s.h end,
+            getType = function() return 5 end,
+            free = function(s)
+                if s.done then return end
+                s.done = true
+                log.freed = log.freed + 1
+                log.live = log.live - 1
+            end }
+    end
+    local R = {}
+    function R:renderImageFile(_path, _frames) log.decoded = log.decoded + 1 return bb(600, 900) end
+    function R:scaleBlitBuffer(src, w, h, free_orig)
+        if src:getWidth() == w and src:getHeight() == h then return src end
+        local out = bb(w, h)
+        if free_orig ~= false then src:free() end
+        return out
+    end
+    return R, log
+end
+
+local function cover_screen(paths)
+    return { title = "Copertine", build = function(_, w)
+        local row = {}
+        for _, p in ipairs(paths) do row[#row + 1] = C.cover(app.theme, p, C.px(100), C.px(150), "x") end
+        return C.vgroup(row)
+    end }
+end
+
+T.test("TS-UI-02: dithering hardware chiesto con le copertine e con i colori", function()
+    local UIManager = require("ui/uimanager")
+    local real = UIManager.setDirty
+    local asked
+    UIManager.setDirty = function(_, _w, fn) asked = { fn() } end
+    local was = S.COLOR
+    S.COLOR = false
+    app:_load_theme()
+    app:refresh()
+    T.ok(not app.dithered and not asked[3], "senza copertine e senza colori niente dithering")
+    local dir = T.tmpdir("ts-ui-02")
+    local f = io.open(dir .. "/c.jpg", "wb") f:write("x") f:close()
+    app:push(cover_screen({ dir .. "/c.jpg" }))
+    T.ok(app.dithered and asked[3], "con una copertina: dithering")
+    app:pop()
+    T.ok(not app.dithered, "tornati alla Home senza copertine")
+    S.COLOR = true
+    app:_load_theme()
+    app:refresh()
+    T.ok(app.dithered and asked[3], "con i colori: dithering")
+    S.COLOR = was
+    app:_load_theme()
+    UIManager.setDirty = real
+end)
+
+T.test("TS-UI-10: una copertina si decodifica una volta finché resta a schermo", function()
+    local R, log = fake_render()
+    local real = package.loaded["ui/renderimage"]
+    package.loaded["ui/renderimage"] = R
+    local dir = T.tmpdir("ts-ui-10")
+    local paths = {}
+    for i = 1, 3 do
+        paths[i] = dir .. "/c" .. i .. ".jpg"
+        local f = io.open(paths[i], "wb") f:write("img" .. i) f:close()
+    end
+    local shown = { paths[1], paths[2], paths[3] }
+    app:push(cover_screen(shown))
+    T.eq(log.decoded, 3)
+    app:refresh()
+    app:refresh()
+    T.eq(log.decoded, 3, "i ridisegni non decodificano di nuovo")
+    T.eq(log.live, 3, "una miniatura per copertina")
+    -- another page of the same screen: the covers no longer shown are freed
+    shown[1], shown[2] = nil, nil
+    shown[1] = paths[3]
+    shown[3] = nil
+    app:refresh()
+    T.eq(log.decoded, 3, "la copertina ancora visibile resta")
+    T.eq(log.live, 1, "le altre sono liberate")
+    app:pop()
+    T.eq(log.live, 0, "uscendo non resta nulla")
+    -- closing the window frees what is still cached
+    app:push(cover_screen({ paths[1] }))
+    T.eq(log.live, 1)
+    local test_ctx = new_context(T.tmpdir("ts-ui-10b"))
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    a:push(cover_screen({ paths[2] }))
+    T.eq(log.live, 2)
+    a:close()
+    T.eq(log.live, 1, "la finestra chiusa libera le sue copertine, non quelle di un'altra")
+    app:pop()
+    T.eq(log.live, 0)
+    package.loaded["ui/renderimage"] = real
+end)
+
 T.test("T-06: progressi non salvati leggendo da fuori (LibriMela, cronologia): un avviso, una volta", function()
     local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
     Plugin._shared.ctx = ctx

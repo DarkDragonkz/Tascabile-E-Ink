@@ -233,9 +233,92 @@ local function gray_image(path)
 end
 C._gray_image = gray_image
 
+-- TS-UI-10: while App rebuilds a screen (C.covers_begin … C.covers_end) every cover
+-- is decoded and scaled once and kept, already at its size, in the window's cache
+-- while it stays on screen. Rebuilds (a cover arriving every 0.8 s, a filter) reuse
+-- it; C.covers_end frees the ones the new screen no longer shows. Outside a rebuild
+-- (SimpleUI's modules, a live card) each cover is an ImageWidget of its own, as before.
+local cover_cache      -- the rebuilding window's cache: key -> scaled image (owned there, never by the ImageWidget)
+local covers_used      -- keys used by the rebuild in progress; nil outside a rebuild
+local covers_depth = 0 -- a rebuild inside a rebuild keeps the outer one's covers
+C.images_drawn = false -- a cover (real image) in the last rebuild (TS-UI-02)
+
+function C.covers_begin(cache)
+    covers_depth = covers_depth + 1
+    if covers_depth > 1 then return end
+    cover_cache, covers_used = cache, {}
+    C.images_drawn = false
+end
+
+local function sweep(cache, used)
+    for key, bb in pairs(cache) do
+        if not used[key] then
+            cache[key] = nil
+            if bb.free then pcall(bb.free, bb) end
+        end
+    end
+end
+
+--- Frees the cached covers the screen just built does not show.
+function C.covers_end()
+    if covers_depth > 1 then covers_depth = covers_depth - 1 return end
+    covers_depth = 0
+    local cache, used = cover_cache, covers_used or {}
+    cover_cache, covers_used = nil, nil
+    if cache then sweep(cache, used) end
+end
+
+--- Frees every cover of a window's cache (the window is closing).
+function C.covers_free(cache)
+    if cache == cover_cache then cover_cache, covers_used, covers_depth = nil, nil, 0 end
+    sweep(cache, {})
+end
+
+local function to_gray(bb)
+    local Blitbuffer = require("ffi/blitbuffer")
+    if bb:getType() == Blitbuffer.TYPE_BB8 then return bb end
+    local g = Blitbuffer.new(bb:getWidth(), bb:getHeight(), Blitbuffer.TYPE_BB8)
+    g:blitFrom(bb, 0, 0, 0, 0, bb:getWidth(), bb:getHeight())
+    bb:free()
+    return g
+end
+
+--- The cover at `path` fitted inside w x h (aspect ratio kept), gray if asked; nil
+-- outside a rebuild or if it cannot be decoded (the ImageWidget then loads it itself).
+local function cached_cover(path, w, h, gray)
+    if not (covers_used and cover_cache) then return nil end
+    local fs = require("tascabile/util/fs")
+    local stamp = fs.mtime(path) or fs.size(path)
+    if not stamp then return nil end
+    local key = table.concat({ path, tostring(stamp), w, h, gray and "g" or "c" }, "|")
+    local bb = cover_cache[key]
+    if not bb then
+        local ok, RenderImage = pcall(require, "ui/renderimage")
+        if not ok then return nil end
+        local okr, full = pcall(RenderImage.renderImageFile, RenderImage, path, false)
+        if not okr or not full then return nil end
+        local bw, bh = full:getWidth(), full:getHeight()
+        if bw < 1 or bh < 1 then pcall(full.free, full) return nil end
+        local sf = math.min(w / bw, h / bh)
+        local oks, scaled = pcall(RenderImage.scaleBlitBuffer, RenderImage, full,
+            math.max(1, math.floor(bw * sf)), math.max(1, math.floor(bh * sf)))
+        if not oks or not scaled then pcall(full.free, full) return nil end
+        if gray then
+            local okg, g = pcall(to_gray, scaled)
+            if not okg or not g then pcall(scaled.free, scaled) return nil end
+            scaled = g
+        end
+        bb = scaled
+        cover_cache[key] = bb
+    end
+    covers_used[key] = true
+    return bb
+end
+
 --- Copertina proporzionata (mai deformata) con segnaposto finché manca.
 function C.cover(theme, path, w, h, title)
     local inner
+    if path then C.images_drawn = true end
     local border = C.px(C.style.cover_border or 0)
     local shadow_px = C.style.cover_shadow and math.max(2, C.px(4)) or 0
     local iw, ih = w - shadow_px - border * 2, h - shadow_px - border * 2
@@ -253,6 +336,14 @@ function C.cover(theme, path, w, h, title)
         inner = ImageWidget:new({
             image = bb, image_disposable = true,
             width = iw, height = ih, scale_factor = 0,
+        })
+    elseif type(path) == "string" and cached_cover(path, iw, ih, not theme.color) then
+        -- already fitted: drawn as it is (scale 1) and centred by the frame; the
+        -- image belongs to the cache, the widget must not free it
+        local bb = cached_cover(path, iw, ih, not theme.color) -- the same entry
+        inner = ImageWidget:new({
+            image = bb, image_disposable = false,
+            width = bb:getWidth(), height = bb:getHeight(), scale_factor = 1,
         })
     elseif path then
         -- gray theme: gray cover too (a BB8 image from a gray screen is used as it is)
