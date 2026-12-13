@@ -323,6 +323,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   MangaDot uguali a prima (21, 21 AniList, 7 in Libreria, 0 in opere, 14 `moved_to`, 1
   `source_moves`), `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e
   `style`/`theme` intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0404/`).
+  Revisione: base stabile (`correzioni/revisione-0404-tascabile.md`).
+- **Su main dopo la 0.40.4, senza release** (usciranno con la prossima). N1: `text.char_count`
+  conta un byte fuori da una sequenza UTF-8 valida come un carattere. N2: con UI API 1 e `attach`
+  che fallisce, «LibriMela non ha accettato Tascabile: riavvia KOReader» e l'errore nel registro;
+  «Aggiorna LibriMela» resta per un'altra UI API. N3: tolti `Grid.offline_label`, il ramo offline
+  di `Grid.build_list`, i campi offline di `Grid.from_entry` e il commento orfano. N5: TEST.md e
+  NEXT_TASKS §7. Funzioni nuove ancora congelate («Precarica capitolo dopo», «Impostazioni per
+  serie»).
 - **0.40.2 (13/12/2026), loghi in notte.** Nella prova E-3 della 0.40.1 (copia del Kindle,
   modalità notte attivata da Controlli di LibriMela) i loghi della scheda serie erano quadratini
   bianchi senza lettere. Causa: il quadratino conteneva solo uno spazio di 1 px, e in KOReader

@@ -107,9 +107,10 @@ function App:_attach_librimela()
         end,
     })
     if not ok or type(area) ~= "table" then
-        if not ok then logger.warn("Tascabile: integrazione con LibriMela non riuscita:", area) end
-        -- LibriMela is on but refused: Esplora and Altro say to update it (0.40.4, R8);
-        -- the screens were built before the attempt, so build them again
+        logger.warn("Tascabile: LibriMela non ha accettato Tascabile:", ok and tostring(area) or area)
+        -- LibriMela has the right API but refused (an error in its attach): Esplora and
+        -- Altro say so and suggest a restart (0.40.5, N2); the screens were built before
+        -- the attempt, so build them again
         self.lm_refused = true
         self:rebuild()
         return false

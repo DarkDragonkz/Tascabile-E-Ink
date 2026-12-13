@@ -4,6 +4,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- Se LibriMela ha la versione giusta ma non accetta Tascabile, Esplora e Altro dicono
+  «LibriMela non ha accettato Tascabile: riavvia KOReader» (non più «Aggiorna LibriMela»), e
+  l'errore va nel registro.
+- Nei nomi delle raccolte un byte che non fa parte di un carattere UTF-8 valido conta come un
+  carattere: il limite di 60 non si aggira più.
+
+### Interno
+- Tolti gli avanzi del segno offline nella griglia (`Grid.offline_label`, i campi offline di
+  `Grid.from_entry`) e un commento rimasto senza funzione in `components.lua`.
+- TEST.md conta 440 `T.test`; NEXT_TASKS §7 (AniList) segnato come fatto.
+
 ## [0.40.4] — 2026-12-13
 
 Ultima pulizia: due difetti minori, codice che non serviva più e documenti aggiornati.

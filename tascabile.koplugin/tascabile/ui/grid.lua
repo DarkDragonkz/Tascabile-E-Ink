@@ -166,12 +166,10 @@ function Grid.build_list(app, screen, items, page, w, h, opts)
         local item = items[i]
         local thumb_w, thumb_h = C.px(56), C.px(84)
         local path = app:cover_path(screen, item.cover_url, referer_for(item.source), item.source)
-        -- V-11: say what is on the device instead of a bare "Offline"
-        local right = item.badge or (item.offline and Grid.offline_label(item)) or nil
+        -- what is on the device is in the subtitle (Device.describe)
         rows[#rows + 1] = C.row(theme, w, {
             title = item.title,
             subtitle = item.subtitle,
-            right = right,
             height = L.row_h,
             leading = C.cover(theme, path, thumb_w, thumb_h, ""),
             leading_w = thumb_w + C.px(14),
@@ -181,18 +179,6 @@ function Grid.build_list(app, screen, items, page, w, h, opts)
         rows[#rows + 1] = C.separator(theme, w)
     end
     return C.vgroup(rows), L
-end
-
---- Etichetta dei capitoli leggibili senza rete (V-11): «12 scaricati»,
--- «1 scaricato»; per i comics «3 numeri scaricati». Le sole copie della lettura
--- online sono «in cache», come nella schermata Download (non «scaricati»).
-function Grid.offline_label(item)
-    local n = tonumber(item.device_count or item.offline_count) or 0
-    local cached = tonumber(item.cached_count) or 0
-    if n <= 0 and cached > 0 then return cached .. " in cache" end
-    if n <= 0 then return "Scaricata" end
-    if item.kind == "comic" then return n .. " " .. text.units("comic", n) .. " scaricat" .. (n == 1 and "o" or "i") end
-    return n .. (n == 1 and " scaricato" or " scaricati")
 end
 
 --- Riassunto da una voce di libreria (per griglie ed elenchi).
@@ -219,10 +205,6 @@ function Grid.from_entry(entry)
         cover_url = entry.cover_url, kind = entry.kind,
         subtitle = subtitle and text.truncate(subtitle, 40) or nil,
         badge = (entry.new_chapters or 0) > 0 and ("+" .. entry.new_chapters) or nil,
-        offline_count = require("tascabile/storage/library").offline_chapters(entry),
-        device_count = require("tascabile/storage/library").on_device(entry),
-        cached_count = tonumber(entry.cached_count) or 0,
-        offline = require("tascabile/storage/library").offline_chapters(entry) > 0,
         entry = entry,
     }
 end

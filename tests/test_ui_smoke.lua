@@ -1454,13 +1454,13 @@ T.test("Griglie: colonne secondo lo spazio", function()
     T.eq(Grid.columns(120, 3), 1)
 end)
 
-T.test("Libreria: didascalia «Cap. N · %» e segni solo per novità e offline", function()
+T.test("Libreria: didascalia «Cap. N · %» e segno solo per le novità", function()
     local Grid = require("tascabile/ui/grid")
     local item = Grid.from_entry({ key = "k", title = "Berserk", new_chapters = 2, downloaded_count = 3,
         last_chapter = { id = "c181", label = "Capitolo 181", percent = 0.1 }, unread_count = 200, last_read_at = 1 })
     T.eq(item.subtitle, "Cap. 181 · 10%")
     T.eq(item.badge, "+2", "il segno sulla copertina è per le novità")
-    T.eq(item.offline, true)
+    T.eq(item.offline, nil, "niente segno offline (tolto nella 0.40.4)")
     T.eq(item.progress, nil, "niente barra: la percentuale è del capitolo, non della serie")
     local plain = Grid.from_entry({ key = "k", title = "X", unread_count = 50, last_read_at = 1,
         last_chapter = { id = "c2", label = "Capitolo 2", percent = 1 } })
@@ -1751,6 +1751,16 @@ T.test("Raccolte: rinomina ed elimina da Altro; colonne dei cataloghi in Aspetto
     T.ok(lib:create_collection(string.rep("ù", 60)), "60 caratteri: il massimo")
     lib:delete_collection(string.rep("ù", 60))
     T.eq(select(2, lib:create_collection("   ")), "nome non valido", "vuoto: non valido")
+    -- 0.40.5 (N1): bytes outside a valid UTF-8 sequence count one each
+    local text = require("tascabile/util/text")
+    T.eq(text.char_count("a" .. ("\191"):rep(1000)), 1001)
+    T.eq(text.char_count(("\128"):rep(300)), 300)
+    T.eq(text.char_count("è\195"), 2, "sequenza troncata: il byte conta da solo")
+    T.eq(text.char_count("\195a"), 2, "inizio senza continuazione: la lettera dopo non si perde")
+    T.eq(text.char_count("\240\159\141"), 3, "emoji troncata: tre byte, tre caratteri")
+    T.eq(text.char_count("città 日本 🍎"), 10)
+    T.eq(select(2, lib:create_collection("a" .. ("\191"):rep(1000))), "nome troppo lungo (max 60 caratteri)")
+    T.eq(select(2, lib:create_collection(("\128"):rep(300))), "nome troppo lungo (max 60 caratteri)")
     -- 0.40.3: a name already used is refused, even with spaces around it (M3)
     lib:create_collection("Altra R5")
     local ok_dup, err_dup = lib:rename_collection("Rinominata R5", "  Altra R5 ")
@@ -1868,9 +1878,18 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
         attach = function() error("UI API diversa") end }
     T.eq(LM.refused(), false, "versione giusta: la decide attach")
     local a3 = App:new({ ctx = ctx })
+    local logger, warned = require("logger"), {}
+    local saved_warn = logger.warn
+    logger.warn = function(...) warned[#warned + 1] = table.concat({ tostring(select(1, ...)), tostring(select(2, ...)) }, " ") end
     a3:show()
+    logger.warn = saved_warn
     T.eq(a3.lm_refused, true, "attach rifiutato")
-    T.contains(S.render(a3), UPDATE)
+    T.ok(warned[1] and warned[1]:find("non ha accettato", 1, true) and warned[1]:find("UI API diversa", 1, true),
+        "errore di attach nel registro")
+    -- 0.40.5 (N2): the API is already 1, so not «update» but «restart», error in the log
+    local txt3 = S.render(a3)
+    T.contains(txt3, "LibriMela non ha accettato Tascabile: riavvia KOReader")
+    T.ok(not txt3:find("Aggiorna LibriMela", 1, true), "non chiede di aggiornare")
     a3:close()
     package.loaded[LM.MODULE] = { API_VERSION = 2, active = function() return false end, attach = function() end }
     T.eq(LM.refused(), false, "LibriMela spento: «attiva LibriMela»")
@@ -2697,20 +2716,7 @@ T.test("V-03, V-04: il foglio di una scelta ha il titolo della riga e le stesse 
     end
 end)
 
-T.test("V-10, V-11: segnaposto con il font dei titoli; in elenco i capitoli scaricati, non «Offline»", function()
-    local Grid = require("tascabile/ui/grid")
-    T.eq(Grid.offline_label({ offline_count = 12 }), "12 scaricati")
-    T.eq(Grid.offline_label({ offline_count = 1 }), "1 scaricato")
-    T.eq(Grid.offline_label({ offline_count = 3, kind = "comic" }), "3 numeri scaricati")
-    local item = Grid.from_entry({ key = "k", title = "Serie", downloaded_count = 5 })
-    T.eq(item.offline_count, 5)
-    T.ok(item.offline)
-    -- FIN: only the online-reading cache: «in cache» as in the Download screen
-    item = Grid.from_entry({ key = "k", title = "Serie", kind = "comic", cached_count = 1, offline_count = 1 })
-    T.ok(item.offline, "leggibile senza rete")
-    T.eq(Grid.offline_label(item), "1 in cache")
-    item = Grid.from_entry({ key = "k", title = "Serie", downloaded_count = 2, cached_count = 1, offline_count = 3 })
-    T.eq(Grid.offline_label(item), "2 scaricati", "la cache non si somma ai download")
+T.test("V-10: segnaposto con il font dei titoli", function()
     local w = C.cover(app.theme, nil, 200, 300, "Titolo senza copertina")
     T.ok(w, "segnaposto")
     local font_used

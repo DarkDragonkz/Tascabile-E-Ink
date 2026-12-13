@@ -12,11 +12,15 @@ local More = {}
 --- Senza LibriMela attivo: Tascabile non ha Libreria né Cronologia proprie (0.40.0).
 More.NO_LIBRARY = "Per Libreria e Cronologia attiva LibriMela"
 
---- La riga al posto di Libreria e Cronologia: «attiva LibriMela», oppure, se LibriMela è
--- acceso ma rifiuta Tascabile (altra versione della UI API), «aggiornalo» (0.40.4, R8).
+More.LM_REFUSED = "LibriMela non ha accettato Tascabile: riavvia KOReader"
+
+--- La riga al posto di Libreria e Cronologia: «attiva LibriMela»; se LibriMela è acceso
+-- ma ha un'altra versione della UI API, «aggiornalo» (0.40.4, R8); se ha la versione
+-- giusta ma il suo `attach` fallisce (errore nel registro), «riavvia KOReader» (0.40.5, N2).
 function More.no_library_text(app)
     local LM = require("tascabile/ui/librimela")
-    if (app and app.lm_refused) or LM.refused() then
+    if app and app.lm_refused then return More.LM_REFUSED end
+    if LM.refused() then
         return string.format("Aggiorna LibriMela (serve la 4.x con UI API %d)", LM.API_VERSION)
     end
     return More.NO_LIBRARY

@@ -1052,7 +1052,6 @@ function C.paged(theme, w, h, build, get_page, on_change)
     return C.vgroup({ C.top(w, h - ph, body), C.pager(theme, w, get_page(), pages, on_change) }), pages
 end
 
---- Segno "disponibile offline" (capitoli scaricati) per l'angolo di una copertina.
 --- Blocchi (sezioni intere) distribuiti su pagine con il pager in fondo: nessun
 -- blocco si spezza. `screen.page` è la pagina mostrata; `screen.pages` diventa il
 -- numero di pagine.

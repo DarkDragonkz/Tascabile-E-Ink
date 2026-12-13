@@ -207,9 +207,26 @@ function M.truncate(s, max)
     return s:sub(1, cut - 1):gsub("%s+$", "") .. "…"
 end
 
---- Numero di caratteri (codepoint UTF-8), non di byte: «è» conta 1.
+--- Numero di caratteri (codepoint UTF-8), non di byte: «è» conta 1. Un byte che non
+-- fa parte di una sequenza UTF-8 valida conta 1 da solo (0.40.5, N1): così una stringa
+-- di soli byte di continuazione non vale 0 caratteri.
 function M.char_count(s)
-    return select(2, (s or ""):gsub("[^\128-\191]", ""))
+    s = s or ""
+    local n, i, len = 0, 1, #s
+    while i <= len do
+        local b = s:byte(i)
+        local extra = (b >= 0xC2 and b <= 0xDF and 1) or (b >= 0xE0 and b <= 0xEF and 2)
+            or (b >= 0xF0 and b <= 0xF4 and 3) or 0
+        if extra > 0 then
+            for k = 1, extra do
+                local c = s:byte(i + k)
+                if not c or c < 0x80 or c > 0xBF then extra = 0 break end
+            end
+        end
+        i = i + 1 + extra
+        n = n + 1
+    end
+    return n
 end
 
 function M.trim(s)

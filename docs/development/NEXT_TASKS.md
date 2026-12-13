@@ -94,12 +94,11 @@ Deciso dall'utente l'08/12/2026, con il mockup approvato:
 (sei schermate). Arriva in **una sola release**, con pacchetti di prova intermedi (ZIP della CI,
 non release) per le parti più pesanti.
 
-**Stato (08/12/2026):** fatti i punti 1–6 della proposta tecnica (commit `09520f9` e
-`2594512`): opere con più fonti, client AniList, motore di sincronizzazione, schermate Tracking,
-Gestisci fonti e Altro → AniList, importazione con riepilogo in Libreria; 295 test superati.
-Restano: AniList finto in `scripts/fake_gateway.py`, prove nell'emulatore (Colorsoft e
-Paperwhite) e la release. (Le rotte QR del gateway non servono più: l'accesso con il codice QR è
-stato tolto nella 0.37.5.) I loghi sono sigle su un quadrato colorato (niente marchi dei servizi).
+**Stato (13/12/2026): fatto.** Uscito con la 0.29.0 (08/12/2026) e corretto nelle release
+successive (CHANGELOG). L'AniList finto è in `scripts/fake_gateway.py`. Provato nell'emulatore
+(Colorsoft e Paperwhite) e dall'utente sul Colorsoft con la 0.36.1 (K14); il Paperwhite fisico
+resta un limite noto (KNOWN_LIMITATIONS). L'accesso con il codice QR è stato tolto nella 0.37.5.
+Il resto della sezione resta come riferimento per le regole scelte. I loghi sono sigle su un quadrato colorato (niente marchi dei servizi).
 Prova nell'emulatore con l'AniList vero dell'utente (08/12/2026, con il suo permesso e
 ripristino): accesso con `anilist.txt`, lettura del capitolo, avanti automatico 125 → 126 e
 indietro con conferma 126 → 125; AniList riportato allo stato iniziale (Cap. 125, In lettura).
