@@ -15,6 +15,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 - Tolti gli avanzi del segno offline nella griglia (`Grid.offline_label`, i campi offline di
   `Grid.from_entry`) e un commento rimasto senza funzione in `components.lua`.
 - TEST.md conta 440 `T.test`; NEXT_TASKS §7 (AniList) segnato come fatto.
+- Skill condivise con LibriMela aggiornate al 14/12/2026.
+- `scripts/emu-iso.sh`: `librimela` riceve una cartella già estratta da Windows (niente `git`
+  dentro WSL su `/mnt/d`); `KODEV` e `DISP` vanno passati e `~/koreader-dev` è rifiutato.
+- AGENTS, CONTRIBUTING e TEST: la prova di aggiornamento è la E-3 sulla copia del Kindle; gli
+  esempi dell'emulatore passano cartelle e display propri; le sessioni non scrivono mai sul Kindle
+  (tolta la copia via MTP). K12 senza «apertura di Libreria», che non c'è più dalla 0.40.0.
 
 ## [0.40.4] — 2026-12-13
 

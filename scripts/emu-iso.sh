@@ -1,16 +1,24 @@
 #!/bin/bash
-# Emulatore KOReader *isolato* per Tascabile (WSL, ambiente ~/koreader-dev).
+# Emulatore KOReader *isolato* per Tascabile (WSL).
 #
 # A differenza di emulatore.sh non tocca ~/koreader/plugins né ~/koplugins, che sono
 # condivisi con altre sessioni (LibriMela): usa una copia propria di KOReader in
 # $ISO (cartelle reali, nessun symlink verso i plugin condivisi), un display proprio
 # e chiude soltanto i propri processi.
 #
+# Cartelle e display sono sempre propri: KODEV e DISP vanno passati (~/koreader-dev è
+# dell'utente e non si tocca), ISO e OUT per default stanno dentro KODEV. Esempio:
+#   KODEV=~/tasc-dev ISO=~/tasc-dev/emu-iso/koreader OUT=~/tasc-dev/out DISP=:77 \
+#       scripts/emu-iso.sh start colorsoft prova
+#
 # Uso (dentro WSL):
 #   emu-iso.sh setup                 copia l'emulatore compilato in $ISO (una volta)
-#   emu-iso.sh librimela REF         installa LibriMela da un tag/commit del clone
-#                                    ../LibriMela (git archive: sola lettura), es.
-#                                    v4.0.0-alpha.12; "none" la toglie
+#   emu-iso.sh librimela DIR         installa LibriMela da una cartella già estratta;
+#                                    "none" lo toglie. git non gira dentro WSL su /mnt/d:
+#                                    estrarre da Windows, per esempio
+#                                    git -C D:\...\LibriMela archive REF | wsl -d Ubuntu-24.04
+#                                      -- bash -c 'mkdir -p ~/lm-REF && tar -x -C ~/lm-REF'
+#                                    poi: emu-iso.sh librimela ~/lm-REF
 #   emu-iso.sh sync                  copia il plugin di questo repository in $ISO
 #   emu-iso.sh start DEVICE PROFILO  sync + avvio senza finestra; DEVICE =
 #                                    colorsoft (1272x1696, colori) | paperwhite
@@ -30,13 +38,15 @@
 # Con FAKEGW=1, FAKEGW_SLOW=N limita a N byte/s le letture da Internet (es. GitHub), per
 # vedere l'avanzamento di un aggiornamento OTA.
 set -u
-KODEV="${KODEV:-$HOME/koreader-dev}"
+case "${1:-}" in ""|-h|help) sed -n '2,39p' "$0"; exit 64 ;; esac
+if [ -z "${KODEV:-}" ] || [ -z "${DISP:-}" ]; then
+    echo "passa KODEV (una cartella tua) e DISP (un display tuo, es. :77): vedi emu-iso.sh help"; exit 64
+fi
+case "${KODEV%/}" in "$HOME/koreader-dev") echo "KODEV: ~/koreader-dev è dell'utente, usa una cartella tua"; exit 64 ;; esac
 SRC_EMU="${SRC_EMU:-$HOME/koreader/koreader-emulator-x86_64-linux-gnu-debug/koreader}"
 ISO="${ISO:-$KODEV/emu-iso/koreader}"
 REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-LM_REPO="${LM_REPO:-$REPO/../LibriMela}"
 OUT="${OUT:-$KODEV/out/tascabile-iso}"
-DISP="${DISP:-:87}"
 mkdir -p "$OUT"
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
@@ -63,18 +73,19 @@ case "${1:-}" in
         done
         echo "copiato in $ISO" ;;
     librimela)
-        ref="${2:?tag o commit di LibriMela}"
+        dir="${2:?cartella con LibriMela già estratto, oppure none}"
+        if [ "$dir" = none ]; then
+            rm -rf "$ISO/plugins/librimela.koplugin"; echo "LibriMela tolto"; exit 0
+        fi
+        # never run git here: an archive of /mnt/d is extracted from Windows (see header)
+        [ -d "$dir" ] || { echo "non è una cartella: $dir (estrarre LibriMela da Windows, vedi l'intestazione)"; exit 64; }
+        src="$(find "$dir" -maxdepth 4 -type d -name 'librimela.koplugin' | head -1)"
+        [ -n "$src" ] || { echo "librimela.koplugin non trovato in $dir"; exit 1; }
         rm -rf "$ISO/plugins/librimela.koplugin"
-        [ "$ref" = none ] && { echo "LibriMela tolto"; exit 0; }
-        tmp="$(mktemp -d)"
-        git -C "$LM_REPO" archive "$ref" | tar -x -C "$tmp"
-        src="$(find "$tmp" -maxdepth 4 -type d -name 'librimela.koplugin' | head -1)"
-        [ -n "$src" ] || { echo "librimela.koplugin non trovato in $ref"; exit 1; }
         cp -r "$src" "$ISO/plugins/librimela.koplugin"
         # LibriMela's fonts (Inter, serif families) live next to the plugin
         [ -d "$(dirname "$(dirname "$src")")/fonts" ] && cp -r "$(dirname "$(dirname "$src")")/fonts/." "$ISO/fonts/"
-        rm -rf "$tmp"
-        echo "LibriMela $ref installato" ;;
+        echo "LibriMela installato da $dir" ;;
     sync)
         rsync -a --delete "$REPO/tascabile.koplugin/" "$ISO/plugins/tascabile.koplugin/" ;;
     start)
@@ -144,5 +155,5 @@ case "${1:-}" in
     shot) x import -window root "$OUT/$2.png" && echo "$OUT/$2.png" ;;
     log) tail -n "${2:-40}" "$OUT/emulator.log" ;;
     errors) grep -nE 'ERROR|stack traceback|attempt to (index|call|compare|perform|concatenate)|\.lua:[0-9]+: ' "$OUT/emulator.log" || echo "(nessun errore)" ;;
-    *) sed -n '2,25p' "$0"; exit 64 ;;
+    *) sed -n '2,39p' "$0"; exit 64 ;;
 esac

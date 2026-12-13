@@ -44,8 +44,8 @@ python3 scripts/package.py                           # ZIP installabile in dist/
   fede LuaJIT su Linux o WSL e la CI. In WSL da Git Bash usare `MSYS_NO_PATHCONV=1`.
 - Misure del modello (non è un test): `luajit tests/bench.lua`.
 - Per l'interfaccia: aggiungere il caso a `tests/test_ui_smoke.lua` e provare nell'emulatore
-  (`scripts/emu-iso.sh`, istruzioni nell'intestazione) dentro LibriMela (stile Mela), su
-  Colorsoft e Paperwhite.
+  (`scripts/emu-iso.sh`, istruzioni nell'intestazione, con `KODEV`, `ISO`, `OUT` e `DISP` propri)
+  dentro LibriMela (stile Mela), su Colorsoft e Paperwhite.
 
 ## Pubblicare una release
 
@@ -68,7 +68,8 @@ python3 scripts/package.py                           # ZIP installabile in dist/
    Lo ZIP costruito su Windows ha un hash diverso da quello della CI (Linux): fa fede quello
    pubblicato con la release.
 6. Dopo la pubblicazione: controllare che la release non sia bozza né prerelease e abbia i due
-   file e provare l'aggiornamento nell'emulatore nei due ordini con LibriMela. L'installazione
+   file, poi fare la prova E-3 (aggiornamento dal menu su una copia del profilo del Kindle,
+   procedura in [`docs/TEST.md`](docs/TEST.md)). L'installazione
    sul Kindle la fa solo l'utente; l'esito che comunica va nella tabella «Prove sul Kindle» di
    [`docs/development/CHECKPOINT.md`](docs/development/CHECKPOINT.md).
 

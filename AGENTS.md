@@ -32,9 +32,11 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
 **Repository e Git**
 - Repository pubblico `DarkDragonkz/Tascabile-E-Ink` (autorizzato il 30/11/2026). Altri repository o
   cambi di visibilità richiedono una nuova autorizzazione.
-- Solo `main`: commit piccoli e push senza chiedere; tag e release ordinarie in autonomia, con
-  l'aggiornamento provato nell'emulatore nei due ordini con LibriMela (prima l'uno, poi l'altro).
-  Niente force push. L'installazione sul Kindle la fa solo l'utente.
+- Solo `main`: commit piccoli e push senza chiedere; tag e release ordinarie in autonomia. Dopo
+  ogni release, la prova E-3: nell'emulatore, su una copia del profilo del Kindle che resta sul
+  PC, Tascabile si aggiorna dal menu Aggiornamenti alla nuova release; riavvio senza errori e dati
+  uguali prima e dopo. Nel CHECKPOINT si registra come «emulatore con copia del Kindle»
+  (procedura in `docs/TEST.md`). Niente force push. L'installazione sul Kindle la fa solo l'utente.
 
 **Fonti e rete**
 - Fonti approvate: **MangaWorld** (priorità: è la fonte italiana), **Atsumaru** (`atsu.moe`, dal
@@ -78,7 +80,7 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
   Kindle (`docs/TEST.md`). Nessuna misura di prestazioni o autonomia senza il dispositivo.
 - Le prove sul Kindle le fa l'utente e le comunica in chat: registrarle nella tabella «Prove sul
   Kindle» di `CHECKPOINT.md` (versione, data, esito).
-- Download veri solo con il Network Gateway di prova (`FAKEGW=1 scripts/emu-iso.sh …`): mai il
+- Download veri solo con il Network Gateway di prova (`FAKEGW=1` con `scripts/emu-iso.sh`): mai il
   gateway vero dell'utente né contenuti reali in test, fixture e screenshot.
 - Niente segnaposto al posto delle implementazioni; milestone piccole e verificabili.
 
@@ -109,11 +111,17 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
 - In WSL da Git Bash usare `MSYS_NO_PATHCONV=1`, altrimenti `/tmp/...` diventa un percorso Windows e
   i file finiscono in una cartella `C:` dentro il repository.
 - L'emulatore disegna sempre a colori: il Paperwhite si simula con «Colori: bianco e nero». Uso e
-  tocchi degli emulatori nell'intestazione di `scripts/emu-iso.sh` (isolato, display :87, profili
-  `ko_home_iso_*`, `OFFLINE=1` senza Internet) e di `scripts/emulatore.sh`. L'emulatore della sessione di LibriMela (display :79, `lm-inst`) non va toccato.
-- Copia sul Kindle via MTP (quando l'utente la chiede): `CopyHere` con «sì a tutto» dice di riuscire
-  ma non sovrascrive, e rinominare una cartella fallisce (0x8004A802). Spostare prima il file vecchio
-  sul PC (`MoveHere`), poi copiare il nuovo.
+  tocchi degli emulatori nell'intestazione di `scripts/emu-iso.sh` (isolato, profili
+  `ko_home_iso_*`, `OFFLINE=1` senza Internet) e di `scripts/emulatore.sh`. Con `emu-iso.sh`
+  cartelle e display sono sempre propri: `~/koreader-dev` è dell'utente e non si tocca, quindi si
+  passano `KODEV`, `ISO`, `OUT` e `DISP` (Tascabile usa i display :77 e :93), per esempio
+  `KODEV=~/tasc-dev ISO=~/tasc-dev/emu-iso/koreader OUT=~/tasc-dev/out DISP=:77 scripts/emu-iso.sh start colorsoft prova`.
+  Gli emulatori della sessione di LibriMela (display :78, :79 e :81) non vanno toccati.
+- `git` si lancia da Windows, mai dentro WSL su `/mnt/c` o `/mnt/d` (lento). Una versione di
+  LibriMela per l'emulatore si estrae da Windows con `git -C <clone di LibriMela> archive REF` e
+  `tar -x` in WSL, poi `emu-iso.sh librimela <cartella>`.
+- Le sessioni non scrivono mai sul Kindle, né via MTP né in altro modo: l'installazione la fa
+  l'utente. Le prove sui dati veri si fanno su una copia del profilo, sul PC.
 
 ## 4. Come lavorare
 

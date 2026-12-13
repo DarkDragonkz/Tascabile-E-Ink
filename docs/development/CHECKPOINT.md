@@ -330,7 +330,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   «Aggiorna LibriMela» resta per un'altra UI API. N3: tolti `Grid.offline_label`, il ramo offline
   di `Grid.build_list`, i campi offline di `Grid.from_entry` e il commento orfano. N5: TEST.md e
   NEXT_TASKS §7. Funzioni nuove ancora congelate («Precarica capitolo dopo», «Impostazioni per
-  serie»).
+  serie»). Poi (14/12/2026), senza release: skill condivise aggiornate (21 file, `sha256sum -c`
+  OK); `emu-iso.sh librimela` riceve una cartella estratta da Windows e vuole `KODEV` e `DISP`
+  propri; AGENTS, CONTRIBUTING e TEST allineati alla prova E-3 e senza copia MTP sul Kindle; K12
+  senza «apertura di Libreria».
 - **0.40.2 (13/12/2026), loghi in notte.** Nella prova E-3 della 0.40.1 (copia del Kindle,
   modalità notte attivata da Controlli di LibriMela) i loghi della scheda serie erano quadratini
   bianchi senza lettere. Causa: il quadratino conteneva solo uno spazio di 1 px, e in KOReader

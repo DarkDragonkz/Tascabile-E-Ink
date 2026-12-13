@@ -26,13 +26,25 @@ Gli esiti versione per versione fino alla 0.25.0 sono in
 
 ## Prove nell'emulatore
 
-Uso, tocchi e screenshot nell'intestazione di `scripts/emu-iso.sh`. Procedure e insidie:
+Uso, tocchi e screenshot nell'intestazione di `scripts/emu-iso.sh`. Cartelle e display sono
+sempre propri: `~/koreader-dev` è dell'utente e non si tocca. Per esempio:
 
-- **Aggiornamento (OTA) nei due ordini con LibriMela.** Installare le release precedenti dei due
-  plugin (controllate con `sha256sum -c`) in un profilo copiato da uno di base; avviare con
-  `NOSYNC=1`. Ordine A: prima LibriMela dal suo aggiornamento, poi Tascabile da Altro ›
-  Aggiornamenti; ordine B: il contrario. Confrontare i dati prima e dopo (serie, stati, letture,
-  file dei capitoli, CBZ), controllare che non resti nessuna `.old`, poi cancellare i profili usati.
+```bash
+KODEV=~/tasc-dev ISO=~/tasc-dev/emu-iso/koreader OUT=~/tasc-dev/out DISP=:77 \
+    scripts/emu-iso.sh start colorsoft prova
+```
+
+Procedure e insidie:
+
+- **Prova E-3, dopo ogni release.** Nell'emulatore, su una copia del profilo del Kindle che resta
+  sul PC (mai nei repository, su GitHub o nelle release), con le versioni di Tascabile e LibriMela
+  installate nella copia. Aggiornare Tascabile dal menu Aggiornamenti alla nuova release (SHA-256
+  verificato) e riavviare: nessun errore nel registro. Confrontare i dati prima e dopo (serie,
+  stati, letture, file dei capitoli, CBZ) e controllare che non resti nessuna `.old`. AniList resta
+  in sola lettura. Uscire dal menu di KOReader e non con un segnale, che chiude prima dei
+  salvataggi. Nel CHECKPOINT l'esito si registra come «emulatore con copia del Kindle». La prova
+  nei due ordini con LibriMela (prima l'uno, poi l'altro) è stata fatta per la 0.36.3 e non si
+  ripete a ogni release.
 - Copiare un profilo riscrive i percorsi: le serie locali chiedono «Ricontrolla» una volta e
   compaiono 4 file dei capitoli vuoti. È un effetto della copia, non un difetto.
 - Dopo l'OTA «Riavvia» chiude KOReader senza riaprirlo nell'emulatore (sul Kindle riparte da solo):
