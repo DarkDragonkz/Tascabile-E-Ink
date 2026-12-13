@@ -285,7 +285,16 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `test_works`; il test della serie MangaDot ora controlla id AniList, stato, letture, niente
   `source_moves`, moduli assenti e la rimozione a mano dalla Libreria. 4 mutazioni (senza il
   nome, messaggio senza Libreria, fonte tolta principale, MangaDot come fonte esistente), tutte
-  uccise. 417 test, luacheck 0.
+  uccise. 417 test, luacheck 0. CI e ZIP a posto, `check_release.sh 0.39.0` OK. Prova E-3
+  nell'emulatore con copia del Kindle (0.36.2 + LibriMela 4.10.22 → 0.39.0 dal menu), con le 21
+  serie MangaDot: riavvio senza errori; aprendo Tascabile (Esplora › Libreria di Tascabile)
+  nessuna domanda; una serie MangaDot in Libreria si apre senza errori con «MangaDot · non più
+  disponibile», «Collega una fonte» e il collegamento AniList. Dopo l'uscita dal menu: ancora 21
+  serie MangaDot, 21 con id AniList, 7 in Libreria, come nella copia di sicurezza; il vecchio
+  `source_moves` della 0.36.2 resta com'era; file dell'account AniList invariato; nessun errore
+  nel log. Il filtro «Fonte» della Libreria non elenca le fonti tolte (come prima). La sezione
+  [0.39.0] del CHANGELOG iniziava con «Lo spostamento…» senza «Tolto»: nel dialogo di
+  aggiornamento si leggeva male; corretta nel repository, la Release resta com'è.
 - **0.38.3 (13/12/2026), revisione della 0.38.1–0.38.2.** `C.pager`: «Vai alla pagina» con la
   pagina mostrata non chiama `on_change`. `Catalog:on_page` oltre la fine di un elenco senza
   `has_more`: nessun refresh. `OnlineNames:_set`: una data nel futuro diventa `clock()`.

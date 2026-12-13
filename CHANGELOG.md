@@ -14,7 +14,7 @@ Pulizia, gruppo 3: tolti gli avanzi di MangaDot.
   disponibile», i capitoli letti restano letti e quelli scaricati si aprono.
 
 ### Tolto
-- Lo spostamento automatico delle serie MangaDot su Atsumaru, con la domanda all'apertura.
+- Tolto lo spostamento automatico delle serie MangaDot su Atsumaru, con la domanda all'apertura.
   Le serie MangaDot che hai ancora restano in Libreria come fonte non più disponibile, con
   tutto: letture, avanzamento, capitoli scaricati, stato in Libreria e collegamento ad AniList.
   Non si cancella niente. Per continuarne una, collegala ad Atsumaru o a un'altra fonte da
