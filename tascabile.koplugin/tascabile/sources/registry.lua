@@ -23,13 +23,24 @@ local FORMER_NAMES = { mangadot = "MangaDot" }
 
 local definitions
 
+local function log_warn(...)
+    local ok, logger = pcall(require, "logger")
+    if ok and logger and logger.warn then logger.warn(...) end
+end
+
+--- Fonti caricate. Un modulo che non si carica (file rotto) si salta, scritto nel log una
+-- volta: le altre fonti restano usabili e Tascabile si apre (0.39.4). Non è una fonte
+-- «tolta»: le regole delle opere guardano solo `FORMER_NAMES` (`Registry.retired`).
 function Registry.definitions()
     if not definitions then
-        -- 0.39.3: kept only once every module loaded; a require that fails (inside a
-        -- pcall) leaves no partial list that would make the next sources look gone
         local list = {}
         for _, name in ipairs(Registry.MODULES) do
-            list[#list + 1] = require(name)
+            local ok, def = pcall(require, name)
+            if ok and type(def) == "table" then
+                list[#list + 1] = def
+            else
+                log_warn("Tascabile: fonte non caricata:", name, tostring(def))
+            end
         end
         definitions = list
     end

@@ -4,6 +4,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.39.4] — 2026-12-13
+
+Ritocchi della revisione della 0.39.3.
+
+### Corretto
+- Se il file di una fonte è rotto, Tascabile si apre lo stesso: quella fonte si salta e lo
+  scrive nel log una volta, le altre funzionano. Nella 0.39.3 un errore del genere impediva di
+  aprire Tascabile per tutta la sessione. Le serie di quella fonte restano dove sono, con la
+  loro fonte principale.
+- La sistemazione delle serie MangaDot all'apertura non apre più i file dei capitoli quando
+  non c'è niente da copiare, e alla riapertura non salva niente.
+- Una libreria scritta da una versione più recente di Tascabile non viene toccata da quella
+  sistemazione.
+
 ## [0.39.3] — 2026-12-13
 
 Ritocchi della revisione della 0.39.2: la ripresa delle serie MangaDot collegate.

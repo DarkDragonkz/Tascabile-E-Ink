@@ -272,6 +272,17 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.39.4 (13/12/2026), revisione della 0.39.3.** R1: `Registry.definitions()` carica ogni
+  modulo con `pcall(require)`, salta quello rotto (un avviso nel log, l'elenco si costruisce una
+  volta) e assegna comunque l'elenco: in LuaJIT un `require` fallito resta fallito, e la 0.39.3
+  dava errore a ogni `definitions()`/`Context.new`. Una fonte saltata non è `retired`, quindi
+  nessuna principale si sposta. Il test ora non rimette il modulo: lo fa fallire a ogni
+  `require`, con registro e Context nuovi, e controlla le altre fonti, un solo avviso, due
+  `Context.new` e la principale della fonte rotta. R2/R3: `carry_progress` cerca il capitolo con
+  `peek_chapter_data` e apre `chapter_data` solo per scrivere; test di riapertura senza
+  salvataggi né file dei capitoli tenuti aperti. R4: `Context.new` salta `settle_gone_works` con
+  l'indice in sola lettura, e la protegge con un `pcall`. 5 mutazioni (registro della 0.39.3,
+  log, riga dell'idempotenza, `peek`, sola lettura), tutte uccise. 434 test, luacheck 0.
 - **0.39.3 (13/12/2026), revisione della 0.39.2.** Q1: `link` legge le date di lettura di
   tutte le voci prima dell'unione (`before`); `carry_progress(old, new, before)` non torna mai
   indietro (nuova già a un numero uguale o più alto, o letta più di recente secondo `before`).

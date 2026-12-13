@@ -413,22 +413,102 @@ T.test("Una fonte che non si carica per un errore non è «tolta»: la principal
     T.eq(lib:primary_key(fut), fut, "una fonte sconosciuta resta principale")
 end)
 
-T.test("Registro: un modulo che fallisce non lascia un elenco parziale delle fonti (Q3)", function()
+T.test("Registro: una fonte rotta si salta, le altre restano e la principale non cambia (0.39.4)", function()
     local Registry = require("tascabile/sources/registry")
-    local saved_defs = Registry.definitions()
     local name = Registry.MODULES[3]
     local real = package.loaded[name]
-    -- a fresh registry, a module that fails once
+    local saved = {
+        registry = package.loaded["tascabile/sources/registry"],
+        context = package.loaded["tascabile/core/context"],
+    }
+    -- a fresh registry and Context; the module fails at every require, as a broken file
+    -- does in LuaJIT (the failed require is remembered)
     package.loaded["tascabile/sources/registry"] = nil
-    local R = require("tascabile/sources/registry")
+    package.loaded["tascabile/core/context"] = nil
     package.loaded[name] = nil
-    package.preload[name] = function() error("rotto") end
-    T.ok(not pcall(R.definitions), "il primo caricamento fallisce")
+    package.preload[name] = function() error("file rotto") end
+    local saved_logger, warned = package.loaded.logger, 0
+    package.loaded.logger = { warn = function() warned = warned + 1 end, info = function() end,
+        dbg = function() end, err = function() end }
+    local ok, err = pcall(function()
+        local R = require("tascabile/sources/registry")
+        T.eq(#R.definitions(), #Registry.MODULES - 1, "le altre fonti ci sono")
+        T.eq(#R.definitions(), #Registry.MODULES - 1, "anche alla seconda chiamata")
+        T.ok(R.definition("atsu"), "Atsumaru si usa")
+        T.eq(R.gone("atsu"), nil)
+        T.eq(R.retired(real.id), false, "la fonte rotta non è «tolta»")
+        T.eq(warned, 1, "scritta nel log una volta")
+        -- Tascabile opens, and a work whose primary is the broken source keeps it
+        local root = T.tmpdir("works-broken-source")
+        local lib = Library.open(root .. "/tascabile/library")
+        local wc = add_series(lib, real.id, "rotta", "en", { library = true, chapters = chapters("w", 1, 2) })
+        local at = add_series(lib, "atsu", "R", "en", { chapters = chapters("a", 1, 2) })
+        assert(lib:link(wc, at))
+        lib:save()
+        local Context = require("tascabile/core/context")
+        local opts = { data_dir = root .. "/tascabile", download_dir = root .. "/Tascabile", transport = T.fake_transport({}) }
+        local ctx = Context.new(opts)
+        T.eq(ctx.library:primary_key(at), wc, "la principale resta la fonte rotta")
+        local ctx2 = Context.new(opts)
+        T.ok(ctx2.library, "si apre anche una seconda volta")
+    end)
+    package.loaded.logger = saved_logger
     package.preload[name] = nil
     package.loaded[name] = real
-    T.eq(R.gone(real.id), nil, "dopo l'errore la fonte non risulta tolta")
-    T.eq(#R.definitions(), #saved_defs, "elenco completo")
-    package.loaded["tascabile/sources/registry"] = Registry
+    package.loaded["tascabile/sources/registry"] = saved.registry
+    package.loaded["tascabile/core/context"] = saved.context
+    assert(ok, err)
+end)
+
+T.test("Opere con MangaDot già sistemate: alla riapertura niente da salvare, nessun file dei capitoli aperto (0.39.4)", function()
+    local dir = T.tmpdir("works-settle-twice")
+    local clock = { t = 1000 }
+    local lib = Library.open(dir, { clock = function() return clock.t end })
+    -- the chapter in progress (12) is not on Atsumaru: the nearest below, every time
+    local md = add_series(lib, "mangadot", "s2", "en", { library = true, chapters = chapters("u", 1, 12) })
+    clock.t = 5000
+    lib:set_progress(md, "u12", 4, 20)
+    local at = add_series(lib, "atsu", "S2", "en", { chapters = chapters("a", 1, 10) })
+    lib:_works().w2 = { primary = md, members = { md, at } }
+    lib:get(md).work, lib:get(at).work = "w2", "w2"
+    lib:settle_gone_works()
+    T.eq(lib:get(at).last_chapter.id, "a10")
+    lib:save()
+    lib:settle_gone_works()
+    T.eq(lib.store.dirty, false, "seconda volta: l'indice non cambia")
+    for key, store in pairs(lib.chapter_stores) do T.ok(not store.dirty, "capitoli di " .. key .. " non da salvare") end
+    -- a new opening: nothing opened for writing, nothing to save
+    local again = Library.open(dir, { clock = function() return clock.t end })
+    again:settle_gone_works()
+    T.eq(again.store.dirty, false, "riapertura: l'indice non cambia")
+    T.eq(next(again.chapter_stores), nil, "nessun file dei capitoli tenuto aperto")
+end)
+
+T.test("Libreria scritta da una versione più recente: le opere con MangaDot non si toccano (0.39.4)", function()
+    local root = T.tmpdir("works-settle-readonly")
+    local lib = Library.open(root .. "/tascabile/library")
+    local md = add_series(lib, "mangadot", "ro", "en", { library = true, chapters = chapters("u", 1, 3) })
+    lib:set_progress(md, "u2", 7, 20)
+    local at = add_series(lib, "atsu", "RO", "en", { chapters = chapters("a", 1, 3) })
+    lib:_works().w1 = { primary = md, members = { md, at } }
+    lib:get(md).work, lib:get(at).work = "w1", "w1"
+    lib.store:mark_dirty()
+    lib:save()
+    local path = root .. "/tascabile/library/library.lua"
+    local f = assert(io.open(path, "rb"))
+    local text = f:read("*a")
+    f:close()
+    local newer, n = text:gsub("_schema%s*=%s*%d+", "_schema=999", 1)
+    assert(n == 1, "campo _schema")
+    f = assert(io.open(path, "wb"))
+    f:write(newer)
+    f:close()
+    local Context = require("tascabile/core/context")
+    local ctx = Context.new({ data_dir = root .. "/tascabile", download_dir = root .. "/Tascabile",
+        transport = T.fake_transport({}) })
+    T.eq(ctx.library.store.read_only, true)
+    T.eq(ctx.library:primary_key(at), md, "nessuno spostamento in memoria")
+    T.eq(ctx.library:get(at).last_chapter, nil, "niente capitolo copiato")
 end)
 
 T.test("Scollegare la principale: passa a una fonte attiva, non a MangaDot (Q6); «Scollega da AniList» passa con lei (Q5)", function()

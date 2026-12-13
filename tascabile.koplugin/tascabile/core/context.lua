@@ -17,7 +17,7 @@ local fs = require("tascabile/util/fs")
 local Context = {}
 Context.__index = Context
 
-Context.VERSION = "0.39.3"
+Context.VERSION = "0.39.4"
 
 local function default_download_dir()
     local ok_dev, Device = pcall(require, "device")
@@ -52,7 +52,14 @@ function Context.new(opts)
     self.settings = Settings.open(data_dir .. "/settings.lua")
     self.library = Library.open(data_dir .. "/library")
     -- 0.39.3: works linked before 0.39.2 with MangaDot as primary pass to a source that is there
-    self.library:settle_gone_works()
+    -- (not on a library written by a newer version: its index would not be saved, 0.39.4)
+    if not self.library.store.read_only then
+        local ok, err = pcall(self.library.settle_gone_works, self.library)
+        if not ok then
+            local has_logger, logger = pcall(require, "logger")
+            if has_logger and logger and logger.warn then logger.warn("Tascabile: opere con MangaDot non sistemate:", tostring(err)) end
+        end
+    end
     self.http = Registry.http_client({
         transport = opts.transport, clock = opts.clock, sleep = opts.sleep,
         rate_limit_dir = data_dir .. "/cache",

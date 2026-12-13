@@ -151,8 +151,12 @@ function Methods:_matching_chapter(old_key, last, data)
     end
     if #same == 1 then return data.chapters[same[1]], true end
     if #same > 1 then
-        local _, oi = self:find_chapter(old_key, last.id)
-        local total = #self:chapter_data(old_key).chapters
+        local old_chapters = self:peek_chapter_data(old_key).chapters
+        local oi
+        for i, c in ipairs(old_chapters) do
+            if c.id == last.id then oi = i break end
+        end
+        local total = #old_chapters
         local best = same[1]
         if oi and total > 0 then
             local where = oi / total
@@ -185,10 +189,12 @@ function Methods:carry_progress(old_key, new_key, before)
         local old_at = before[old_key] or old.last_read_at or 0
         if new_at > old_at then return false end
     end
-    local data, store = self:chapter_data(new_key)
-    local ch, same = self:_matching_chapter(old_key, last, data)
+    -- 0.39.4: looked up without keeping the file in memory; opened only to write, so a
+    -- work already settled costs nothing at the next opening and saves nothing
+    local ch, same = self:_matching_chapter(old_key, last, self:peek_chapter_data(new_key))
     if not ch then return false end
     if cur and cur.id == ch.id then return false end
+    local data, store = self:chapter_data(new_key)
     if same then
         local p = self:progress(old_key, last.id)
         if p and not data.read[ch.id] then
