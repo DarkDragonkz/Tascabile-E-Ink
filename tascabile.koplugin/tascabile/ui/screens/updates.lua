@@ -94,8 +94,7 @@ end
 --- Righe sugli errori: offline (tutta la riga riprova) oppure serie non riuscite.
 function Updates:error_rows(w)
     local theme = self.app.theme
-    local mela = C.style.mela
-    local row_w = mela and C.group_inner_w(w) or w
+    local row_w = C.group_inner_w(w)
     local rows = {}
     if self.offline then
         rows[1] = C.row(theme, row_w, { title = C.error_title(self.offline), subtitle = self.offline.message,
@@ -120,10 +119,7 @@ function Updates:error_rows(w)
             right = "Apri", height = C.px(72), callback = function() self.app:open_series(first) end })
     end
     if #rows == 0 then return nil end
-    if mela then return C.vgroup({ C.group(theme, w, rows), C.vspace(C.px(12)) }) end
-    local list = {}
-    for _, r in ipairs(rows) do list[#list + 1] = r list[#list + 1] = C.separator(theme, w) end
-    return C.vgroup(list)
+    return C.vgroup({ C.group(theme, w, rows), C.vspace(C.px(12)) })
 end
 
 function Updates:on_page(delta)
@@ -139,13 +135,9 @@ function Updates:build(w, h)
     elseif self.running then status = string.format("Controllo in corso: %d di %d serie", self.done, self.total)
     elseif self.total > 0 then status = string.format("Controllate %d serie", self.done) .. (#self.errors > 0 and (" · " .. #self.errors .. " errori") or "")
     else status = "Tocca l'icona di aggiornamento in alto per cercare nuovi capitoli nelle serie della libreria." end
-    if C.style.mela then
-        -- Mela: the state as grey text under the header, like LibriMela's subtitles
-        items[#items + 1] = C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(C.px(20)),
-            C.text(theme, status, 15, { color = theme.text2, max_width = w - C.px(40) }) }), C.vspace(C.px(12)) })
-    else
-        items[#items + 1] = C.row(theme, w, { title = status, chevron = false, height = C.px(56) })
-    end
+    -- the state as grey text under the header, like LibriMela's subtitles
+    items[#items + 1] = C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(C.px(20)),
+        C.text(theme, status, 15, { color = theme.text2, max_width = w - C.px(40) }) }), C.vspace(C.px(12)) })
     local err_rows = self:error_rows(w)
     if err_rows then items[#items + 1] = err_rows end
     local list = {}
@@ -179,8 +171,7 @@ function Updates:rows(list, w, body_h)
     self.pages = math.max(1, math.ceil(#list / per_page))
     if self.page > self.pages then self.page = self.pages end
     local out = {}
-    local mela = C.style.mela
-    local row_w = mela and C.group_inner_w(w) or w
+    local row_w = C.group_inner_w(w)
     local first = (self.page - 1) * per_page + 1
     for i = first, math.min(#list, first + per_page - 1) do
         local e = list[i]
@@ -198,11 +189,9 @@ function Updates:rows(list, w, body_h)
                 app:open_series(e)
             end,
         })
-        if not mela then out[#out + 1] = C.separator(theme, w) end
     end
-    -- Mela: one rounded group (its inset rules replace the separators)
-    if mela then return C.group(theme, w, out), self.pages end
-    return C.vgroup(out), self.pages
+    -- one rounded group (its inset rules replace the separators)
+    return C.group(theme, w, out), self.pages
 end
 
 return Updates

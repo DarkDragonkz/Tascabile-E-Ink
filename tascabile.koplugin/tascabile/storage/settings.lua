@@ -10,11 +10,13 @@ local Settings = {}
 Settings.__index = Settings
 
 Settings.DEFAULTS = {
-    theme = "mela",               -- mela | paper | bianco | contrast | dark (sepia tolto nella v0.8.2: chi lo aveva torna a paper)
-    style = "libreria",           -- forma dell'interfaccia: libreria (A, «Mela») | scaffale (B) | indice (C)
+    -- theme e style: dalla 0.40.0 non si usano più (sempre Mela); i valori salvati
+    -- restano nel file così com'erano, anche per chi torna a una versione precedente
+    theme = "mela",               -- mela | paper | bianco | contrast | dark
+    style = "libreria",           -- libreria («Mela») | scaffale | indice
     color_mode = "auto",          -- auto (colori se lo schermo li ha) | gray (sempre bianco e nero)
-    library_view = "grid",        -- grid | list
-    library_columns = 3,          -- 2 | 3
+    library_view = "grid",        -- grid | list (Libreria di Tascabile, tolta nella 0.40.0)
+    library_columns = 3,          -- 2 | 3 (anche le griglie dei cataloghi)
     library_sort = "last_read",   -- title | last_read | updated | added | unread | source
     library_filter = "all",
     chapter_order = "desc",       -- asc | desc

@@ -538,9 +538,25 @@ function Queue:_complete(job, info, cb)
     self:_continue()
 end
 
+--- 0.40.0: a download failed because its source was missing (a file that did not load, or
+-- a source turned off) goes back in the queue when the source is there again, for example
+-- after a restart with the file repaired. A source taken out (MangaDot) stays failed.
+function Queue:_requeue_sources_back()
+    for _, job in ipairs(self.store.data.jobs) do
+        if job.state == "failed" and job.error_kind == "source_missing" then
+            local entry = self.ctx.library:get(job.key)
+            if entry and self.ctx:source(entry.source) then
+                job.state, job.error, job.error_kind = "queued", nil, nil
+                self.store:mark_dirty()
+            end
+        end
+    end
+end
+
 function Queue:start()
     -- paused: _next_job only returns a chapter asked for reading (N-07)
     if self.current or self.ctx.update_installing then return end
+    self:_requeue_sources_back()
     local job = self:_next_job()
     if not job then return self:_idle() end
     self.waiting, self.wake_token = nil, nil
@@ -555,8 +571,10 @@ function Queue:start()
     if downloaded then return self:_complete(job, downloaded, self:_take_callback(job)) end
     local source = ctx:source(entry.source)
     if not source then
-        local message = require("tascabile/sources/registry").gone_message(entry.source) or "Fonte non disponibile."
-        return self:_fail(job, { message = message }, self:_take_callback(job))
+        local Registry = require("tascabile/sources/registry")
+        local message = Registry.gone_message(entry.source) or "Fonte non disponibile."
+        local kind = not Registry.retired(entry.source) and "source_missing" or nil
+        return self:_fail(job, { message = message, kind = kind }, self:_take_callback(job))
     end
     job.state = "running"
     job.error = nil

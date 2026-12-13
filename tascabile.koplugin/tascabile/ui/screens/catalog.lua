@@ -184,7 +184,7 @@ function Catalog:build(w, h)
                     self.has_more = true
                     self:load_more()
                 end,
-                library = function() app:open_section("library") end,
+                downloaded = function() app:push(require("tascabile/ui/screens/downloads").new(app)) end,
             })
         end
         if self.stalled and not self.loading then

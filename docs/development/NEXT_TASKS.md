@@ -13,7 +13,7 @@ Decisione dell'utente (08/12/2026): Tascabile deve funzionare su **tutti i Kindl
 |---|---|---|
 | `scripts/emulatore.sh` (`colorsoft`, `paperwhite`, `paperwhite5`) | 1264×1680 | 1072×1448 e 1236×1648 |
 | `scripts/emu-iso.sh` (`device_size`) | 1272×1696 | 1236×1648 (chiamato `paperwhite`) |
-| `tests/stubs/koreader.lua` (`S.SCREEN_W/H`) e `docs/DESIGN.md` (test «tre stili ×») | 1264×1680 | 1072×1448 |
+| `tests/stubs/koreader.lua` (`S.SCREEN_W/H`) e `docs/DESIGN.md` (test delle schermate) | 1264×1680 | 1072×1448 |
 | LibriMela, `tools/emulatore.sh` (valore preso dal `crash.log` del Kindle) | 1272×1696 | — |
 
 Da fare: una tabella sola (nome, risoluzione, colore sì/no, dpi) per PW3/PW4 (1072×1448), PW5
@@ -22,10 +22,15 @@ di KOReader. Poi i due script degli emulatori e lo stub la leggono dalla stessa 
 tabella va concordata con LibriMela, che ha registrato la stessa incoerenza nel suo
 `NEXT_TASKS.md` (punto 4) senza scegliere il valore. Fino ad allora gli script restano come sono.
 
-## 2. Stile «Kindle» (nuovo, in Tascabile e in LibriMela)
+## 2. Stile «Kindle»: lo fa LibriMela (più avanti)
 
-Decisione dell'utente (08/12/2026): gli stili attuali restano tutti (Mela, Scaffale, Indice); se ne
-aggiunge uno, **«Kindle»**, con i colori dell'interfaccia di sistema Amazon: bianco, nero, pochi
+**Stile Kindle: lo fa LibriMela (più avanti); Tascabile lo segue tramite la UI API, nessuno stile
+proprio.** Decisione dell'utente del 13/12/2026: si fa in LibriMela, dopo la pulizia. Dentro
+LibriMela, Tascabile segue lo stile e la palette di LibriMela tramite la UI API; fuori da LibriMela
+resta Mela. Dalla 0.40.0 Tascabile non ha più stili propri (Scaffale, Indice e i temi sono stati tolti).
+
+Decisione precedente (08/12/2026, superata come sopra): gli stili attuali restano tutti (Mela,
+Scaffale, Indice); se ne aggiunge uno, **«Kindle»**, con i colori dell'interfaccia di sistema Amazon: bianco, nero, pochi
 grigi, **nessun colore d'accento**. Va anche in LibriMela: i due plugin condividono Mela e Kindle,
 quindi conviene definirli una volta sola nella UI API di LibriMela.
 

@@ -257,7 +257,7 @@ function M.start(app)
                     .. (#summary.unreachable > 0 and ("\n\nDa riprovare con la rete: " .. table.concat(summary.unreachable, ", ")) or "")
                     .. (#summary.failed > 0 and ("\n\nNon aggiunti per un errore: " ..table.concat(summary.failed, ", ") .. ".") or "")
                     .. (summary.error and ("\n\nRicerca interrotta: " .. summary.error .. ". Riprova più tardi: i manga già aggiunti restano.") or "")
-                    .. ((#summary.missing + #summary.unreachable) > 0 and "\n\nLa lista resta nel riepilogo in Libreria: toccalo per cercarli." or ""),
+                    .. ((#summary.missing + #summary.unreachable) > 0 and "\n\nLa lista resta in " .. (app.settings_path and app:settings_path("AniList", "Non aggiunti") or "Altro › AniList › Non aggiunti") .. ": da lì li cerchi." or ""),
                     "Importa dalla lista")
                 app:refresh()
             end

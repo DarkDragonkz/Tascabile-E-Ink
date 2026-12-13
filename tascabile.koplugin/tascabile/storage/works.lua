@@ -31,6 +31,18 @@ local function contains(list, value)
     return false
 end
 
+--- Data dell'ultima lettura come numero (0 se manca o se l'indice ha un valore strano).
+local function read_at(entry)
+    return tonumber(entry.last_read_at) or 0
+end
+
+local function deep_copy(value)
+    if type(value) ~= "table" then return value end
+    local out = {}
+    for k, v in pairs(value) do out[k] = deep_copy(v) end
+    return out
+end
+
 local function copy_set(set)
     local out = {}
     for k, v in pairs(set or {}) do out[k] = v end
@@ -127,7 +139,7 @@ function Methods:_merge_library(work, keys)
                 -- 0.39.3: «Scollega da AniList» is a choice for the work
                 primary.tracking_off, entry.tracking_off = true, nil
             end
-            if (entry.last_read_at or 0) > (primary.last_read_at or 0) then primary.last_read_at = entry.last_read_at end
+            if read_at(entry) > read_at(primary) then primary.last_read_at = entry.last_read_at end
         end
     end
 end
@@ -185,8 +197,8 @@ function Methods:carry_progress(old_key, new_key, before)
     if cur then
         local cn = tonumber(cur.number)
         if cn and cn >= n then return false end
-        local new_at = before[new_key] or new.last_read_at or 0
-        local old_at = before[old_key] or old.last_read_at or 0
+        local new_at = before[new_key] or read_at(new)
+        local old_at = before[old_key] or read_at(old)
         if new_at > old_at then return false end
     end
     -- 0.39.4: looked up without keeping the file in memory; opened only to write, so a
@@ -206,7 +218,7 @@ function Methods:carry_progress(old_key, new_key, before)
     else
         new.last_chapter = { id = ch.id, label = ch.label, order = ch.order, number = ch.number }
     end
-    new.last_read_at = math.max(new.last_read_at or 0, old.last_read_at or 0)
+    new.last_read_at = math.max(read_at(new), read_at(old))
     self.store:mark_dirty()
     return true
 end
@@ -236,7 +248,7 @@ function Methods:_settle_gone(work, prefer, before)
         self:_set_primary(work, best)
     end
     local from
-    local function at(k) return before[k] or series[k].last_read_at or 0 end
+    local function at(k) return before[k] or read_at(series[k]) end
     for _, k in ipairs(work.members) do
         local e = series[k]
         if e and k ~= work.primary and is_gone(e) and e.last_chapter and (not from or at(k) > at(from)) then
@@ -249,14 +261,40 @@ end
 --- Opere collegate prima della 0.39.2 (o con «Rendi principale» nella 0.39.0–0.39.1): la
 -- principale di una fonte tolta passa a una fonte che c'è, che prende il capitolo in corso.
 -- All'apertura della libreria; non cambia niente nelle opere senza fonti tolte.
+-- 0.40.0: work by work, each all or nothing: an error in one (a strange value in the index)
+-- puts that work back as it was, goes to the log, and the others are settled anyway.
 function Methods:settle_gone_works()
-    for _, work in pairs(self:_works()) do
+    local failed = 0
+    for id, work in pairs(self:_works()) do
         if type(work) == "table" and type(work.members) == "table" and self.data.series[work.primary] then
+            local touched = false
             for _, k in ipairs(work.members) do
-                if is_gone(self.data.series[k]) then self:_settle_gone(work) break end
+                if is_gone(self.data.series[k]) then touched = true break end
+            end
+            if touched then
+                local saved = { work = deep_copy(work), entries = {} }
+                for _, k in ipairs(work.members) do
+                    if self.data.series[k] then saved.entries[k] = deep_copy(self.data.series[k]) end
+                end
+                local ok, err = pcall(self._settle_gone, self, work)
+                if not ok then
+                    failed = failed + 1
+                    for k in pairs(work) do work[k] = nil end
+                    for k, v in pairs(saved.work) do work[k] = v end
+                    for key, copy in pairs(saved.entries) do
+                        local entry = self.data.series[key]
+                        for k in pairs(entry) do entry[k] = nil end
+                        for k, v in pairs(copy) do entry[k] = v end
+                    end
+                    local has_logger, logger = pcall(require, "logger")
+                    if has_logger and logger and logger.warn then
+                        logger.warn("Tascabile: opera con MangaDot non sistemata:", tostring(id), tostring(err))
+                    end
+                end
             end
         end
     end
+    return failed
 end
 
 --- Collega `other` all'opera di `key` (la crea se serve). Le opere di entrambi si
@@ -270,8 +308,8 @@ function Methods:link(key, other, opts)
     if not M.linkable(a) or not M.linkable(b) then return nil, "si collegano solo manga di fonti online" end
     -- reading dates before the merge, which raises them to the latest of the work
     local before = {}
-    for _, k in ipairs(self:members(key)) do before[k] = self.data.series[k].last_read_at or 0 end
-    for _, k in ipairs(self:members(other)) do before[k] = self.data.series[k].last_read_at or 0 end
+    for _, k in ipairs(self:members(key)) do before[k] = read_at(self.data.series[k]) end
+    for _, k in ipairs(self:members(other)) do before[k] = read_at(self.data.series[k]) end
     local works = self:_works()
     local wa, ida = self:work(key)
     local wb, idb = self:work(other)
@@ -334,7 +372,7 @@ function Methods:_set_primary(work, key)
         old.tracking_off = nil
     end
     new.anilist_id = new.anilist_id or old.anilist_id
-    if (old.last_read_at or 0) > (new.last_read_at or 0) then new.last_read_at = old.last_read_at end
+    if read_at(old) > read_at(new) then new.last_read_at = old.last_read_at end
     work.primary = key
     self:_mirror(key)
     self.store:mark_dirty()
@@ -509,7 +547,7 @@ end
 function M.better_primary(a, b)
     local gone_a, gone_b = is_gone(a), is_gone(b)
     if gone_a ~= gone_b then return gone_b end
-    if (a.last_read_at or 0) ~= (b.last_read_at or 0) then return (a.last_read_at or 0) > (b.last_read_at or 0) end
+    if read_at(a) ~= read_at(b) then return read_at(a) > read_at(b) end
     if (a.in_library and 1 or 0) ~= (b.in_library and 1 or 0) then return a.in_library and true or false end
     if (a.lang == "it") ~= (b.lang == "it") then return a.lang == "it" end
     return a.key < b.key

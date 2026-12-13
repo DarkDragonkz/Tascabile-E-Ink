@@ -4,27 +4,24 @@ Ispirazione: la calma di Apple Books (copertine protagoniste, gerarchia tipograf
 spazi generosi) e la praticità di Paperback (libreria, aggiornamenti, download),
 riprogettate per l'E-Ink. Nessun asset, logo o font Apple.
 
-## Stili dell'interfaccia (dalla v0.8.0)
+## Stile dell'interfaccia: Mela (dalla 0.40.0 l'unico)
 
-Tre forme tra cui sceglie l'utente in *Altro → Aspetto → Stile* (`ui/style.lua`),
-dai mockup del 30/11/2026. Lo stile decide caratteri dei titoli, pulsanti, barra
-in basso, copertine e impaginazione di Home e scheda della serie; il tema decide i
-colori. Scegliere uno stile applica anche il tema e la vista della libreria
-proposti (poi modificabili).
+Tascabile si usa dentro LibriMela 4 e ha il suo aspetto: lo stile **Mela** (`ui/style.lua`,
+id `libreria` senza LibriMela e `librimela` dentro, dove i caratteri vengono dai suoi token).
+Titoli Noto Serif, pulsanti a pillola, gruppi arrotondati, copertine con un bordo grigio
+sottile. Dalla 0.40.0 (decisione dell'utente del 13/12/2026) non ci sono più gli stili
+Scaffale e Indice (0.8.0–0.39), né Home, Libreria e Cronologia proprie: sono quelle di
+LibriMela. Uno stile o un tema salvati prima restano nelle impostazioni e si leggono come Mela.
 
-| Stile | Titoli | Pulsanti | Barra in basso | Home | Scheda della serie | Tema proposto |
-| --- | --- | --- | --- | --- | --- | --- |
-| **A · Mela** (id `libreria`, predefinito) | Noto Serif | arrotondati a pillola | icone ed etichette | "Continua a leggere" a copertine grandi + novità della libreria (o accessi alle fonti) | copertina centrata, un pulsante grande, "Scarica…" e libreria | Mela |
-| **B · Scaffale** | Noto Sans Bold | angoli da 8 px | icona su pillola chiara contornata | schede In lettura / Novità / Tutte su griglia a 4 colonne, numero di capitoli nuovi sull'angolo | copertina piccola, etichette, "Continua" + tasti quadrati, capitoli più fitti | Bianco |
-| **C · Indice** | Noto Serif, etichette in Droid Sans Mono maiuscolo | squadrati con bordo da 2 px | solo testo sottolineato | blocco "Riprendi", elenchi numerati In lettura / Usciti da poco / Esplora | titolo grande, tabella dei dati (Trama compresa), pulsante nero e due collegamenti | High Contrast |
+Senza LibriMela attivo Tascabile si apre su Esplora (Novità, ricerca, fonti) e Altro, con la
+barra in basso a due voci e la riga «Per Libreria e Cronologia attiva LibriMela».
 
 *Altro → Aspetto → Colori*: **A colori** o **Bianco e nero**. In bianco e nero tutti
 i colori dell'interfaccia diventano grigi e anche le copertine vengono convertite in
 grigio; sul Paperwhite è l'unica modalità (la voce lo dice). Il test
-`tests/test_ui_smoke.lua` controlla che Home, Libreria, Esplora, Altro e scheda della
-serie entrino nello schermo per 3 stili × Colorsoft (1264×1680) e Paperwhite
-(1072×1448) × colori e bianco e nero, con almeno 3 capitoli nella prima pagina della
-scheda.
+`tests/test_ui_smoke.lua` controlla che Esplora, Altro e scheda della serie entrino nello
+schermo su Colorsoft (1264×1680) e Paperwhite (1072×1448) × colori e bianco e nero, con
+almeno 3 capitoli nella prima pagina della scheda.
 
 In orizzontale (dalla 0.14–0.19) le schermate hanno un layout proprio: Esplora a due colonne,
 scheda della serie affiancata, griglie a 4 colonne (test «UI: in orizzontale…»).
@@ -62,24 +59,22 @@ scheda della serie affiancata, griglie a 4 colonne (test «UI: in orizzontale…
 
 ## Palette
 
-| Ruolo | Mela (predefinito) | Paper | Bianco | High Contrast | Scuro |
-| --- | --- | --- | --- | --- | --- |
-| Sfondo | `#FFFFFF` | `#EDEDED` | `#FAFAFA` | `#FFFFFF` | `#1E1E1E` |
-| Superficie | `#EFEFEF` | `#E0E0E0` | `#ECECEC` | `#EDEDED` | `#2C2C2C` |
-| Testo | `#000000` | `#262626` | `#111111` | `#000000` | `#F2F2F2` |
-| Testo secondario | `#555555` | `#5C5C5C` | `#4D4D4D` | `#333333` | `#B5B5B5` |
-| Accento | `#000000` | `#6F7B62` | `#111111` | `#000000` | `#A7B394` |
-| Separatori | `#E2E2E2` | `#BDBDBD` | `#C8C8C8` | `#000000` | `#555555` |
+| Ruolo | Mela |
+| --- | --- |
+| Sfondo | `#FFFFFF` |
+| Superficie | `#EFEFEF` |
+| Testo | `#000000` |
+| Testo secondario | `#555555` |
+| Accento | `#000000` |
+| Separatori | `#E2E2E2` |
 
 Mela (dalla v0.12.0) usa i colori di LibriMela 4 (`UI.COLOR`), con bordi `#BDBDBD`. Dentro
 LibriMela si usa la palette interna `librimela`, aggiornata dai suoi token (`ui/theme.lua`).
-**Colore di richiamo** (capitoli nuovi, percentuali, link):
-l'arancione di LibriMela `#E8590C` con Mela e Bianco, solo con il rendering a colori; in bianco e
-nero resta l'**inchiostro nero** in grassetto. Paper e Scuro usano il loro verde, High Contrast
-nessun colore (`Theme.HIGHLIGHTS`).
-
-Dalla v0.8.2 niente tinte calde: il tema Sepia è stato tolto (richiesta dell'utente) e
-sfondi, superfici, testi e separatori sono grigi neutri; un test lo controlla.
+**Colore di richiamo** (capitoli nuovi, percentuali, link): l'arancione di LibriMela
+`#E8590C`, solo con il rendering a colori; in bianco e nero resta l'**inchiostro nero** in
+grassetto (`Theme.HIGHLIGHTS`). I temi Paper, Bianco, High Contrast e Scuro sono stati tolti
+nella 0.40.0. In modalità notte lo schermo inverte la palette chiara (l'inversione di
+KOReader, come in LibriMela); solo il colore di richiamo si dipinge già invertito.
 
 Su schermi in bianco e nero (o con il rendering a colori disattivato in KOReader)
 ogni colore è convertito nella sua luminanza (BT.601), quindi gli stessi temi
@@ -95,57 +90,13 @@ didascalie 13–14 (KOReader le scala in base allo schermo).
 
 ## Componenti (`tascabile/ui/components.lua`)
 
-Barra superiore (indietro · titolo · azioni) · barra di navigazione inferiore a 4
-sezioni con indicatore dell'attiva · copertina proporzionata 2:3 con segnaposto ·
+Barra superiore (indietro · titolo · azioni) · barra di navigazione inferiore (senza
+LibriMela: Esplora e Altro) · copertina proporzionata 2:3 con segnaposto ·
 griglia ed elenco paginati · riga con titolo/sottotitolo/valore/freccia · titolo di
 sezione con collegamento · pulsante principale/secondario · etichetta (chip) ·
 barra di avanzamento · paginatore · stato vuoto con azione.
 
 ## Wireframe
-
-### Home
-```text
-┌──────────────────────────────────────────┐
-│ Tascabile                         🔍   ⚙ │
-├──────────────────────────────────────────┤
-│ Continua a leggere           Cronologia ›│
-│ ┌──────┐   ┌──────┐   ┌──────┐           │
-│ │cover │   │cover │   │cover │           │
-│ └──────┘   └──────┘   └──────┘           │
-│ Berserk    One Piece  Batman             │
-│ Capitolo 24 Capitolo 12 Issue 4          │
-│ ██████░░   ███░░░░░   ████░░░            │
-├──────────────────────────────────────────┤
-│ Esplora                                  │
-│ Manga in italiano          MangaWorld ›  │
-│ Manga in inglese          WeebCentral ›  │
-│ Comics in inglese   Read Comics Online ›  │
-│ Ultimi aggiornamenti           3 serie ›  │
-│ Download                     2 in coda ›  │
-│ Gestione delle fonti                   › │
-├──────────────────────────────────────────┤
-│   ⌂ Home   ▥ Libreria   ◎ Esplora   ⋯ Altro │
-└──────────────────────────────────────────┘
-```
-Tocco su una copertina = riprende il capitolo alla pagina salvata;
-pressione lunga = scheda della serie.
-
-### Libreria
-```text
-│ Libreria                          🔍   ☰ │
-│ [Tutti ▾] [Ultima lettura ▾]   12 serie  │
-│ ┌────┐ ┌────┐ ┌────┐                     │
-│ │    │ │ 3  │ │ +2 │   ← non letti / nuovi │
-│ └────┘ └────┘ └────┘                     │
-│ Titolo Titolo Titolo                     │
-│ Cap. 4 Cap. 9 Issue 2  ████░             │
-│ ……                                       │
-│            ‹   1 / 3   ›                 │
-```
-Filtri: tutti, preferiti, in lettura, da leggere, completati, abbandonati, manga,
-comics, scaricati, raccolte, fonte. Ordinamenti: titolo, ultima lettura, ultimo
-aggiornamento, data di aggiunta, capitoli non letti, fonte. 2 o 3 colonne, griglia o
-elenco. Pressione lunga = azioni rapide.
 
 ### Esplora → fonte → catalogo
 ```text
@@ -201,8 +152,7 @@ Stati: ● non letto · ◐ parziale (con %) · ✓ letto · "Scaricato" · "In 
 
 **Fonte non più disponibile** (MangaDot, tolta il 12/12/2026; nome in `FORMER_NAMES` di
 `sources/registry.lua`, e lo stesso vale per una fonte sconosciuta): la riga della fonte dice «MangaDot · non più disponibile», anche in
-Home e in Gestisci fonti (il menu del filtro della Libreria elenca solo le fonti attive: il nome
-compare solo se quel filtro era già scelto; nel filtro «Fonte» di LibriMela c'è); collegando
+Gestisci fonti (nel filtro «Fonte» della Libreria di LibriMela c'è); collegando
 un'altra fonte da Gestisci fonti quella diventa la principale e prende il capitolo in corso
 (0.39.2; mai indietro, e se il numero manca il capitolo più vicino prima, 0.39.3). Una fonte
 tolta non ha «Rendi principale» e non torna principale finché c'è una fonte attiva; le opere
@@ -210,10 +160,16 @@ collegate prima si sistemano all'apertura (`settle_gone_works`). «Tolta» per q
 vuol dire solo in `FORMER_NAMES` (`Registry.retired`), non «manca per un errore»; quando il capitolo da leggere non è
 scaricato il pulsante grande è «Collega una fonte» (corto: in orizzontale sta nella colonna) (apre Gestisci fonti); i capitoli
 non scaricati dicono «Non scaricato» (non «Nessun file»: non è una cartella locale);
-«Scarica…» non c'è (spento nei pulsanti quadrati di Scaffale); in orizzontale la
+«Scarica…» non c'è; in orizzontale la
 riga «MangaDot · non più disponibile» va a capo. Capitoli letti, progressi e capitoli
 scaricati restano e si aprono. Aggiornamenti non le salta: una riga «N serie da fonti non
 più disponibili» con «Apri».
+
+**Fonte non caricata** (0.40.0: il suo file è guasto o non si carica, ma la fonte
+esiste): la riga dice «WeebCentral · non caricata» con il nome giusto, il pulsante grande è
+«Fonte non caricata» e il messaggio dice di riavviare KOReader (niente invito a scollegare). I
+download in coda di quella fonte aspettano e ripartono da soli al riavvio con la fonte di nuovo
+caricata; «Continua a leggere» non la sostituisce con un'altra fonte dell'opera.
 Il messaggio di «Scarica…» dice di collegare la serie a un'altra fonte da Gestisci fonti
 oppure di toglierla dalla Libreria. Dalla 0.39.0 nessuna domanda all'apertura: lo
 spostamento automatico su Atsumaru (0.31–0.38) è stato tolto.

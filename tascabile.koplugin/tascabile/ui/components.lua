@@ -48,16 +48,14 @@ function C.face(size, bold, font)
     return Font:getFace(font or (bold and C.FONT_BOLD or C.FONT), size)
 end
 
---- Colore delle righe: grigio chiaro, oppure il colore del testo nello stile Indice.
+--- Colore delle righe: grigio chiaro.
 function C.rule_color(theme)
-    return C.style.rule == "text" and theme.text or theme.separator
+    return theme.separator
 end
 
---- Raggio degli angoli di un elemento alto `h` secondo lo stile.
+--- Raggio degli angoli di un elemento alto `h`: a capsula.
 function C.radius_for(h)
-    local r = C.style.button_radius
-    if r == "pill" then return math.floor(h / 2) end
-    return C.px(r)
+    return math.floor(h / 2)
 end
 
 -- ------------------------------------------------------------- primitive --
@@ -114,7 +112,7 @@ function C.hspace(w) return HorizontalSpan:new({ width = w }) end
 function C.vspace(h) return VerticalSpan:new({ width = h }) end
 
 function C.separator(theme, w, thick)
-    return C.box(w, math.max(1, C.px(thick or C.style.rule_px)), C.rule_color(theme))
+    return C.box(w, math.max(1, C.px(thick or 1)), C.rule_color(theme))
 end
 
 function C.text(theme, s, size, opts)
@@ -129,18 +127,18 @@ function C.text(theme, s, size, opts)
     })
 end
 
---- Titolo nel carattere dello stile (con grazie per Libreria e Indice).
+--- Titolo nel carattere dello stile (con grazie).
 function C.title_text(theme, s, size, opts)
     opts = opts or {}
     opts.font = C.style.title_font
     return C.text(theme, s, size, opts)
 end
 
---- Etichetta di sezione nello stile (maiuscole a spaziatura fissa per Indice).
+--- Etichetta di sezione nel carattere delle etichette.
 function C.label_text(theme, s, size, opts)
     opts = opts or {}
-    opts.font = C.style.label_font
-    return C.text(theme, Style.label(C.style, s), size, opts)
+    opts.font = Style.FONTS.sans_bold
+    return C.text(theme, s or "", size, opts)
 end
 
 function C.textbox(theme, s, width, size, opts)
@@ -195,7 +193,7 @@ function C.overlap(w, h, items)
     return g
 end
 
---- Icona SVG del plugin (invertita nel tema scuro).
+--- Icona SVG del plugin.
 -- In modalità notte l'icona resta scura e la inverte lo schermo, come lo sfondo:
 -- con `original_in_nightmode` KOReader re-invertirebbe tutto il riquadro e intorno
 -- all'icona comparirebbe un quadrato chiaro. `screen_inverted`: tema chiaro che lo
@@ -328,7 +326,7 @@ end
 function C.cover(theme, path, w, h, title)
     local inner
     if path then C.images_drawn = true end
-    local border = C.px(C.style.cover_border or 0)
+    local border = C.px(1)
     local iw, ih = w - border * 2, h - border * 2
     if type(path) == "string" and cached_cover(path, iw, ih, not theme.color) then
         -- already fitted: drawn as it is (scale 1) and centred by the frame; the
@@ -358,8 +356,8 @@ function C.cover(theme, path, w, h, title)
     return FrameContainer:new({
         bordersize = border, padding = 0, margin = 0,
         -- Mela: a thin grey line like LibriMela's covers; the other styles draw it in ink
-        color = C.style.cover_line == "border" and (theme.border or theme.separator) or theme.text,
-        radius = C.px(C.style.cover_radius or C.RADIUS),
+        color = theme.border or theme.separator,
+        radius = C.px(6),
         background = theme.surface,
         width = w, height = h,
         C.center(iw, ih, inner),
@@ -431,7 +429,8 @@ function C.tint_hex(theme, child, hex)
     local ok, Blitbuffer = pcall(require, "ffi/blitbuffer")
     if not ok or not Blitbuffer.ColorRGB32 then return child end
     local Theme = require("tascabile/ui/theme")
-    if theme.night then hex = Theme.invert_hex(hex) end
+    -- under the night mode the screen inverts it: painted inverted, it shows as itself
+    if theme.night or theme.screen_inverted then hex = Theme.invert_hex(hex) end
     local r, g, b = Theme.hex_to_rgb(hex)
     return Tint:new({ child, color = Blitbuffer.ColorRGB32(r, g, b, 0xFF), light_ink = theme.dark and not theme.night })
 end
@@ -448,24 +447,15 @@ function C.progress(theme, w, h, fraction)
     local lm = C.lm13("progressBar")
     local bar = lm and lm.progressBar({ width = w, value = fraction, height = h })
     if bar then return bar end
-    if C.style.mela then
-        -- LibriMela: a rounded grey track with a black fill on top
-        local r = math.floor(h / 2)
-        local filled = math.floor(w * fraction + 0.5)
-        local track = C.box(w, h, theme.progress_track, r)
-        if filled <= 0 then return track end
-        -- the fill in the highlight colour (orange on the Colorsoft, as LibriMela's bars)
-        local fill = theme.highlight and C.tint(theme, C.box(math.max(h, filled), h, theme.text, r))
-            or C.box(math.max(h, filled), h, theme.progress_fill, r)
-        return C.overlap(w, h, { track, fill })
-    end
+    -- a rounded grey track with a black fill on top, as LibriMela's
+    local r = math.floor(h / 2)
     local filled = math.floor(w * fraction + 0.5)
-    local items = {}
-    if filled > 0 then
-        items[#items + 1] = theme.highlight and C.tint(theme, C.box(filled, h, theme.text)) or C.box(filled, h, theme.progress_fill)
-    end
-    if w - filled > 0 then items[#items + 1] = C.box(w - filled, h, theme.progress_track) end
-    return C.hgroup(items)
+    local track = C.box(w, h, theme.progress_track, r)
+    if filled <= 0 then return track end
+    -- the fill in the highlight colour (orange on the Colorsoft, as LibriMela's bars)
+    local fill = theme.highlight and C.tint(theme, C.box(math.max(h, filled), h, theme.text, r))
+        or C.box(math.max(h, filled), h, theme.progress_fill, r)
+    return C.overlap(w, h, { track, fill })
 end
 
 --- Segno grafico dello stato di un capitolo, leggibile in bianco e nero (la forma
@@ -528,14 +518,10 @@ end
 function C.button(theme, label, w, callback, opts)
     opts = opts or {}
     local h = opts.height or C.px(44)
-    local bg = opts.primary and theme.text or theme.bg
+    -- black primary, light grey secondary, no outline
+    local bg = opts.primary and theme.text or theme.surface
     local fg = opts.primary and theme.bg or theme.text
-    local border = math.max(1, C.px(C.style.button_border > 0 and C.style.button_border or 1.5))
-    if C.style.secondary == "fill" then
-        -- Mela: black primary, light grey secondary, no outline
-        if not opts.primary then bg = theme.surface end
-        border = 0
-    end
+    local border = 0
     local label_w = w - C.px(16) - ((opts.dropdown and not opts.primary) and C.px((opts.size or 17) + 4) or 0)
     local t
     if opts.icon and not opts.primary then
@@ -558,28 +544,13 @@ end
 --- Etichetta compatta (generi, stato, fonte).
 function C.chip(theme, label, opts)
     opts = opts or {}
-    if C.style.mela then
-        -- LibriMela: grey capsule, black when chosen
-        local t = C.text(theme, label, opts.size or 15, { bold = true, color = opts.active and theme.on_accent or theme.text })
-        t = with_dropdown(theme, t, opts, opts.size or 15)
-        local frame = FrameContainer:new({
-            bordersize = 0, padding = 0, padding_left = C.px(14), padding_right = C.px(14),
-            padding_top = C.px(6), padding_bottom = C.px(6),
-            radius = C.px(16), background = opts.active and theme.text or theme.surface,
-            t,
-        })
-        if opts.callback then return C.tap(frame, opts.callback) end
-        return frame
-    end
-    local outline = C.style.id ~= "libreria"
-    local t = C.text(theme, label, opts.size or 14, { color = opts.active and theme.bg or (outline and theme.text or theme.text2), bold = opts.active or outline })
-    t = with_dropdown(theme, t, opts, opts.size or 14)
+    -- LibriMela: grey capsule, black when chosen
+    local t = C.text(theme, label, opts.size or 15, { bold = true, color = opts.active and theme.on_accent or theme.text })
+    t = with_dropdown(theme, t, opts, opts.size or 15)
     local frame = FrameContainer:new({
-        bordersize = math.max(1, C.px(outline and 1.5 or 1)), color = (opts.active or outline) and theme.text or theme.separator,
-        padding = 0, padding_left = C.px(10), padding_right = C.px(10),
-        padding_top = C.px(4), padding_bottom = C.px(4),
-        radius = C.style.button_radius == "pill" and C.px(12) or C.px(C.style.button_radius),
-        background = opts.active and theme.text or theme.bg,
+        bordersize = 0, padding = 0, padding_left = C.px(14), padding_right = C.px(14),
+        padding_top = C.px(6), padding_bottom = C.px(6),
+        radius = C.px(16), background = opts.active and theme.text or theme.surface,
         t,
     })
     if opts.callback then return C.tap(frame, opts.callback) end
@@ -645,11 +616,10 @@ function C.row(theme, w, opts)
         right_w = math.max(C.px(90), math.min(natural, math.floor(w * 0.4)))
     end
     local text_w = w - pad * 2 - right_w - (opts.leading and (opts.leading_w or C.px(36)) or 0)
-    local mela = C.style.mela
-    local lines = { C.text(theme, opts.title, opts.size or (mela and 18 or 19), { bold = opts.bold, color = opts.title_color, max_width = text_w }) }
+    local lines = { C.text(theme, opts.title, opts.size or 18, { bold = opts.bold, color = opts.title_color, max_width = text_w }) }
     if opts.subtitle then
-        lines[#lines + 1] = C.vspace(C.px(mela and 3 or 2))
-        local size = mela and 14 or 15
+        lines[#lines + 1] = C.vspace(C.px(3))
+        local size = 14
         if (opts.subtitle_lines or 1) > 1 then
             -- V-05: messages (errors, checks) on up to N lines instead of cut on one
             local line_h = C.text(theme, "Ag", size):getSize().h
@@ -696,8 +666,7 @@ end
 function C.section_title(theme, w, title, link_label, link_cb)
     local pad = C.px(16)
     local h = C.px(40)
-    local label = C.style.label_caps and C.label_text(theme, title, 15, { max_width = w - pad * 2 - C.px(140) })
-        or C.title_text(theme, title, 22, { max_width = w - pad * 2 - C.px(140) })
+    local label = C.title_text(theme, title, 22, { max_width = w - pad * 2 - C.px(140) })
     local items = { C.hspace(pad), C.left(w - pad * 2 - C.px(140), h, label) }
     if link_label then
         local link = C.right(C.px(140), h, C.text(theme, link_label .. " ›", 16, { color = theme.text2 }))
@@ -985,112 +954,37 @@ function C.large_header(theme, w, opts)
     return C.vgroup(lines)
 end
 
---- Azione della barra del titolo: icona, con un numero facoltativo (`count`).
-local function action_slot(theme, a, slot, h, icon)
-    local inner = C.center(slot, h, C.icon(theme, a.icon, icon))
-    if (tonumber(a.count) or 0) > 0 then
-        local n = math.floor(tonumber(a.count))
-        local b = C.round_badge(theme, n > 99 and "99+" or tostring(n), 12)
-        inner = C.overlap(slot, h, { inner,
-            C.hgroup({ C.hspace(math.max(0, slot - b:getSize().w)), C.vgroup({ C.vspace(C.px(4)), b }) }) })
-    end
-    return C.tap(inner, a.callback, a.hold, slot, h)
-end
-
 --- Barra superiore: indietro (se serve), titolo, azioni.
 function C.top_bar(theme, w, opts)
-    if C.style.titlebar == "large" then return C.large_header(theme, w, opts) end
-    local h = opts.height or C.px(64)
-    local pad = C.px(12)
-    local icon = C.px(30)
-    local slot = C.px(52)
-    local left_items = { C.hspace(pad) }
-    local used = pad * 2
-    if opts.back or opts.close then
-        left_items[#left_items + 1] = C.tap(C.center(slot, h, C.icon(theme, opts.back and "back" or "close", icon)),
-            opts.back or opts.close, nil, slot, h)
-        used = used + slot
-    end
-    local actions = {}
-    for _, a in ipairs(opts.actions or {}) do
-        actions[#actions + 1] = action_slot(theme, a, slot, h, icon)
-        used = used + slot
-    end
-    local title_w = w - used
-    local title
-    if C.style.label_caps then
-        title = C.label_text(theme, opts.title or "", 18, { max_width = title_w })
-    else
-        title = C.title_text(theme, opts.title or "", opts.title_size or 26, { max_width = title_w })
-    end
-    left_items[#left_items + 1] = C.left(title_w, h, title)
-    for _, a in ipairs(actions) do left_items[#left_items + 1] = a end
-    left_items[#left_items + 1] = C.hspace(pad)
-    if C.style.top_rule == false then return C.hgroup(left_items) end
-    return C.vgroup({ C.hgroup(left_items), C.separator(theme, w, C.style.rule == "text" and 2 or 1) })
+    return C.large_header(theme, w, opts)
 end
 
+-- 0.40.0: without LibriMela only Esplora and Altro (Home, Libreria and Cronologia are
+-- LibriMela's); inside LibriMela its own bar is the navigation
 C.NAV_ITEMS = {
-    { id = "home", label = "Home", icon = "home" },
-    { id = "library", label = "Libreria", icon = "library" },
     { id = "explore", label = "Esplora", icon = "explore" },
     { id = "more", label = "Altro", icon = "more" },
 }
 
---- Cella della barra in basso nello stile Scaffale (icona su pillola scura)
--- o Indice (solo testo sottolineato); nil per lo stile Libreria.
-local function nav_cell(theme, item, is_active, item_w, h)
-    local nav = C.style.nav
-    if nav == "text" then
-        local label = C.label_text(theme, item.label, 15, { color = theme.text })
-        local label_h = C.px(26)
-        local top = math.floor((h - label_h - C.px(10)) / 2)
-        return C.vgroup({
-            C.vspace(top),
-            C.center(item_w, label_h, label),
-            C.vspace(C.px(6)),
-            C.center(item_w, C.px(4), is_active and C.box(label:getSize().w, C.px(3), theme.text) or C.hspace(1)),
-        }, "center")
-    elseif nav == "pill" then
-        -- light pill with a dark outline: inverting the SVG on a dark pill turned it
-        -- into a light square (seen in the emulator on 30/11/2026)
-        local pill_w, pill_h = C.px(60), C.px(34)
-        local icon = C.icon(theme, is_active and (item.icon .. ".active") or item.icon, C.px(26))
-        local pill = FrameContainer:new({
-            bordersize = is_active and math.max(1, C.px(1.5)) or 0, color = theme.text,
-            padding = 0, margin = 0, radius = math.floor(pill_h / 2),
-            background = is_active and theme.surface or theme.bg, width = pill_w, height = pill_h,
-            C.center(pill_w - C.px(3), pill_h - C.px(3), icon),
-        })
-        return C.vgroup({
-            C.vspace(C.px(8)),
-            C.center(item_w, pill_h, pill),
-            C.vspace(C.px(4)),
-            C.center(item_w, C.px(20), C.text(theme, item.label, 14, { bold = is_active, color = is_active and theme.text or theme.text2 })),
-        }, "center")
-    end
-    return nil
-end
-
---- Barra di navigazione inferiore a quattro sezioni, nella forma dello stile.
+--- Barra di navigazione inferiore (senza LibriMela), come quella di LibriMela.
 function C.bottom_nav(theme, w, active, on_select, h)
     h = h or C.px(72)
     local item_w = math.floor(w / #C.NAV_ITEMS)
     local items = {}
     for _, item in ipairs(C.NAV_ITEMS) do
         local is_active = item.id == active
-        local cell = nav_cell(theme, item, is_active, item_w, h) or C.vgroup({
+        local cell = C.vgroup({
             C.vspace(C.px(8)),
             C.center(item_w, C.px(32), C.icon(theme, is_active and (item.icon .. ".active") or item.icon, C.px(30))),
             C.vspace(C.px(2)),
             C.center(item_w, C.px(20), C.text(theme, item.label, 14, { bold = is_active, color = is_active and theme.text or theme.text2 })),
             C.vspace(C.px(4)),
-            -- Mela: like LibriMela's bar, the active tab is only bold (no underline)
-            C.center(item_w, C.px(4), (is_active and not C.style.mela) and C.box(C.px(28), C.px(3), theme.accent, C.px(2)) or C.hspace(1)),
+            -- like LibriMela's bar, the active tab is only bold (no underline)
+            C.center(item_w, C.px(4), C.hspace(1)),
         }, "center")
         items[#items + 1] = C.tap(cell, function() on_select(item.id) end, nil, item_w, h)
     end
-    return C.vgroup({ C.separator(theme, w, C.style.rule == "text" and 2 or 1), C.hgroup(items) })
+    return C.vgroup({ C.separator(theme, w, 1), C.hgroup(items) })
 end
 
 --- Richiesta di un testo o numero in un dialogo (aperto dopo il tocco, vedi ui/present).
@@ -1112,19 +1006,13 @@ function C.pager(theme, w, page, pages, on_change)
     local side = full and C.px(64) or C.px(80)
     local function arrow(icon, enabled, target, hold_target)
         if not enabled then return C.hspace(side) end
-        local face
-        if C.style.mela then
-            face = C.round_button(theme, icon, nil, { size = C.px(40), icon_size = C.px(22) })
-        else
-            face = C.icon(theme, icon, C.px(full and 26 or 30))
-        end
+        local face = C.round_button(theme, icon, nil, { size = C.px(40), icon_size = C.px(22) })
         return C.tap(C.center(side, h, face), function() on_change(target) end,
             hold_target and function() on_change(hold_target) end or nil, side, h)
     end
     local mid = w - side * (full and 4 or 2)
-    -- in words as in the mockup (Mela); the other styles keep «1 / 151»
-    local label_text = (full or C.style.mela) and string.format("Pagina %d di %d", page, math.max(1, pages))
-        or string.format("%d / %d", page, pages)
+    -- in words as in the mockup
+    local label_text = string.format("Pagina %d di %d", page, math.max(1, pages))
     local label = C.tap(C.center(mid, h, C.text(theme, label_text, 16,
         { color = (full and pages > 1) and theme.text or theme.text2 })), function()
         if pages <= 1 then return end
@@ -1246,8 +1134,7 @@ function C.empty_state(theme, w, h, title, message, action_label, action_cb, opt
             action_label = action_cb and action_label or nil, on_action = action_cb })
         if own then return own end
     end
-    local heading = C.style.mela and C.title_text(theme, title, 24, { max_width = w - C.px(32) })
-        or C.text(theme, title, 22, { bold = true, max_width = w - C.px(32) })
+    local heading = C.title_text(theme, title, 24, { max_width = w - C.px(32) })
     local items = {}
     if opts.icon and h >= C.px(360) then
         items[#items + 1] = C.center(w, C.px(64), C.icon(theme, opts.icon, C.px(52)))
@@ -1302,19 +1189,20 @@ end
 
 --- Stato di errore a tutta pagina: titolo per tipo, messaggio, «Riprova» e,
 -- per gli errori di rete, un rimando ai capitoli già scaricati.
--- `opts`: retry (funzione), library (funzione per «Apri la Libreria»), title.
+-- `opts`: retry (funzione), downloaded (funzione per «Capitoli scaricati»: la pagina
+-- Download; 0.40.0, prima «Apri la Libreria»), title.
 function C.error_state(theme, w, h, err, opts)
     opts = opts or {}
     local message = type(err) == "table" and err.message or (err and tostring(err)) or nil
     local offline = C.is_offline_error(err)
-    if offline and opts.library then
+    if offline and opts.downloaded then
         message = (message and (message .. " ") or "") .. "I capitoli scaricati restano leggibili."
     end
     return C.empty_state(theme, w, h, opts.title or C.error_title(err), message,
         opts.retry and "Riprova" or nil, opts.retry, {
             icon = offline and "offline" or "warning", error = true,
-            secondary_label = offline and opts.library and "Apri la Libreria" or nil,
-            secondary_cb = opts.library,
+            secondary_label = offline and opts.downloaded and "Capitoli scaricati" or nil,
+            secondary_cb = opts.downloaded,
         })
 end
 

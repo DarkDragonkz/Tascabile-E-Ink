@@ -430,6 +430,7 @@ T.test("Registro: una fonte rotta si salta, le altre restano e la principale non
     local saved_logger, warned = package.loaded.logger, 0
     package.loaded.logger = { warn = function() warned = warned + 1 end, info = function() end,
         dbg = function() end, err = function() end }
+    local root = T.tmpdir("works-broken-source")
     local ok, err = pcall(function()
         local R = require("tascabile/sources/registry")
         T.eq(#R.definitions(), #Registry.MODULES - 1, "le altre fonti ci sono")
@@ -438,8 +439,17 @@ T.test("Registro: una fonte rotta si salta, le altre restano e la principale non
         T.eq(R.gone("atsu"), nil)
         T.eq(R.retired(real.id), false, "la fonte rotta non è «tolta»")
         T.eq(warned, 1, "scritta nel log una volta")
+        -- 0.40.0 (P2): said as «not loaded», with its name, and no invitation to unlink
+        T.eq(R.unloaded(real.id), true)
+        T.eq(R.unloaded("atsu"), false)
+        local g = R.gone(real.id)
+        T.eq(g and g.name, "WeebCentral", "il nome della fonte, non l'id")
+        T.eq(g.status, "non caricata")
+        local said = R.gone_message(real.id)
+        T.ok(said:find("non si è caricata", 1, true) and said:find("riavvia", 1, true), said)
+        T.ok(not said:find("Gestisci fonti", 1, true) and not said:find("toglila", 1, true), "niente invito a scollegare")
+        T.eq(R.gone("mangadot").status, "non più disponibile")
         -- Tascabile opens, and a work whose primary is the broken source keeps it
-        local root = T.tmpdir("works-broken-source")
         local lib = Library.open(root .. "/tascabile/library")
         local wc = add_series(lib, real.id, "rotta", "en", { library = true, chapters = chapters("w", 1, 2) })
         local at = add_series(lib, "atsu", "R", "en", { chapters = chapters("a", 1, 2) })
@@ -451,6 +461,32 @@ T.test("Registro: una fonte rotta si salta, le altre restano e la principale non
         T.eq(ctx.library:primary_key(at), wc, "la principale resta la fonte rotta")
         local ctx2 = Context.new(opts)
         T.ok(ctx2.library, "si apre anche una seconda volta")
+        -- 0.40.0 (P1): a download of the broken source fails as «missing», a MangaDot one as gone
+        local md = ctx2.library:upsert({ source = "mangadot", id = "q", title = "Q", kind = "manga", lang = "en" }).key
+        ctx2.library:set_chapters(md, chapters("u", 1, 1))
+        ctx2.library:save()
+        ctx2.queue:enqueue(wc, { "w1" })
+        ctx2.queue:enqueue(md, { "u1" })
+        local job, mjob = ctx2.queue:find(wc, "w1"), ctx2.queue:find(md, "u1")
+        T.eq(job.state, "failed")
+        T.eq(job.error_kind, "source_missing")
+        T.ok(job.error:find("non si è caricata", 1, true), job.error)
+        T.eq(mjob.state, "failed")
+        T.eq(mjob.error_kind, nil, "MangaDot: tolta davvero")
+        ctx2.queue:start()
+        T.eq(ctx2.queue:find(wc, "w1").state, "failed", "nella stessa sessione resta fermo")
+        ctx2.queue:save()
+        -- «Continua a leggere»: a MangaDot entry of that work does not take the place of the
+        -- primary just because the primary did not load
+        local lib2 = ctx2.library
+        local mdw = lib2:upsert({ source = "mangadot", id = "w", title = "W", kind = "manga", lang = "en" }).key
+        lib2:set_chapters(mdw, chapters("x", 1, 2))
+        lib2:set_progress(mdw, "x1", 2, 10)
+        local wid = lib2:get(wc).work
+        table.insert(lib2:_works()[wid].members, mdw)
+        lib2:get(mdw).work = wid
+        local cont = lib2:continue_reading(5)
+        T.eq(cont[1] and cont[1].key, wc, "la principale, non la voce MangaDot")
     end)
     package.loaded.logger = saved_logger
     package.preload[name] = nil
@@ -458,6 +494,21 @@ T.test("Registro: una fonte rotta si salta, le altre restano e la principale non
     package.loaded["tascabile/sources/registry"] = saved.registry
     package.loaded["tascabile/core/context"] = saved.context
     assert(ok, err)
+    -- a restart with the file repaired: the download goes back in the queue by itself
+    local fixed = require("tascabile/core/context").new({ data_dir = root .. "/tascabile",
+        download_dir = root .. "/Tascabile", transport = T.fake_transport({}) })
+    local wc_key
+    for _, job in ipairs(fixed.queue:jobs()) do
+        if job.key:find("^" .. real.id .. ":") then wc_key = job.key end
+    end
+    -- at the queue's start (paused, so nothing is downloaded here)
+    fixed.queue:pause()
+    fixed.queue:start()
+    T.eq(fixed.queue:find(wc_key, "w1").state, "queued", "di nuovo in coda, senza «Riprova»")
+    T.eq(fixed.queue:find(wc_key, "w1").error, nil)
+    local md_job
+    for _, job in ipairs(fixed.queue:jobs()) do if job.key:find("^mangadot:") then md_job = job end end
+    T.eq(md_job.state, "failed", "il download MangaDot resta fallito")
 end)
 
 T.test("Opere con MangaDot già sistemate: alla riapertura niente da salvare, nessun file dei capitoli aperto (0.39.4)", function()
@@ -572,4 +623,82 @@ T.test("Collegare dalla pagina di Atsumaru una MangaDot già in un'opera: niente
     assert(lib:link(at, md))
     T.eq(lib:get(at).tracking_off, true, "la scelta passa all'opera")
     T.eq(lib:get(md).tracking_off, nil)
+end)
+
+-- 0.40.0 (revisione della 0.39.4)
+T.test("Sistemazione opera per opera: un errore rimette com'era solo quell'opera, le altre si sistemano (P3)", function()
+    local lib = new_library("works-settle-atomic")
+    local function pair(n)
+        local md = add_series(lib, "mangadot", n, "en", { library = true, chapters = chapters("u" .. n .. "-", 1, 2) })
+        lib:set_status(md, "reading")
+        lib:get(md).tracking = { media = 70 + tonumber(n) }
+        local at = add_series(lib, "atsu", "A" .. n, "en", { chapters = chapters("a" .. n .. "-", 1, 2) })
+        lib:_works()["w" .. n] = { primary = md, members = { md, at } }
+        lib:get(md).work, lib:get(at).work = "w" .. n, "w" .. n
+        return md, at
+    end
+    local md1, at1 = pair("1")
+    local md2, at2 = pair("2")
+    local md3, at3 = pair("3")
+    lib:get(md3).last_read_at = "ieri" -- a strange value in the index
+    local bad = lib:_works().w1
+    local real = lib._settle_gone
+    lib._settle_gone = function(l, work, ...)
+        if work == bad then
+            -- half done, then an error
+            l:get(at1).tracking, l:get(md1).tracking = l:get(md1).tracking, nil
+            bad.primary = at1
+            error("dato strano")
+        end
+        return real(l, work, ...)
+    end
+    local failed = lib:settle_gone_works()
+    lib._settle_gone = nil
+    T.eq(failed, 1)
+    T.eq(lib:primary_key(md1), md1, "l'opera con l'errore torna com'era")
+    T.eq(lib:_works().w1.primary, md1, "opera: principale ripristinata")
+    T.same(lib:_works().w1.members, { md1, at1 }, "opera: membri ripristinati")
+    T.eq(lib:get(md1).tracking and lib:get(md1).tracking.media, 71, "tracciamento al suo posto")
+    T.eq(lib:get(at1).tracking, nil)
+    T.eq(lib:primary_key(md2), at2, "le altre opere si sistemano")
+    T.eq(lib:primary_key(md3), at3, "anche quella con una data strana")
+end)
+
+T.test("File dei capitoli danneggiato: riparato una volta, senza avviso a ogni apertura (P4)", function()
+    local dir = T.tmpdir("works-peek-damaged")
+    local lib = Library.open(dir)
+    local key = add_series(lib, "atsu", "D", "en", { chapters = chapters("a", 1, 3) })
+    lib:save()
+    local path = lib:_chapter_path(key)
+    os.remove(path .. ".bak")
+    local f = assert(io.open(path, "wb"))
+    f:write("return {{{ rotto")
+    f:close()
+    local again = Library.open(dir)
+    again:peek_chapter_data(key)
+    T.eq(again:chapter_problems()[key], "reset")
+    T.ok(again.chapter_stores[key], "aperto davvero, per ripararlo")
+    T.ok(fs.is_file(path .. ".corrupt"), "il file guasto è messo da parte, come dice l'avviso")
+    again:save()
+    local third = Library.open(dir)
+    third:peek_chapter_data(key)
+    T.eq(third:chapter_problems()[key], nil, "alla riapertura niente avviso")
+end)
+
+T.test("Context.new: un errore nella sistemazione delle opere non impedisce di aprire Tascabile (P5)", function()
+    local root = T.tmpdir("works-settle-error")
+    local saved_logger, warned = package.loaded.logger, {}
+    package.loaded.logger = { warn = function(...) warned[#warned + 1] = table.concat({ ... }, " ") end,
+        info = function() end, dbg = function() end, err = function() end }
+    local real = Library.settle_gone_works
+    Library.settle_gone_works = function() error("rotto") end
+    local ok, ctx = pcall(require("tascabile/core/context").new, { data_dir = root .. "/tascabile",
+        download_dir = root .. "/Tascabile", transport = T.fake_transport({}) })
+    Library.settle_gone_works = real
+    package.loaded.logger = saved_logger
+    T.ok(ok, tostring(ctx))
+    T.ok(ctx.library, "Tascabile si apre")
+    local logged = false
+    for _, line in ipairs(warned) do if line:find("non sistemate", 1, true) then logged = true end end
+    T.ok(logged, "scritto nel log")
 end)

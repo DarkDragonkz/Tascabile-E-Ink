@@ -2,13 +2,15 @@
 Altro / Impostazioni Tascabile (§28, mockup 04): una pagina di categorie (Lettura,
 Aspetto, Fonti, Download e archiviazione; Network Gateway, Backup e dati,
 Aggiornamenti, Informazioni), ognuna con le sue impostazioni in una pagina propria.
-Fuori da LibriMela in cima anche Cronologia e Download.
+Fuori da LibriMela in cima anche Download e dove sono Libreria e Cronologia.
 ]]
 
 local C = require("tascabile/ui/components")
-local Theme = require("tascabile/ui/theme")
 
 local More = {}
+
+--- Senza LibriMela attivo: Tascabile non ha Libreria né Cronologia proprie (0.40.0).
+More.NO_LIBRARY = "Per Libreria e Cronologia attiva LibriMela"
 More.__index = More
 
 --- Categorie della prima pagina, nell'ordine del mockup.
@@ -176,8 +178,9 @@ function More:category_row(row, id, subtitle)
     row({ title = c.title, subtitle = subtitle, icon = c.icon, callback = function() self:open(id) end })
 end
 
---- Prima pagina: le categorie (mockup 04); fuori da LibriMela, in cima, Cronologia e
--- Download (dentro LibriMela sono in Esplora). Senza scelte: ogni riga apre una pagina.
+--- Prima pagina: le categorie (mockup 04); fuori da LibriMela, in cima, Download
+-- (dentro LibriMela è in Esplora) e dove trovare Libreria e Cronologia. Senza scelte:
+-- ogni riga apre una pagina.
 function More:root_rows()
     local app, ctx = self.app, self.app.ctx
     local s, queue = ctx.settings, ctx.queue
@@ -187,11 +190,8 @@ function More:root_rows()
     local hub = app.hub and app:hub()
     if not hub then
         section("Libreria")
-        -- every style: the Home links to it only in the Mela style (B and C had no way in)
-        local recent = #ctx.library:history(200)
-        row({ title = "Cronologia", subtitle = "I capitoli letti di recente", icon = "clock",
-            right = recent > 0 and tostring(recent) or "Vuota",
-            callback = function() app:push(require("tascabile/ui/screens/history").new(app)) end })
+        -- 0.40.0: Libreria and Cronologia are LibriMela's (the user's decision of 13/12/2026)
+        row({ title = More.NO_LIBRARY, icon = "library", chevron = false })
         local pending = queue:pending_count()
         row({ title = "Download", subtitle = "Coda, capitoli scaricati e spazio occupato", icon = "download",
             right = (pending > 0 and (pending .. " da scaricare") or "Vuota") .. (queue.paused and pending > 0 and " · in pausa" or ""),
@@ -199,8 +199,7 @@ function More:root_rows()
     end
     section("Preferenze")
     self:category_row(row, "lettura", "Direzione, doppie pagine e fine capitolo")
-    self:category_row(row, "aspetto", app.integrated and "Colori e aggiornamento E-Ink; stile senza " .. (app.host_name or "LibriMela")
-        or "Colori, aggiornamento E-Ink, stile e tema")
+    self:category_row(row, "aspetto", "Colori e aggiornamento E-Ink")
     self:category_row(row, "fonti", "Cataloghi, lingue e verifica delle fonti")
     self:category_row(row, "archivio", "Cartella, cache e spazio libero")
     section("Servizi e dati")
@@ -309,7 +308,7 @@ function More:rows()
     elseif cat == "aspetto" then
     section("Schermo")
     local screen_color = require("tascabile/ui/theme").screen_color()
-    local desc, value = More.color_description(screen_color, s:get("color_mode"), app.theme and app.theme.night)
+    local desc, value = More.color_description(screen_color, s:get("color_mode"), app.theme and app.theme.screen_inverted)
     if screen_color then
         row({ title = "Colori", subtitle = desc, subtitle_lines = 2, right = value, callback = function()
             pick("Colori", s:get("color_mode") == "gray" and "gray" or "auto",
@@ -325,14 +324,6 @@ function More:rows()
         for _, n in ipairs({ 1, 3, 6, 10, 0 }) do choices[#choices + 1] = { n, n == 0 and "Mai" or ("Ogni " .. n) } end
         pick("Refresh completo", s:get("full_refresh_every"), choices, function(n) s:set("full_refresh_every", n) app:save_data(s) app:refresh() end)
     end })
-    -- style and theme: here without LibriMela, in "Modalità autonoma" inside it
-    if app.integrated then
-        section("Modalità autonoma")
-        self:style_rows(row, true)
-    else
-        section("Stile e tema")
-        self:style_rows(row)
-    end
 
     elseif cat == "fonti" then
     section("Fonti")
@@ -434,31 +425,6 @@ function More:info_rows(section, row)
     row({ title = "Componenti di terze parti", subtitle = "Librerie e materiali usati", callback = notices, chevron = notices ~= nil })
     section("Progetto")
     row({ title = "Codice e segnalazioni", subtitle = "github.com/DarkDragonkz/Tascabile-E-Ink", chevron = false })
-end
-
---- Stile e tema. Dentro LibriMela valgono solo quando Tascabile è aperto senza LibriMela.
-function More:style_rows(row, standalone_only)
-    local app, s = self.app, self.app.ctx.settings
-    local Style = require("tascabile/ui/style")
-    local style = Style.get(s:get("style"))
-    local host = app.host_name or "LibriMela"
-    row({ title = standalone_only and ("Stile senza " .. host) or "Stile", subtitle = style.hint, subtitle_lines = 2,
-        right = style.letter .. " · " .. style.name, callback = function()
-        local items = {}
-        for _, id in ipairs(Style.ORDER) do
-            local def = Style.DEFS[id]
-            items[#items + 1] = { text = (s:get("style") == id and "✓ " or "") .. def.letter .. " · " .. def.name,
-                callback = function() app:set_style(id) end }
-        end
-        app:menu(standalone_only and ("Stile senza " .. host) or "Stile", items)
-    end })
-    row({ title = standalone_only and ("Tema senza " .. host) or "Tema", right = Theme.PALETTES[s:get("theme")].name, callback = function()
-        local items = {}
-        for _, id in ipairs(Theme.ORDER) do
-            items[#items + 1] = { text = (s:get("theme") == id and "✓ " or "") .. Theme.PALETTES[id].name, callback = function() app:set_theme(id) end }
-        end
-        app:menu(standalone_only and ("Tema senza " .. host) or "Tema", items)
-    end })
 end
 
 function More:on_page(delta)
@@ -565,45 +531,7 @@ function More:build_mela(w, h)
 end
 
 function More:build(w, h)
-    if C.style.mela then return self:build_mela(w, h) end
-    local theme = self.app.theme
-    local rows = self:rows()
-    local widgets, heights, sections = {}, {}, {}
-    for i, r in ipairs(rows) do
-        local wd
-        if r.section then
-            wd = C.vgroup({ C.vspace(C.px(4)),
-                C.hgroup({ C.hspace(C.px(16)), C.left(w, C.px(40), C.text(theme, r.section, 16, { bold = true, color = theme.text2 })) }) })
-            sections[i] = true
-        else
-            local opts = r
-            if r.icon then
-                opts = {}
-                for k, v in pairs(r) do opts[k] = v end
-                opts.leading, opts.leading_w = C.icon(theme, r.icon, C.px(24)), C.px(40)
-            end
-            wd = C.vgroup({ C.row(theme, w, opts), C.separator(theme, w) })
-        end
-        widgets[i], heights[i] = wd, wd:getSize().h
-    end
-    local pages = More.paginate(heights, sections, h)
-    local pager_h = 0
-    if #pages > 1 then
-        pager_h = C.px(48)
-        pages = More.paginate(heights, sections, h - pager_h)
-    end
-    self.pages = #pages
-    self.page_rows = pages
-    if self.page > #pages then self.page = #pages end
-    local items = {}
-    local cont = pages[self.page].continued
-    if cont then items[#items + 1] = widgets[cont] end
-    for _, idx in ipairs(pages[self.page]) do items[#items + 1] = widgets[idx] end
-    if #pages <= 1 then return C.top(w, h, C.vgroup(items)) end
-    return C.vgroup({
-        C.top(w, h - pager_h, C.vgroup(items)),
-        C.pager(theme, w, self.page, self.pages, function(p) self:on_page(p - self.page) end),
-    })
+    return self:build_mela(w, h)
 end
 
 return More

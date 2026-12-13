@@ -43,9 +43,9 @@ local App = InputContainer:extend({
     is_always_active = true,
 })
 
+-- 0.40.0: no Home, Libreria and Cronologia of its own (LibriMela has them): the root
+-- is Esplora, with and without LibriMela
 local SCREENS = {
-    home = "tascabile/ui/screens/home",
-    library = "tascabile/ui/screens/library",
     updates = "tascabile/ui/screens/updates",
     explore = "tascabile/ui/screens/explore",
     more = "tascabile/ui/screens/more",
@@ -63,7 +63,8 @@ function App:init()
         self.key_events.NextPageTascabile = { { Device.input.group.PgFwd } }
         self.key_events.PrevPageTascabile = { { Device.input.group.PgBack } }
     end
-    self.tab = self.tab or "home"
+    -- a section that no longer exists (an older call: "home", "library") opens Esplora
+    if not SCREENS[self.tab or ""] then self.tab = "explore" end
     self.stacks = {}
     self.tasks = {}
     self.refresh_count = 0
@@ -113,19 +114,15 @@ function App:_attach_librimela()
     self.host, self.host_name = "librimela", LM.HOST_NAME
     self.lm_api = api
     self.content_w, self.content_h = area.w, area.h
-    if self.tab == "home" then
-        -- LibriMela's Home lists Tascabile's series: no Home section here
-        for i = #(self.stacks.home or {}), 1, -1 do self:_leave(self.stacks.home[i]) end
-        self.stacks.home = nil
-        self.tab = self.lm_tab == "explore" and "explore" or "library"
-    end
     self:_load_theme()
     self:rebuild()
     return true
 end
 
---- Tema (colori) e stile (forma). "Colori: bianco e nero" usa i grigi anche su
--- uno schermo a colori; sul Paperwhite i grigi sono l'unica possibilità.
+--- Colori e forma: sempre quelli di LibriMela (stile Mela; dalla 0.40.0 niente altri
+-- stili né temi). "Colori: bianco e nero" usa i grigi anche su uno schermo a colori;
+-- sul Paperwhite i grigi sono l'unica possibilità. Le scelte salvate da versioni
+-- precedenti («scaffale», «scuro»…) restano nel file e non si usano.
 function App:_load_theme()
     local s = self.ctx.settings
     local color = Theme.use_color(s)
@@ -156,47 +153,12 @@ function App:_load_theme()
         Style.DEFS.librimela.title_font = LM.title_font(tokens) or Style.FONTS.serif_bold
         C.set_style("librimela")
     else
-        self.theme = Theme.new(s:get("theme"), color, Blitbuffer, Screen.night_mode and true or false)
-        C.set_style(s:get("style"))
+        -- without LibriMela: its default colours; night mode is KOReader's inversion,
+        -- as inside LibriMela
+        self.theme = Theme.new("mela", color, Blitbuffer, Screen.night_mode and true or false)
+        C.set_style("libreria")
     end
     self.style = C.style
-end
-
-function App:set_theme(id)
-    self.ctx.settings:set("theme", id)
-    self:save_data(self.ctx.settings)
-    self:_load_theme()
-    self:refresh("full")
-end
-
---- Cambia stile e applica le sue proposte (tema, vista della libreria).
--- Le schermate già aperte vengono ricostruite da capo; nella scheda attuale si
--- riaprono quelle che sanno farlo (`reopen`): si resta in Aspetto.
-function App:set_style(id)
-    local s = self.ctx.settings
-    s:set("style", id)
-    require("tascabile/ui/style").apply_preset(s, id)
-    self:save_data(s)
-    self:_load_theme()
-    local path = {}
-    for i, screen in ipairs(self.stacks[self.tab] or {}) do
-        if i > 1 then
-            if type(screen.reopen) ~= "function" then break end
-            path[#path + 1] = screen
-        end
-    end
-    for tab, stack in pairs(self.stacks) do
-        for i = #stack, 1, -1 do self:_leave(stack[i]) end
-        self.stacks[tab] = nil
-    end
-    local stack = self:stack()
-    for _, screen in ipairs(path) do
-        local fresh = screen:reopen()
-        if not fresh then break end
-        stack[#stack + 1] = fresh
-        if fresh.on_enter then fresh:on_enter() end
-    end
-    self:refresh("full")
 end
 
 function App:set_color_mode(mode)
@@ -281,8 +243,8 @@ function App:_leave(screen)
 end
 
 --- Dentro LibriMela le sezioni non sono schede: Tascabile è la scheda Esplora di
--- LibriMela, e Novità, Libreria, Cronologia, Download e Altro si aprono da lì come
--- pagine (con «indietro»), senza doppioni della barra in basso di LibriMela.
+-- LibriMela, e Novità, Download e Altro si aprono da lì come pagine (con «indietro»),
+-- senza doppioni della barra in basso di LibriMela. Libreria e Cronologia sono le sue.
 function App:hub()
     return self.integrated and self.host == "librimela"
 end
@@ -309,7 +271,7 @@ function App:open_section(id)
     self:push(Root.new(self))
 end
 
---- Apre la scheda di una serie (riassunto da ricerca, libreria o Home).
+--- Apre la scheda di una serie (da ricerca, catalogo, Novità o da LibriMela).
 function App:open_series(item)
     local Series = require("tascabile/ui/screens/series")
     self:push(Series.new(self, item))

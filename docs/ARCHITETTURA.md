@@ -7,7 +7,7 @@ Tascabile-E-Ink/
 ├── tascabile.koplugin/            ← la cartella da copiare in koreader/plugins/
 │   ├── _meta.lua                  nome e descrizione nel menu Plugin di KOReader
 │   ├── main.lua                   ingresso: menu, azioni Dispatcher, eventi del lettore
-│   ├── icons/                     icone SVG (tratto, invertite nel tema scuro)
+│   ├── icons/                     icone SVG (tratto; in modalità notte le inverte lo schermo)
 │   └── tascabile/                 tutti i moduli, con prefisso unico
 │       ├── core/        context (servizi condivisi), model (ID e capitoli), updater (GitHub Releases)
 │       ├── sources/     base (contratto), registry, mangaworld, weebcentral, readcomicsonline, batcave

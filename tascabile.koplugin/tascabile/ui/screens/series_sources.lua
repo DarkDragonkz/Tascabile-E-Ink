@@ -211,7 +211,8 @@ function SeriesSources:describe(entry)
     local parts = {}
     if entry.lang == "it" then parts[#parts + 1] = "Italiano" elseif entry.lang == "en" then parts[#parts + 1] = "Inglese" end
     -- a source taken out of Tascabile (MangaDot): said here too, where it is replaced
-    if self.app.ctx:gone(entry.source) then parts[#parts + 1] = "non più disponibile" end
+    local gone = self.app.ctx:gone(entry.source)
+    if gone then parts[#parts + 1] = gone.status end
     local listed = #self.app.ctx.library:chapter_data(entry.key).chapters
     local n = listed > 0 and listed or (entry.chapter_count or 0)
     parts[#parts + 1] = text.thousands(n) .. " " .. text.units(entry.kind, n)

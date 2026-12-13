@@ -44,8 +44,8 @@ python3 scripts/package.py                           # ZIP installabile in dist/
   fede LuaJIT su Linux o WSL e la CI. In WSL da Git Bash usare `MSYS_NO_PATHCONV=1`.
 - Misure del modello (non è un test): `luajit tests/bench.lua`.
 - Per l'interfaccia: aggiungere il caso a `tests/test_ui_smoke.lua` e provare nell'emulatore
-  (`scripts/emu-iso.sh`, istruzioni nell'intestazione) nei tre stili, su Colorsoft e
-  Paperwhite.
+  (`scripts/emu-iso.sh`, istruzioni nell'intestazione) dentro LibriMela (stile Mela), su
+  Colorsoft e Paperwhite.
 
 ## Pubblicare una release
 

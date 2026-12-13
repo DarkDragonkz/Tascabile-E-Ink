@@ -272,6 +272,25 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.40.0 (13/12/2026), gruppo 4: solo Mela, dentro LibriMela.** Decisione dell'utente del
+  13/12/2026 («Togli tutto»): tolte Home, Libreria e Cronologia di Tascabile (`home.lua`,
+  `library.lua`, `history.lua`), gli stili Scaffale e Indice e i temi Paper, Bianco, Alto
+  contrasto e Scuro. Senza LibriMela si apre su Esplora (Novità, ricerca, fonti) e Altro, con la
+  riga «Per Libreria e Cronologia attiva LibriMela»; la base della pila è Esplora in entrambi i
+  casi. Le impostazioni salvate (`scaffale`, `indice`, `dark`, `paper`…) restano nel file e si
+  leggono come Mela (`Style.get`, `Theme.new`); `storage/library.lua` e le raccolte non cambiano.
+  Notte: palette Mela chiara con `screen_inverted`, come LibriMela. «Non aggiunti» di AniList in
+  Altro › AniList. Pulizia: tolti i rami `C.style.mela` sempre veri e i loro `else` (schermate,
+  componenti, `sheet.lua` senza modo «native»); `style.lua` resta con le due varianti di Mela
+  (da sola e dentro LibriMela: carattere dei titoli dai token, barra delle pagine completa).
+  Restano, innocui, i rami `theme.dark`/`theme.night` in `components.lua` (il tema non li
+  imposta più). Punti bassi della revisione della 0.39.4: P1 fonte «non caricata» (nome e
+  stato, pulsante «Fonte non caricata», nessun invito a scollegarla); P2 `continue_reading` con
+  `Registry.retired` e download `source_missing` rimessi in coda all'avvio della coda; P3
+  `settle_gone_works` opera per opera, tutto o niente; P4 `peek_chapter_data` ripara una volta
+  un file danneggiato; P5 `Context.new` regge un errore di `settle_gone_works`. 16 mutazioni
+  (P1–P4 e gruppo 4), tutte uccise dopo due test rafforzati (avvio della coda, opera
+  ripristinata). 435 test, luacheck 0.
 - **0.39.4 (13/12/2026), revisione della 0.39.3.** R1: `Registry.definitions()` carica ogni
   modulo con `pcall(require)`, salta quello rotto (un avviso nel log, l'elenco si costruisce una
   volta) e assegna comunque l'elenco: in LuaJIT un `require` fallito resta fallito, e la 0.39.3

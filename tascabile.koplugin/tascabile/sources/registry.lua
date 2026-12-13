@@ -21,7 +21,15 @@ Registry.MODULES = {
 -- «Gestisci fonti» o si tolgono dalla Libreria.
 local FORMER_NAMES = { mangadot = "MangaDot" }
 
+--- Nomi delle fonti di `MODULES`, per dire quale non si è caricata (il modulo non c'è).
+local MODULE_NAMES = {
+    mangaworld = "MangaWorld", atsu = "Atsumaru", weebcentral = "WeebCentral",
+    readcomicsonline = "ReadComicsOnline", batcave = "BatCave",
+}
+
 local definitions
+-- 0.40.0: ids of the modules that did not load in this session (id = file name)
+local unloaded = {}
 
 local function log_warn(...)
     local ok, logger = pcall(require, "logger")
@@ -39,6 +47,7 @@ function Registry.definitions()
             if ok and type(def) == "table" then
                 list[#list + 1] = def
             else
+                unloaded[name:match("([^/]+)$")] = true
                 log_warn("Tascabile: fonte non caricata:", name, tostring(def))
             end
         end
@@ -54,11 +63,22 @@ function Registry.definition(id)
     return nil
 end
 
---- Fonte tolta (o sconosciuta, per esempio da un backup di una versione più nuova):
--- { name } oppure nil per una fonte esistente e per le serie locali.
+--- Fonte che in questa sessione non si è caricata per un errore (file rotto): torna con
+-- un riavvio o un aggiornamento, non è tolta (0.40.0).
+function Registry.unloaded(id)
+    Registry.definitions()
+    return id ~= nil and unloaded[id] == true
+end
+
+--- Fonte che non c'è: tolta (MangaDot), sconosciuta (per esempio da un backup di una versione
+-- più nuova) o non caricata per un errore. { name, status [, unloaded] } oppure nil per una
+-- fonte esistente e per le serie locali. `status` è la parola da mostrare accanto al nome.
 function Registry.gone(id)
     if id == nil or id == "local" or Registry.definition(id) then return nil end
-    return { name = FORMER_NAMES[id] or tostring(id) }
+    if Registry.unloaded(id) then
+        return { name = MODULE_NAMES[id] or tostring(id), status = "non caricata", unloaded = true }
+    end
+    return { name = FORMER_NAMES[id] or tostring(id), status = "non più disponibile" }
 end
 
 --- Fonte tolta davvero da Tascabile (in `FORMER_NAMES`): solo per queste la principale di
@@ -72,6 +92,10 @@ end
 function Registry.gone_message(id)
     local gone = Registry.gone(id)
     if not gone then return nil end
+    if gone.unloaded then
+        return gone.name .. " non si è caricata per un errore: riavvia KOReader; se resta così,"
+            .. " aggiorna Tascabile. Le serie, le letture e i capitoli scaricati restano."
+    end
     return gone.name .. " non è più disponibile: collega la serie a un'altra fonte da «Gestisci fonti»"
         .. " (diventa la principale e riprende dal capitolo in corso), oppure toglila dalla Libreria."
         .. " Letture e capitoli scaricati restano."

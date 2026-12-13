@@ -7,7 +7,6 @@ proporzione 2:3 e il numero di righe per pagina è quello che entra senza
 tagliare nulla. Si decodificano solo le copertine della pagina visibile.
 ]]
 
-local FrameContainer = require("ui/widget/container/framecontainer")
 local C = require("tascabile/ui/components")
 local Registry = require("tascabile/sources/registry")
 local Resume = require("tascabile/ui/resume")
@@ -74,7 +73,7 @@ function Grid.layout(w, h, cols, opts)
     local max_cell_w = math.floor((w - side * 2 - gap * (cols - 1)) / cols)
     local full_h = math.floor(max_cell_w * 1.5) + C.px(8) + caption_h
     -- rows: as many as fit with covers at >= 90% of the column width (at 75% the
-    -- 4 columns of Scaffale got a third row of small covers and cut titles); a
+    -- 4 columns got a third row of small covers and cut titles); a
     -- 2-column grid still shows two rows when there is room for readable covers
     local rows = opts.rows or math.max(1, math.floor(h / (full_h * 0.9)))
     if not opts.rows and cols == 2 and rows < 2 and h >= 2 * (caption_h + gap + C.px(150)) then rows = 2 end
@@ -107,28 +106,12 @@ function Grid.cell(app, screen, item, L, opts)
         marks[#marks + 1] = C.vgroup({ C.vspace(L.cover_h - ob:getSize().h - C.px(6)),
             C.hgroup({ C.hspace(C.px(6)), ob }) })
     end
-    if C.style.badge == "round" then
-        -- Mela: round count badge top-right (new chapters)
-        local new = item.badge and item.badge:match("^%+(%d+)$")
-        if new then
-            local mark = C.round_badge(theme, new)
-            local mw = mark:getSize().w
-            marks[#marks + 1] = C.hgroup({ C.hspace(L.cell_w - mw - C.px(10)), C.vgroup({ C.vspace(C.px(6)), mark }) })
-        end
-    elseif item.badge and item.badge ~= "" then
-        local mark
-        if C.style.badge == "corner" then
-            -- Scaffale / Indice: square on the top-left corner, as in the mockups
-            local t = C.text(theme, (item.badge:gsub("^%+", "")), 14, { bold = true, color = theme.bg })
-            local bw = math.max(C.px(26), t:getSize().w + C.px(10))
-            mark = C.hgroup({ C.hspace(C.px(6)), C.vgroup({ C.vspace(C.px(6)), FrameContainer:new({
-                bordersize = 0, padding = 0, margin = 0, radius = C.px(C.style.id == "indice" and 0 or 5),
-                background = theme.text, width = bw, height = C.px(26), C.center(bw, C.px(26), t),
-            }) }) })
-        else
-            mark = C.right(L.cell_w, C.px(34), C.chip(theme, item.badge, { active = true, size = 13 }))
-        end
-        marks[#marks + 1] = mark
+    -- Mela: round count badge top-right (new chapters)
+    local new = item.badge and item.badge:match("^%+(%d+)$")
+    if new then
+        local mark = C.round_badge(theme, new)
+        local mw = mark:getSize().w
+        marks[#marks + 1] = C.hgroup({ C.hspace(L.cell_w - mw - C.px(10)), C.vgroup({ C.vspace(C.px(6)), mark }) })
     end
     if #marks > 1 then badge = C.overlap(L.cell_w, L.cover_h, marks) end
     -- captions aligned on the left, like LibriMela and Apple Books
@@ -140,10 +123,6 @@ function Grid.cell(app, screen, item, L, opts)
     }
     if opts.subtitle ~= false and item.subtitle and item.subtitle ~= "" then
         lines[#lines + 1] = caption(C.text(theme, item.subtitle, 13, { color = theme.text2, max_width = L.cell_w }))
-    end
-    if opts.progress and item.progress and C.style.badge ~= "round" then
-        lines[#lines + 1] = C.vspace(C.px(6))
-        lines[#lines + 1] = C.progress(theme, L.cell_w, C.px(4), item.progress)
     end
     local cell = C.vgroup(lines)
     return C.tap(C.left(L.cell_w, L.cell_h, cell), function() opts.on_tap(item) end,

@@ -136,51 +136,7 @@ function Sources:check(source)
 end
 
 function Sources:build(w, h)
-    if C.style.mela then return self:build_mela(w, h) end
-    local app, theme = self.app, self.app.theme
-    local s = app.ctx.settings
-    -- one block per source, on pages (§1.2: every screen within its height)
-    local blocks = { C.vspace(C.px(8)) }
-    for _, source in ipairs(app.ctx:all_sources()) do
-        local items = {}
-        local enabled = s:source_enabled(source.id)
-        local check = self.checks[source.id]
-        local status
-        if check and check.running then status = "Verifica in corso…"
-        elseif check and check.ok then status = "Raggiungibile · " .. check.count .. " titoli nella prima pagina" .. Sources.images_note(source)
-        elseif check then status = "Non raggiungibile: " .. ((check.err and check.err.message) or "errore")
-        end
-        items[#items + 1] = C.section_title(theme, w, source.name)
-        items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.text(theme,
-            (source.lang == "it" and "Italiano" or "Inglese") .. " · " .. (source.kind == "comic" and "Comics" or "Manga") .. " · " .. source.base_url:gsub("^https://", ""),
-            14, { color = theme.text2, max_width = w - C.px(32) }) })
-        local notice, limited = source:notice_text()
-        if notice then
-            items[#items + 1] = C.vspace(C.px(4))
-            items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.notice(theme, w - C.px(32), notice, limited, 14, theme.text2) })
-        end
-        if status then
-            items[#items + 1] = C.vspace(C.px(4))
-            items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.textbox(theme, status, w - C.px(32), 14) })
-        end
-        items[#items + 1] = C.vspace(C.px(8))
-        local bw = math.floor((w - C.px(48)) / 2)
-        items[#items + 1] = C.hgroup({
-            C.hspace(C.px(16)),
-            C.button(theme, enabled and "Attiva ✓" or "Disattivata", bw, function()
-                s:set_source_enabled(source.id, not enabled) app:save_data(s) app:refresh()
-            end, { primary = enabled }),
-            C.hspace(C.px(16)),
-            C.button(theme, "Verifica connessione", bw, function() self:check(source) end, { disabled = check and check.running }),
-        })
-        items[#items + 1] = C.vspace(C.px(12))
-        items[#items + 1] = C.separator(theme, w)
-        blocks[#blocks + 1] = C.vgroup(items)
-    end
-    blocks[#blocks + 1] = C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(C.px(16)), C.textbox(theme,
-        "Tascabile legge solo pagine pubbliche delle fonti, non aggira paywall o DRM e non esegue codice dei siti. Le verifiche anti-bot passano solo dal tuo Network Gateway, se lo imposti.",
-        w - C.px(32), 14, { color = theme.text2 }) }) })
-    return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("page") end)
+    return self:build_mela(w, h)
 end
 
 return Sources

@@ -2,19 +2,16 @@
 Temi dell'interfaccia (mai applicati alle tavole: il lettore di KOReader
 mostra le immagini con i colori originali).
 
-Ogni tema definisce i colori in esadecimale. Su schermo a colori con il
-rendering a colori attivo (`Screen:isColorEnabled()`) gli sfondi e l'accento
-usano RGB; altrimenti ogni colore viene convertito nella sua luminanza
-(scala di grigi a 8 bit), così gli stessi temi funzionano su e-reader in
-bianco e nero. Il testo usa sempre grigi pieni: massima nitidezza su E-Ink.
+I colori sono quelli di LibriMela 4 (palette `mela`; `librimela` dentro LibriMela,
+aggiornata dai suoi token), in esadecimale. Su schermo a colori con il rendering a
+colori attivo (`Screen:isColorEnabled()`) gli sfondi e l'accento usano RGB;
+altrimenti ogni colore viene convertito nella sua luminanza (scala di grigi a 8
+bit). Il testo usa sempre grigi pieni: massima nitidezza su E-Ink.
 
-Paper è la palette iniziale del progetto; Bianco e High Contrast seguono le
-stesse regole. Dark è chiaro-su-scuro: utile con la luce frontale bassa, ma
-sul Kaleido produce più ghosting, quindi non è predefinito.
-
-Dalla v0.8.2 (richiesta dell'utente, 04/12/2026) niente tinte calde: il tema
-Sepia è stato tolto e sfondi, superfici, testi e separatori sono grigi neutri
-(R = G = B). Resta colorato solo l'accento verde di Paper e Scuro.
+Dalla 0.40.0 (decisione dell'utente del 13/12/2026) Tascabile si usa dentro
+LibriMela: niente temi propri (Paper, Bianco, Alto contrasto e Scuro sono stati
+tolti). Un tema salvato da una versione precedente resta nelle impostazioni e si
+legge come Mela. La modalità notte è l'inversione di KOReader, come in LibriMela.
 ]]
 
 local Theme = {}
@@ -29,25 +26,6 @@ Theme.PALETTES = {
         border = "#BDBDBD", track = "#E2E2E2",
         dark = false,
     },
-    paper = {
-        name = "Paper",
-        bg = "#EDEDED", surface = "#E0E0E0", text = "#262626", text2 = "#5C5C5C",
-        accent = "#6F7B62", on_accent = "#FFFFFF", separator = "#BDBDBD", card = "#F7F7F7",
-        dark = false,
-    },
-    bianco = {
-        name = "Bianco",
-        bg = "#FAFAFA", surface = "#ECECEC", text = "#111111", text2 = "#4D4D4D",
-        accent = "#111111", on_accent = "#FAFAFA", separator = "#C8C8C8", card = "#FFFFFF",
-        dark = false,
-    },
-    contrast = {
-        name = "High Contrast",
-        bg = "#FFFFFF", surface = "#EDEDED", text = "#000000", text2 = "#333333",
-        accent = "#000000", on_accent = "#FFFFFF", separator = "#000000", card = "#FFFFFF",
-        track = "#C4C4C4", -- the progress track must differ from the black fill
-        dark = false,
-    },
     -- Not in ORDER: inside LibriMela (ui/librimela.lua), refreshed from its colour
     -- tokens; night mode stays KOReader's inversion, as in LibriMela's screens.
     librimela = {
@@ -57,22 +35,14 @@ Theme.PALETTES = {
         border = "#BDBDBD", track = "#E2E2E2",
         dark = false,
     },
-    dark = {
-        name = "Scuro",
-        bg = "#1E1E1E", surface = "#2C2C2C", text = "#F2F2F2", text2 = "#B5B5B5",
-        accent = "#A7B394", on_accent = "#1E1E1E", separator = "#555555", card = "#2C2C2C",
-        dark = true,
-    },
 }
-Theme.ORDER = { "mela", "paper", "bianco", "contrast", "dark" }
+Theme.ORDER = { "mela" }
 
 --- Colore di richiamo del mockup Colorsoft (nuovi capitoli, percentuali, link):
 -- lo stesso arancione di LibriMela (UI.ACCENT), solo con il rendering a colori;
--- in bianco e nero resta l'inchiostro (grassetto). Paper e Scuro usano il loro
--- verde; High Contrast niente.
+-- in bianco e nero resta l'inchiostro (grassetto).
 Theme.HIGHLIGHT = "#E8590C"
-Theme.HIGHLIGHTS = { mela = Theme.HIGHLIGHT, bianco = Theme.HIGHLIGHT, librimela = Theme.HIGHLIGHT,
-    paper = "#6F7B62", dark = "#A7B394" }
+Theme.HIGHLIGHTS = { mela = Theme.HIGHLIGHT, librimela = Theme.HIGHLIGHT }
 
 local function hex_to_rgb(hex)
     hex = hex:gsub("#", "")
@@ -113,32 +83,29 @@ function Theme.contrast_ratio(a, b)
     return (la + 0.05) / (lb + 0.05)
 end
 
---- Crea il tema attivo con colori pronti per i widget di KOReader.
--- @param name id del tema
--- @param color_enabled boolean rendering a colori attivo
--- @param Blitbuffer modulo ffi/blitbuffer (iniettato per i test)
 --- Colore invertito ("#RRGGBB"), per disegnare sotto la modalità notte.
 function Theme.invert_hex(hex)
     local r, g, b = hex_to_rgb(hex)
     return string.format("#%02X%02X%02X", 255 - r, 255 - g, 255 - b)
 end
 
---- @param night boolean modalità notte di KOReader attiva: lo schermo inverte tutto
--- quello che si disegna. Si usa allora la palette Scuro con i colori già invertiti,
--- così sullo schermo appare esattamente il tema Scuro (né un tema chiaro invertito,
--- né il tema Scuro invertito due volte, che tornerebbe chiaro).
-function Theme.new(name, color_enabled, Blitbuffer, night)
-    local chosen = name -- night mode keeps the chosen theme's highlight
-    if night then name = "dark" end
-    local palette = Theme.PALETTES[name] or Theme.PALETTES.paper
-    local t = { id = Theme.PALETTES[name] and name or "paper", palette = palette, dark = palette.dark,
-                color = color_enabled, night = night and true or false }
+--- Crea il tema attivo con colori pronti per i widget di KOReader.
+-- @param name id della palette ("mela", "librimela"; un id sconosciuto vale Mela)
+-- @param color_enabled boolean rendering a colori attivo
+-- @param Blitbuffer modulo ffi/blitbuffer (iniettato per i test)
+-- @param inverted boolean modalità notte di KOReader: lo schermo inverte tutto quello
+-- che si disegna. La palette resta chiara (lo schermo la mostra scura, come le
+-- schermate di LibriMela); solo il colore di richiamo si dipinge già invertito, così
+-- appare se stesso (l'arancione non diventa blu).
+function Theme.new(name, color_enabled, Blitbuffer, inverted)
+    local id = Theme.PALETTES[name] and name or "mela"
+    local palette = Theme.PALETTES[id]
+    local t = { id = id, palette = palette, dark = false, color = color_enabled, night = false,
+                screen_inverted = inverted and true or false }
     local function gray(hex)
-        if night then hex = Theme.invert_hex(hex) end
         return Blitbuffer.gray(1 - Theme.luminance(hex) / 255)
     end
     local function rgb(hex)
-        if night then hex = Theme.invert_hex(hex) end
         if color_enabled and Blitbuffer.ColorRGB32 then
             local r, g, b = hex_to_rgb(hex)
             return Blitbuffer.ColorRGB32(r, g, b, 0xFF)
@@ -157,9 +124,7 @@ function Theme.new(name, color_enabled, Blitbuffer, night)
     t.accent_text = gray(palette.accent) -- accent as text: gray for crisp glyphs
     t.progress_track = rgb(palette.track or palette.separator)
     t.progress_fill = rgb(palette.accent)
-    -- night: the palette is already Scuro's, inverted (Theme.new above), but the
-    -- accent stays the chosen theme's, none for High Contrast (TS-UI-04)
-    t.highlight = Theme.highlight_color(Theme.PALETTES[chosen] and chosen or "paper", color_enabled, Blitbuffer, night)
+    t.highlight = Theme.highlight_color(id, color_enabled, Blitbuffer, t.screen_inverted)
     return t
 end
 

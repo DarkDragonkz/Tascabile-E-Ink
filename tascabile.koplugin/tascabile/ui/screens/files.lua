@@ -114,8 +114,7 @@ end
 function Files:build(w, h)
     local theme = self.app.theme
     local More = require("tascabile/ui/screens/more")
-    local mela = C.style.mela
-    local inner = mela and C.group_inner_w(w) or w
+    local inner = C.group_inner_w(w)
     local pad = C.px(16)
     local footer
     if self.select == "dir" then
@@ -127,8 +126,8 @@ function Files:build(w, h)
     local widgets, heights, sections = {}, {}, {}
     for i, it in ipairs(self:items()) do
         if it.section then
-            widgets[i] = mela and C.group_header(theme, w, it.section) or C.section_title(theme, w, it.section)
-            heights[i] = widgets[i]:getSize().h + (mela and 2 or 0)
+            widgets[i] = C.group_header(theme, w, it.section)
+            heights[i] = widgets[i]:getSize().h + 2
             sections[i] = true
         else
             local opts = { title = it.title, subtitle = it.subtitle, callback = it.callback, chevron = it.chevron }
@@ -137,8 +136,8 @@ function Files:build(w, h)
                 opts.leading_w = C.px(40)
             end
             local row = C.row(theme, inner, opts)
-            widgets[i] = mela and row or C.vgroup({ row, C.separator(theme, w) })
-            heights[i] = widgets[i]:getSize().h + (mela and 1 or 0)
+            widgets[i] = row
+            heights[i] = widgets[i]:getSize().h + 1
         end
     end
     local avail = h - (footer and footer:getSize().h or 0)
@@ -152,7 +151,7 @@ function Files:build(w, h)
     if self.page > #pages then self.page = #pages end
     local out, run = {}, {}
     local function close_run()
-        if #run > 0 then out[#out + 1] = mela and C.group(theme, w, run) or C.vgroup(run) end
+        if #run > 0 then out[#out + 1] = C.group(theme, w, run) end
         run = {}
     end
     local cont = pages[self.page].continued

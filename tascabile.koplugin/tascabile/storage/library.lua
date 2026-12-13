@@ -255,7 +255,12 @@ end
 function Library:peek_chapter_data(key)
     local store = self.chapter_stores[key]
     if store then return store.data end
-    local data = self:_open_chapter_store(key, true).data
+    store = self:_open_chapter_store_raw(key, true)
+    -- 0.40.0: a damaged file (taken from the backup or unreadable) is opened for real,
+    -- once: `chapter_data` repairs it and notes the problem, instead of finding it again
+    -- (and warning again) at every opening
+    if store:problem() then return self:chapter_data(key) end
+    local data = store.data
     data.read, data.chapters = data.read or {}, data.chapters or {}
     return data
 end
@@ -743,7 +748,7 @@ function Library:continue_reading(limit)
     local best = {}
     local Registry = require("tascabile/sources/registry")
     local function better(e, b)
-        local gone_e, gone_b = Registry.gone(e.source) ~= nil, Registry.gone(b.source) ~= nil
+        local gone_e, gone_b = Registry.retired(e.source), Registry.retired(b.source)
         if gone_e ~= gone_b then return gone_b end
         return e.last_read_at > b.last_read_at
     end
@@ -766,7 +771,7 @@ function Library:continue_reading(limit)
     for work, entry in pairs(best) do
         local w = self:_works()[work]
         local primary = w and self.data.series[w.primary]
-        if Registry.gone(entry.source) and primary and primary ~= entry and not Registry.gone(primary.source) then
+        if Registry.retired(entry.source) and primary and primary ~= entry and not Registry.retired(primary.source) then
             at[primary] = math.max(primary.last_read_at or 0, entry.last_read_at)
             entry = primary
         end

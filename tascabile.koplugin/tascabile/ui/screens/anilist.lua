@@ -114,6 +114,20 @@ function Account:build(w, h)
         end
         blocks[#blocks + 1] = C.vgroup({ C.group_header(theme, w, "Account"), C.group(theme, w, rows) })
     end
+    -- 0.40.0: the manga the last import did not add (before, from the summary in
+    -- Tascabile's Libreria, now gone); added later by hand = no longer counted
+    local last = tracker.data and tracker.data.last_import
+    if type(last) == "table" then
+        local left = require("tascabile/core/anilist_import").skipped(last, app.ctx.library)
+        local n = #left.missing + #left.unreachable
+        if n > 0 then
+            blocks[#blocks + 1] = C.vgroup({ C.group_header(theme, w, "Importazione"), C.group(theme, w, {
+                C.row(theme, inner, { title = "Non aggiunti", subtitle = "Dall'ultima importazione: da cercare a mano",
+                    right = tostring(n), callback = function()
+                        app:push(require("tascabile/ui/screens/import_missing").new(app)) end }),
+            }) })
+        end
+    end
     blocks[#blocks + 1] = C.vgroup({ C.group_header(theme, w, "Dopo il collegamento"), C.group(theme, w, {
         C.row(theme, inner, { title = "Capitoli letti", subtitle = "A fine capitolo; tornare indietro chiede conferma", chevron = false }),
         C.row(theme, inner, { title = "Stati di lettura", subtitle = "Nei due sensi, con la stessa regola", chevron = false }),

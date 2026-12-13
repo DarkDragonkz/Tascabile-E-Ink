@@ -64,8 +64,6 @@ arrivate dopo (titoli 18+ e copertine di Atsumaru) sono corrette nella 0.36.2 e 
   pulizia avviene da sola all'avvio successivo (dalla 0.27.0).
 - **Updater fino alla v0.11.1** accetta solo tag `vX.Y.Z`: da quelle versioni si arriva alle stabili,
   mai alle `-alpha`.
-- **Fuori dagli stili Mela e LibriMela** (Scaffale, Indice) menu, conferme e avvisi sono
-  le finestre di KOReader.
 - **Campo del token** come `InputDialog` di KOReader anche dentro LibriMela: l'API di LibriMela non
   ha campi password.
 - **Lettura progressiva pagina per pagina** nel lettore nativo: non disponibile, il lettore apre
@@ -95,6 +93,5 @@ copertine, percorsi confrontati come testo, token in chiaro).
   percorsi). In CI (Linux, LuaJIT) e in WSL passano tutti.
 - Paperwhite in bianco e nero è simulato con «Colori: bianco e nero» di Tascabile alla
   risoluzione del Paperwhite: l'emulatore disegna sempre a colori.
-- Stili Scaffale e Indice non ripresi nell'emulatore dopo la 0.20.
 - Mai provati nell'emulatore, solo con i test automatici o nel codice: «Raccolte…» dal menu di
   LibriMela e la riga «… · Riprova» dopo un errore della fonte.

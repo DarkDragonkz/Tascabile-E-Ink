@@ -52,13 +52,20 @@ app:show()
 
 local function screen_text() return S.render(app) end
 
-T.test("UI: Home vuota con barra di navigazione e accessi rapidi", function()
+T.test("UI: senza LibriMela si apre su Esplora, con Novità, la riga per LibriMela e la barra Esplora · Altro (0.40.0)", function()
+    T.eq(app.tab, "explore")
     local txt = screen_text()
-    for _, needle in ipairs({ "Tascabile", "Continua a leggere", "Esplora", "Manga in italiano", "Manga in inglese",
-        "Comics in inglese", "Ultimi aggiornamenti", "Download", "Gestione delle fonti", "Home", "Libreria", "Altro" }) do
+    for _, needle in ipairs({ "Esplora", "Cerca titoli", "Novità", "Per Libreria e Cronologia attiva LibriMela",
+        "MangaWorld", "Altro" }) do
         T.contains(txt, needle)
     end
-    T.contains(txt, "Qui compariranno i capitoli")
+    for _, gone in ipairs({ "Home", "Libreria di Tascabile", "Continua a leggere", "Cronologia ›" }) do
+        T.ok(not txt:find(gone, 1, true), "niente «" .. gone .. "»")
+    end
+    T.eq(#C.NAV_ITEMS, 2)
+    -- an older call asking for a section that is gone opens Esplora
+    T.eq(App:new({ ctx = ctx, tab = "home" }).tab, "explore")
+    T.eq(App:new({ ctx = ctx, tab = "library" }).tab, "explore")
     -- every icon referenced by the screen exists in the plugin
     for _, file in ipairs(S.images) do
         if file and file:find("/icons/", 1, true) then T.ok(io.open(file, "rb"), "icona mancante " .. file) end
@@ -74,11 +81,11 @@ local function assert_fits(label)
 end
 
 T.test("UI: le schermate principali entrano nello schermo del Colorsoft", function()
-    for _, tab in ipairs({ "home", "library", "explore", "more" }) do
+    for _, tab in ipairs({ "explore", "more" }) do
         app:switch(tab)
         assert_fits(tab)
     end
-    app:switch("home")
+    app:switch("explore")
 end)
 
 T.test("UI: Esplora mostra le tre fonti e l'avviso Cloudflare", function()
@@ -150,7 +157,7 @@ T.test("UI: offline — catalogo, ricerca e serie mostrano «Sei offline» con R
         local txt = screen_text()
         T.contains(txt, "Sei offline", "catalogo offline")
         T.contains(txt, "Riprova")
-        T.contains(txt, "Apri la Libreria", "rimando ai capitoli scaricati")
+        T.contains(txt, "Capitoli scaricati", "rimando ai capitoli scaricati (0.40.0: la pagina Download)")
         T.ok(not txt:find("Caricamento", 1, true), "niente caricamento infinito")
         assert_fits("catalogo offline")
         -- the Wi-Fi comes up: the queued request runs and the grid appears
@@ -478,35 +485,24 @@ T.test("Lettore: progressi salvati alla chiusura e ritorno a Tascabile", functio
     T.eq(sub[2].text, "Capitolo successivo")
 end)
 
-T.test("UI: Home riaperta mostra Continua a leggere con progresso", function()
+T.test("UI: Tascabile riaperto parte da Esplora; la lettura riprende con capitolo e percentuale", function()
     local app2 = App:new({ ctx = new_context(data_dir) })
     app2:show()
-    local txt = S.render(app2)
-    T.contains(txt, "Berserk")
-    T.contains(txt, "Cap. 00.01 · 41%", "capitolo e percentuale del capitolo, scritti")
+    T.eq(app2.tab, "explore", "0.40.0: niente Home, si apre su Esplora")
+    T.contains(S.render(app2), "Novità")
+    local info = require("tascabile/ui/resume").for_series(app2.ctx.library, "mangaworld:2278/berserk")
+    T.eq(info.text, "Riprendi · Cap. 00.01 · 41%", "capitolo e percentuale del capitolo, scritti")
     app = app2
     ctx = app2.ctx
 end)
 
-T.test("UI: libreria, filtri, elenco e raccolte", function()
+T.test("UI: la libreria resta nei dati senza una schermata propria (0.40.0)", function()
     local key = "mangaworld:2278/berserk"
     ctx.library:add(key)
     ctx.library:save()
-    app:switch("library")
-    local txt = screen_text()
-    T.contains(txt, "Berserk")
-    T.contains(txt, "1 serie")
-    local screen = app:current()
-    ctx.settings:set("library_view", "list")
-    app:refresh()
-    T.contains(screen_text(), "Berserk")
-    ctx.settings:set("library_filter", "comic")
-    app:refresh()
-    T.contains(screen_text(), "Nessuna serie con questo filtro")
-    ctx.settings:set("library_filter", "all")
-    ctx.settings:set("library_view", "grid")
-    app:refresh()
-    local _ = screen
+    T.ok(ctx.library:get(key).in_library)
+    -- LibriMela's Libreria lists it (ui/librimela_library); Tascabile has no Libreria section
+    T.ok(not pcall(require, "tascabile/ui/screens/library"), "niente schermata Libreria")
 end)
 
 T.test("UI: Novità in elenco, il tocco apre la scheda filtrata sui nuovi", function()
@@ -527,7 +523,7 @@ T.test("UI: Novità in elenco, il tocco apre la scheda filtrata sui nuovi", func
     T.eq(app.chapter_filter, nil, "il filtro vale una volta sola")
     app:pop()
     entry.new_chapters = before
-    app:switch("library")
+    app:switch("explore")
 end)
 
 T.test("UI: download in coda, pausa e ripresa", function()
@@ -537,43 +533,38 @@ T.test("UI: download in coda, pausa e ripresa", function()
     ctx.queue:enqueue(key, { chapters[2].id, chapters[3].id })
     app:push(require("tascabile/ui/screens/downloads").new(app))
     local txt = screen_text()
-    T.contains(txt, C.style.mela and "2 in attesa" or "In coda (2)")
-    if C.style.mela then
-        T.contains(txt, "Coda in pausa", "stato della coda in cima")
-        T.contains(txt, "2 elementi", "numero degli elementi accanto al titolo")
-        T.contains(txt, "Non avviato", "nessuna pagina inventata per un capitolo mai avviato")
-        T.ok(not txt:find("%", 1, true), "nessuna percentuale senza un avanzamento contato")
-    end
+    T.contains(txt, "2 in attesa")
+    T.contains(txt, "Coda in pausa", "stato della coda in cima")
+    T.contains(txt, "2 elementi", "numero degli elementi accanto al titolo")
+    T.contains(txt, "Non avviato", "nessuna pagina inventata per un capitolo mai avviato")
+    T.ok(not txt:find("%", 1, true), "nessuna percentuale senza un avanzamento contato")
     T.contains(txt, "Riprendi")
-    if C.style.mela then
-        -- §27: a chapter interrupted by the pause, with the pages counted by then
-        ctx.queue:jobs()[1].partial = { done = 102, total = 115 }
-        app:refresh()
-        txt = screen_text()
-        T.contains(txt, "88%", "percentuale dalle pagine contate, per difetto")
-        T.contains(txt, "102 di 115 pagine")
-        T.contains(txt, "1 in attesa")
-        T.contains(txt, "capitolo 1 di 2", "avanzamento complessivo della coda")
-        ctx.queue.batch_done = 3
-        app:refresh()
-        T.contains(screen_text(), "capitolo 4 di 5", "con i capitoli già finiti")
-        ctx.queue.batch_done = 0
-        app:refresh()
-        T.contains(txt, "In pausa", "il capitolo interrotto")
-        T.contains(txt, "In coda", "l'altro aspetta")
-        ctx.queue:jobs()[1].partial = nil
-    end
+    -- §27: a chapter interrupted by the pause, with the pages counted by then
+    ctx.queue:jobs()[1].partial = { done = 102, total = 115 }
+    app:refresh()
+    txt = screen_text()
+    T.contains(txt, "88%", "percentuale dalle pagine contate, per difetto")
+    T.contains(txt, "102 di 115 pagine")
+    T.contains(txt, "1 in attesa")
+    T.contains(txt, "capitolo 1 di 2", "avanzamento complessivo della coda")
+    ctx.queue.batch_done = 3
+    app:refresh()
+    T.contains(screen_text(), "capitolo 4 di 5", "con i capitoli già finiti")
+    ctx.queue.batch_done = 0
+    app:refresh()
+    T.contains(txt, "In pausa", "il capitolo interrotto")
+    T.contains(txt, "In coda", "l'altro aspetta")
+    ctx.queue:jobs()[1].partial = nil
     ctx.queue:resume()
     S.flush()
     T.eq(#ctx.queue:jobs(), 0, "coda completata")
     local info = ctx.library:download(key, chapters[2].id)
     T.ok(info and info.path:find("/Tascabile/Manga/Berserk [", 1, true), info and info.path)
-    T.contains(screen_text(), C.style.mela and "SUL DISPOSITIVO" or "Scaricati")
+    T.contains(screen_text(), "SUL DISPOSITIVO")
     app:pop()
 end)
 
 T.test("UI §27: l'avanzamento aggiorna solo la scheda di stato, senza ricostruire la schermata", function()
-    if not C.style.mela then return end
     local fs = require("tascabile/util/fs")
     local serialize = require("tascabile/util/serialize")
     local key = "mangaworld:2278/berserk"
@@ -666,7 +657,7 @@ T.test("UI: widget a tutto schermo con nome", function()
 end)
 
 T.test("UI: le schermate principali si chiudono con la X (il Kindle non ha il tasto Indietro)", function()
-    app:switch("home")
+    app:switch("explore")
     local stack = app:stack()
     while #stack > 1 do app:pop() end
     S.render(app)
@@ -704,16 +695,20 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
     for _, group in ipairs({ "Libreria", "Preferenze", "Servizi e dati" }) do
         T.ok(txt:find(group, 1, true) or txt:find(C.upper(group), 1, true), group) -- Mela: heading in capitals
     end
-    for _, cat in ipairs({ "Cronologia", "Lettura", "Aspetto", "Fonti", "Download e archiviazione", "Network Gateway",
-        "Backup e dati", "Aggiornamenti", "Informazioni" }) do
+    for _, cat in ipairs({ "Per Libreria e Cronologia attiva LibriMela", "Lettura", "Aspetto", "Fonti",
+        "Download e archiviazione", "Network Gateway", "Backup e dati", "Aggiornamenti", "Informazioni" }) do
         T.contains(txt, cat)
     end
+    T.ok(not txt:find("I capitoli letti di recente", 1, true), "niente Cronologia propria (0.40.0)")
     app:refresh()
     S.tap(app, "Aspetto")
     T.eq(app:current().category, "aspetto", "una categoria apre la sua pagina")
     txt = screen_text()
-    T.contains(txt, "Tema")
-    T.contains(txt, "Mela")
+    T.contains(txt, "Colori")
+    T.contains(txt, "Refresh completo")
+    for _, gone in ipairs({ "Stile", "Tema", "Modalità autonoma" }) do
+        T.ok(not txt:find(gone, 1, true), "niente «" .. gone .. "» (0.40.0)")
+    end
     app:pop()
     -- N-12: a setting with choices opens them; the first tap changes nothing
     app:push(require("tascabile/ui/screens/more").new(app, "lettura"))
@@ -730,11 +725,18 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
     T.eq(ctx.settings:get("reader_footer"), "show")
     ctx.settings:set("reader_footer", before)
     app:pop()
-    for _, theme in ipairs({ "bianco", "contrast", "dark", "paper", "mela" }) do
-        app:set_theme(theme)
-        T.eq(app.theme.id, theme)
-        screen_text()
-    end
+    -- a theme or style saved by an older version is read as Mela, and stays in the file
+    ctx.settings:set("theme", "dark")
+    ctx.settings:set("style", "indice")
+    app:_load_theme()
+    T.eq(app.theme.id, "mela")
+    T.eq(C.style.id, "libreria")
+    T.eq(ctx.settings:get("theme"), "dark", "la scelta salvata resta")
+    T.eq(app.set_theme, nil)
+    T.eq(app.set_style, nil)
+    ctx.settings:set("theme", "mela")
+    ctx.settings:set("style", "libreria")
+    app:_load_theme()
     app:push(require("tascabile/ui/screens/sources").new(app))
     -- Mela: one group per source, on pages; the note about the gateway on the last one
     local all = screen_text()
@@ -864,9 +866,9 @@ end)
 T.test("TS-UI-05: un avviso di riuscita solo dopo un salvataggio riuscito", function()
     -- «Salvataggio non riuscito» then «Aggiunto alla libreria» on top of it: never
     local bad = {}
-    for _, file in ipairs({ "screens/series.lua", "screens/library.lua", "screens/series_sources.lua",
+    for _, file in ipairs({ "screens/series.lua", "screens/series_sources.lua",
         "screens/tracking.lua", "screens/updates.lua", "screens/device.lua", "screens/more.lua",
-        "screens/sources.lua", "screens/downloads.lua", "screens/home.lua" }) do
+        "screens/sources.lua", "screens/downloads.lua", "screens/anilist.lua" }) do
         local f = assert(io.open(T.root .. "/tascabile.koplugin/tascabile/ui/" .. file))
         local lines = {}
         for line in (f:read("*a") .. "\n"):gmatch("([^\n]*)\n") do lines[#lines + 1] = line end
@@ -910,7 +912,7 @@ T.test("TS-UI-05: un salvataggio non riuscito si vede e va nel log", function()
     lib.save = save
     assert(ok, err)
     -- the screens save through the app (message and log), never discarding the result
-    for _, file in ipairs({ "screens/series.lua", "screens/library.lua", "screens/series_sources.lua",
+    for _, file in ipairs({ "screens/series.lua", "screens/series_sources.lua",
         "screens/tracking.lua", "screens/updates.lua", "screens/device.lua", "screens/more.lua",
         "screens/sources.lua", "app.lua" }) do
         local f = assert(io.open(T.root .. "/tascabile.koplugin/tascabile/ui/" .. file))
@@ -948,10 +950,10 @@ T.test("copertine: la pulizia della cache parte una volta per sessione, in ritar
     T.ok(late, "non all'avvio: almeno un minuto dopo")
 end)
 
-T.test("UI: tocco sulla barra di navigazione", function()
-    app:switch("home")
-    S.tap(app, "Libreria")
-    T.eq(app.tab, "library")
+T.test("UI: tocco sulla barra di navigazione (Esplora · Altro)", function()
+    app:switch("explore")
+    S.tap(app, "Altro")
+    T.eq(app.tab, "more")
     S.tap(app, "Esplora")
     T.eq(app.tab, "explore")
 end)
@@ -965,30 +967,33 @@ T.test("tema: contrasto del testo sufficiente in tutti i temi", function()
     end
 end)
 
-T.test("tema: modalità notte di KOReader → tema Scuro con colori pre-invertiti", function()
+T.test("tema: modalità notte di KOReader → Mela chiaro che lo schermo inverte, come LibriMela (0.40.0)", function()
     local Theme = require("tascabile/ui/theme")
     local BB = {
         gray = function(v) return { gray = v } end,
         ColorRGB32 = function(r, g, b) return { r = r, g = g, b = b } end,
     }
     T.eq(Theme.invert_hex("#EAE6DA"), "#151925")
+    T.eq(Theme.PALETTES.dark, nil, "niente tema Scuro")
+    -- a theme saved by an older version («paper», «dark») is Mela
     local night = Theme.new("paper", true, BB, true)
-    T.eq(night.id, "dark")
-    T.eq(night.night, true)
-    local dark_bg = Theme.PALETTES.dark.bg
-    local r, g, b = tonumber(dark_bg:sub(2, 3), 16), tonumber(dark_bg:sub(4, 5), 16), tonumber(dark_bg:sub(6, 7), 16)
-    T.same(night.bg, { r = 255 - r, g = 255 - g, b = 255 - b }, "lo schermo invertito mostra lo sfondo Scuro")
-    -- text: dark theme text is light, pre-inverted it is drawn dark
-    T.ok(night.text.gray > 0.5, "testo disegnato scuro, appare chiaro")
+    T.eq(night.id, "mela")
+    T.eq(night.night, false)
+    T.eq(night.screen_inverted, true)
+    T.same(night.bg, { r = 255, g = 255, b = 255 }, "sfondo bianco: lo inverte lo schermo")
+    T.ok(night.text.gray > 0.5, "testo nero, come di giorno")
+    -- only the highlight is painted inverted, so the screen shows orange
+    T.same(night.highlight, { r = 255 - 0xE8, g = 255 - 0x59, b = 255 - 0x0C })
     local day = Theme.new("dark", true, BB, false)
-    T.ok(day.text.gray < 0.5)
-    -- icons: not inverted by us and not re-inverted by KOReader in night mode
+    T.eq(day.id, "mela")
+    T.same(day.highlight, { r = 0xE8, g = 0x59, b = 0x0C })
+    -- icons: the screen inverts them with the rest (no light squares), never by us
     local C = require("tascabile/ui/components")
-    local icon = C.icon(night, "home", 40)
+    local icon = C.icon(night, "explore", 40)
     T.eq(icon.invert, nil)
     T.eq(icon.original_in_nightmode, false)
-    local day_icon = C.icon(day, "home", 40)
-    T.eq(day_icon.invert, true)
+    local day_icon = C.icon(day, "explore", 40)
+    T.eq(day_icon.invert, nil)
     T.eq(day_icon.original_in_nightmode, true)
 end)
 
@@ -1138,23 +1143,22 @@ T.test("Senza SimpleUI (0.37.0): con SimpleUI e LibriMela caricati insieme, le s
     if not ok then error(err, 0) end
 end)
 
-T.test("UI: tre stili × Colorsoft e Paperwhite, a colori e in bianco e nero: tutto entra nello schermo", function()
+T.test("UI: Mela × Colorsoft e Paperwhite, a colori e in bianco e nero: tutto entra nello schermo", function()
     local sizes = { { 1264, 1680, "Colorsoft" }, { 1072, 1448, "Paperwhite" } }
     local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
     local saved = { style = ctx.settings:get("style"), theme = ctx.settings:get("theme"), color_mode = ctx.settings:get("color_mode"),
         library_view = ctx.settings:get("library_view"), library_columns = ctx.settings:get("library_columns") }
     for _, size in ipairs(sizes) do
         S.SCREEN_W, S.SCREEN_H = size[1], size[2]
-        for _, style in ipairs(require("tascabile/ui/style").ORDER) do
+        for _, style in ipairs({ require("tascabile/ui/style").DEFAULT }) do
             for _, mode in ipairs({ "auto", "gray" }) do
                 local label = size[3] .. " " .. style .. " " .. mode
-                require("tascabile/ui/style").apply_preset(ctx.settings, style)
                 ctx.settings:set("style", style)
                 ctx.settings:set("color_mode", mode)
                 local a = App:new({ ctx = ctx })
                 T.eq(a.style.id, style, label)
                 T.eq(a.theme.color, mode == "auto", label .. ": colori")
-                for _, tab in ipairs({ "home", "library", "explore", "more" }) do
+                for _, tab in ipairs({ "explore", "more" }) do
                     a:switch(tab)
                     local frame = a[1]
                     T.eq(frame:getSize().h, S.SCREEN_H, label .. " " .. tab)
@@ -1403,7 +1407,7 @@ T.test("Pulizia: aprire e chiudere Serie e Download non lascia listener né salv
     T.eq(listener_count(q), base)
 end)
 
-T.test("Continua: stessa proposta nella Home e nella scheda", function()
+T.test("Continua: stessa proposta in LibriMela e nella scheda", function()
     local Bridge = require("tascabile/reader/bridge")
     local Resume = require("tascabile/ui/resume")
     local test_ctx = new_context(T.tmpdir("ui-resume"))
@@ -1427,9 +1431,9 @@ T.test("Continua: stessa proposta nella Home e nella scheda", function()
     local ok, err = pcall(function()
         local a = App:new({ ctx = test_ctx })
         a:show()
-        -- standalone Home
-        local Home = require("tascabile/ui/screens/home")
-        Home.new(a):resume(lib:get(key))
+        -- LibriMela's Home and Libreria («Riprendi» of the item; 0.40.0: no Home of its own)
+        local res = require("tascabile/ui/librimela_library").run(test_ctx, function() end, key, "resume")
+        T.eq(res.ok, true)
         -- series page: the primary button
         a:open_series(lib:get(key))
         T.contains(S.render(a), "Leggi il successivo · Cap. 182")
@@ -1438,46 +1442,16 @@ T.test("Continua: stessa proposta nella Home e nella scheda", function()
     end)
     Bridge.read = original
     T.ok(ok, err)
-    T.eq(table.concat(opened, " "), table.concat({ key .. "/c182", key .. "/c182" }, " "), "Home e scheda aprono lo stesso capitolo")
+    T.eq(table.concat(opened, " "), table.concat({ key .. "/c182", key .. "/c182" }, " "), "LibriMela e scheda aprono lo stesso capitolo")
     T.eq(lib:is_read(key, "c1"), false, "nessun capitolo precedente segnato come letto")
 end)
 
-local function add_series(lib, n, prefix)
-    for i = 1, n do
-        local k = lib:upsert({ source = "mangaworld", id = i .. "/" .. prefix, title = prefix .. " " .. i, kind = "manga" }).key
-        lib:add(k)
-    end
-end
-
-T.test("Libreria: colonne scelte rispettate, pager solo con più pagine", function()
+T.test("Griglie: colonne secondo lo spazio", function()
     local Grid = require("tascabile/ui/grid")
-    local test_ctx = new_context(T.tmpdir("ui-cols"))
-    add_series(test_ctx.library, 2, "Poche")
-    for _, cols in ipairs({ 2, 3, 4 }) do
-        test_ctx.settings:set("library_columns", cols)
-        local a = App:new({ ctx = test_ctx })
-        a:show()
-        a:switch("library")
-        T.eq(a:current().columns, cols, "colonne scelte: " .. cols)
-        local txt = S.render(a)
-        T.eq(txt:find("1 / 1", 1, true), nil, "una sola pagina: niente frecce né 1 / 1")
-        T.eq(txt:find("Pagina 1 di 1", 1, true), nil)
-        a:close()
-    end
-    T.eq(test_ctx.settings:get("library_columns"), 4, "la preferenza salvata non cambia")
     -- narrow space: fewer columns only on screen
     T.eq(Grid.columns(1264, 4), 4)
     T.ok(Grid.columns(420, 4) < 4, "colonna stretta: meno copertine")
     T.eq(Grid.columns(120, 3), 1)
-    -- many series: pager with arrows and page jump
-    add_series(test_ctx.library, 40, "Tante")
-    local a = App:new({ ctx = test_ctx })
-    a:show()
-    a:switch("library")
-    local pager_txt = S.render(a)
-    T.ok(pager_txt:find(" / ", 1, true) or pager_txt:find("Pagina ", 1, true), "più pagine: la barra delle pagine c'è")
-    T.ok(a:current().pages > 1)
-    a:close()
 end)
 
 T.test("Libreria: didascalia «Cap. N · %» e segni solo per novità e offline", function()
@@ -1508,7 +1482,7 @@ T.test("Altro: gruppi e nessun titolo di sezione isolato in fondo a una pagina",
     local test_ctx = new_context(T.tmpdir("ui-more"))
     for _, size in ipairs({ { 1264, 1680 }, { 1072, 1448 }, { 1264, 900 } }) do
         S.SCREEN_W, S.SCREEN_H = size[1], size[2]
-        for _, integrated in ipairs({ false }) do -- inside LibriMela: see «Stile senza LibriMela»
+        for _, integrated in ipairs({ false }) do -- inside LibriMela: see the UI API tests
             local a = App:new({ ctx = test_ctx })
             a:show()
             a:switch("more")
@@ -1703,7 +1677,6 @@ end)
 
 T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza LibriMela niente cambia", function()
     local LM = require("tascabile/ui/librimela")
-    local Theme = require("tascabile/ui/theme")
     local saved = package.loaded[LM.MODULE]
     -- no LibriMela: Tascabile's own window, its own bottom bar
     package.loaded[LM.MODULE] = nil
@@ -1711,7 +1684,9 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     local a0 = App:new({ ctx = ctx })
     a0:show()
     T.eq(a0.integrated, nil, "senza LibriMela: finestra propria")
-    T.contains(S.render(a0), "Home", "barra di Tascabile")
+    local txt0 = S.render(a0)
+    T.contains(txt0, "Altro", "barra di Tascabile: Esplora · Altro")
+    T.contains(txt0, "Per Libreria e Cronologia attiva LibriMela")
     a0:close()
     -- another API version or LibriMela not active: ignored
     package.loaded[LM.MODULE] = { API_VERSION = 2, active = function() return true end, attach = function() end }
@@ -1755,8 +1730,9 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     T.eq(a.theme.id, "librimela")
     T.eq(a.content_h, S.SCREEN_H - 110, "spazio tra le barre di LibriMela")
     local txt = S.render(a)
-    T.contains(txt, "Libreria", "sezioni come schede nella barra del titolo")
-    T.contains(txt, "Novità")
+    T.contains(txt, "Novità", "le sezioni di Tascabile come righe di Esplora")
+    T.ok(not txt:find("Libreria di Tascabile", 1, true), "niente Libreria propria (0.40.0)")
+    T.ok(not txt:find("Per Libreria e Cronologia", 1, true), "dentro LibriMela non serve dirlo")
     T.ok(log.update > 0, "barre di LibriMela aggiornate a ogni ridisegno")
     -- context menu: LibriMela's action sheet, on the next tick
     a:menu("Ordina", { { text = "Titolo", callback = function() end } })
@@ -1772,18 +1748,16 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     T.ok(nd ~= nil and nd.title == "Ordina", "menu nativo se il foglio non si apre")
     api.menu = function(o) log.menus[#log.menus + 1] = o; return {} end
     -- tabs: Esplora stays in Tascabile, the lit tab closes it
-    a:switch("library")
+    a:switch("more")
     T.eq(log.opts.on_tab("explore"), true)
     T.eq(a.tab, "explore")
     T.eq(log.tabs[#log.tabs], "explore")
     T.eq(log.opts.on_tab("home"), false, "le altre schede le gestisce LibriMela")
-    -- Altro: style rows name LibriMela
+    -- Altro › Aspetto: no style or theme (0.40.0)
     a:switch("more")
-    local found = false
     for _, r in ipairs(require("tascabile/ui/screens/more").new(a, "aspetto"):rows()) do
-        if r.title == "Stile senza LibriMela" then found = true end
+        T.ok(not (r.title or ""):find("Stile", 1, true) and not (r.title or ""):find("Tema", 1, true), tostring(r.title))
     end
-    T.ok(found, "Impostazioni › Aspetto: «Stile senza LibriMela»")
     -- night mode switched by LibriMela (API MINOR 1): the theme follows the screen
     local screen = require("device").screen
     local saved_night = screen.night_mode
@@ -1802,7 +1776,7 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     b.origin = "library"
     b:show()
     T.eq(log.opts.tab, "library")
-    T.eq(b.tab, "library")
+    T.eq(b.tab, "explore", "la base è Esplora (0.40.0)")
     b:close()
     -- the Content API always says "library"; LibriMela's own origin wins
     local h = App:new({ ctx = ctx })
@@ -1817,9 +1791,11 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     T.eq(c.integrated, nil)
     c:close()
     -- palette from tokens, invalid colours replaced by the fallback
-    local pal = LM.palette({ colors = { bg = "#FFFFFF", text = "rosso" } }, Theme.PALETTES.paper)
+    local fallback = { bg = "#EDEDED", text = "#262626", text2 = "#5C5C5C", accent = "#6F7B62", on_accent = "#FFFFFF",
+        surface = "#E0E0E0", separator = "#BDBDBD", card = "#F7F7F7" }
+    local pal = LM.palette({ colors = { bg = "#FFFFFF", text = "rosso" } }, fallback)
     T.eq(pal.bg, "#FFFFFF")
-    T.eq(pal.text, Theme.PALETTES.paper.text)
+    T.eq(pal.text, fallback.text)
     T.eq(LM.title_font({ fonts = {} }), nil)
     package.loaded[LM.MODULE] = saved
     require("tascabile/ui/components").set_style(require("tascabile/ui/style").DEFAULT)
@@ -1891,14 +1867,11 @@ T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, que
     T.eq(txt:find("LM:segmented", 1, true), nil, "niente schede Libreria · Novità · Esplora · Altro")
     T.eq(txt:find("Altro", 1, true), nil, "nessuna scheda doppia")
     T.contains(txt, "LM:groupCaption:Tascabile", "le sezioni di Tascabile in un gruppo")
-    T.ok(hub_seen and #hub_seen == 3, "Novità, Libreria di Tascabile, Cronologia")
-    T.eq(hub_seen[2].label, "Libreria di Tascabile")
+    T.ok(hub_seen and #hub_seen == 1, "solo Novità: Libreria e Cronologia sono di LibriMela (0.40.0)")
     hub_seen[1].callback()
     T.eq(a:current().title, "Novità", "Novità si apre come pagina")
     T.eq(#a:stack(), 2, "sopra Esplora, con indietro")
-    a:pop()
-    hub_seen[2].callback()
-    T.eq(a.tab, "explore", "la Libreria non cambia scheda")
+    T.eq(a.tab, "explore", "Novità non cambia scheda")
     a:pop()
     T.eq(#a:stack(), 1)
     T.contains(txt, "LM:searchField:Cerca titoli", "campo di ricerca di LibriMela")
@@ -1974,9 +1947,10 @@ T.test("Fogli: Mela, nativo e LibriMela 1.2 con gli stessi campi (menu, conferme
     T.eq(note.kind, "info")
     S.flush()
     T.ok(not is_shown(note), "l'avviso a tempo si chiude da solo")
-    -- native styles: KOReader's widgets
+    -- a style saved by an older version (Scaffale, gone in 0.40.0) is Mela: the same sheets
     C.set_style("scaffale")
-    T.eq(Sheet.mode(), "native")
+    T.eq(C.style.id, "libreria")
+    T.eq(Sheet.mode(), "mela")
     T.eq(Sheet.menu("Ordina", { { text = "Titolo", callback = function() end } }, { app = app }).kind, "buttons")
     T.eq(Sheet.confirm("Ok?", "Sì", function() end, { app = app }).kind, "confirm")
     -- inside LibriMela 1.2: its action sheet (api.menu)
@@ -2053,11 +2027,11 @@ T.test("LibriMela 1.1 o assente: Esplora integrata con i gruppi Mela di Tascabil
     a:switch("explore")
     local txt = S.render(a)
     T.contains(txt, "Novità", "sezioni di Tascabile anche senza mattoni")
-    T.contains(txt, "Libreria di Tascabile")
-    T.contains(txt, "Cronologia")
+    T.ok(not txt:find("Libreria di Tascabile", 1, true), "niente Libreria propria (0.40.0)")
+    T.ok(not txt:find("Cronologia", 1, true), "niente Cronologia propria (0.40.0)")
     T.contains(txt, "MangaWorld")
-    S.tap(a, "Cronologia")
-    T.eq(#a:stack(), 2, "Cronologia come pagina con indietro")
+    S.tap(a, "Novità")
+    T.eq(#a:stack(), 2, "Novità come pagina con indietro")
     a:close()
     package.loaded[LM.MODULE] = saved
     C.set_style(require("tascabile/ui/style").DEFAULT)
@@ -2452,10 +2426,8 @@ T.test("Colore di richiamo: arancione solo con i colori, in grigio niente (inchi
     T.eq(t.highlight.kind, "rgb")
     T.eq(t.highlight.r, 0xE8)
     T.eq(Theme.new("mela", false, Blitbuffer, false).highlight, nil, "bianco e nero")
-    T.eq(Theme.new("contrast", true, Blitbuffer, false).highlight, nil, "High Contrast")
-    -- TS-UI-04: at night the chosen theme keeps its own (absent) accent, not Scuro's green
-    T.eq(Theme.new("contrast", true, Blitbuffer, true).highlight, nil, "High Contrast di notte")
-    T.ok(Theme.new("dark", true, Blitbuffer, true).highlight ~= nil, "Scuro scelto: il suo accento anche di notte")
+    -- 0.40.0: a theme saved by an older version (High Contrast, Scuro) is Mela, with its orange
+    T.eq(Theme.new("contrast", true, Blitbuffer, false).highlight.r, 0xE8, "tema tolto: Mela")
     local night = Theme.new("mela", true, Blitbuffer, true)
     T.eq(night.highlight.r, 255 - 0xE8, "notte: dipinto già invertito, appare arancione")
     -- C.tint without a colour gives back the widget itself
@@ -2466,8 +2438,7 @@ T.test("Colore di richiamo: arancione solo con i colori, in grigio niente (inchi
     T.eq(require("tascabile/util/text").thousands(12), "12")
 end)
 
-T.test("§29, N-11: Cronologia per serie e per capitoli, ogni capitolo una volta, sessioni conservate", function()
-    local History = require("tascabile/ui/screens/history")
+T.test("§29, N-11: le sessioni di lettura restano nei dati (la Cronologia è quella di LibriMela, 0.40.0)", function()
     local lib = ctx.library
     local key = "mangaworld:2278/berserk"
     local chapters = lib:chapter_data(key).chapters
@@ -2479,44 +2450,13 @@ T.test("§29, N-11: Cronologia per serie e per capitoli, ogni capitolo una volta
     lib:set_progress(key, b, 5, 20)
     lib:set_progress(key, a, 10, 20)
     T.eq(#lib.data.history, 3, "tre sessioni salvate")
-    local series, list = History.collect(lib)
-    T.eq(#series, 1, "una riga per serie")
-    T.eq(series[1].last.chapter, a, "ultimo capitolo letto")
-    T.eq(#list, 2, "ogni capitolo una volta")
-    T.eq(list[1].chapter, a)
-    T.eq(list[1].opens, 2)
-    T.eq(list[2].opens, 1)
-    -- day labels
-    local now = os.time({ year = 2026, month = 12, day = 7, hour = 16 })
-    T.eq(History.day_label(now - 3600, now), "Oggi")
-    T.eq(History.day_label(now - 86400, now), "Ieri")
-    T.eq(History.day_label(os.time({ year = 2026, month = 12, day = 2, hour = 9 }), now), "2 dicembre")
-    T.eq(History.day_label(os.time({ year = 2025, month = 3, day = 1, hour = 9 }), now), "1 marzo 2025")
-    -- the screen: series first, then the chapters by day
-    app:push(History.new(app))
-    local txt = screen_text()
-    T.contains(txt, "Berserk")
-    T.contains(txt, "Ultimo: ")
-    T.ok(txt:find("letto", 1, true) or txt:find("50%", 1, true), "avanzamento dell'ultimo capitolo")
-    S.tap(app, "Capitoli")
-    txt = screen_text()
-    T.contains(txt, C.style.mela and "OGGI" or "Oggi")
-    T.contains(txt, "aperto 2 volte")
-    T.eq(#lib.data.history, 3, "nessuna sessione tolta")
-    -- tapping a series row opens its page
-    S.tap(app, "Serie")
-    S.tap(app, "Berserk")
-    T.eq(app:current().key, key)
-    app:pop()
-    app:pop()
+    T.ok(not pcall(require, "tascabile/ui/screens/history"), "niente schermata Cronologia")
     lib.data.history = saved
 end)
 
 T.test("V-01, V-02: niente «▾» nel testo dei chip; la scelta attuale spuntata anche in «Cerca in» e nei filtri", function()
-    app:switch("library")
-    local txt = screen_text()
-    T.ok(not txt:find("▾", 1, true), "Libreria: chip senza «▾»")
-    T.ok(S.images and #S.images > 0)
+    local txt = S.render(C.chip(app.theme, "Tutti", { dropdown = true }))
+    T.ok(not txt:find("▾", 1, true), "chip senza «▾»")
     local found = false
     for _, f in ipairs(S.images) do if f and f:find("/icons/down.svg", 1, true) then found = true end end
     T.ok(found, "freccia disegnata come icona")
@@ -2543,7 +2483,7 @@ T.test("§22: Esplora con tipo e lingua delle fonti, stato come icona e connessi
     NetStatus.set(true)
     T.eq(Explore.sources_caption(), "Fonti · sei offline")
     app:switch("explore")
-    T.contains(screen_text(), C.style.mela and C.upper("Fonti · sei offline") or "Fonti · sei offline")
+    T.contains(screen_text(), C.upper("Fonti · sei offline"))
     NetStatus.set(nil)
     for _, r in ipairs(e:hub_rows()) do T.ok(r.icon, "icona per " .. r.label) end
 end)
@@ -2552,7 +2492,7 @@ T.test("V-03, V-04: il foglio di una scelta ha il titolo della riga e le stesse 
     local More = require("tascabile/ui/screens/more")
     for _, case in ipairs({
         { "lettura", { "Doppie pagine", "Fine del capitolo", "Barra di stato nei capitoli" } },
-        { "aspetto", { "Refresh completo", "Stile", "Tema" } },
+        { "aspetto", { "Refresh completo" } },
         { "archivio", { "Spazio libero minimo" } },
     }) do
         app:push(More.new(app, case[1]))
@@ -2625,7 +2565,7 @@ T.test("Ricerca: i risultati segnano le serie già in Libreria", function()
     local key = "mangaworld:2278/berserk"
     ctx.library:add(key)
     local previous = C.style.id
-    for _, id in ipairs({ "libreria", "scaffale" }) do
+    for _, id in ipairs({ "libreria", "librimela" }) do
         C.set_style(id)
         local s = Search.new(app, "berserk")
         s.groups = { { source = ctx:source("mangaworld"), result = { items = {
@@ -2646,33 +2586,14 @@ T.test("Ricerca: i risultati segnano le serie già in Libreria", function()
     C.set_style(previous)
 end)
 
-T.test("Cambiare stile da Aspetto resta in Aspetto, con lo stile nuovo", function()
-    local More = require("tascabile/ui/screens/more")
-    local previous = ctx.settings:get("style")
-    app:switch("more")
-    app:push(More.new(app, "aspetto"))
-    T.eq(app:current().category, "aspetto")
-    app:set_style("scaffale")
-    S.flush()
-    T.eq(C.style.id, "scaffale", "stile applicato")
-    T.eq(app:current().category, "aspetto", "ancora in Aspetto, non nella radice di Altro")
-    T.eq(#app:stack(), 2, "la radice di Altro sotto, per tornare indietro")
-    app:set_style(previous)
-    S.flush()
-    T.eq(app:current().category, "aspetto")
-    app:pop()
-    app:switch("home")
-    S.flush()
-end)
-
-T.test("Scaffale: copertine grandi quanto la colonna e titoli interi in Libreria", function()
+T.test("Griglie: copertine grandi quanto la colonna e titoli interi", function()
     local Grid = require("tascabile/ui/grid")
     local previous = C.style.id
     local items = {}
     for i, name in ipairs({ "Alfa di prova", "Beta di prova", "Gamma di prova" }) do
         items[i] = { title = name, subtitle = "6 numeri", source = "mangaworld", id = "x" .. i }
     end
-    for _, case in ipairs({ { "scaffale", 4 }, { "libreria", 3 } }) do
+    for _, case in ipairs({ { "libreria", 4 }, { "libreria", 3 } }) do
         C.set_style(case[1])
         local w, h = 1264, 1300
         local cols = Grid.columns(w, case[2], h)
@@ -3012,41 +2933,7 @@ T.test("LibriMela 4.10.1: icona download di LibriMela (iconFile) nel pulsante Do
     T.ok(ok, err)
 end)
 
-T.test("UI: la pressione lunga nella Libreria autonoma ha le azioni della Libreria unificata", function()
-    local key = "mangaworld:2278/berserk"
-    local lib = ctx.library
-    lib:add(key)
-    lib:create_collection("Da finire")
-    local entry = lib:get(key)
-    local ch = lib:chapter_data(key).chapters[2]
-    lib:set_progress(key, ch.id, 3, 20)
-    local a = App:new({ ctx = ctx })
-    local captured
-    a.menu = function(_, title, items) captured = { title = title, items = items } end
-    local Screen = require("tascabile/ui/screens/library")
-    local screen = Screen.new(a)
-    screen:entry_menu(lib:get(key))
-    T.ok(captured, "menu mostrato")
-    local labels = {}
-    for _, it in ipairs(captured.items) do labels[#labels + 1] = it.text end
-    local all = table.concat(labels, "|")
-    -- first the same resume row as LibriMela's («Riprendi…» / «Leggi il successivo…»)
-    T.eq(labels[1], require("tascabile/ui/resume").for_series(lib, key).text)
-    T.contains(all, "Apri scheda")
-    T.contains(all, "Scarica capitoli…")
-    T.contains(all, "Raccolta: Da finire")
-    T.contains(all, "Togli dalla Libreria")
-    -- a collection toggles from the menu, as in LibriMela
-    for _, it in ipairs(captured.items) do
-        if it.text == "Raccolta: Da finire" then it.callback() end
-    end
-    T.ok(lib:get(key).collections and lib:get(key).collections["Da finire"], "serie aggiunta alla raccolta")
-    local _ = entry
-    lib:delete_collection("Da finire")
-end)
-
 T.test("Conferme: solo per cancellare file; «Togli dalla Libreria» subito con un avviso", function()
-    local Screen = require("tascabile/ui/screens/library")
     local Series = require("tascabile/ui/screens/series")
     local SUILibrary = require("tascabile/ui/librimela_library")
     local lib = ctx.library
@@ -3069,44 +2956,40 @@ T.test("Conferme: solo per cancellare file; «Togli dalla Libreria» subito con 
         return confirm(text, ok_text, on_ok, opts)
     end
     local ok, err = pcall(function()
-        -- long press in the Library: the same actions as LibriMela's unified Library (TS-UI-06)
-        local captured
+        -- long press in LibriMela's Libreria (0.40.0: the only one; TS-UI-06)
         local a = App:new({ ctx = ctx })
-        a.menu = function(_, title, items) captured = { title = title, items = items } end
-        local screen = Screen.new(a)
         local function menu()
-            screen:entry_menu(lib:get(key))
             local by = {}
-            for _, it in ipairs(captured.items) do by[it.text] = it end
+            for _, it in ipairs(SUILibrary.item_actions(ctx, key)) do if it.text then by[it.text] = it end end
             return by
         end
+        local function run(id) return SUILibrary.run(ctx, function() end, key, id) end
         local m = menu()
         T.ok(m["Segna tutto come letto"], "Segna tutto come letto")
         T.ok(m["Elimina capitoli scaricati (1)…"], "Elimina capitoli scaricati")
         T.eq(m["Segna tutto come non letto"], nil, "niente da segnare non letto")
         -- marking is a state (D87): no confirmation, nothing deleted
         asked = nil
-        m["Segna tutto come letto"].callback()
+        T.eq(run("mark_read").ok, true)
         T.eq(lib:get(key).completed_count, 2)
         T.eq(asked, nil, "«Segna tutto come letto» senza conferma")
+        T.eq(m["Segna tutto come letto"].confirm, nil)
         m = menu()
         T.ok(m["Segna tutto come non letto"])
-        m["Segna tutto come non letto"].callback()
+        T.eq(run("mark_unread").ok, true)
         T.eq(lib:get(key).completed_count, 0)
         T.eq(asked, nil, "«Segna tutto come non letto» senza conferma")
-        -- deleting files asks, with a title and an explanation
-        asked = nil
-        menu()["Elimina capitoli scaricati (1)…"].callback()
-        T.ok(asked, "conferma per cancellare i file")
-        T.eq(asked.title, "Elimina download")
-        T.contains(asked.text, "Si liberano")
+        -- deleting files asks (LibriMela shows it), with a title and an explanation
+        local del = menu()["Elimina capitoli scaricati (1)…"].confirm
+        T.ok(del, "conferma per cancellare i file")
+        T.eq(del.title, "Elimina download")
+        T.contains(del.text, "Si liberano")
         -- removing from the Library deletes no file: at once, with a notice
-        asked, notices = nil, {}
-        menu()["Togli dalla Libreria"].callback()
-        S.flush()
+        asked = nil
+        local res = run("library_remove")
         T.eq(asked, nil, "nessuna conferma")
         T.ok(not lib:get(key).in_library, "tolta")
-        T.contains(table.concat(notices, "|"), "Tolta dalla Libreria")
+        T.contains(res.message or "", "Tolta dalla Libreria")
         -- the same from the series page
         lib:add(key)
         local s = Series.new(a, { key = key, source = "mangaworld", id = "g4/conferme", title = "Conferme" })
@@ -3165,7 +3048,7 @@ end)
 T.test("Conferme: ogni dialogo di conferma ha un titolo, oltre alla spiegazione", function()
     local bad = {}
     local root = T.root .. "/tascabile.koplugin/tascabile/"
-    for _, file in ipairs({ "ui/bulk.lua", "ui/screens/anilist.lua", "ui/screens/library.lua", "ui/screens/more.lua",
+    for _, file in ipairs({ "ui/bulk.lua", "ui/screens/anilist.lua", "ui/librimela_library.lua", "ui/screens/more.lua",
         "ui/screens/series.lua", "ui/screens/series_sources.lua", "ui/screens/sources.lua", "ui/screens/tracking.lua",
         "reader/bridge.lua", "core/updater.lua" }) do
         local f = assert(io.open(root .. file))
@@ -3208,12 +3091,9 @@ T.test("Menu «…» della serie: foglio Mela anche in orizzontale, nessuna voce
     local W, H = S.SCREEN_W, S.SCREEN_H
     local style = ctx.settings:get("style")
     local ok, err = pcall(function()
-        local Sheet = require("tascabile/ui/sheet")
-        for _, size in ipairs({ { "Colorsoft", 1680, 1264 }, { "Paperwhite", 1448, 1072 }, { "Colorsoft verticale", 1264, 1680 },
-            { "Scaffale Colorsoft", 1680, 1264, "scaffale" }, { "Scaffale Paperwhite", 1448, 1072, "scaffale" } }) do
+        for _, size in ipairs({ { "Colorsoft", 1680, 1264 }, { "Paperwhite", 1448, 1072 }, { "Colorsoft verticale", 1264, 1680 } }) do
             S.SCREEN_W, S.SCREEN_H = size[2], size[3]
-            Style.apply_preset(ctx.settings, size[4] or Style.DEFAULT)
-            ctx.settings:set("style", size[4] or Style.DEFAULT)
+            ctx.settings:set("style", Style.DEFAULT)
             local a = App:new({ ctx = ctx })
             a:show()
             local s = Series.new(a, { key = key, source = "mangaworld", id = "2278/berserk", title = "Berserk" })
@@ -3224,13 +3104,8 @@ T.test("Menu «…» della serie: foglio Mela anche in orizzontale, nessuna voce
             local w = S.last("buttons")
             while w do
                 pages = pages + 1
-                if size[4] then
-                    -- Scaffale: KOReader's dialog, as every menu of that style, never scrolling
-                    T.ok(#w.buttons <= Sheet.capacity(false, true), size[1] .. ": " .. #w.buttons .. " voci, senza scorrere")
-                else
-                    T.ok(w.card, size[1] .. ": foglio Mela, non il dialogo di KOReader")
-                    T.ok(w.oy >= 0, size[1] .. ": il foglio entra nello schermo")
-                end
+                T.ok(w.card, size[1] .. ": foglio Mela, non il dialogo di KOReader")
+                T.ok(w.oy >= 0, size[1] .. ": il foglio entra nello schermo")
                 local more
                 for _, row in ipairs(w.buttons) do
                     local b = row[1]
@@ -3254,7 +3129,6 @@ T.test("Menu «…» della serie: foglio Mela anche in orizzontale, nessuna voce
     end)
     S.SCREEN_W, S.SCREEN_H = W, H
     ctx.settings:set("style", style)
-    Style.apply_preset(ctx.settings, style)
     assert(ok, err)
 end)
 
@@ -3355,11 +3229,9 @@ T.test("Elenchi di scelte (31 generi) in orizzontale: un solo elenco, niente «A
     local ok, err = pcall(function()
         local choices = {}
         for i = 1, 31 do choices[i] = { text = "Genere " .. i, callback = function() end } end
-        for _, size in ipairs({ { "Mela Colorsoft", 1680, 1264 }, { "Mela Paperwhite", 1448, 1072 },
-            { "Scaffale Colorsoft", 1680, 1264, "scaffale" } }) do
+        for _, size in ipairs({ { "Mela Colorsoft", 1680, 1264 }, { "Mela Paperwhite", 1448, 1072 } }) do
             S.SCREEN_W, S.SCREEN_H = size[2], size[3]
-            Style.apply_preset(ctx.settings, size[4] or Style.DEFAULT)
-            ctx.settings:set("style", size[4] or Style.DEFAULT)
+            ctx.settings:set("style", Style.DEFAULT)
             local a = App:new({ ctx = ctx })
             a:show()
             S.shown = {}
@@ -3377,7 +3249,6 @@ T.test("Elenchi di scelte (31 generi) in orizzontale: un solo elenco, niente «A
     end)
     S.SCREEN_W, S.SCREEN_H = W, H
     ctx.settings:set("style", style)
-    Style.apply_preset(ctx.settings, style)
     assert(ok, err)
 end)
 
@@ -3430,39 +3301,7 @@ T.test("Menu «…» della serie dentro LibriMela: foglio di LibriMela, ultime v
     assert(ok, err)
 end)
 
-T.test("Home in orizzontale: con letture in corso restano anche i cataloghi delle fonti", function()
-    local key = "mangaworld:2278/berserk"
-    local lib = ctx.library
-    local saved = {}
-    for k, e in pairs(lib.data.series) do saved[k] = e.new_chapters e.new_chapters = 0 end
-    local chapters = lib:chapter_data(key).chapters
-    lib:set_progress(key, chapters[2].id, 1, 10)
-    local W, H = S.SCREEN_W, S.SCREEN_H
-    local ok, err = pcall(function()
-        for _, size in ipairs({ { "Colorsoft", 1680, 1264 }, { "Paperwhite", 1448, 1072 } }) do
-            S.SCREEN_W, S.SCREEN_H = size[2], size[3]
-            local a = App:new({ ctx = ctx })
-            a:show()
-            a:switch("home")
-            local txt = S.render(a)
-            T.contains(txt, "Continua a leggere", size[1])
-            T.ok(#lib:continue_reading(3) > 0, "una lettura in corso")
-            for _, needle in ipairs({ "Manga in italiano", "Comics in inglese", "Ultimi aggiornamenti", "Download", "Gestione delle fonti" }) do
-                T.contains(txt, needle, size[1] .. ": " .. needle)
-            end
-            local content = a[1][1][2]
-            T.ok(content[1]:getSize().h <= content:getSize().h + 2, size[1] .. ": entra nello schermo")
-            a:close()
-            S.flush()
-        end
-    end)
-    S.SCREEN_W, S.SCREEN_H = W, H
-    for k, n in pairs(saved) do if lib.data.series[k] then lib.data.series[k].new_chapters = n end end
-    S.flush()
-    assert(ok, err)
-end)
-
-T.test("UI: in orizzontale Esplora, Download, Libreria, catalogo e scheda serie entrano nello schermo", function()
+T.test("UI: in orizzontale Esplora, Altro, Download, catalogo e scheda serie entrano nello schermo", function()
     local Grid = require("tascabile/ui/grid")
     T.eq(Grid.columns(1264, 3, 1500), 3, "verticale: la scelta dell'utente")
     local W, H = S.SCREEN_W, S.SCREEN_H
@@ -3478,7 +3317,7 @@ T.test("UI: in orizzontale Esplora, Download, Libreria, catalogo e scheda serie 
             T.ok(inner.h <= content:getSize().h + 2, label .. ": contenuto " .. inner.h .. " > " .. content:getSize().h)
             T.ok(inner.w <= S.SCREEN_W + 2, label .. ": largo " .. inner.w)
         end
-        for _, tab in ipairs({ "home", "library", "explore", "more" }) do
+        for _, tab in ipairs({ "explore", "more" }) do
             a:switch(tab)
             fits(tab)
         end
@@ -3521,7 +3360,7 @@ end)
 
 -- ------------------------------------------------------------ AniList --
 
-T.test("AniList: fonti collegate, Tracking, account, Gestisci fonti e riepilogo in Libreria", function()
+T.test("AniList: fonti collegate, Tracking, account, Gestisci fonti e manga non aggiunti", function()
     local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
     local ok, err = pcall(function()
         local root, now = T.tmpdir("ui-anilist"), 100
@@ -3589,22 +3428,33 @@ T.test("AniList: fonti collegate, Tracking, account, Gestisci fonti e riepilogo 
             T.contains(text, "Collegato come lettore", label)
             T.contains(text, "Importa", label)
             a:pop()
+            -- everything added: no row for the manga not added
             test_ctx.tracker.data.last_import = { added = 3, english = 1, merged = { "Berserk" }, linked = 0, missing = {} }
-            a:switch("library")
-            text = S.render(a)
-            T.contains(text, "Da AniList: 3 manga aggiunti", label)
-            T.contains(text, "1 solo in inglese", label)
-            local content = a[1][1][2]
-            T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. ": Libreria con riepilogo troppo alta")
-            -- manga not added: the summary leads to their list
+            local acc = require("tascabile/ui/screens/anilist").new(a)
+            a:push(acc)
+            local function all_pages()
+                acc.page = 1
+                a:rebuild()
+                local out = S.render(a)
+                for p = 2, acc.pages or 1 do
+                    acc.page = p
+                    a:rebuild()
+                    out = out .. S.render(a)
+                end
+                acc.page = 1
+                return out
+            end
+            T.ok(not all_pages():find("Non aggiunti", 1, true), label .. ": niente da cercare")
+            -- manga not added: Altro › AniList › Non aggiunti leads to their list (0.40.0;
+            -- before, the summary in Tascabile's Libreria)
             local missing = {}
             for i = 1, 12 do missing[i] = "Manga mancante " .. i end
             test_ctx.tracker.data.last_import = { added = 0, english = 0, merged = {}, linked = 0,
                 missing = missing, unreachable = { "Senza rete" }, media = { ["Manga mancante 1"] = 99901 } }
-            a:refresh()
-            text = S.render(a)
-            T.contains(text, "12 non trovati", label)
-            T.contains(text, "›", label .. ": riepilogo da toccare")
+            text = all_pages()
+            T.contains(text, "Non aggiunti", label)
+            T.contains(text, "13", label .. ": 12 non trovati e 1 da riprovare")
+            a:pop()
             local ImportMissing = require("tascabile/ui/screens/import_missing")
             local list = ImportMissing.new(a)
             a:push(list)
@@ -3699,17 +3549,6 @@ T.test("UI: le serie MangaDot restano come fonte che non c'è più, con tutti i 
     T.contains(txt, "MangaDot · non più disponibile")
     a:refresh()
     T.same(requested, {}, "nessuna richiesta della copertina a una fonte tolta (P2)")
-    -- nor in the Library, as a grid and as a list
-    local series_screen = a:current()
-    for _, view in ipairs({ "grid", "list" }) do
-        test_ctx.settings:set("library_view", view)
-        a:switch("library")
-        S.render(a)
-    end
-    T.same(requested, {}, "nemmeno nella Libreria, a griglia o a elenco")
-    a:switch("explore")
-    test_ctx.settings:set("library_view", "grid")
-    a:push(series_screen)
     test_ctx.covers.request = nil
     T.ok(not txt:find("File locali", 1, true), "non è una serie locale")
     T.contains(txt, "Collega una fonte", "il capitolo da leggere non è scaricato: il pulsante porta a Gestisci fonti")
@@ -3718,7 +3557,7 @@ T.test("UI: le serie MangaDot restano come fonte che non c'è più, con tutti i 
     T.contains(txt, "Non scaricato")
     -- no source, nothing to download: «Scarica» hidden or off in every style
     local C = require("tascabile/ui/components")
-    for _, style in ipairs({ require("tascabile/ui/style").DEFAULT, "scaffale", "indice" }) do
+    for _, style in ipairs({ require("tascabile/ui/style").DEFAULT, "librimela" }) do
         C.set_style(style)
         a:refresh()
         T.contains(S.render(a), "non più disponibile", "stile " .. style)
@@ -3762,6 +3601,44 @@ T.test("UI: le serie MangaDot restano come fonte che non c'è più, con tutti i 
     T.contains(S.render(a), "1 serie da una fonte non più disponibile")
     a:close()
     S.flush()
+end)
+
+T.test("UI: una fonte che non si è caricata dice «non caricata», col suo nome, senza invitare a collegare (0.40.0)", function()
+    local test_ctx = new_context(T.tmpdir("ui-unloaded"))
+    local lib = test_ctx.library
+    local key = lib:upsert({ source = "weebcentral", id = "u1", title = "Serie Ferma", kind = "manga", lang = "en" }).key
+    lib:add(key)
+    lib:set_chapters(key, require("tascabile/core/model").normalize_chapters({ { id = "c1", number = 1 } }, "asc", "manga"))
+    -- as in a session where weebcentral.lua did not load
+    local Registry = require("tascabile/sources/registry")
+    local real_source, real_gone, real_message = test_ctx.source, test_ctx.gone, Registry.gone_message
+    test_ctx.source = function(c, id) if id == "weebcentral" then return nil end return real_source(c, id) end
+    test_ctx.gone = function(c, id)
+        if id == "weebcentral" then return { name = "WeebCentral", status = "non caricata", unloaded = true } end
+        return real_gone(c, id)
+    end
+    Registry.gone_message = function(id)
+        if id == "weebcentral" then return "WeebCentral non si è caricata per un errore: riavvia KOReader." end
+        return real_message(id)
+    end
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    local said
+    a.notice = function(_, text) said = text end
+    local ok, err = pcall(function()
+        a:open_series(lib:get(key))
+        local txt = S.render(a)
+        T.contains(txt, "WeebCentral · non caricata")
+        T.contains(txt, "Fonte non caricata")
+        T.ok(not txt:find("Collega una fonte", 1, true), "niente «Collega una fonte»")
+        T.ok(not txt:find("non più disponibile", 1, true))
+        S.tap(a, "Fonte non caricata")
+        T.contains(said or "", "riavvia KOReader")
+    end)
+    Registry.gone_message = real_message
+    a:close()
+    S.flush()
+    assert(ok, err)
 end)
 
 T.test("UI: collegare Atsumaru a una serie MangaDot da Gestisci fonti basta per continuarla (0.39.2)", function()
@@ -3878,7 +3755,6 @@ T.test("Gestione delle fonti (Mela): al massimo 3 pagine, senza interruttori 18+
     local ok, err = pcall(function()
         for _, size in ipairs({ { "Colorsoft", 1264, 1680 }, { "Paperwhite", 1236, 1648 }, { "Paperwhite 7", 1072, 1448 } }) do
             S.SCREEN_W, S.SCREEN_H = size[2], size[3]
-            Style.apply_preset(ctx.settings, Style.DEFAULT)
             ctx.settings:set("style", Style.DEFAULT)
             local a = App:new({ ctx = ctx })
             a:switch("more")
@@ -3894,7 +3770,6 @@ T.test("Gestione delle fonti (Mela): al massimo 3 pagine, senza interruttori 18+
     end)
     for id, on in pairs(enabled) do ctx.settings:set_source_enabled(id, on) end
     ctx.settings:set("style", saved_style)
-    Style.apply_preset(ctx.settings, saved_style)
     S.SCREEN_W, S.SCREEN_H = saved_w, saved_h
     assert(ok, err)
 end)
@@ -3952,8 +3827,8 @@ T.test("§1.2: ogni schermata sta nell'altezza che riceve (stili, Paperwhite, or
         if inner > room + 2 then fails[#fails + 1] = string.format("%s: %d > %d", label, inner, room) end
     end
     local function screens(a, label)
-        local tabs = a.integrated and a.host == "librimela" and { "explore", "library", "updates", "more" }
-            or { "home", "library", "updates", "explore", "more" }
+        local tabs = a.integrated and a.host == "librimela" and { "explore", "updates", "more" }
+            or { "updates", "explore", "more" }
         for _, tab in ipairs(tabs) do
             a:switch(tab)
             check(a, label .. " " .. tab)
@@ -3966,7 +3841,7 @@ T.test("§1.2: ogni schermata sta nell'altezza che riceve (stili, Paperwhite, or
             end
             cur.page = 1
         end
-        for _, item in ipairs({ { "downloads" }, { "history" }, { "sources" }, { "more", "fonti" }, { "more", "dati" },
+        for _, item in ipairs({ { "downloads" }, { "sources" }, { "more", "fonti" }, { "more", "dati" },
             { "more", "aspetto" }, { "more", "lettura" }, { "more", "archivio" }, { "more", "aggiornamenti" } }) do
             a:push(require("tascabile/ui/screens/" .. item[1]).new(a, item[2]))
             check(a, label .. " " .. table.concat(item, "/"))
@@ -3976,7 +3851,7 @@ T.test("§1.2: ogni schermata sta nell'altezza che riceve (stili, Paperwhite, or
     local sizes = { { "Colorsoft", 1264, 1680 }, { "Paperwhite", 1236, 1648 }, { "orizzontale", 1680, 1264 } }
     for _, size in ipairs(sizes) do
         S.SCREEN_W, S.SCREEN_H = size[2], size[3]
-        for _, style in ipairs({ Style.DEFAULT, "scaffale", "indice" }) do
+        for _, style in ipairs({ Style.DEFAULT }) do
             ctx.settings:set("style", style)
             local a = App:new({ ctx = ctx })
             a:show()
@@ -3999,15 +3874,18 @@ T.test("§1.2: ogni schermata sta nell'altezza che riceve (stili, Paperwhite, or
             local last = all[#all]
             a:switch("explore")
             local e = a:current()
-            T.ok((e.pages or 1) > 1, "le fonti vanno su più pagine")
             local lm_rows = shown_rows(a[1])
-            T.ok(#lm_rows > 0 and lm_rows[#lm_rows].label ~= last.name, "la prima pagina non arriva all'ultima fonte")
-            T.ok(#S.find_taps(a, "next.svg") > 0, "barra delle pagine con «avanti»")
-            S.tap(a, "next.svg")
-            T.eq(e.page, 2)
-            lm_rows = shown_rows(a[1])
-            T.eq(lm_rows[#lm_rows].label, last.name, "l'ultima fonte nella pagina 2")
-            check(a, "LibriMela Esplora pagina 2")
+            if (e.pages or 1) > 1 then
+                T.ok(#lm_rows > 0 and lm_rows[#lm_rows].label ~= last.name, "la prima pagina non arriva all'ultima fonte")
+                T.ok(#S.find_taps(a, "next.svg") > 0, "barra delle pagine con «avanti»")
+                S.tap(a, "next.svg")
+                T.eq(e.page, 2)
+                lm_rows = shown_rows(a[1])
+                check(a, "LibriMela Esplora pagina 2")
+            end
+            -- 0.40.0: only Novità above the sources, so they may all fit on one page;
+            -- either way the last one is shown whole, not under LibriMela's bar
+            T.eq(lm_rows[#lm_rows].label, last.name, "l'ultima fonte nell'ultima pagina")
             lm_rows[#lm_rows].callback()
             T.eq(a:current().source.id, last.id, "e si apre")
             a:pop()
@@ -4496,39 +4374,26 @@ T.test("0.38.0: refresh a colori delle griglie solo a Forte, solo al cambio pagi
     app:_load_theme()
 end)
 
-T.test("0.38.2: solo il vero cambio pagina è un «page»; schede, indietro, filtri, ordine e colonne no", function()
+T.test("0.38.2: solo il vero cambio pagina è un «page»; schede, aprire e indietro no", function()
     local modes = {}
     app.refresh = function(self, m)
         modes[#modes + 1] = m or "ui"
         return getmetatable(self).__index.refresh(self, m)
     end
-    local captured
-    app.menu = function(_, _title, items) captured = items end
     local ok, err = pcall(function()
-        app:switch("library")
+        app:switch("more")
         T.eq(modes[#modes], "flip", "cambio di scheda")
-        local lib = app:current()
-        lib.pages = 3
-        lib:on_page(1)
-        T.eq(modes[#modes], "page", "pagina della griglia")
-        lib:choose_filter()
-        captured[1].callback()
-        T.eq(modes[#modes], "flip", "filtro")
-        lib:choose_sort()
-        captured[1].callback()
-        T.eq(modes[#modes], "flip", "ordine")
-        lib:choose_sort()
-        captured[#captured].callback()
-        T.eq(modes[#modes], "flip", "colonne")
+        local more = app:current()
+        more.pages = 3
+        more:on_page(1)
+        T.eq(modes[#modes], "page", "pagina di Altro")
         app:push(cover_screen({}))
         T.eq(modes[#modes], "flip", "aprire una schermata")
         app:pop()
         T.eq(modes[#modes], "flip", "tornare indietro")
     end)
-    app.refresh, app.menu = nil, nil
-    app.ctx.settings:set("library_filter", "all")
-    app.ctx.settings:set("library_columns", 3)
-    app:switch("home")
+    app.refresh = nil
+    app:switch("explore")
     T.ok(ok, err)
     -- every pager of a screen asks "page", never "flip": the whole body of each on_page and
     -- each page callback (`function(pg|p) self.page = … end`), in every screen
@@ -4556,7 +4421,8 @@ T.test("0.38.2: solo il vero cambio pagina è un «page»; schede, indietro, fil
     end
     p:close()
     T.same(bad, {}, "un cambio pagina che non chiede «page»")
-    T.ok(seen >= 23, "visti tutti i paginatori: " .. seen)
+    -- 19 since 0.40.0 (Home, Libreria, Cronologia and the non-Mela Download gone)
+    T.ok(seen >= 19, "visti tutti i paginatori: " .. seen)
 end)
 
 T.test("0.38.3: «page» solo se la pagina cambia; conta per il refresh completo", function()

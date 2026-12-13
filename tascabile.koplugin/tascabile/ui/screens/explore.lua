@@ -1,10 +1,11 @@
 --[[--
-Esplora: ricerca globale (tutte le fonti o una sola) ed elenco delle fonti;
-ogni fonte apre i propri cataloghi (`tascabile/ui/screens/source`).
+Esplora: ricerca globale (tutte le fonti o una sola), Novità ed elenco delle fonti;
+ogni fonte apre i propri cataloghi (`tascabile/ui/screens/source`). È la base di
+Tascabile, dentro e fuori LibriMela (0.40.0: niente Home, Libreria e Cronologia
+proprie; sono quelle di LibriMela).
 ]]
 
 local C = require("tascabile/ui/components")
-local FrameContainer = require("ui/widget/container/framecontainer")
 
 local Explore = {}
 Explore.__index = Explore
@@ -45,12 +46,8 @@ function Explore:top_bar()
             { icon = "settings", callback = function() app:open_section("more") end },
         } }
     end
-    -- Mela: the search capsule is right below the title, a magnifier as well was doubled
-    if C.style.mela then return { title = "Esplora", actions = {} } end
-    return {
-        title = "Esplora",
-        actions = { { icon = "search", callback = function() Explore.global_search(self.app, self.scope) end } },
-    }
+    -- the search capsule is right below the title, a magnifier as well was doubled
+    return { title = "Esplora", actions = {} }
 end
 
 --- Valore breve di una fonte nelle righe di LibriMela (una sola riga per fonte):
@@ -73,24 +70,18 @@ function Explore.sources_caption()
     return require("tascabile/network/status").offline() and "Fonti · sei offline" or "Fonti"
 end
 
---- Dentro LibriMela (App:hub): le sezioni di Tascabile che la barra in basso di
--- LibriMela non ha, come righe di un gruppo «Tascabile». { label, value, callback }.
+--- Le sezioni di Tascabile come righe di un gruppo «Tascabile»: Novità (Libreria e
+-- Cronologia sono quelle di LibriMela). { label, value, callback }.
 function Explore:hub_rows()
     local app = self.app
-    local lib = app.ctx.library
-    local updated, series = 0, 0
-    for _, e in ipairs(lib:list("all", "updated")) do
-        series = series + 1
+    local updated = 0
+    for _, e in ipairs(app.ctx.library:list("all", "updated")) do
         if (e.new_chapters or 0) > 0 then updated = updated + 1 end
     end
     -- icons that exist in LibriMela (iconFile) and in Tascabile
     return {
         { label = "Novità", icon = "bookmark", value = updated > 0 and (updated .. " serie") or "Nessuna",
           callback = function() app:open_section("updates") end },
-        { label = "Libreria di Tascabile", icon = "library", value = tostring(series),
-          callback = function() app:open_section("library") end },
-        { label = "Cronologia", icon = "clock",
-          callback = function() app:push(require("tascabile/ui/screens/history").new(app)) end },
     }
 end
 
@@ -218,16 +209,19 @@ function Explore:mela_parts(w, list)
     end
     items[#items + 1] = C.group(theme, w, { C.row(theme, inner, { title = "Cerca in", right = self:scope_label(),
         height = C.px(52), callback = function() self:choose_scope() end }) })
-    if app.hub and app:hub() then
-        -- inside LibriMela without its building blocks (API 1.1 or older): same rows
-        items[#items + 1] = C.group_header(theme, w, "Tascabile")
-        local hub = {}
-        for _, r in ipairs(self:hub_rows()) do
-            hub[#hub + 1] = C.row(theme, inner, { title = r.label, right = r.value, height = C.px(52), callback = r.callback,
-                leading = C.icon(theme, r.icon, C.px(22)), leading_w = C.px(38) })
-        end
-        items[#items + 1] = C.group(theme, w, hub)
+    -- the same rows without LibriMela, or inside it without its building blocks
+    -- (API 1.1 or older); without LibriMela, where Libreria and Cronologia are
+    items[#items + 1] = C.group_header(theme, w, "Tascabile")
+    local hub = {}
+    for _, r in ipairs(self:hub_rows()) do
+        hub[#hub + 1] = C.row(theme, inner, { title = r.label, right = r.value, height = C.px(52), callback = r.callback,
+            leading = C.icon(theme, r.icon, C.px(22)), leading_w = C.px(38) })
     end
+    if not (app.hub and app:hub()) then
+        hub[#hub + 1] = C.row(theme, inner, { title = require("tascabile/ui/screens/more").NO_LIBRARY,
+            height = C.px(52), chevron = false, leading = C.icon(theme, "library", C.px(22)), leading_w = C.px(38) })
+    end
+    items[#items + 1] = C.group(theme, w, hub)
     if #sources == 0 then
         items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
             "Attiva almeno una fonte in " .. app:settings_path("Fonti", "Gestione delle fonti") .. ".", "Gestisci fonti",
@@ -247,47 +241,7 @@ function Explore:mela_parts(w, list)
 end
 
 function Explore:build(w, h)
-    if C.style.mela then return self:build_mela(w, h) end
-    local app, theme = self.app, self.app.theme
-    local pad = C.px(16)
-    local field_h = C.px(52)
-    local field = C.tap(C.hgroup({
-        C.hspace(pad),
-        FrameContainer:new({
-            bordersize = C.px(1), color = theme.separator, background = theme.card,
-            radius = C.RADIUS, padding = 0, width = w - pad * 2, height = field_h,
-            C.hgroup({ C.hspace(C.px(12)), C.center(C.px(32), field_h, C.icon(theme, "search", C.px(26))),
-                C.hspace(C.px(8)), C.left(w - pad * 2 - C.px(60), field_h, C.text(theme, "Cerca titoli", 18, { color = theme.text2 })) }),
-        }),
-    }), function() Explore.global_search(app, self.scope) end, nil, w, C.px(60))
-
-    local head = C.vgroup({ C.vspace(C.px(12)), field,
-        C.row(theme, w, { title = "Cerca in", right = self:scope_label(), height = C.px(52),
-            callback = function() self:choose_scope() end }),
-        C.separator(theme, w), C.vspace(C.px(8)) })
-    local sources = app.ctx:enabled_sources()
-    if #sources == 0 then
-        return C.vgroup({ head, C.section_title(theme, w, Explore.sources_caption()),
-            C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
-            "Attiva almeno una fonte in " .. app:settings_path("Fonti", "Gestione delle fonti") .. ".", "Gestisci fonti",
-            function() app:push(require("tascabile/ui/screens/sources").new(app)) end) })
-    end
-    -- the sources on pages under the search (§1.2: within the height, landscape too)
-    local function parts(cw, list)
-        local items = { C.section_title(theme, cw, Explore.sources_caption()) }
-        for _, source in ipairs(list) do
-            items[#items + 1] = C.row(theme, cw, {
-                title = source.name,
-                subtitle = self:source_subtitle(source),
-                leading = C.icon(theme, Explore.source_icon(source), C.px(22)), leading_w = C.px(38),
-                callback = function() Explore.open_source(app, source) end,
-            })
-            items[#items + 1] = C.separator(theme, cw)
-        end
-        return items, 1
-    end
-    if not h then return C.vgroup({ head, C.vgroup((parts(w, sources))) }) end
-    return self:paged_sources(w, h, head, parts)
+    return self:build_mela(w, h)
 end
 
 return Explore

@@ -4,6 +4,47 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.40.0] — 2026-12-13
+
+Gruppo 4 della pulizia: Tascabile si usa dentro LibriMela, con il solo stile Mela. Più i
+ritocchi della revisione della 0.39.4.
+
+### Cambiato
+- Tascabile si usa dentro LibriMela 4, con il solo stile Mela (decisione dell'utente del
+  13/12/2026). Sono state tolte la Home, la Libreria e la Cronologia di Tascabile: le serie, le
+  letture e la cronologia si vedono nella Home, nella Libreria e in Altro › Cronologia di
+  LibriMela. I dati della libreria restano tutti, raccolte comprese.
+- Tolti gli stili Scaffale e Indice e i temi Paper, Bianco, Alto contrasto e Scuro. In Aspetto
+  restano i colori (a colori o bianco e nero) e il refresh. Una scelta salvata prima resta nelle
+  impostazioni e si legge come Mela; tornando a una versione precedente si ritrova.
+- In modalità notte, anche senza LibriMela, lo schermo inverte i colori di Mela, come nelle
+  schermate di LibriMela; i loghi colorati si vedono con il loro colore.
+- Senza LibriMela attivo Tascabile si apre su Esplora, con Novità, la ricerca e le fonti, e
+  Altro; la riga «Per Libreria e Cronologia attiva LibriMela» dice dove sono le altre parti.
+  Dentro LibriMela, in Esplora il gruppo «Tascabile» ha solo Novità.
+- Senza rete, l'errore offre «Capitoli scaricati» (la pagina Download) invece di «Apri la
+  Libreria».
+- I manga non aggiunti dall'ultima importazione da AniList si aprono da Altro › AniList › Non
+  aggiunti (prima dal riepilogo nella Libreria di Tascabile).
+
+### Corretto
+- Una fonte che non si è caricata per un errore non si confonde più con una fonte tolta: la
+  scheda dice «WeebCentral · non caricata», con il suo nome, e il pulsante «Fonte non
+  caricata» spiega di riavviare KOReader, senza invitare a scollegarla. «Continua a leggere»
+  non la sostituisce con un'altra fonte dell'opera.
+- I download di una fonte che non si è caricata ripartono da soli al riavvio con la fonte di
+  nuovo a posto, senza «Riprova»; quelli MangaDot restano fermi.
+- Le opere con MangaDot si sistemano una per una: un dato strano in una non la lascia a metà
+  (torna com'era e va nel log) e non ferma le altre.
+- Un file dei capitoli danneggiato viene riparato una volta sola: l'avviso non torna a ogni
+  apertura e il file guasto è davvero messo da parte, come dice l'avviso.
+
+### Interno
+- Tolto il codice degli stili Scaffale e Indice: i rami che non erano Mela nelle schermate, nei
+  componenti e nei fogli, e i campi di stile che non cambiavano più. `ui/style.lua` tiene solo le
+  due varianti di Mela, da sola e dentro LibriMela (carattere dei titoli e barra delle pagine).
+- 435 test.
+
 ## [0.39.4] — 2026-12-13
 
 Ritocchi della revisione della 0.39.3.

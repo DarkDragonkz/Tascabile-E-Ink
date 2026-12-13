@@ -1,7 +1,8 @@
 --[[--
 Manga dell'ultima importazione da AniList non aggiunti (richiesta dell'utente
-dell'08/12/2026: «quelli che non trova che fine fanno?»). Si apre toccando il
-riepilogo in Libreria.
+dell'08/12/2026: «quelli che non trova che fine fanno?»). Si apre da Altro ›
+AniList › Non aggiunti (prima dal riepilogo nella Libreria di Tascabile, tolta nella
+0.40.0).
 - «Non trovati»: nessuna fonte con il link ad AniList dello stesso manga;
 - «Da riprovare»: le fonti non hanno risposto.
 Il tocco su un titolo apre la ricerca nelle fonti con quel titolo, da cambiare se il

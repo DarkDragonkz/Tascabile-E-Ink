@@ -11,16 +11,16 @@ smartphone o server sempre acceso.
   WeebCentral, letture per numero di capitolo su tutte le fonti.
 - **Tracking AniList** (manga): avanti in automatico a fine capitolo, indietro solo con
   conferma, stati nei due sensi, importazione delle liste In lettura / Da leggere / In pausa.
-- **Interfaccia propria** con Home, Libreria, Esplora e Altro, copertine protagoniste,
-  temi Mela (predefinito) / Paper / Bianco / High Contrast / Scuro, layout paginati senza animazioni.
+- **Dentro LibriMela 4**: Tascabile è la sua scheda Esplora, nello stile Mela (Home, Libreria e
+  Cronologia sono quelle di LibriMela); copertine protagoniste, layout paginati senza animazioni.
 - **Lettura con il motore di KOReader** (zoom, ritaglio, doppia pagina, colore,
   luce, refresh), manga da destra a sinistra, ripresa dall'ultima pagina.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.39.4** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
-> Funziona da sola, con **LibriMela 4** (usa i componenti, i colori e le icone che la versione
-> installata offre; provata fino alla 4.10.29). Logica, parser e flussi sono coperti da 434 test automatici; luacheck in CI
+> **Stato: v0.40.0** (13/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> Si usa dentro **LibriMela 4** (usa i componenti, i colori e le icone che la versione
+> installata offre; provata fino alla 4.10.29); da sola offre Esplora e Altro. Logica, parser e flussi sono coperti da 435 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza
 > (certificati HTTPS sempre verificati, indirizzi, backup, CBZ) e, nella 0.28.0, le ultime
 > richieste della Libreria di LibriMela (fonte locale, data di aggiornamento). La 0.28.1 corregge:
@@ -59,10 +59,12 @@ Con **LibriMela** (facoltativo):
 4. Riavvia KOReader.
 5. Apri **☰ (menu principale) → Tascabile**.
 
-**Aspetto**: in *Altro → Aspetto* scegli lo **stile** (A · Mela, B · Scaffale,
-C · Indice: vedi [`docs/DESIGN.md`](docs/DESIGN.md)), i **colori** (a colori o bianco
-e nero) e il **tema**. Dentro LibriMela le impostazioni si chiamano *Impostazioni Tascabile*
-(rotella in Esplora).
+**Con LibriMela**: Tascabile si usa dentro LibriMela 4, nello stile Mela (vedi
+[`docs/DESIGN.md`](docs/DESIGN.md)); le impostazioni si chiamano *Impostazioni Tascabile*
+(rotella in Esplora). In *Aspetto* restano i **colori** (a colori o bianco e nero) e il
+refresh. Dalla 0.40.0 non ci sono più gli stili Scaffale e Indice né i temi propri: una scelta
+salvata prima si legge come Mela. Senza LibriMela attivo Tascabile si apre su Esplora
+(Novità, ricerca, fonti) e Altro; Libreria e Cronologia sono quelle di LibriMela.
 
 **SimpleUI:** dalla 0.37.0 Tascabile non si integra più con SimpleUI (scelta dell'utente,
 13/12/2026): niente barre, moduli per la Home o serie nella sua Library. La vecchia guida
@@ -88,7 +90,7 @@ cartelle (vedi sotto).
 4. Novità v0.2.0: riscarica un capitolo con doppie pagine (es. One Piece 180 su
    MangaWorld, dopo averlo eliminato) e controlla che ogni tavola sia una pagina
    intera; arriva all'ultima pagina e prova *Capitolo successivo*; con la modalità
-   notte di KOReader attiva apri Tascabile e controlla che sia scuro.
+   notte di KOReader attiva apri Tascabile e controlla che sia invertito come LibriMela.
 5. Se qualcosa non va: screenshot (gesture o *Strumenti → Screenshot*) e il file
    `/mnt/us/koreader/crash.log`.
 

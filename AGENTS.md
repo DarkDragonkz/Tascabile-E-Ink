@@ -66,10 +66,11 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
 **Dispositivo e dipendenze**
 - Nessuna dipendenza che KOReader non includa: niente Node, Python o binari sul dispositivo;
   Rust/C/WASM solo con necessità dimostrata.
-- Ogni modifica dell'interfaccia va provata nei tre stili, su Colorsoft e Paperwhite, a colori e in
-  bianco e nero (`docs/DESIGN.md`).
-- Stili: Mela (predefinito), Scaffale e Indice **restano tutti**; uno stile «Kindle» è deciso
-  (`NEXT_TASKS.md` §2). L'accento arancio di Mela solo sugli schermi a colori.
+- Ogni modifica dell'interfaccia va provata dentro LibriMela (e, per Esplora e Altro, senza),
+  su Colorsoft e Paperwhite, a colori e in bianco e nero (`docs/DESIGN.md`).
+- Tascabile si usa **dentro LibriMela 4** (UI API), con lo stile **Mela**: dalla 0.40.0
+  (decisione dell'utente del 13/12/2026) niente Home, Libreria, Cronologia, stili o temi propri;
+  non reintrodurli. L'accento arancio di Mela solo sugli schermi a colori.
 - «Segna tutto come letto» è reversibile: **mai** con conferma.
 
 **Prove e onestà**
@@ -83,9 +84,10 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
 
 **Altri plugin**
 - **LibriMela:** solo tramite `package.loaded`, nessuna dipendenza. Prima di usare una funzione
-  dell'API controllare `API_VERSION` e che la funzione esista (`MINOR` non basta); tenere sempre
-  l'alternativa di Tascabile, che deve funzionare anche senza LibriMela. Contratti nel repository
-  LibriMela (`CONTENT_API.md`, `UI_API.md`).
+  dell'API controllare `API_VERSION` e che la funzione esista (`MINOR` non basta); se manca,
+  ripiegare sui widget di Tascabile nello stile Mela. Senza LibriMela attivo Tascabile si apre su
+  Esplora ridotta (Novità, ricerca, fonti) e Altro, con la riga «Per Libreria e Cronologia attiva
+  LibriMela». Contratti nel repository LibriMela (`CONTENT_API.md`, `UI_API.md`).
 - **SimpleUI:** dalla 0.37.0 Tascabile non si integra più con SimpleUI (decisione dell'utente del
   13/12/2026). Nessun controllo né ripiego per «SimpleUI installato o attivo»; non reintrodurli.
   Mai scrivere le impostazioni di SimpleUI. Storia in `docs/archivio/SIMPLEUI.md`.

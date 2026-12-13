@@ -181,7 +181,7 @@ function Tascabile:onDispatcherRegisterActions()
 end
 
 --- Apre l'interfaccia di Tascabile (facoltativamente sulla scheda di una serie
--- o su una sezione: "library", "updates", "explore", "more"; oppure "search" e
+-- o su una sezione: "updates", "explore", "more"; oppure "search" e
 -- "downloads", che si aprono sopra la prima sezione).
 -- `opts` (facoltativo): `origin` = "library" quando si arriva dalla Home o dalla
 -- Libreria di LibriMela (`host_origin`: quale delle due), `chapter_filter` per la
@@ -225,7 +225,7 @@ function Tascabile:open(series_key, tab, opts)
         end
         local restored = opts.restore and app:restore(opts.restore)
         if not restored and series_key and ctx.library:get(series_key) then
-            app.tab = "library"
+            app.tab = "explore"
             app:open_series(ctx.library:get(series_key))
         end
         app:show()
@@ -275,7 +275,7 @@ function Tascabile:onTascabileOpen()
 end
 
 --- What the updater needs from the app (ctx, notice, alert, confirm) when Tascabile's
--- window is closed: the same sheets, with the theme taken from the settings.
+-- window is closed: the same sheets, in the Mela colours.
 local function headless_app(ctx)
     local Sheet = require("tascabile/ui/sheet")
     local function with_settings(opts)
@@ -298,7 +298,7 @@ function Tascabile:check_updates(done)
     if not app or app.closed then
         local ctx = context()
         if not require("tascabile/ui/librimela").bricks_api() then
-            require("tascabile/ui/components").set_style(ctx.settings:get("style"))
+            require("tascabile/ui/components").set_style("libreria")
         end
         app = headless_app(ctx)
     end
@@ -437,12 +437,9 @@ function Tascabile:handle_chapter_end()
     local Sheet = require("tascabile/ui/sheet")
     local C = require("tascabile/ui/components")
     -- LibriMela 4.10.14+ (UI API MINOR 6): its sheets also inside the book
-    if not require("tascabile/ui/librimela").bricks_api() then C.set_style(ctx.settings:get("style")) end
+    if not require("tascabile/ui/librimela").bricks_api() then C.set_style("libreria") end
     local title = nxt and "Capitolo finito" or "Capitolo finito. È l'ultimo capitolo disponibile."
     local on_close = function() self._chapter_end_open = nil end
-    if Sheet.mode() == "native" then
-        items[#items + 1] = { text = "Resta qui" }
-    end
     self._chapter_end_open = true
     Sheet.menu(title, items, { settings = ctx.settings, cancel_text = "Resta qui",
         name = "tascabile_chapter_end", on_close = on_close, on_cancel = on_close })

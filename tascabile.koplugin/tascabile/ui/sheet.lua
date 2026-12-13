@@ -1,5 +1,5 @@
 --[[--
-Fogli d'azione, conferme e avvisi con un solo aspetto per stile.
+Fogli d'azione, conferme e avvisi con un solo aspetto per finestra.
 
 - **Dentro LibriMela** (UI Integration API ≥ 1.2, LibriMela 4.0.0-alpha.13 o più
   recente): i menu sono il foglio d'azioni di LibriMela (`api.menu`); conferme,
@@ -9,7 +9,9 @@ Fogli d'azione, conferme e avvisi con un solo aspetto per stile.
 - **Stile Mela senza LibriMela** (o con un LibriMela più vecchio): fogli costruiti
   qui, con le misure e i grigi di LibriMela (foglio in basso con «Annulla» a parte,
   avviso centrato con due pulsanti affiancati).
-- **Stili Scaffale e Indice**: i widget di KOReader, come prima.
+- I widget di KOReader restano solo come ripiego, se un foglio di LibriMela o
+  di Mela non si può costruire. Dalla 0.40.0 non c'è più uno stile «nativo»
+  (Scaffale e Indice sono stati tolti).
 
 I campi di testo usano sempre InputDialog di KOReader (tastiera di sistema), con
 gli stessi testi ovunque: titolo, suggerimento, «Annulla» e il verbo dell'azione.
@@ -35,7 +37,7 @@ local Sheet = {}
 --- La finestra di Tascabile aperta, se c'è (App:show / App:_teardown).
 Sheet.window = nil
 
---- "librimela", "mela" o "native" (vedi l'intestazione). I fogli di LibriMela
+--- "librimela" o "mela" (vedi l'intestazione). I fogli di LibriMela
 -- (UI API MINOR 6, `available()`) valgono sopra il lettore e nelle finestre che
 -- hanno l'aspetto di LibriMela (agganciate o con lo stile «librimela»); una
 -- finestra di Tascabile da sola, nel suo stile, ha anche i suoi fogli: un aspetto
@@ -44,8 +46,7 @@ function Sheet.mode()
     local LM = require("tascabile/ui/librimela")
     local w = Sheet.window
     if LM.blocks() and (not w or w.host == "librimela" or C.style.id == "librimela") then return "librimela" end
-    if C.style.mela then return "mela" end
-    return "native"
+    return "mela"
 end
 
 -- ----------------------------------------------------------------- overlay --
@@ -107,7 +108,7 @@ local function theme_for(opts)
     local Theme = require("tascabile/ui/theme")
     local Blitbuffer = require("ffi/blitbuffer")
     local color = Theme.use_color(s)
-    return Theme.new(s and s:get("theme") or "mela", color, Blitbuffer, Screen.night_mode and true or false)
+    return Theme.new("mela", color, Blitbuffer, Screen.night_mode and true or false)
 end
 
 -- ------------------------------------------------------------ action sheet --
@@ -239,7 +240,7 @@ function Sheet.menu(title, items, opts)
     local LM = require("tascabile/ui/librimela")
     local api = LM.bricks_api()
     local lm = api and type(api.menu) == "function" and (mode == "librimela" or (opts.app and opts.app.host == "librimela"))
-    -- action menus, also in KOReader's dialog (Scaffale, Indice): in landscape it scrolled
+    -- action menus, also in KOReader's dialog: in landscape it scrolled
     -- and hid the last items. Lists of choices (31 genres) keep one scrolling list.
     if opts.split then
         items = Sheet.split(title, items, Sheet.capacity(lm, title and title ~= ""), opts)
@@ -377,25 +378,9 @@ function Sheet.choice(title, text, buttons, opts)
     local list = {}
     for _, b in ipairs(buttons) do list[#list + 1] = b end
     list[#list + 1] = { text = "Annulla", bold = true, callback = opts.on_cancel }
-    local mode = Sheet.mode()
-    if mode == "mela" or mode == "librimela" then
-        local alert = mela_alert(theme_for(opts), title, text, list, { on_cancel = opts.on_cancel })
-        alert.kind, alert.text, alert.buttons_list = "choice", text, list
-        return require("tascabile/ui/present").show(alert)
-    end
-    local ButtonDialog = require("ui/widget/buttondialog")
-    local dialog
-    local rows = {}
-    for _, b in ipairs(list) do
-        rows[#rows + 1] = { { text = b.text, callback = function()
-            UIManager:close(dialog)
-            if b.callback then b.callback() end
-        end } }
-    end
-    dialog = ButtonDialog:new({ title = (title and title ~= "" and (title .. "\n\n") or "") .. (text or ""),
-        title_align = "center", buttons = rows })
-    dialog.kind, dialog.text, dialog.buttons_list = "choice", text, list
-    return require("tascabile/ui/present").show(dialog)
+    local alert = mela_alert(theme_for(opts), title, text, list, { on_cancel = opts.on_cancel })
+    alert.kind, alert.text, alert.buttons_list = "choice", text, list
+    return require("tascabile/ui/present").show(alert)
 end
 
 --- Conferma: «Annulla» e il verbo dell'azione (`ok_text`). opts: { title, theme, app }.
@@ -465,19 +450,16 @@ function Sheet.message(text, timeout, opts)
 end
 
 --- Codice QR di un indirizzo (§30): nella finestra di Tascabile o di LibriMela
--- (titolo, indirizzo, codice, «Chiudi»); senza stile Mela il QRMessage di KOReader.
+-- (titolo, indirizzo, codice, «Chiudi»); senza QRWidget il QRMessage di KOReader.
 function Sheet.qr(title, text, opts)
     opts = opts or {}
-    local mode = Sheet.mode()
-    if mode == "mela" or mode == "librimela" then
-        local ok, QRWidget = pcall(require, "ui/widget/qrwidget")
-        if ok and QRWidget then
-            local size = math.min(C.px(320), math.floor(Screen:getWidth() * 0.5))
-            local qr = QRWidget:new({ text = text, width = size, height = size })
-            local alert = mela_alert(theme_for(opts), title, text, { { text = "Chiudi", bold = true } }, { widget = qr })
-            alert.kind, alert.text = "qr", text
-            return require("tascabile/ui/present").show(alert)
-        end
+    local ok, QRWidget = pcall(require, "ui/widget/qrwidget")
+    if ok and QRWidget then
+        local size = math.min(C.px(320), math.floor(Screen:getWidth() * 0.5))
+        local qr = QRWidget:new({ text = text, width = size, height = size })
+        local alert = mela_alert(theme_for(opts), title, text, { { text = "Chiudi", bold = true } }, { widget = qr })
+        alert.kind, alert.text = "qr", text
+        return require("tascabile/ui/present").show(alert)
     end
     local QRMessage = require("ui/widget/qrmessage")
     local size = math.floor(Screen:getWidth() * 0.7)
