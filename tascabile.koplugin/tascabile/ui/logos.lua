@@ -52,7 +52,9 @@ function Logos.widget(theme, id, size, name)
         bordersize = 0, padding = 0, margin = 0,
         radius = math.floor(side / 4), background = theme.text,
         width = side, height = side,
-        on_top and C.hspace(1) or C.center(side, side, label),
+        -- the content gives the size: KOReader's FrameContainer:getSize ignores width and
+        -- height, and Tint does not paint a widget of zero size (0.40.1: white squares)
+        C.center(side, side, on_top and C.hspace(1) or label),
     })
     local tinted = C.tint_hex(theme, badge, info.color)
     if not on_top then return tinted end

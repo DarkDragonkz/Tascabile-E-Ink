@@ -272,6 +272,17 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.40.2 (13/12/2026), loghi in notte.** Nella prova E-3 della 0.40.1 (copia del Kindle,
+  modalità notte attivata da Controlli di LibriMela) i loghi della scheda serie erano quadratini
+  bianchi senza lettere. Causa: il quadratino conteneva solo uno spazio di 1 px, e in KOReader
+  `FrameContainer:getSize()` ignora `width`/`height`; con dimensione 1×0 `Tint` non tinge e
+  dipinge il quadratino nero, cioè bianco a schermo, e le iniziali nere spariscono. Gli stub dei
+  test rispettano `width`, per questo la suite non lo vedeva. Ora il contenuto è un
+  `CenterContainer` del lato del logo; il test controlla la dimensione del contenuto (mutazione
+  che rimette la 0.40.1 uccisa). Provato prima del rilascio sulla copia con la 0.40.1 e il solo
+  `logos.lua` nuovo: di notte MW `#B45309`, WC `#1E3A8A`, AL `#1F2937`, iniziali `#FFFFFF`.
+  439 test, luacheck 0.
+  RISULTATI_0402
 - **0.40.1 (13/12/2026), revisione della 0.40.0.** R1: in notte le iniziali dei loghi a colori
   si dipingono sopra il colore nel nero del testo (lo schermo le mostra bianche), non più come
   buchi che mostravano lo sfondo, visto nero; `C.inverted`/`C.paint_hex` in `components.lua`,
@@ -284,7 +295,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `library_columns`. Test su `continue_reading` con una fonte non caricata (Z7). Commento di
   `_requeue_sources_back` corretto. Restano, innocui, i rami `theme.dark`/`light_ink` in
   `components.lua` e il caso R8 (LibriMela che rifiuta l'attach), solo annotato.
-  8 mutazioni (Z5, Z7, R1 ×2, R2, R5 ×2, R6), tutte uccise. 439 test, luacheck 0.
+  8 mutazioni (Z5, Z7, R1 ×2, R2, R5 ×2, R6), tutte uccise. 439 test, luacheck 0. CI e ZIP a
+  posto, `check_release.sh 0.40.1` OK. Prova E-3 con copia del Kindle (0.36.2 + LibriMela
+  4.10.22 → 0.40.1 dal menu): installazione e riavvio senza errori; Libreria di LibriMela con le
+  serie di Tascabile; One Piece aperta, di giorno loghi corretti; **di notte loghi bianchi senza
+  lettere** (corretto nella 0.40.2). Dopo l'uscita dal menu dati MangaDot uguali a prima (21, 21
+  AniList, 7 in Libreria, 0 in opere, 14 `moved_to`, 1 `source_moves`), `anilist.lua` e
+  `queue.lua` invariati, `settings.lua` con le stesse chiavi e `style`/`theme` salvati intatti,
+  nessun errore nel log.
 - **0.40.0 (13/12/2026), gruppo 4: solo Mela, dentro LibriMela.** Decisione dell'utente del
   13/12/2026 («Togli tutto»): tolte Home, Libreria e Cronologia di Tascabile (`home.lua`,
   `library.lua`, `history.lua`), gli stili Scaffale e Indice e i temi Paper, Bianco, Alto

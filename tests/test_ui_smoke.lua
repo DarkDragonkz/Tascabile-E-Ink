@@ -1641,6 +1641,12 @@ T.test("Loghi: iniziali leggibili di giorno e in modalità notte, a colori (0.40
         local w = Logos.widget(theme, "anilist", 22)
         T.contains(S.render(w), "AL")
         T.eq(#w, inverted and 2 or 1, inverted and "di notte le iniziali sopra il colore" or "di giorno buchi nel colore")
+        -- the tinted square takes its size from its content, as KOReader's FrameContainer
+        -- does (0.40.1: a 1×0 content, no tint, white squares at night)
+        local tinted = inverted and w[1] or w
+        local content = tinted[1][1]:getSize()
+        T.eq(content.w, C.px(22), "lato del contenuto del quadratino")
+        T.eq(content.h, C.px(22))
     end
     T.eq(Logos.paint_colors(Theme.new("mela", false, Blitbuffer, true), "anilist"), nil, "bianco e nero: inchiostro")
 end)

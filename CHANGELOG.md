@@ -4,6 +4,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.40.2] — 2026-12-13
+
+### Corretto
+- In modalità notte i loghi delle fonti e di AniList sono di nuovo colorati, con le iniziali
+  bianche. Nella 0.40.1 apparivano come quadratini bianchi senza lettere.
+
+### Interno
+- Il test dei loghi controlla anche la dimensione del quadratino colorato. 439 test.
+
 ## [0.40.1] — 2026-12-13
 
 Correzioni della revisione della 0.40.0.
