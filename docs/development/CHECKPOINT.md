@@ -139,6 +139,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   risposta «Annulla» allo spostamento e il giorno del backup; nessuna `tascabile.koplugin.old`
   né `.update` (resta `librimela.koplugin.old`, voluta); la finestra dell'aggiornamento non mostra
   «Da provare sul Kindle»; Libreria e AniList si aprono senza errori.
+- **0.36.2 (13/12/2026), contenuti per adulti tolti (decisione dell'utente):** nessuna fonte
+  mostra più titoli 18+, niente interruttori né conferma in «Gestione delle fonti»; le chiavi
+  `show_adult` e `adult_sources` si tolgono all'apertura delle impostazioni. Atsumaru come «Safe»
+  del sito alla lettera (elenchi senza `adult`, ricerca con `isAdult:=false`, tolto il filtro su
+  Hentai e Smut); MangaWorld e WeebCentral sempre filtrati. Corretti gli id Atsumaru con `-` e `_`.
+  Indagine sul sito in `correzioni/atsu-18-indagine.md` delle note condivise. 9 mutazioni sulle
+  modifiche fanno fallire la suite. 407 test.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

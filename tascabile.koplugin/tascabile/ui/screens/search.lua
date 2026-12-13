@@ -74,10 +74,9 @@ end
 function Search:run(group)
     local app = self.app
     local source, query = group.source, self.query
-    local show_adult = app.ctx.settings:show_adult(source.id)
     group.loading, group.error = true, nil
     app:task(self, function()
-        return source:search(query, 1, {}, { show_adult = show_adult })
+        return source:search(query, 1, {})
     end, function(result, err)
         group.loading = false
         group.result = result

@@ -4,13 +4,30 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.36.2] — 2026-12-13
+
+Contenuti per adulti tolti da tutte le fonti, su decisione dell'utente: il «18+» di atsu.moe mostra
+solo titoli per adulti, e MangaWorld ha un sito a parte per quei contenuti.
+
+### Da provare sul Kindle
+- Atsumaru: «Più letti» e una ricerca (per esempio «Berserk») mostrano titoli normali, senza
+  hentai in cima.
+- «Gestione delle fonti»: nessun interruttore «Contenuti per adulti» in Atsumaru, MangaWorld e
+  WeebCentral.
+
+### Cambiato
+- Contenuti per adulti: opzione tolta (decisione dell'utente). Nessuna fonte mostra più titoli 18+
+  e in «Gestione delle fonti» non ci sono più interruttori né la conferma. Chi li aveva accesi torna
+  a spento: le impostazioni vecchie si tolgono da sole all'avvio, senza domande.
+- Atsumaru è sempre come «Safe» sul sito: elenchi senza `adult` e ricerca con `isAdult:=false`, come
+  fa il sito. Tolto il filtro in più su Hentai e Smut, con la sua richiesta di verifica e
+  l'avviso «Elenco non mostrato».
+
 ### Corretto
-- Atsumaru con i contenuti per adulti accesi: gli elenchi («Più letti», «Ultimi aggiornamenti»,
-  «Più votati», «Aggiunti di recente») mostravano solo titoli per adulti, perché per il sito
-  `adult=1` vuol dire «solo adulti». Ora sono gli elenchi normali del sito.
+- Atsumaru: con l'interruttore acceso «Più letti» e gli altri elenchi mostravano solo hentai,
+  perché per il sito `adult=1` vuol dire «solo adulti».
 - Atsumaru: le serie con `-` o `_` nell'id (molte sul sito) non si aprivano («ID Atsumaru non
-  valido») e una pagina d'elenco che ne conteneva una non si mostrava («non riesco a controllare i
-  contenuti per adulti»).
+  valido»), e un elenco che ne conteneva una non si mostrava.
 
 ## [0.36.1] — 2026-12-13
 

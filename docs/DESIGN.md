@@ -160,6 +160,12 @@ elenco. Pressione lunga = azioni rapide.
 La ricerca globale mostra i risultati raggruppati per fonte; ogni gruppo ha il suo
 stato (in corso, errore esplicito, nessun risultato) e "Tutti ›" per la lista completa.
 
+Contenuti per adulti: opzione tolta (decisione dell'utente, 0.36.2). Nessuna fonte mostra titoli
+18+ e «Gestione delle fonti» non ha interruttori né conferme per adulti. Atsumaru è sempre come
+«Safe» sul sito (elenchi senza `adult`, ricerca con `isAdult:=false`, nessun filtro nostro sui
+tag); MangaWorld esclude sempre i generi adulti ed hentai, WeebCentral chiede sempre
+`adult=False`. Il «18+» di atsu.moe mostra solo titoli per adulti: per questo non si copia.
+
 ### Scheda della serie
 ```text
 │ ‹ Berserk                         ⬇   ⋯ │

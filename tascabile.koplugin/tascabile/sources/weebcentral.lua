@@ -29,7 +29,6 @@ local PAGE_SIZE = 32
 local WeebCentral = Base.extend({
     id = "weebcentral",
     name = "WeebCentral",
-    adult_content = true, -- has 18+ titles: its own switch in «Gestione delle fonti»
     lang = "en",
     kind = model.KIND_MANGA,
     base_url = BASE,
@@ -279,7 +278,8 @@ end
 
 -- ------------------------------------------------------------------ rete --
 
-function WeebCentral:_search(params, page, filters, show_adult)
+-- 18+ always excluded (0.36.2: the option is gone, the user's decision)
+function WeebCentral:_search(params, page, filters)
     filters = filters or {}
     page = page or 1
     local q = {
@@ -289,7 +289,7 @@ function WeebCentral:_search(params, page, filters, show_adult)
         { "order", (filters.sort == "Alphabet" or params.sort == "Alphabet") and "Ascending" or "Descending" },
         { "official", "Any" },
         { "anime", "Any" },
-        { "adult", show_adult and "Any" or "False" },
+        { "adult", "False" },
         { "included_status", filters.included_status },
         { "included_type", filters.included_type },
         { "included_tag", filters.included_tag },
@@ -302,7 +302,7 @@ function WeebCentral:_search(params, page, filters, show_adult)
     local items = {}
     local parsed = WeebCentral.parse_search(body)
     for _, item in ipairs(parsed) do
-        if show_adult or not item.adult then items[#items + 1] = self:summary(item) end
+        if not item.adult then items[#items + 1] = self:summary(item) end
     end
     local raw_count = select(2, body:gsub('<article class="bg%-base%-300 flex gap%-4 p%-4">', ""))
     -- /search/data answers with a fragment of cards: a whole page (<html>) or cards that
@@ -313,8 +313,7 @@ function WeebCentral:_search(params, page, filters, show_adult)
         structure, "pagina dei risultati")
 end
 
-function WeebCentral:catalog(listing, page, filters, opts)
-    opts = opts or {}
+function WeebCentral:catalog(listing, page, filters)
     page = page or 1
     if listing == "latest" then
         local body, err = self:fetch(BASE .. "/latest-updates/" .. page)
@@ -326,12 +325,11 @@ function WeebCentral:catalog(listing, page, filters, opts)
             "pagina degli ultimi aggiornamenti")
     end
     local sort = ({ popular = "Popularity", subscribed = "Subscribers", recent = "Recently Added" })[listing] or "Popularity"
-    return self:_search({ sort = sort }, page, filters, opts.show_adult)
+    return self:_search({ sort = sort }, page, filters)
 end
 
-function WeebCentral:search(query, page, filters, opts)
-    opts = opts or {}
-    return self:_search({ text = text.trim(query or ""), sort = "Best Match" }, page, filters, opts.show_adult)
+function WeebCentral:search(query, page, filters)
+    return self:_search({ text = text.trim(query or ""), sort = "Best Match" }, page, filters)
 end
 
 function WeebCentral:series(series_id)

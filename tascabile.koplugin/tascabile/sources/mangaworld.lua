@@ -24,7 +24,6 @@ local BASE = "https://www.mangaworld.me"
 local MangaWorld = Base.extend({
     id = "mangaworld",
     name = "MangaWorld",
-    adult_content = true, -- has 18+ titles: its own switch in «Gestione delle fonti»
     lang = "it",
     kind = model.KIND_MANGA,
     base_url = BASE,
@@ -295,7 +294,8 @@ end
 
 -- ------------------------------------------------------------------ rete --
 
-function MangaWorld:_archive(params, page, filters, show_adult)
+-- 18+ always excluded (0.36.2: the option is gone, the user's decision)
+function MangaWorld:_archive(params, page, filters)
     filters = filters or {}
     local q = {}
     for _, kv in ipairs(params) do q[#q + 1] = kv end
@@ -303,22 +303,21 @@ function MangaWorld:_archive(params, page, filters, show_adult)
         local v = filters[def.id]
         if v ~= nil and v ~= "" then q[#q + 1] = { def.id, v } end
     end
-    if not show_adult then q[#q + 1] = { "exclude", MangaWorld.ADULT_GENRES } end
+    q[#q + 1] = { "exclude", MangaWorld.ADULT_GENRES }
     if page and page > 1 then q[#q + 1] = { "page", tostring(page) } end
     local body, err = self:fetch(BASE .. "/archive?" .. url.query(q, true))
     if not body then return nil, err end
     local items = {}
     local cards = MangaWorld.parse_cards(body)
     for _, item in ipairs(cards) do
-        if show_adult or not item.adult then items[#items + 1] = self:summary(item) end
+        if not item.adult then items[#items + 1] = self:summary(item) end
     end
     -- the archive (also the search) always has the filter form, with or without results
     local structure = #cards > 0 or body:find('id="filters-grid"', 1, true) ~= nil
     return self:list_result(items, MangaWorld.parse_has_next(body, page or 1), structure, "pagina dell'archivio")
 end
 
-function MangaWorld:catalog(listing, page, filters, opts)
-    opts = opts or {}
+function MangaWorld:catalog(listing, page, filters)
     page = page or 1
     if listing == "latest" then
         local target = page > 1 and (BASE .. "/?page=" .. page) or (BASE .. "/")
@@ -328,7 +327,7 @@ function MangaWorld:catalog(listing, page, filters, opts)
         if not grid then return nil, self:changed("griglia degli ultimi capitoli") end
         local items = {}
         for _, item in ipairs(MangaWorld.parse_cards(grid)) do
-            if opts.show_adult or not item.adult then items[#items + 1] = self:summary(item) end
+            if not item.adult then items[#items + 1] = self:summary(item) end
         end
         return { items = Base.unique(items), has_more = MangaWorld.parse_has_next(body, page) }
     end
@@ -336,13 +335,12 @@ function MangaWorld:catalog(listing, page, filters, opts)
     local f = {}
     for k, v in pairs(filters or {}) do f[k] = v end
     f.sort = f.sort or sort
-    return self:_archive({}, page, f, opts.show_adult)
+    return self:_archive({}, page, f)
 end
 
-function MangaWorld:search(query, page, filters, opts)
-    opts = opts or {}
+function MangaWorld:search(query, page, filters)
     query = text.trim(query or "")
-    return self:_archive({ { "keyword", query } }, page, filters, opts.show_adult)
+    return self:_archive({ { "keyword", query } }, page, filters)
 end
 
 function MangaWorld:series(series_id)

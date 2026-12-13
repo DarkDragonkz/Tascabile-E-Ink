@@ -150,7 +150,7 @@ automatico non vede finché non viene resa «latest» a mano su GitHub. Passi co
 
 Tascabile legge solo pagine pubbliche, non aggira DRM, paywall, CAPTCHA o verifiche
 anti-bot, non esegue codice dei siti e non invia dati a terzi. I titoli segnalati 18+
-dalle fonti sono nascosti per impostazione predefinita (*Altro → Fonti → Contenuti per adulti*).
+dalle fonti non si mostrano mai (dalla 0.36.2 non c'è più un'opzione per vederli).
 Sei responsabile del rispetto dei termini delle fonti e dei diritti sui contenuti.
 
 ## Sviluppo

@@ -36,18 +36,6 @@ function Sources:check_status(source)
 end
 
 --- Mela: un gruppo per fonte (interruttore, lingua e tipo, avviso, verifica), a pagine.
---- Interruttore 18+ di una fonte: acceso solo dopo una conferma.
-function Sources:toggle_adult(source)
-    local app, s = self.app, self.app.ctx.settings
-    if s:show_adult(source.id) then
-        s:set_show_adult(source.id, false) app:save_data(s) app:refresh()
-        return
-    end
-    app:confirm("Mostrare in " .. source.name .. " i titoli per adulti (segnalati 18+ o hentai)?", "Mostra", function()
-        s:set_show_adult(source.id, true) app:save_data(s) app:refresh()
-    end, { title = "Contenuti per adulti" })
-end
-
 function Sources:build_mela(w, h)
     local app, theme = self.app, self.app.theme
     local s = app.ctx.settings
@@ -57,19 +45,13 @@ function Sources:build_mela(w, h)
     for _, source in ipairs(app.ctx:all_sources()) do
         local enabled = s:source_enabled(source.id)
         local function toggle() s:set_source_enabled(source.id, not enabled) app:save_data(s) app:refresh() end
-        -- language, kind and address under «Attiva»: one row less, so the 18+ switch
-        -- does not push a source onto a page of its own
+        -- language, kind and address under «Attiva»: one row less per source
         local rows = {
             C.row(theme, inner, { title = "Attiva", trailing = C.switch(theme, enabled, toggle), height = C.px(60),
                 subtitle = (source.lang == "it" and "Italiano" or "Inglese") .. " · " .. (source.kind == "comic" and "Comics" or "Manga")
                     .. " · " .. (source.base_url or ""):gsub("^https://", ""),
                 callback = toggle }),
         }
-        if source.adult_content then
-            local function adult() self:toggle_adult(source) end
-            rows[#rows + 1] = C.row(theme, inner, { title = "Contenuti per adulti", subtitle = "Titoli 18+ e hentai",
-                trailing = C.switch(theme, s:show_adult(source.id), adult), height = C.px(60), callback = adult })
-        end
         local notice, limited = source:notice_text()
         if notice then
             rows[#rows + 1] = C.vgroup({ C.vspace(C.px(10)),
@@ -135,7 +117,7 @@ function Sources:check(source)
             local listing = source.listings[1]
             -- with the gateway: its image route for this source, read again every time
             local gateway_status = source.gateway and source.gateway_id and (source.gateway:status())
-            local res, err = source:catalog(listing.id, 1, {}, { show_adult = false })
+            local res, err = source:catalog(listing.id, 1, {})
             if not res then
                 if type(err) == "table" then err.gateway_status = gateway_status end
                 return nil, err
@@ -191,12 +173,6 @@ function Sources:build(w, h)
             C.hspace(C.px(16)),
             C.button(theme, "Verifica connessione", bw, function() self:check(source) end, { disabled = check and check.running }),
         })
-        if source.adult_content then
-            items[#items + 1] = C.vspace(C.px(8))
-            items[#items + 1] = C.hgroup({ C.hspace(C.px(16)), C.button(theme,
-                "Contenuti per adulti: " .. (s:show_adult(source.id) and "visibili" or "nascosti"), w - C.px(32),
-                function() self:toggle_adult(source) end) })
-        end
         items[#items + 1] = C.vspace(C.px(12))
         items[#items + 1] = C.separator(theme, w)
         blocks[#blocks + 1] = C.vgroup(items)

@@ -34,7 +34,6 @@ local LIST_PAGE = 24
 local Atsu = Base.extend({
     id = "atsu",
     name = "Atsumaru",
-    adult_content = true, -- has 18+ titles: its own switch in «Gestione delle fonti»
     lang = "en",
     kind = model.KIND_MANGA,
     base_url = BASE,
@@ -109,21 +108,10 @@ local function year_of(m)
     return y
 end
 
--- 18+ for Tascabile: the site's flag, or a Hentai/Smut tag or genre (the site leaves
--- many of them unflagged). Not "Adult" alone nor the "Erotica" rating: they also mark
--- mature manga that are not hentai (Berserk, GANTZ).
-local ADULT_TAGS = { Hentai = true, Smut = true }
-local ADULT_FILTER = "tags:!=[Hentai,Smut]"
-
+-- 18+ as «Safe» on atsu.moe (0.36.2, the user's decision): only the site's flag, no
+-- filter of ours on tags. The site's «18+» shows adult titles only: Tascabile never asks.
 local function adult_of(m)
-    if val(m.isAdult) == true then return true end
-    for _, field in ipairs({ m.tags, m.genres }) do
-        for _, v in ipairs(type(val(field)) == "table" and field or {}) do
-            local name = type(v) == "table" and str(v.name) or str(v)
-            if name and ADULT_TAGS[name] then return true end
-        end
-    end
-    return false
+    return val(m.isAdult) == true
 end
 
 local function summary_of(m)
@@ -371,10 +359,11 @@ function Atsu.exact_first(items, query)
     return first
 end
 
-function Atsu:_result(parsed, show_adult, query)
+function Atsu:_result(parsed, query)
     local items = {}
     for _, item in ipairs(Atsu.exact_first(parsed.items, query)) do
-        if show_adult or not item.adult then items[#items + 1] = self:summary(item) end
+        -- as the site does in «Safe»: a title it flags isAdult is not shown
+        if not item.adult then items[#items + 1] = self:summary(item) end
     end
     local result = self:list_result(items, parsed.has_more, true)
     -- titles on the site's page before the 18+ filter: a page filtered empty is not
@@ -383,72 +372,28 @@ function Atsu:_result(parsed, show_adult, query)
     return result
 end
 
-function Atsu:catalog(listing, page, filters, opts)
+function Atsu:catalog(listing, page, filters)
     local _ = filters
-    opts = opts or {}
     page = math.max(1, tonumber(page) or 1)
     local section = SECTIONS[listing] or SECTIONS.latest
     local body, err = self:get(BASE .. "/api/home2/" .. section .. "?" .. url.query({
         { "offset", tostring((page - 1) * LIST_PAGE) }, { "limit", tostring(LIST_PAGE) },
-        -- never `adult=1`: for the site it means adults only, not «adults too» (0.36.2)
+        -- as «Safe» on the site: no `adult` (with `adult=1` the site sends adults only)
         { "mediums", "Comic" }, { "timeframe", section == "popular" and "weekly" or nil },
     }))
     if not body then return nil, err end
     local parsed = Atsu.parse_items(body, LIST_PAGE)
     if not parsed then return nil, self:changed("risposta dell'elenco") end
-    if not opts.show_adult then
-        -- the lists carry only the flag: ask which of the others have a Hentai/Smut tag
-        local ids, by_id = {}, {}
-        for _, item in ipairs(parsed.items) do
-            if not item.adult then ids[#ids + 1] = item.id by_id[item.id] = item end
-        end
-        if #ids > 0 then
-            local adult, aerr = self:_adult_ids(ids)
-            if not adult then
-                -- the list is not shown unchecked: say why, keep the kind for «Riprova»
-                local why = type(aerr) == "table" and aerr.message or tostring(aerr or "")
-                return nil, { kind = type(aerr) == "table" and aerr.kind or "network",
-                    message = "Elenco non mostrato: non riesco a controllare i contenuti per adulti ("
-                        .. why:gsub("%.$", "") .. "). Riprova, oppure cerca per titolo." }
-            end
-            for id in pairs(adult) do if by_id[id] then by_id[id].adult = true end end
-        end
-    end
-    return self:_result(parsed, opts.show_adult)
+    return self:_result(parsed)
 end
 
---- Quali di questi id sono 18+ (segno del sito o tag Hentai/Smut): insieme di id, o nil
--- ed errore. Senza risposta l'elenco non si mostra: niente titoli non controllati.
-function Atsu:_adult_ids(ids)
-    -- the site's ids have letters, digits, - and _ (0.36.2: «9hp_», «-MDN»); between
-    -- backticks for Typesense. Anything else would change the filter: the list stops.
-    for _, id in ipairs(ids) do
-        if not tostring(id):match("^[%w_%-]+$") then return nil, self:changed("id dell'elenco") end
-    end
-    local body, err = self:get(BASE .. "/collections/manga/documents/search?" .. url.query({
-        { "q", "*" }, { "query_by", "title" },
-        { "filter_by", "id:[`" .. table.concat(ids, "`,`") .. "`] && (isAdult:=true || tags:=[Hentai,Smut])" },
-        { "include_fields", "id" }, { "per_page", tostring(#ids) },
-    }))
-    if not body then return nil, err end
-    local data = decode(body)
-    if not data or type(val(data.hits)) ~= "table" then return nil, self:changed("verifica dei contenuti per adulti") end
-    local out = {}
-    for _, hit in ipairs(data.hits) do
-        local doc = type(hit) == "table" and val(hit.document)
-        local id = type(doc) == "table" and str(doc.id)
-        if id then out[id] = true end
-    end
-    return out
-end
-
-function Atsu:search(query, page, filters, opts)
+function Atsu:search(query, page, filters)
     local _ = filters
-    opts = opts or {}
     page = math.max(1, tonumber(page) or 1)
     query = text.trim(query or "")
     if query == "" then return { items = {}, has_more = false } end
-    local filter = "medium:=Comic && hidden:=false" .. (opts.show_adult and "" or " && isAdult:=false && " .. ADULT_FILTER)
+    -- as «Safe» on the site: isAdult:=false
+    local filter = "medium:=Comic && hidden:=false && isAdult:=false"
     local body, err = self:get(BASE .. "/collections/manga/documents/search?" .. url.query({
         { "q", query }, { "query_by", "title,englishTitle,otherNames" }, { "filter_by", filter },
         { "per_page", tostring(LIST_PAGE) }, { "page", tostring(page) },
@@ -456,7 +401,7 @@ function Atsu:search(query, page, filters, opts)
     if not body then return nil, err end
     local parsed = Atsu.parse_search(body)
     if not parsed then return nil, self:changed("risposta della ricerca") end
-    return self:_result(parsed, opts.show_adult, query)
+    return self:_result(parsed, query)
 end
 
 -- letters, digits, - and _: the site's ids («9hp_», «-MDN»), never a path (0.36.2)

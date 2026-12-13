@@ -78,7 +78,6 @@ function Catalog:load_more()
     local app = self.app
     local source, listing, query, filters = self.source, self.listing, self.query, self.filters
     local site_page = self.site_page + 1
-    local show_adult = app.ctx.settings:show_adult(source.id)
     local gen = (self.net_gen or 0) + 1
     self.net_gen = gen
     app:online(function()
@@ -86,8 +85,8 @@ function Catalog:load_more()
         if self.net_gen ~= gen or self.left then return end
         self.loading, self.error = true, nil
         app:task(self, function()
-            if query then return source:search(query, site_page, filters, { show_adult = show_adult }) end
-            return source:catalog(listing.id, site_page, filters, { show_adult = show_adult })
+            if query then return source:search(query, site_page, filters) end
+            return source:catalog(listing.id, site_page, filters)
         end, function(result, err)
             self.loading = false
             if not result then

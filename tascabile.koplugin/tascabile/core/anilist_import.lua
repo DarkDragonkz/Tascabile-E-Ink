@@ -74,7 +74,7 @@ function M.find(sources, item)
     for _, source in ipairs(sources) do
         local checked = {}
         for _, query in ipairs(titles) do
-            local res = source:search(query, 1, {}, { show_adult = true })
+            local res = source:search(query, 1, {})
             asked = asked + 1
             if not res then failed = failed + 1 end
             local items = res and res.items or {}

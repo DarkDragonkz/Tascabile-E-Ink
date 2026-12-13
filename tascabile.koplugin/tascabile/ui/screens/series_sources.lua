@@ -107,7 +107,7 @@ function SeriesSources:search(query)
         app:task(self, function()
             local found, errors = {}, {}
             for _, source in ipairs(sources) do
-                local res, err = source:search(query, 1, {}, { show_adult = app.ctx.settings:show_adult(source.id) })
+                local res, err = source:search(query, 1, {})
                 if res then
                     local n = 0
                     for _, item in ipairs(res.items or {}) do

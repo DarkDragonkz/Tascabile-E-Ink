@@ -163,3 +163,8 @@ Non pianificati; motivazioni in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) e `
 aggiornamenti senza firma oltre lo sha256, DNS che cambia risposta tra controllo e connessione,
 aggiornamento interrotto proprio tra le due rinomine (ripristino a mano), download dalle fonti
 reali non provati nello sviluppo per scelta del progetto.
+
+Contenuti per adulti: opzione tolta (decisione dell'utente, 0.36.2). Non va rimessa: il «18+» di
+atsu.moe è «solo adulti» e MangaWorld ha un sito a parte per i contenuti 18+. Atsumaru segue il
+«Safe» del sito alla lettera, quindi qualche titolo con tag Hentai o Smut che il sito non segna
+`isAdult` può comparire nella ricerca (scelta accettata).

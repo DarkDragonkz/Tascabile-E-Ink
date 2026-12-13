@@ -702,10 +702,9 @@ T.test("UI: impostazioni, temi e gestione fonti", function()
     local sources_screen = app:current()
     for _ = 2, sources_screen.pages or 1 do sources_screen:on_page(1) all = all .. screen_text() end
     T.contains(all, "Network Gateway")
-    -- 18+: one switch per source that has adult titles (Atsumaru, MangaWorld, WeebCentral), off
-    local _, adult_rows = all:gsub("Contenuti per adulti", "")
-    T.eq(adult_rows, 3)
-    T.ok(not ctx.settings:show_adult("atsu"))
+    -- 18+: option removed in 0.36.2 (the user's decision): no switch, no confirmation
+    T.ok(not all:find("adulti", 1, true), "nessun interruttore per adulti")
+    T.eq(require("tascabile/ui/screens/sources").toggle_adult, nil)
     assert_fits("fonti")
     app:pop()
 end)
@@ -3979,7 +3978,7 @@ T.test("UI: spostamento con salvataggio non riuscito: il riepilogo lo dice", fun
     S.flush()
 end)
 
-T.test("Gestione delle fonti (Mela): l'interruttore 18+ non aggiunge pagine (al massimo 3)", function()
+T.test("Gestione delle fonti (Mela): al massimo 3 pagine, senza interruttori 18+", function()
     local Style = require("tascabile/ui/style")
     local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
     local saved_style = ctx.settings:get("style")
@@ -4001,8 +4000,7 @@ T.test("Gestione delle fonti (Mela): l'interruttore 18+ non aggiunge pagine (al 
             local all = S.render(a)
             for _ = 2, screen.pages or 1 do screen:on_page(1) all = all .. S.render(a) end
             T.ok((screen.pages or 1) <= 3, size[1] .. ": " .. tostring(screen.pages) .. " pagine")
-            local _, n = all:gsub("Contenuti per adulti", "")
-            T.eq(n, 3, size[1] .. ": un interruttore per fonte con titoli 18+")
+            T.ok(not all:find("adulti", 1, true), size[1] .. ": nessun interruttore 18+")
             a:close()
         end
     end)
@@ -4581,6 +4579,17 @@ T.test("revisione della 0.36.0: al ritorno dalla lettura nessuna schermata resta
     T.ok(s.checks.atsu and s.checks.atsu.ok, "una verifica finita resta")
     b:close()
     S.flush()
+end)
+
+T.test("Contenuti per adulti: opzione tolta (0.36.2), nessun testo la nomina in Altro", function()
+    local a = App:new({ ctx = ctx })
+    a:show()
+    a:switch("more")
+    local text = S.render(a)
+    a:push(require("tascabile/ui/screens/more").new(a, "fonti"))
+    text = text .. S.render(a)
+    T.ok(not text:find("adulti", 1, true), "nessuna voce sui contenuti per adulti")
+    a:close()
 end)
 
 T.test("T-06: progressi non salvati leggendo da fuori (LibriMela, cronologia): un avviso, una volta", function()

@@ -82,13 +82,14 @@ T.test("MangaWorld: pagine del lettore (style=list)", function()
     for _, p in ipairs(pages) do T.contains(p, "https://cdn.mangaworld.me/chapters/") end
 end)
 
-T.test("MangaWorld: richiesta di ricerca con esclusione dei generi 18+", function()
+T.test("MangaWorld: richiesta di ricerca con esclusione dei generi 18+, sempre (opzione tolta nella 0.36.2)", function()
     local seen
     local src = source_with(MangaWorld, setmetatable({}, { __index = function(_, u)
         seen = u
         return { fixture = "mangaworld/search-berserk-2026-11.html" }
     end }))
-    local res = src:search("berserk", 1, { status = "ongoing" }, { show_adult = false })
+    -- a caller still passing the old option changes nothing
+    local res = src:search("berserk", 1, { status = "ongoing" }, { show_adult = true })
     T.eq(#res.items, 3)
     T.contains(seen, "https://www.mangaworld.me/archive?keyword=berserk")
     T.contains(seen, "status=ongoing")
@@ -161,13 +162,13 @@ T.test("WeebCentral: elenco completo dei capitoli e pagine", function()
     T.eq(pages[1], "https://scans-hot.planeptune.us/manga/Berserk/0386-001.png")
 end)
 
-T.test("WeebCentral: parametri di ricerca, 18+ esclusi e paginazione", function()
+T.test("WeebCentral: parametri di ricerca, 18+ sempre esclusi (0.36.2) e paginazione", function()
     local seen
     local src = source_with(WeebCentral, setmetatable({}, { __index = function(_, u)
         seen = u
         return { fixture = "weebcentral/popular-2026-11.html" }
     end }))
-    local res = src:catalog("popular", 2, {}, { show_adult = false })
+    local res = src:catalog("popular", 2, {}, { show_adult = true })
     T.contains(seen, "sort=Popularity")
     T.contains(seen, "adult=False")
     T.contains(seen, "offset=32")

@@ -26,7 +26,6 @@ Settings.DEFAULTS = {
     manga_rtl = true,             -- manga da destra verso sinistra
     full_refresh_every = 6,       -- refresh completo ogni N cambi di pagina della UI
     return_after_reading = true,  -- riapre Tascabile quando si chiude un capitolo
-    show_adult = false,           -- mostra i titoli segnalati come 18+ dalle fonti
     keep_read_downloads = true,   -- conserva i CBZ dopo la lettura
     spreads = "split",            -- doppie pagine: split (dividi in due) | keep (lascia intere)
     chapter_end = "ask",          -- fine capitolo: ask (scelta di Tascabile) | koreader (azione di KOReader)
@@ -60,7 +59,18 @@ function Settings.open(path)
         defaults = function() return {} end,
     })
     Settings._mela_once(self.store)
+    Settings._no_adult(self.store)
     return self
+end
+
+--- 0.36.2: the 18+ option is gone (the user's decision): no source shows adult titles.
+-- The old keys go away, so a switch left on is off; an older Tascabile reads them as
+-- missing, that is off too.
+function Settings._no_adult(store)
+    local d = store.data
+    if d.show_adult == nil and d.adult_sources == nil then return end
+    d.show_adult, d.adult_sources = nil, nil
+    store:mark_dirty()
 end
 
 --- v0.12.0: style A takes LibriMela's look. Once, whoever still has style A with the
@@ -171,24 +181,6 @@ end
 function Settings:set_source_enabled(id, enabled)
     local sources = self:get("sources")
     sources[id] = enabled and true or false
-    self.store:mark_dirty()
-end
-
---- Titoli 18+ di una fonte: interruttore per fonte, spento di partenza. Senza una
--- scelta per la fonte vale quella unica di prima (`show_adult`, fino alla 0.31.0).
-function Settings:show_adult(id)
-    local map = self.store.data.adult_sources
-    if type(map) == "table" and map[id] ~= nil then return map[id] == true end
-    return self:get("show_adult") == true
-end
-
-function Settings:set_show_adult(id, on)
-    local map = self.store.data.adult_sources
-    if type(map) ~= "table" then
-        map = {}
-        self.store.data.adult_sources = map
-    end
-    map[id] = on and true or false
     self.store:mark_dirty()
 end
 

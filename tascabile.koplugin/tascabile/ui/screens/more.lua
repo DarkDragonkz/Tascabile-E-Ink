@@ -201,7 +201,7 @@ function More:root_rows()
     self:category_row(row, "lettura", "Direzione, doppie pagine e fine capitolo")
     self:category_row(row, "aspetto", app.integrated and "Colori e aggiornamento E-Ink; stile senza " .. (app.host_name or "SimpleUI")
         or "Colori, aggiornamento E-Ink, stile e tema")
-    self:category_row(row, "fonti", "Cataloghi, lingue e contenuti per adulti")
+    self:category_row(row, "fonti", "Cataloghi, lingue e verifica delle fonti")
     self:category_row(row, "archivio", "Cartella, cache e spazio libero")
     section("Servizi e dati")
     local Gateway = require("tascabile/network/gateway")
@@ -336,7 +336,7 @@ function More:rows()
 
     elseif cat == "fonti" then
     section("Fonti")
-    row({ title = "Gestione delle fonti", subtitle = "Attivazione, contenuti per adulti e verifica di ogni fonte",
+    row({ title = "Gestione delle fonti", subtitle = "Attivazione e verifica di ogni fonte",
         callback = function() app:push(require("tascabile/ui/screens/sources").new(app)) end })
 
     elseif cat == "gateway" then
