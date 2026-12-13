@@ -281,7 +281,11 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   controllo statico dei paginatori, tema grigio delle copertine (X1, X2). CHANGELOG [0.38.0] con
   il menu giusto (Schermo e refresh › Correzione colori); commento del test sulla MINOR 6. 7
   mutazioni, tutte uccise. 424 test, luacheck 0. (I punti della revisione 0.37.6 erano già nella
-  0.38.1.)
+  0.38.1.) CI e ZIP a posto, `check_release.sh 0.38.2` OK. Prova E-3 nell'emulatore con
+  copia del Kindle (0.36.2 + LibriMela 4.10.22 → 0.38.2 dal menu): aggiornamento e riavvio senza
+  errori; Più letti e uscita dal menu: mappa con 13 voci, tutte col nome; file dell'account
+  AniList invariato; nessun errore nel log. La copia ha LibriMela 4.10.22, senza Correzione
+  colori: il lampo a Forte lo provano solo i test.
 - **0.38.1 (13/12/2026), revisione della 0.37.6.** `main.lua`: `onFlushSettings` e `onSuspend`
   salvano la mappa della cache online se ha modifiche in sospeso (KOReader butta i timer
   all'uscita); senza contesto non lo creano. Caso D: un file ancora nella cache (registrato in
