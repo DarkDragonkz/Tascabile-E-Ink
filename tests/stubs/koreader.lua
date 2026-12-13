@@ -78,7 +78,13 @@ local Blitbuffer = {
     gray = function(level) return { kind = "gray", v = level } end,
     ColorRGB32 = function(r, g, b, a) return { kind = "rgb", r = r, g = g, b = b, a = a } end,
     COLOR_WHITE = { kind = "gray", v = 0 }, COLOR_BLACK = { kind = "gray", v = 1 },
+    TYPE_BB8 = "bb8",
 }
+-- a buffer that paints nothing: Tint draws its mask on it (see S.render_painted)
+function Blitbuffer.new(w, h, kind)
+    local noop = function() end
+    return setmetatable({ w = w, h = h, kind = kind }, { __index = function() return noop end })
+end
 
 local Font = {}
 function Font:getFace(name, size) return { name = name, size = Screen:scaleBySize(size or 20) } end
@@ -267,6 +273,20 @@ end
 function S.render(widget)
     S.texts, S.images = {}, {}
     widget:paintTo(nil, 0, 0)
+    return table.concat(S.texts, "\n")
+end
+
+--- Come S.render, ma con un buffer: i widget che dipingono a colori (Tint di
+-- components.lua) vanno per la loro strada vera. In `S.blits` ogni colorblitFromRGB32
+-- con colore e misura: un widget di misura zero sotto Tint non ne fa (0.40.1).
+function S.render_painted(widget)
+    S.texts, S.images, S.blits = {}, {}, {}
+    local bb = setmetatable({
+        colorblitFromRGB32 = function(_, _, x, y, _, _, w, h, color)
+            S.blits[#S.blits + 1] = { x = x, y = y, w = w, h = h, color = color }
+        end,
+    }, { __index = function() return function() end end })
+    widget:paintTo(bb, 0, 0)
     return table.concat(S.texts, "\n")
 end
 

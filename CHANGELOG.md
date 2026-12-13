@@ -4,6 +4,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- Fogli e avvisi senza LibriMela: le righe di separazione non escono più di 2 pixel dal bordo
+  destro della scheda, e «Annulla» ha l'altezza giusta.
+- Il segno «scaricato» sulle copertine dei cataloghi sta a 6 pixel dal bordo, non più spostato
+  di 3 pixel in basso a destra.
+
+### Interno
+- Il test dei loghi controlla il widget disegnato (tinta e colore delle iniziali), non solo i
+  colori calcolati; la rinomina verso un nome già usato ha il suo test.
+- Gli stub dei test possono disegnare con un buffer (`S.render_painted`): `Tint` fa la sua
+  strada vera e registra ogni tinta con colore e misura. 440 test.
+
 ## [0.40.2] — 2026-12-13
 
 ### Corretto

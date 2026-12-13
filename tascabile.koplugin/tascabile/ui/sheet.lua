@@ -135,7 +135,10 @@ local function mela_sheet(theme, title, items, opts)
     if total(row_h) > H * 0.86 then return nil end
 
     local overlay
-    local inner_w = card_w - 2
+    -- 0.40.3: the content is the card minus its border (3 px on the Colorsoft), as wide
+    -- as the card: KOReader's FrameContainer measures it from the content
+    local border = math.max(1, C.px(1))
+    local inner_w = card_w - 2 * border
     local lines = {}
     if title_h > 0 then
         lines[#lines + 1] = C.center(inner_w, title_h,
@@ -165,13 +168,13 @@ local function mela_sheet(theme, title, items, opts)
     end
     local function card(content, h)
         return FrameContainer:new({
-            bordersize = math.max(1, C.px(1)), color = theme.separator, padding = 0, margin = 0,
+            bordersize = border, color = theme.separator, padding = 0, margin = 0,
             radius = C.px(18), background = theme.bg, width = card_w, height = h, content,
         })
     end
     local main = card(C.vgroup(lines), nil)
     local cancel_label = C.text(theme, opts.cancel_text or "Annulla", 18, { bold = true, color = theme.text })
-    local cancel = C.tap(card(C.center(inner_w, cancel_h - 2, cancel_label), cancel_h),
+    local cancel = C.tap(card(C.center(inner_w, cancel_h - 2 * border, cancel_label), cancel_h),
         function() overlay:dismiss(opts.on_cancel) end, nil, card_w, cancel_h)
     local stack = C.vgroup({ solid(main), C.vspace(C.px(10)), cancel })
     local sz = stack:getSize()
@@ -301,7 +304,8 @@ end
 local function mela_alert(theme, title, text, buttons, opts)
     local W, H = Screen:getWidth(), Screen:getHeight()
     local card_w = math.min(W - C.px(64), C.px(520))
-    local inner_w = card_w - 2
+    local border = math.max(1, C.px(1))
+    local inner_w = card_w - 2 * border
     local overlay
     local lines = { C.vspace(C.px(22)) }
     if title and title ~= "" then
@@ -354,7 +358,7 @@ local function mela_alert(theme, title, text, buttons, opts)
         end
     end
     local card = FrameContainer:new({
-        bordersize = math.max(1, C.px(1)), color = theme.separator, padding = 0, margin = 0,
+        bordersize = border, color = theme.separator, padding = 0, margin = 0,
         radius = C.px(18), background = theme.bg, width = card_w, C.vgroup(lines),
     })
     local sz = card:getSize()

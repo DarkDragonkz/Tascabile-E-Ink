@@ -1123,10 +1123,12 @@ end
 
 function C.offline_badge(theme)
     local d = C.px(30)
+    local border = math.max(1, C.px(1))
+    -- the content plus the border is d (KOReader measures a FrameContainer from its content)
     return FrameContainer:new({
-        bordersize = math.max(1, C.px(1)), color = theme.text, padding = 0, margin = 0,
+        bordersize = border, color = theme.text, padding = 0, margin = 0,
         radius = C.px(6), background = theme.bg, width = d, height = d,
-        C.center(d, d, C.icon(theme, "download", C.px(20))),
+        C.center(d - 2 * border, d - 2 * border, C.icon(theme, "download", C.px(20))),
     })
 end
 

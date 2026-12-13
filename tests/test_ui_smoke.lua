@@ -1637,6 +1637,23 @@ T.test("Loghi: iniziali leggibili di giorno e in modalità notte, a colori (0.40
             T.eq(shown(badge), Logos.info(id, "Sconosciuta").color, label .. ": il quadratino nel suo colore")
             local ratio = Theme.contrast_ratio(shown(letters), shown(badge))
             T.ok(ratio >= 3, label .. ": iniziali " .. shown(letters) .. " su " .. shown(badge) .. ", contrasto " .. ratio)
+            -- 0.40.3: the drawn widget uses those colours (the test checked only the function)
+            local logo = Logos.widget(theme, id, 22, "Sconosciuta")
+            S.render_painted(logo)
+            T.eq(#S.blits, 1, label .. ": il quadratino si tinge")
+            local blit = S.blits[1] or { color = {} }
+            T.eq(blit.w, C.px(22), label .. ": tinto per tutto il lato")
+            T.eq(blit.h, C.px(22))
+            T.eq(string.format("#%02X%02X%02X", blit.color.r or 0, blit.color.g or 0, blit.color.b or 0), badge,
+                label .. ": la tinta è quella di paint_colors")
+            if inverted then
+                -- the initials over the colour, in the ink of `letters`
+                local fg = logo[2][1].fgcolor
+                T.same(fg, Blitbuffer.gray(1 - Theme.luminance(letters) / 255), label .. ": iniziali nell'inchiostro di paint_colors")
+            else
+                -- holes in the tinted square: drawn in the background colour, out of the mask
+                T.same(logo[1][1][1].fgcolor, theme.bg, label .. ": iniziali come buchi")
+            end
         end
         local w = Logos.widget(theme, "anilist", 22)
         T.contains(S.render(w), "AL")
@@ -1649,6 +1666,31 @@ T.test("Loghi: iniziali leggibili di giorno e in modalità notte, a colori (0.40
         T.eq(content.h, C.px(22))
     end
     T.eq(Logos.paint_colors(Theme.new("mela", false, Blitbuffer, true), "anilist"), nil, "bianco e nero: inchiostro")
+end)
+
+T.test("Fogli e segno offline: il contenuto è largo quanto la cornice meno il bordo (0.40.3)", function()
+    -- KOReader measures a FrameContainer from its content: with a 3 px border (C.px(1) on
+    -- the Colorsoft) a content of card_w - 2 made rows overflow the right edge by 2 px
+    T.ok(C.px(1) > 1, "bordo più spesso di 1 px, come sul Colorsoft")
+    local d = C.px(30)
+    local ob = C.offline_badge(app.theme)
+    T.eq(ob:getSize().w, d, "segno offline largo quanto disegnato")
+    T.eq(ob:getSize().h, d)
+    local a = App:new({ ctx = ctx })
+    a:show()
+    S.shown = {}
+    a:menu("Prova", { { text = "Uno", callback = function() end }, { text = "Due", callback = function() end } })
+    local w = S.last("buttons")
+    T.ok(w and w.card, "foglio Mela")
+    local main_w, cancel_w = w.card[1]:getSize().w, w.card[3]:getSize().w
+    T.eq(main_w, cancel_w, "elenco e Annulla larghi uguali")
+    T.ok(math.abs(main_w - (S.SCREEN_W - 2 * w.ox)) <= 1, "elenco largo quanto la scheda")
+    S.shown = {}
+    a:confirm("Testo di prova", "OK", function() end)
+    local alert = S.last("confirm")
+    T.ok(alert and alert.card, "avviso Mela")
+    T.ok(math.abs(alert.card:getSize().w - (S.SCREEN_W - 2 * alert.ox)) <= 1, "avviso largo quanto la scheda")
+    a:close()
 end)
 
 T.test("Senza LibriMela, Novità si apre sopra Esplora con la freccia indietro (0.40.1, R2)", function()
@@ -1700,6 +1742,16 @@ T.test("Raccolte: rinomina ed elimina da Altro; colonne dei cataloghi in Aspetto
     T.eq(lib:get(key).collections["Prova R5"], nil)
     T.contains(notices[#notices], "rinominata")
     T.eq(select(2, lib:rename_collection("Rinominata R5", "")), "nome non valido")
+    -- 0.40.3: a name already used is refused, even with spaces around it (M3)
+    lib:create_collection("Altra R5")
+    local ok_dup, err_dup = lib:rename_collection("Rinominata R5", "  Altra R5 ")
+    T.eq(ok_dup, nil, "nome già usato")
+    T.eq(err_dup, "esiste già")
+    local count = 0
+    for _, n in ipairs(lib:collections()) do if n == "Altra R5" or n == "Rinominata R5" then count = count + 1 end end
+    T.eq(count, 2, "nessun doppione, la raccolta resta con il suo nome")
+    T.ok(lib:get(key).collections["Rinominata R5"], "la serie resta nella sua raccolta")
+    lib:delete_collection("Altra R5")
     root:collection_actions("Rinominata R5")
     pick("Elimina…")
     T.eq(asked.title, "Elimina raccolta")

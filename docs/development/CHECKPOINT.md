@@ -272,12 +272,25 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **Dopo la 0.40.2 (non rilasciato), revisione della 0.40.2.** Q1: il test dei loghi disegna
+  il widget con `S.render_painted` (nuovo negli stub: un buffer che registra ogni
+  `colorblitFromRGB32`), controlla una sola tinta del lato del logo nel colore di
+  `Logos.paint_colors` e, di notte, l'inchiostro delle iniziali sovrapposte; di giorno le
+  iniziali sono in `theme.bg` (buchi nella maschera). Q2: test della rinomina verso un nome
+  già usato, anche con spazi. Q3: `sheet.lua` (foglio di scelte e avviso) e `C.offline_badge`
+  tolgono dal contenuto il bordo vero (`math.max(1, C.px(1))`, 3 px sul Colorsoft), non 1 px;
+  test sulle larghezze. Punto 4 della richiesta: gli stub misuravano già il `FrameContainer` dal
+  contenuto (Q5 della revisione); il buco era il disegno senza buffer, coperto da
+  `S.render_painted` per i loghi. 7 mutazioni (M1, M2, M3, i tre bordi, tinta non invertita),
+  tutte uccise. 440 test, luacheck 0. Da rilasciare con la prossima versione, con la sua E-3.
 - **0.40.2 (13/12/2026), loghi in notte.** Nella prova E-3 della 0.40.1 (copia del Kindle,
   modalità notte attivata da Controlli di LibriMela) i loghi della scheda serie erano quadratini
   bianchi senza lettere. Causa: il quadratino conteneva solo uno spazio di 1 px, e in KOReader
   `FrameContainer:getSize()` ignora `width`/`height`; con dimensione 1×0 `Tint` non tinge e
-  dipinge il quadratino nero, cioè bianco a schermo, e le iniziali nere spariscono. Gli stub dei
-  test rispettano `width`, per questo la suite non lo vedeva. Ora il contenuto è un
+  dipinge il quadratino nero, cioè bianco a schermo, e le iniziali nere spariscono. La suite non
+  lo vedeva perché il test non misurava il quadratino e gli stub dipingono senza buffer, quindi
+  `Tint` prende sempre il ramo senza colore (correzione: qui c'era scritto che gli stub rispettano
+  `width`, ma misurano il `FrameContainer` dal contenuto come KOReader). Ora il contenuto è un
   `CenterContainer` del lato del logo; il test controlla la dimensione del contenuto (mutazione
   che rimette la 0.40.1 uccisa). Provato prima del rilascio sulla copia con la 0.40.1 e il solo
   `logos.lua` nuovo: di notte MW `#B45309`, WC `#1E3A8A`, AL `#1F2937`, iniziali `#FFFFFF`.
