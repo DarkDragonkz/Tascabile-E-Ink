@@ -106,6 +106,18 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   CBZ al primo avvio, la risposta «Annulla» allo spostamento e il giorno del backup); nessuna
   `tascabile.koplugin.old` né `.update`; Libreria e schermata AniList si aprono senza errori. La
   finestra dell'aggiornamento non mostra più «Da provare sul Kindle» (correzione della 0.35.0).
+- **0.36.0 (13/12/2026), revisione della 0.35.0 e blocco C:** T-17 (errori `api`/`invalid` di
+  AniList in coda con attesa 1-5-15-60 minuti; si toglie solo `not_found`, detto all'utente; al
+  pull lo stato non arrivato torna in coda), TS-UI-03/07/08 (offline e Wi-Fi rifiutato; lavori
+  rimessi «in corso» solo quando partono; listener dopo la lettura), T-11 dopo un riavvio
+  (`boot_id`, mai il pid o il gruppo di KOReader). Le 8 mutazioni della revisione e 4 sulle
+  correzioni nuove fanno fallire un test (una copia per mutazione, suite intera). Blocco C:
+  TS-UI-01 (albero liberato a ogni ridisegno), TS-UI-10 (copertine scalate una volta, cache della
+  finestra, grigio dopo lo scaling), TS-UI-02 (`dithered` con copertine o colori), TS-UI-11,
+  TS-UI-12, T-23 (`getTopmostVisibleWidget`: l'InfoMessage è modale), T-24. 398 test. Copertine
+  provate nell'emulatore (Colorsoft a colori e in «bianco e nero»: Home, Libreria, pagina della
+  serie, cambi di scheda, chiusura e riapertura) senza errori. Picco di memoria e dithering vanno
+  visti sul Kindle.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

@@ -4,6 +4,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.36.0] — 2026-12-13
+
+Ritocchi della revisione della 0.35.0 (1 problema medio, 3 bassi, test più stretti) e blocco C
+della revisione della 0.34.0 (gruppo 5): memoria e refresh delle schermate, integrazioni, pulizia.
+
+### Da provare sul Kindle
+- AniList con la rete che va e viene: uno stato o un capitolo non inviati per un errore di AniList
+  devono arrivare più tardi, da soli, senza avvisi; solo un manga tolto da AniList dà «Stato di «X»
+  non inviato ad AniList».
+- Senza Wi-Fi: tocca «Verifica» di una fonte, accetta il Wi-Fi quando KOReader lo chiede, e la
+  verifica deve partire una volta; rifiuta il Wi-Fi, e nulla deve restare «in corso».
+- Download in corso e riavvio del Kindle: dopo il riavvio Tascabile non deve fermare nessun
+  processo, e il download riprende da dove era.
+- Libreria con molte copertine, cambi di pagina e di filtro per qualche minuto: KOReader non deve
+  rallentare né chiudersi. Il picco di memoria prima e dopo questa versione non è misurato.
+- Colorsoft: le griglie di copertine devono avere meno bande nei grigi (dithering hardware). Sul
+  Paperwhite nulla deve cambiare in peggio.
+
 ### Corretto
 - AniList: un invio non riuscito per un errore di AniList (`api`, `invalid`) non si toglie più
   dalla coda dopo 3 tentativi: può venire da un guasto passeggero. Resta in coda e si riprova più
