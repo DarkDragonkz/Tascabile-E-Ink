@@ -4,6 +4,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.40.4] — 2026-12-13
+
+Ultima pulizia: due difetti minori, codice che non serviva più e documenti aggiornati.
+
+### Corretto
+- Con LibriMela acceso ma di una versione che non accetta Tascabile, Esplora e Altro dicono
+  «Aggiorna LibriMela (serve la 4.x con UI API 1)» invece di «Per Libreria e Cronologia attiva
+  LibriMela».
+- Il nome di una raccolta può avere fino a 60 caratteri, contati come lettere e non come byte:
+  50 lettere accentate passano. Un nome più lungo dà «nome troppo lungo (max 60 caratteri)»;
+  «nome non valido» resta per il nome vuoto.
+
+### Interno
+- Tolti il segno «scaricato» delle copertine (`C.offline_badge`), che dalla 0.40.0 nessuna
+  schermata mostrava, e i rami per un tema scuro o notturno proprio (`theme.dark`,
+  `theme.night`, `light_ink`), che nessun tema imposta più. La notte resta l'inversione di
+  KOReader, identica a prima.
+- CHECKPOINT e KNOWN_LIMITATIONS aggiornati: un solo stile e un solo tema, pulizia delle
+  copertine già attiva, prove del Paperwhite sulle schermate di oggi, `S.render_painted`.
+
 ## [0.40.3] — 2026-12-13
 
 Correzioni della revisione della 0.40.2.

@@ -978,7 +978,7 @@ T.test("tema: modalità notte di KOReader → Mela chiaro che lo schermo inverte
     -- a theme saved by an older version («paper», «dark») is Mela
     local night = Theme.new("paper", true, BB, true)
     T.eq(night.id, "mela")
-    T.eq(night.night, false)
+    T.eq(night.night, nil, "nessun tema notte proprio (0.40.4)")
     T.eq(night.screen_inverted, true)
     T.same(night.bg, { r = 255, g = 255, b = 255 }, "sfondo bianco: lo inverte lo schermo")
     T.ok(night.text.gray > 0.5, "testo nero, come di giorno")
@@ -1668,14 +1668,10 @@ T.test("Loghi: iniziali leggibili di giorno e in modalità notte, a colori (0.40
     T.eq(Logos.paint_colors(Theme.new("mela", false, Blitbuffer, true), "anilist"), nil, "bianco e nero: inchiostro")
 end)
 
-T.test("Fogli e segno offline: il contenuto è largo quanto la cornice meno il bordo (0.40.3)", function()
+T.test("Fogli: il contenuto è largo quanto la cornice meno il bordo (0.40.3)", function()
     -- KOReader measures a FrameContainer from its content: with a 3 px border (C.px(1) on
     -- the Colorsoft) a content of card_w - 2 made rows overflow the right edge by 2 px
     T.ok(C.px(1) > 1, "bordo più spesso di 1 px, come sul Colorsoft")
-    local d = C.px(30)
-    local ob = C.offline_badge(app.theme)
-    T.eq(ob:getSize().w, d, "segno offline largo quanto disegnato")
-    T.eq(ob:getSize().h, d)
     local a = App:new({ ctx = ctx })
     a:show()
     S.shown = {}
@@ -1742,6 +1738,19 @@ T.test("Raccolte: rinomina ed elimina da Altro; colonne dei cataloghi in Aspetto
     T.eq(lib:get(key).collections["Prova R5"], nil)
     T.contains(notices[#notices], "rinominata")
     T.eq(select(2, lib:rename_collection("Rinominata R5", "")), "nome non valido")
+    -- 0.40.4 (Q4): the limit counts characters, not bytes
+    local accented = string.rep("è", 50)
+    T.eq(#accented, 100, "50 lettere accentate sono 100 byte")
+    T.ok(lib:rename_collection("Rinominata R5", accented), "50 caratteri: accettato")
+    T.ok(lib:get(key).collections[accented])
+    T.ok(lib:rename_collection(accented, "Rinominata R5"))
+    local long_ok, long_err = lib:rename_collection("Rinominata R5", string.rep("à", 61))
+    T.eq(long_ok, nil)
+    T.eq(long_err, "nome troppo lungo (max 60 caratteri)")
+    T.eq(select(2, lib:create_collection(string.rep("a", 61))), "nome troppo lungo (max 60 caratteri)")
+    T.ok(lib:create_collection(string.rep("ù", 60)), "60 caratteri: il massimo")
+    lib:delete_collection(string.rep("ù", 60))
+    T.eq(select(2, lib:create_collection("   ")), "nome non valido", "vuoto: non valido")
     -- 0.40.3: a name already used is refused, even with spaces around it (M3)
     lib:create_collection("Altra R5")
     local ok_dup, err_dup = lib:rename_collection("Rinominata R5", "  Altra R5 ")
@@ -1774,13 +1783,12 @@ end)
 
 T.test("Icone: tema chiaro invertito dallo schermo (LibriMela di notte) senza quadrati chiari", function()
     local C = require("tascabile/ui/components")
-    local i1 = C.icon({ night = false, screen_inverted = true, dark = false }, "search", 20)
+    local i1 = C.icon({ screen_inverted = true }, "search", 20)
     T.eq(i1.original_in_nightmode, false, "l'icona la inverte lo schermo, come lo sfondo")
-    local i2 = C.icon({ night = false, dark = false }, "search", 20)
+    T.eq(i1.invert, nil, "mai invertita da Tascabile")
+    local i2 = C.icon({ screen_inverted = false }, "search", 20)
     T.eq(i2.original_in_nightmode, true, "di giorno com'era")
-    local i3 = C.icon({ night = true, dark = true }, "search", 20)
-    T.eq(i3.original_in_nightmode, false)
-    T.eq(i3.invert, nil, "notte di Tascabile com'era")
+    T.eq(i2.invert, nil)
 end)
 
 T.test("LibriMela MINOR 6: dentro un libro i fogli usano i mattoni con available(), le barre no", function()
@@ -1843,6 +1851,29 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     -- another API version or LibriMela not active: ignored
     package.loaded[LM.MODULE] = { API_VERSION = 2, active = function() return true end, attach = function() end }
     T.eq(LM.available(), false, "versione diversa: ignorata")
+    -- 0.40.4 (R8): LibriMela on with another API version: «update LibriMela», not «turn it on»
+    local UPDATE = "Aggiorna LibriMela (serve la 4.x con UI API 1)"
+    T.ok(LM.refused(), "LibriMela acceso con un'altra UI API")
+    local a2 = App:new({ ctx = ctx })
+    a2:show()
+    T.eq(a2.integrated, nil, "versione diversa: finestra propria")
+    local txt2 = S.render(a2)
+    T.contains(txt2, UPDATE, "Esplora chiede di aggiornare LibriMela")
+    T.ok(not txt2:find("attiva LibriMela", 1, true), "non «attiva LibriMela»")
+    a2:switch("more")
+    T.contains(S.render(a2), UPDATE, "anche Altro")
+    a2:close()
+    -- same API version but attach fails: refused too
+    package.loaded[LM.MODULE] = { API_VERSION = 1, active = function() return true end,
+        attach = function() error("UI API diversa") end }
+    T.eq(LM.refused(), false, "versione giusta: la decide attach")
+    local a3 = App:new({ ctx = ctx })
+    a3:show()
+    T.eq(a3.lm_refused, true, "attach rifiutato")
+    T.contains(S.render(a3), UPDATE)
+    a3:close()
+    package.loaded[LM.MODULE] = { API_VERSION = 2, active = function() return false end, attach = function() end }
+    T.eq(LM.refused(), false, "LibriMela spento: «attiva LibriMela»")
     package.loaded[LM.MODULE] = { API_VERSION = 1, active = function() return false end, attach = function() end }
     T.eq(LM.available(), false, "LibriMela non attivo: ignorato")
     package.loaded[LM.MODULE] = { API_VERSION = 1, active = function() error("x") end, attach = function() end }
@@ -1917,7 +1948,7 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     T.eq(type(log.opts.on_refresh), "function", "on_refresh passato a LibriMela")
     log.opts.on_refresh()
     T.eq(a.theme.screen_inverted, true, "notte di LibriMela: icone invertite con lo schermo")
-    T.eq(a.theme.night, false, "palette chiara, la inverte lo schermo")
+    T.eq(a.theme.night, nil, "palette chiara, la inverte lo schermo")
     screen.night_mode = saved_night
     log.opts.on_refresh()
     T.eq(a.theme.screen_inverted, false)

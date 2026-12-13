@@ -11,6 +11,16 @@ local More = {}
 
 --- Senza LibriMela attivo: Tascabile non ha Libreria né Cronologia proprie (0.40.0).
 More.NO_LIBRARY = "Per Libreria e Cronologia attiva LibriMela"
+
+--- La riga al posto di Libreria e Cronologia: «attiva LibriMela», oppure, se LibriMela è
+-- acceso ma rifiuta Tascabile (altra versione della UI API), «aggiornalo» (0.40.4, R8).
+function More.no_library_text(app)
+    local LM = require("tascabile/ui/librimela")
+    if (app and app.lm_refused) or LM.refused() then
+        return string.format("Aggiorna LibriMela (serve la 4.x con UI API %d)", LM.API_VERSION)
+    end
+    return More.NO_LIBRARY
+end
 More.__index = More
 
 --- Categorie della prima pagina, nell'ordine del mockup.
@@ -224,7 +234,7 @@ function More:root_rows()
     if not hub then
         section("Libreria")
         -- 0.40.0: Libreria and Cronologia are LibriMela's (the user's decision of 13/12/2026)
-        row({ title = More.NO_LIBRARY, icon = "library", chevron = false })
+        row({ title = More.no_library_text(app), icon = "library", chevron = false })
         local pending = queue:pending_count()
         row({ title = "Download", subtitle = "Coda, capitoli scaricati e spazio occupato", icon = "download",
             right = (pending > 0 and (pending .. " da scaricare") or "Vuota") .. (queue.paused and pending > 0 and " · in pausa" or ""),

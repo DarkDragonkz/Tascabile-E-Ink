@@ -207,6 +207,11 @@ function M.truncate(s, max)
     return s:sub(1, cut - 1):gsub("%s+$", "") .. "…"
 end
 
+--- Numero di caratteri (codepoint UTF-8), non di byte: «è» conta 1.
+function M.char_count(s)
+    return select(2, (s or ""):gsub("[^\128-\191]", ""))
+end
+
 function M.trim(s)
     return ((s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
 end

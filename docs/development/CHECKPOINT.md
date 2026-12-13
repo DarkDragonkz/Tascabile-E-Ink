@@ -300,6 +300,16 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   prima (21, 21 AniList, 7 in Libreria, 0 in opere, 14 `moved_to`, 1 `source_moves`),
   `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e `style`/`theme`
   intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0403/`).
+- **0.40.4 (13/12/2026), ultima pulizia.** R8: con LibriMela acceso che rifiuta Tascabile (altra
+  UI API, `LM.refused()`, oppure `attach` che fallisce: `lm_refused` e schermate ricostruite)
+  Esplora e Altro dicono «Aggiorna LibriMela (serve la 4.x con UI API 1)». Q4: nome di una
+  raccolta fino a 60 caratteri (`text.char_count`, non byte), «nome troppo lungo (max 60
+  caratteri)»; maiuscole diverse restano nomi diversi (scelta). Tolti `C.offline_badge`, il ramo
+  `item.offline` della griglia e i rami `theme.dark`/`theme.night`/`light_ink` (nessun tema li
+  imposta: `Theme.new` dà sempre una palette chiara con `screen_inverted`). Documenti: «Decisioni
+  di design» con un solo stile e un solo tema e `Covers:trim` attiva; KNOWN_LIMITATIONS con K9
+  sulle schermate di oggi, AniList presente, `S.render_painted`. Sei mutazioni (R8 ×3, Q4 ×3)
+  tutte uccise. 440 test, luacheck 0.
 - **0.40.2 (13/12/2026), loghi in notte.** Nella prova E-3 della 0.40.1 (copia del Kindle,
   modalità notte attivata da Controlli di LibriMela) i loghi della scheda serie erano quadratini
   bianchi senza lettere. Causa: il quadratino conteneva solo uno spazio di 1 px, e in KOReader
@@ -613,16 +623,18 @@ L'utente non usa più SimpleUI (13/12/2026): integrazione tolta nella 0.37.0.
 
 ## Decisioni di design
 
-- **Il design Mela è lo stile «Mela» (A, id `libreria`)**, il predefinito, e quello interno dentro LibriMela.
-  Scaffale (B) e Indice (C) restano (fino al gruppo 4 della pulizia).
-- **Tema Mela predefinito.** Chi aveva lo stile A (allora «Libreria») con il tema Paper (il vecchio predefinito)
-  passa a Mela **una volta sola** (`Settings._mela_once`, chiave `mela_v012`). Chi sceglie di nuovo
-  Paper lo tiene. Nessun aumento dello schema: si può tornare a una versione precedente.
+- **Il design Mela è l'unico stile** (id `libreria`; dentro LibriMela lo stile interno
+  `librimela`, con i suoi token). Scaffale e Indice sono stati tolti nella 0.40.0 (gruppo 4 della
+  pulizia): uno stile salvato da una versione precedente resta scritto nelle impostazioni e si
+  legge come Mela, così si può tornare indietro.
+- **Tema Mela, l'unico dalla 0.40.0.** Paper, Bianco, Alto contrasto e Scuro sono stati tolti; un
+  tema salvato prima resta scritto e si legge come Mela. La notte è sempre l'inversione di KOReader
+  (`screen_inverted`), anche da sola: nessuna palette scura propria. Il vecchio passaggio una tantum
+  da Paper a Mela (`Settings._mela_once`, chiave `mela_v012`) resta, senza aumento dello schema.
 - **Colore di richiamo.** L'arancione di LibriMela (`#E8590C`, `UI.ACCENT`) solo con il rendering a
   colori, dipinto con `colorblitFromRGB32` (`C.tint`) perché i FrameContainer riducono i colori al
   grigio; in modalità notte già invertito. In bianco e nero resta l'inchiostro nero in grassetto
-  (confermato dall'utente, non grigio scuro). Paper e
-  Scuro usano il loro verde, High Contrast nessun colore.
+  (confermato dall'utente, non grigio scuro).
 - **Coerenza con LibriMela (volute):** colori da `UI.COLOR`; pulsanti tondi da 48 con anello
   grigio; gruppi con raggio 12 e filo `#E2E2E2` per le righe dense (LibriMela usa 22), dentro
   LibriMela il raggio viene dal token `radius_card`; pager «Pagina X di Y» dentro LibriMela,
@@ -638,7 +650,9 @@ L'utente non usa più SimpleUI (13/12/2026): integrazione tolta nella 0.37.0.
   `iconFile`, `enableTopDrawer` e `currentTab` in `ui/librimela.lua`, `attach`, `setTab`, `tokens`
   e `update` in `ui/app.lua`, `menu` in `ui/sheet.lua`.
 - **Cache delle copertine (08/12/2026):** limite di 60 MB, **mai togliendo le copertine delle serie
-  in Libreria**. Non ancora fatto (`Covers:trim` non viene chiamata): `NEXT_TASKS.md` §6.
+  in Libreria**. Dalla 0.32.0 `Covers:trim` (`Context:trim_covers`) gira una volta per sessione di
+  KOReader, due minuti dopo il primo FileManager (`main.lua`), e alla fine di un giro di «Ultimi
+  aggiornamenti»; il limite non è rigido (KNOWN_LIMITATIONS).
 - **Finestre di KOReader sostituite (0.19.0).** PathChooser, TextViewer e QRMessage diventano pagine
   o finestre di Tascabile (`screens/files.lua`, `screens/textpage.lua`, `Sheet.qr`), con l'aspetto
   dello stile in uso. Restano di KOReader solo i messaggi del lettore e l'errore di

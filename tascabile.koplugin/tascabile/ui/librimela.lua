@@ -36,6 +36,18 @@ function M.available()
     return M.api() ~= nil
 end
 
+--- LibriMela c'è e non è spento, ma la sua UI API non è quella che Tascabile sa usare
+-- (altra versione, oppure senza `attach`): Tascabile resta da solo e chiede di
+-- aggiornare LibriMela, invece di dire di attivarlo (0.40.4, R8).
+function M.refused()
+    local api = package.loaded[M.MODULE]
+    if type(api) ~= "table" or M.api() then return false end
+    if api.API_VERSION == M.API_VERSION and type(api.attach) == "function" then return false end
+    if type(api.active) ~= "function" then return true end
+    local ok, on = pcall(api.active)
+    return ok and on == true
+end
+
 --- API per i mattoni (menu, tokens, iconFile, confirm, alert, toast, input…), oppure
 -- nil. Con la MINOR 6 (LibriMela 4.10.14) basta `available()`: LibriMela è
 -- l'interfaccia scelta, anche dentro un libro, dove `active()` è falso. Più vecchio:
@@ -243,7 +255,6 @@ function M.palette(tokens, fallback)
         accent = pick("accent", f.accent), on_accent = pick("on_accent", f.on_accent),
         separator = pick("rule", f.separator), track = pick("track", f.track),
         border = pick("border", f.border),
-        dark = false,
     }
 end
 

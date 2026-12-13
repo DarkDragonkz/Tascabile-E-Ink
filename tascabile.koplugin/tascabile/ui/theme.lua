@@ -24,7 +24,6 @@ Theme.PALETTES = {
         bg = "#FFFFFF", surface = "#EFEFEF", text = "#000000", text2 = "#555555",
         accent = "#000000", on_accent = "#FFFFFF", separator = "#E2E2E2", card = "#FFFFFF",
         border = "#BDBDBD", track = "#E2E2E2",
-        dark = false,
     },
     -- Not in ORDER: inside LibriMela (ui/librimela.lua), refreshed from its colour
     -- tokens; night mode stays KOReader's inversion, as in LibriMela's screens.
@@ -33,7 +32,6 @@ Theme.PALETTES = {
         bg = "#FFFFFF", surface = "#EFEFEF", text = "#000000", text2 = "#555555",
         accent = "#000000", on_accent = "#FFFFFF", separator = "#E2E2E2", card = "#FFFFFF",
         border = "#BDBDBD", track = "#E2E2E2",
-        dark = false,
     },
 }
 Theme.ORDER = { "mela" }
@@ -100,7 +98,7 @@ end
 function Theme.new(name, color_enabled, Blitbuffer, inverted)
     local id = Theme.PALETTES[name] and name or "mela"
     local palette = Theme.PALETTES[id]
-    local t = { id = id, palette = palette, dark = false, color = color_enabled, night = false,
+    local t = { id = id, palette = palette, color = color_enabled,
                 screen_inverted = inverted and true or false }
     local function gray(hex)
         return Blitbuffer.gray(1 - Theme.luminance(hex) / 255)

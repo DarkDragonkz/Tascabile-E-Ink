@@ -218,7 +218,7 @@ function Explore:mela_parts(w, list)
             leading = C.icon(theme, r.icon, C.px(22)), leading_w = C.px(38) })
     end
     if not (app.hub and app:hub()) then
-        hub[#hub + 1] = C.row(theme, inner, { title = require("tascabile/ui/screens/more").NO_LIBRARY,
+        hub[#hub + 1] = C.row(theme, inner, { title = require("tascabile/ui/screens/more").no_library_text(app),
             height = C.px(52), chevron = false, leading = C.icon(theme, "library", C.px(22)), leading_w = C.px(38) })
     end
     items[#items + 1] = C.group(theme, w, hub)

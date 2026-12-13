@@ -97,15 +97,10 @@ function Grid.cell(app, screen, item, L, opts)
     local theme = app.theme
     local cover_path = app:cover_path(screen, item.cover_url, referer_for(item.source), item.source)
     local cover = C.cover(theme, cover_path, L.cell_w, L.cover_h, item.title)
-    -- Cover marks only for news (top) and offline availability (bottom-left), so
-    -- they never overlap; the reading position is written in the caption.
+    -- Cover mark only for news (top-right); the reading position is written in the
+    -- caption (0.40.4: the offline mark went with Tascabile's Libreria)
     local badge
     local marks = { cover }
-    if item.offline then
-        local ob = C.offline_badge(theme)
-        marks[#marks + 1] = C.vgroup({ C.vspace(L.cover_h - ob:getSize().h - C.px(6)),
-            C.hgroup({ C.hspace(C.px(6)), ob }) })
-    end
     -- Mela: round count badge top-right (new chapters)
     local new = item.badge and item.badge:match("^%+(%d+)$")
     if new then

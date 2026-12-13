@@ -199,7 +199,7 @@ end
 -- all'icona comparirebbe un quadrato chiaro. `screen_inverted`: tema chiaro che lo
 -- schermo inverte (dentro LibriMela), stessa regola.
 function C.icon(theme, name, size)
-    local inverted = theme.night or theme.screen_inverted
+    local inverted = theme.screen_inverted
     -- inside LibriMela 4.10.1+: its download glyph, the same as its own buttons
     local file = C.style.id == "librimela" and require("tascabile/ui/librimela").LATER_ICONS[name]
         and require("tascabile/ui/librimela").icon_file(name)
@@ -207,7 +207,6 @@ function C.icon(theme, name, size)
         file = file or (C.ICON_DIR .. "/" .. name .. ".svg"),
         width = size, height = size,
         alpha = true,
-        invert = (theme.dark and not inverted) or nil,
         original_in_nightmode = not inverted,
     })
 end
@@ -408,23 +407,22 @@ function Tint:paintTo(bb, x, y)
     end
     local Blitbuffer = require("ffi/blitbuffer")
     local mask = Blitbuffer.new(s.w, s.h, Blitbuffer.TYPE_BB8)
-    -- the mask is the ink: dark ink on white (inverted to alpha), or light ink on
-    -- black in the dark theme without night mode
-    mask:fill(self.light_ink and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE)
+    -- the mask is the ink: dark ink on white, inverted to alpha
+    mask:fill(Blitbuffer.COLOR_WHITE)
     child:paintTo(mask, 0, 0)
-    if not self.light_ink then mask:invertRect(0, 0, s.w, s.h) end
+    mask:invertRect(0, 0, s.w, s.h)
     bb:colorblitFromRGB32(mask, x, y, 0, 0, s.w, s.h, self.color)
     mask:free()
 end
 
 function C.tint(theme, child)
     if not (theme and theme.highlight) then return child end
-    return Tint:new({ child, color = theme.highlight, light_ink = theme.dark and not theme.night })
+    return Tint:new({ child, color = theme.highlight })
 end
 
 --- Lo schermo inverte i colori (modalità notte): quello che si dipinge appare invertito.
 function C.inverted(theme)
-    return theme and (theme.night or theme.screen_inverted) and true or false
+    return theme and theme.screen_inverted and true or false
 end
 
 --- Colore da dipingere perché lo schermo mostri `hex`: in notte, invertito.
@@ -443,7 +441,7 @@ function C.tint_hex(theme, child, hex)
     -- under the night mode the screen inverts it: painted inverted, it shows as itself
     hex = C.paint_hex(theme, hex)
     local r, g, b = Theme.hex_to_rgb(hex)
-    return Tint:new({ child, color = Blitbuffer.ColorRGB32(r, g, b, 0xFF), light_ink = theme.dark and not theme.night })
+    return Tint:new({ child, color = Blitbuffer.ColorRGB32(r, g, b, 0xFF) })
 end
 
 --- Testo nel colore di richiamo; in bianco e nero in grassetto (l'enfasi resta).
@@ -1119,17 +1117,6 @@ end
 function C.note(theme, w, s)
     return C.vgroup({ C.vspace(C.px(10)), C.hgroup({ C.hspace(C.px(20)),
         C.textbox(theme, s, w - C.px(40), 14, { color = theme.text2 }) }), C.vspace(C.px(6)) })
-end
-
-function C.offline_badge(theme)
-    local d = C.px(30)
-    local border = math.max(1, C.px(1))
-    -- the content plus the border is d (KOReader measures a FrameContainer from its content)
-    return FrameContainer:new({
-        bordersize = border, color = theme.text, padding = 0, margin = 0,
-        radius = C.px(6), background = theme.bg, width = d, height = d,
-        C.center(d - 2 * border, d - 2 * border, C.icon(theme, "download", C.px(20))),
-    })
 end
 
 --- Messaggio centrato per stati vuoti o di errore, con azione facoltativa.

@@ -154,9 +154,20 @@ function Library:collections()
     return self.data.collections
 end
 
+--- Nome di una raccolta: non vuoto, al massimo 60 caratteri (0.40.4: caratteri, non
+-- byte, così 50 lettere accentate passano). nil e il motivo se non va.
+Library.COLLECTION_MAX = 60
+local function collection_name_error(name)
+    if name == "" then return "nome non valido" end
+    if text.char_count(name) > Library.COLLECTION_MAX then
+        return "nome troppo lungo (max " .. Library.COLLECTION_MAX .. " caratteri)"
+    end
+end
+
 function Library:create_collection(name)
     name = text.trim(name)
-    if name == "" or #name > 60 then return nil, "nome non valido" end
+    local bad = collection_name_error(name)
+    if bad then return nil, bad end
     for _, existing in ipairs(self.data.collections) do
         if existing == name then return nil, "esiste già" end
     end
@@ -182,7 +193,8 @@ end
 -- delle raccolte è in Altro, la Libreria di Tascabile non c'è più).
 function Library:rename_collection(old, new)
     new = text.trim(new or "")
-    if new == "" or #new > 60 then return nil, "nome non valido" end
+    local bad = collection_name_error(new)
+    if bad then return nil, bad end
     if new == old then return true end
     local at
     for i, existing in ipairs(self.data.collections) do

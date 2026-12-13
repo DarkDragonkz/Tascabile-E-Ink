@@ -18,7 +18,7 @@ voci si vedono solo sul dispositivo.
 | K6 | Network Gateway vero: pagine e immagini di BatCave e Read Comics Online | Colorsoft | Copertine e tavole dal gateway, token mai nei registri |
 | K7 | Lettore: destra-sinistra, doppie pagine divise, zoom e ritaglio, webtoon in scorrimento continuo, ripresa della pagina, capitolo successivo, fine capitolo, uscita; gesture e tasti pagina | Colorsoft | Come nell'emulatore |
 | K8 | Resa di palette, colore di richiamo, icone SVG e simboli (✓ ● ◐ ☐ ☑), notte e refresh sul Kaleido; ghosting | Colorsoft | Leggibilità del grigio e dell'arancione |
-| K9 | Paperwhite fisico in bianco e nero (vedi la matrice dei dispositivi in [NEXT_TASKS.md](NEXT_TASKS.md)) | Paperwhite | Home, Libreria, scheda, Download, lettore |
+| K9 | Paperwhite fisico in bianco e nero (vedi la matrice dei dispositivi in [NEXT_TASKS.md](NEXT_TASKS.md)) | Paperwhite | Esplora, scheda, Download e lettore di Tascabile; Home e Libreria di LibriMela (Tascabile non ha più Libreria propria dalla 0.40.0) |
 | K10 | Integrazione con LibriMela: Riprendi, Libreria (anche in orizzontale: Segnalazione 14, corretta in LibriMela 4.10.10), menu di una serie con «Segna tutto come letto» ed «Elimina capitoli scaricati», filtro «File locali», ordine «Aggiornati», Cerca e Altro in orizzontale (Segnalazione 13), Altro › Aggiornamenti, ritorno dalla lettura da Alfa (T-07/INV-061), una sola «Esplora» nella barra delle schede (INV-060, mai riprodotta) | Colorsoft | Nessuna schermata tagliata, nessuna voce doppia |
 | K11 | Tastiera a schermo nei campi (ricerca, «Vai al numero», token) | Colorsoft | Il campo del token resta mascherato |
 | K12 | Tempi (apertura di Libreria, scheda e capitolo; salvataggio della libreria sulla memoria del Kindle), memoria di KOReader con la coda attiva e con la Libreria di LibriMela aperta, batteria in un download lungo, costo del controllo DNS con le fonti reali | Entrambi | Misure del modello sul PC: `luajit tests/bench.lua` (non sono tempi del Kindle) |
@@ -69,8 +69,8 @@ arrivate dopo (titoli 18+ e copertine di Atsumaru) sono corrette nella 0.36.2 e 
 - **Lettura progressiva pagina per pagina** nel lettore nativo: non disponibile, il lettore apre
   documenti completi (ADR-003).
 - **Navigazione per vignette**: solo lo zoom di KOReader (*Panel zoom*) o plugin di terzi.
-- **MyAnimeList, ComicVine, sincronizzazione tra dispositivi**: non previsti. **AniList** è in
-  programma, solo per i manga ([NEXT_TASKS.md](NEXT_TASKS.md) §7).
+- **MyAnimeList, ComicVine, sincronizzazione tra dispositivi**: non previsti. **AniList** c'è dalla
+  0.29.0, solo per i manga (vedi sopra).
 - **Interfaccia solo in italiano.**
 - **Comportamenti di LibriMela e KOReader che sembrano difetti** (non lo sono): la griglia di
   LibriMela è ordinata per lettura recente e si riordina dopo una lettura, quindi «Riprendi» sulla
@@ -87,7 +87,10 @@ copertine, percorsi confrontati come testo, token in chiaro).
 ## Limiti delle prove
 
 - I test dell'interfaccia usano stub di KOReader: provano struttura e testi, non aspetto, font o
-  tempi reali. Lo stub risponde «schermo a colori»; con `S.COLOR = false` risponde «bianco e nero»
+  tempi reali. Come KOReader, gli stub misurano un FrameContainer dal contenuto (ignorano
+  `width`/`height`). Il colore dipinto si prova con `S.render_painted` (0.40.3): un buffer finto
+  registra ogni `colorblitFromRGB32` con posizione, misura e colore; non è un confronto di pixel,
+  che si fa nell'emulatore. Lo stub risponde «schermo a colori»; con `S.COLOR = false` risponde «bianco e nero»
   (usato dai test del riconoscimento del bianco e nero).
 - Su Windows con `lupa` alcuni test di `test_storage` e `test_downloads` falliscono (rinomine e
   percorsi). In CI (Linux, LuaJIT) e in WSL passano tutti.
