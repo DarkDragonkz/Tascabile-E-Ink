@@ -26,6 +26,13 @@ voci si vedono solo sul dispositivo.
 | K14 | AniList: accesso con `anilist.txt`, capitolo inviato a fine lettura, domanda quando AniList torna indietro, importazione della lista, capsule delle fonti e «Gestisci fonti» | Colorsoft e Paperwhite | Nessun token nei registri; la riga delle fonti non spinge i capitoli fuori dalla prima pagina |
 | K15 | Atsumaru (al posto di MangaDot): scheda di una serie lunga (One Piece: lista capitoli di 282 KB in JSON), un capitolo scaricato, ricerca globale con cinque fonti, importazione da AniList; spostamento delle serie MangaDot all'apertura | Colorsoft e Paperwhite | Tempo e memoria all'apertura della scheda; copertine WebP; serie spostate con letture e capitolo in corso; CBZ MangaDot ancora leggibili da Download |
 
+**Prove dell'utente, 13/12/2026:** Tascabile 0.36.1 con LibriMela 4.10.22, su Kindle Colorsoft.
+Tutti i punti «Da provare sul Kindle» dalla 0.31.0 alla 0.36.1: nessun problema rilevato
+dall'utente. Le voci K1-K15 per il Colorsoft, anche quelle marcate «Colorsoft e Paperwhite» o
+«Entrambi», valgono come provate sul Colorsoft. La parte Paperwhite (K2, K9, K12, K14, K15) resta
+un limite noto: l'utente non ha un Paperwhite e si prova solo nell'emulatore. Le due segnalazioni
+arrivate dopo (titoli 18+ e copertine di Atsumaru) sono corrette nella 0.36.2 e nella 0.36.3.
+
 ## Limiti di funzionamento
 
 - **Accesso ad AniList con il QR:** il Network Gateway attuale non ha le rotte

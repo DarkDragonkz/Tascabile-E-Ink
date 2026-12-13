@@ -183,6 +183,9 @@ L'assistente aggiunge qui una riga: versione, data, esito. Un problema va anche 
 | 0.1.0 | 29/11/2026 | Ok: capitolo MangaWorld scaricato, CBZ aperto nel lettore nativo |
 | 0.2.0 | 29/11/2026 | Problema: non si poteva uscire (corretto nella 0.2.1) |
 | Release recenti (versioni esatte non registrate) | entro l'08/12/2026 | Ok: nessun problema segnalato dall'utente |
+| 0.36.1 (con LibriMela 4.10.22), Kindle Colorsoft | 13/12/2026 | Ok, nessun problema rilevato dall'utente: tutti i punti «Da provare sul Kindle» dalla 0.31.0 alla 0.36.1. Le prove per «Colorsoft e Paperwhite» valgono per il Colorsoft; il Paperwhite si prova solo nell'emulatore (l'utente non lo ha). Dopo sono arrivate due segnalazioni: titoli 18+ e copertine schiacciate su Atsumaru (0.36.2, 0.36.3) |
+
+L'utente non usa più SimpleUI (13/12/2026). Il codice resta per ora.
 
 ## Decisioni di design
 
