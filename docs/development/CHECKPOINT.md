@@ -125,6 +125,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   la risposta «Annulla» allo spostamento e il giorno del backup; nessuna `tascabile.koplugin.old`
   né `.update` (resta `librimela.koplugin.old`, che LibriMela tiene apposta fino al prossimo
   aggiornamento); Libreria e AniList si aprono senza errori.
+- **0.36.1 (13/12/2026), revisione della 0.36.0:** T-17, regressione della 0.36.0 (al pull lo
+  stato della Libreria torna in coda solo se è davvero diverso da quello di AniList: «In
+  rilettura», «In pausa» e «Abbandonato» scelti sul sito restano); TS-UI-07 (il gettone vale
+  anche per la risposta: una ricerca vecchia non sostituisce la nuova); T-11 (senza `boot_id` una
+  riga nel registro). Test per le 10 mutazioni della revisione (tra cui le copertine in cache
+  liberate dal widget: gli stub liberano come KOReader) e 4 sulle correzioni nuove: tutte e 14
+  fanno fallire la suite. 403 test.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

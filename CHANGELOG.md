@@ -4,6 +4,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.36.1] — 2026-12-13
+
+Correttiva della revisione della 0.36.0: 1 problema medio (una regressione della 0.36.0) e 2 bassi,
+più i test che mancavano per 10 mutazioni.
+
+### Da provare sul Kindle
+- AniList: metti una serie «In rilettura» sul sito, poi apri due volte la schermata AniList di
+  Tascabile (o aspetta due sincronizzazioni): sul sito deve restare «In rilettura».
+
 ### Corretto
 - AniList: uno stato «In rilettura» (e così «In pausa», «Abbandonato») messo sul sito non torna
   più «In lettura» al secondo pull. Lo stato rimesso in coda dalla 0.36.0 riparte solo se la
