@@ -104,8 +104,11 @@ LibriMela mostra le voci di prima.
 
 ### 7. Cambiare un contratto: solo aggiunte, MINOR più uno
 
-Dentro `API_VERSION = 1` si aggiungono solo campi facoltativi e funzioni nuove; la MINOR sale di
-uno. Un cambiamento che rompe gli ospiti farebbe salire `API_VERSION`, e i Tascabile già
+Dentro `API_VERSION = 1` si aggiungono solo campi facoltativi e funzioni nuove. La MINOR sale di
+uno per una funzione nuova del registro o dell'API, e per un campo delle voci che l'altra parte deve
+poter riconoscere. Non sale per un campo facoltativo che il fornitore dichiara e che serve solo ai
+controlli di LibriMela, come `cover_dir`: una LibriMela più vecchia lo ignora e il fornitore non
+fa niente di diverso. La regola completa è in `CONTENT_API.md`. Un cambiamento che rompe gli ospiti farebbe salire `API_VERSION`, e i Tascabile già
 installati smetterebbero di usare l'API: prima di arrivarci, chiedi all'utente.
 
 - Il documento del contratto cambia nello **stesso commit** del codice.
