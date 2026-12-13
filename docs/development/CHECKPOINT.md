@@ -309,7 +309,20 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   imposta: `Theme.new` dà sempre una palette chiara con `screen_inverted`). Documenti: «Decisioni
   di design» con un solo stile e un solo tema e `Covers:trim` attiva; KNOWN_LIMITATIONS con K9
   sulle schermate di oggi, AniList presente, `S.render_painted`. Sei mutazioni (R8 ×3, Q4 ×3)
-  tutte uccise. 440 test, luacheck 0.
+  tutte uccise. 440 test, luacheck 0. CI e ZIP a posto (`sha256sum -c` OK, versione interna
+  0.40.4, stesso contenuto del tag più LICENSE e THIRD_PARTY_NOTICES), `check_release.sh` OK.
+  Prova E-3 nell'emulatore con copia del Kindle (0.36.2 + LibriMela 4.10.22 → 0.40.4 dal menu):
+  installazione e riavvio senza errori. Confronto dei pixel a piena risoluzione, esclusa la barra
+  di stato: dentro LibriMela, di notte, Impostazioni Tascabile e Aspetto identici alla 0.40.2 (0
+  pixel diversi, icone comprese); da sola (LibriMela disattivato nella copia), di notte, Esplora,
+  Novità, One Piece, foglio «…» e Altro identici alla 0.40.3, e così il foglio «…» di giorno;
+  Altro pagina 2 e Aggiornamenti con l'avviso cambiano solo nel numero di versione. Loghi giusti
+  di giorno e di notte (MW `#B45309`, WC `#1E3A8A`, AL `#1F2937`, stessi pixel). Da sola Esplora
+  dice ancora «attiva LibriMela» (LibriMela spento: giusto); «Aggiorna LibriMela» non si può
+  vedere sulla copia (servirebbe un'altra UI API), lo coprono i test. Dopo le due uscite dati
+  MangaDot uguali a prima (21, 21 AniList, 7 in Libreria, 0 in opere, 14 `moved_to`, 1
+  `source_moves`), `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e
+  `style`/`theme` intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0404/`).
 - **0.40.2 (13/12/2026), loghi in notte.** Nella prova E-3 della 0.40.1 (copia del Kindle,
   modalità notte attivata da Controlli di LibriMela) i loghi della scheda serie erano quadratini
   bianchi senza lettere. Causa: il quadratino conteneva solo uno spazio di 1 px, e in KOReader
