@@ -42,6 +42,8 @@ local Atsu = Base.extend({
     reading_direction = "rtl",
     chapter_order = "asc",
     min_interval = 1,
+    -- the titles the site flags isAdult are dropped, as «Safe» on the site (catalog message)
+    hides_adult = true,
     listings = {
         { id = "latest", title = "Ultimi aggiornamenti" },
         { id = "popular", title = "Più letti" },

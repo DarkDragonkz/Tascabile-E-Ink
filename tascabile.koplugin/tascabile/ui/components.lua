@@ -241,12 +241,17 @@ C._gray_image = gray_image
 local cover_cache      -- the rebuilding window's cache: key -> scaled image (owned there, never by the ImageWidget)
 local covers_used      -- keys used by the rebuild in progress; nil outside a rebuild
 local covers_depth = 0 -- a rebuild inside a rebuild keeps the outer one's covers
+local cover_fix        -- 0.38.0: LibriMela's «Correzione colori» for this rebuild: { level, saturate }
 C.images_drawn = false -- a cover (real image) in the last rebuild (TS-UI-02)
 
-function C.covers_begin(cache)
+--- `fix` (0.38.0): { level = "off"|"light"|"medium"|"strong", saturate = function(bb) }.
+-- The level is part of the cache key: a new level decodes and saturates again, the
+-- covers of the old one are freed by C.covers_end.
+function C.covers_begin(cache, fix)
     covers_depth = covers_depth + 1
     if covers_depth > 1 then return end
     cover_cache, covers_used = cache, {}
+    cover_fix = type(fix) == "table" and fix or nil
     C.images_drawn = false
 end
 
@@ -264,13 +269,13 @@ function C.covers_end()
     if covers_depth > 1 then covers_depth = covers_depth - 1 return end
     covers_depth = 0
     local cache, used = cover_cache, covers_used or {}
-    cover_cache, covers_used = nil, nil
+    cover_cache, covers_used, cover_fix = nil, nil, nil
     if cache then sweep(cache, used) end
 end
 
 --- Frees every cover of a window's cache (the window is closing).
 function C.covers_free(cache)
-    if cache == cover_cache then cover_cache, covers_used, covers_depth = nil, nil, 0 end
+    if cache == cover_cache then cover_cache, covers_used, covers_depth, cover_fix = nil, nil, 0, nil end
     sweep(cache, {})
 end
 
@@ -290,7 +295,8 @@ local function cached_cover(path, w, h, gray)
     local fs = require("tascabile/util/fs")
     local stamp = fs.mtime(path) or fs.size(path)
     if not stamp then return nil end
-    local key = table.concat({ path, tostring(stamp), w, h, gray and "g" or "c" }, "|")
+    local level = cover_fix and cover_fix.level or "off" -- gray covers: key "g", never saturated
+    local key = table.concat({ path, tostring(stamp), w, h, gray and "g" or ("c:" .. level) }, "|")
     local bb = cover_cache[key]
     if not bb then
         local ok, RenderImage = pcall(require, "ui/renderimage")
@@ -307,6 +313,9 @@ local function cached_cover(path, w, h, gray)
             local okg, g = pcall(to_gray, scaled)
             if not okg or not g then pcall(scaled.free, scaled) return nil end
             scaled = g
+        elseif level ~= "off" and cover_fix.saturate then
+            -- 0.38.0: LibriMela's saturation, once, on Tascabile's own scaled copy
+            pcall(cover_fix.saturate, scaled)
         end
         bb = scaled
         cover_cache[key] = bb
@@ -331,6 +340,8 @@ function C.cover(theme, path, w, h, title)
             gray:blitFrom(bb)
             bb:free()
             bb = gray
+        elseif theme.color and cover_fix and cover_fix.level ~= "off" and cover_fix.saturate then
+            pcall(cover_fix.saturate, bb) -- 0.38.0: this copy belongs to the widget
         end
         inner = ImageWidget:new({
             image = bb, image_disposable = true,

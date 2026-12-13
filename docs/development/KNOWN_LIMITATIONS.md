@@ -35,10 +35,9 @@ arrivate dopo (titoli 18+ e copertine di Atsumaru) sono corrette nella 0.36.2 e 
 
 ## Limiti di funzionamento
 
-- **Accesso ad AniList con il QR:** il Network Gateway attuale non ha le rotte
-  `/v1/anilist/login` (proposte in [GATEWAY.md](../GATEWAY.md), da fare nel suo progetto):
-  fino ad allora Tascabile lo dice e propone il file `anilist.txt`, che richiede un client
-  AniList creato dall'utente.
+- **Accesso ad AniList:** solo con il file `anilist.txt`, che richiede un client AniList
+  creato dall'utente. L'accesso con il codice QR è stato tolto nella 0.37.5: chiedeva al
+  Network Gateway rotte che nessun gateway aveva.
 - **AniList:** solo manga (non romanzi, non comics); una serie entra nella lista di AniList al
   primo capitolo letto, non al collegamento. Il token dura un anno e non si rinnova da solo.
 

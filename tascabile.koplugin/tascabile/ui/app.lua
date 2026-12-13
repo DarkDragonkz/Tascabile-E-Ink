@@ -347,7 +347,11 @@ function App:rebuild()
     local nav = not self.integrated and C.bottom_nav(theme, w, self.tab, function(id) self:switch(id) end) or nil
     local content_h = h - top:getSize().h - (nav and nav:getSize().h or 0)
     self.cover_cache = self.cover_cache or {}
-    C.covers_begin(self.cover_cache)
+    -- 0.38.0: «Correzione colori» of LibriMela (read at every rebuild: on_refresh or a
+    -- new level redraws with it). Gray covers are never saturated (components).
+    local LM = require("tascabile/ui/librimela")
+    local level = LM.color_level()
+    C.covers_begin(self.cover_cache, { level = level, saturate = LM.saturate })
     local ok, content = xpcall(screen.build, debug.traceback, screen, w, content_h)
     if ok and screen.top_bar then
         -- build() may change the screen's state (a series page: «Vai a…» picks the
@@ -400,6 +404,11 @@ function App:refresh(mode)
             refresh = "full"
         else
             refresh = "partial"
+            -- 0.38.0: at Forte LibriMela turns a page change of a screen with covers
+            -- into a colour refresh; the rule is LibriMela's (refreshMode, page_change)
+            if C.images_drawn and require("tascabile/ui/librimela").refresh_mode("ui", true, true) == "flashui" then
+                refresh = "flashui"
+            end
         end
     elseif mode == "full" then
         self.refresh_count = 0

@@ -93,8 +93,8 @@ non release) per le parti più pesanti.
 `2594512`): opere con più fonti, client AniList, motore di sincronizzazione, schermate Tracking,
 Gestisci fonti e Altro → AniList, importazione con riepilogo in Libreria; 295 test superati.
 Restano: AniList finto in `scripts/fake_gateway.py`, prove nell'emulatore (Colorsoft e
-Paperwhite), le rotte QR nel progetto del gateway (contratto in [GATEWAY.md](../GATEWAY.md)) e
-la release. I loghi sono sigle su un quadrato colorato (niente marchi dei servizi).
+Paperwhite) e la release. (Le rotte QR del gateway non servono più: l'accesso con il codice QR è
+stato tolto nella 0.37.5.) I loghi sono sigle su un quadrato colorato (niente marchi dei servizi).
 Prova nell'emulatore con l'AniList vero dell'utente (08/12/2026, con il suo permesso e
 ripristino): accesso con `anilist.txt`, lettura del capitolo, avanti automatico 125 → 126 e
 indietro con conferma 126 → 125; AniList riportato allo stato iniziale (Cap. 125, In lettura).
@@ -142,7 +142,7 @@ Restano nelle attività del profilo le due voci dei cambi di capitolo. Non è un
 4. **Collegamento delle serie:** MangaWorld ha già il link AniList nella pagina della serie;
    WeebCentral con ricerca per titolo e correzione a mano dalla sezione Tracking.
 5. **Importazione** dalla lista con le priorità sopra e l'avviso in Libreria.
-6. **Accesso QR** con il gateway come ponte, più `anilist.txt`.
+6. **Accesso** con `anilist.txt` (l'accesso QR con il gateway come ponte è stato tolto nella 0.37.5).
 7. **Prove:** AniList finto nel gateway di prova (`scripts/fake_gateway.py`), test sui due sensi,
    sulle conferme e sulla migrazione; emulatore su Colorsoft e Paperwhite.
 
@@ -155,7 +155,6 @@ release.
 - **Loghi:** usare quelli veri dei servizi richiede di verificarne le condizioni d'uso; in
   alternativa l'icona del sito scaricata e messa in cache sul Kindle (non nel repository), in
   grigio sul Paperwhite. Nel mockup sono segnaposto.
-- Il gateway è un progetto a sé: la parte QR va fatta anche lì.
 
 ## 8. Limiti accettati
 

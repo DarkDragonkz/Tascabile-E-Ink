@@ -155,6 +155,52 @@ function M.highlight(tokens)
     return hex, on
 end
 
+--- «Correzione colori» di LibriMela (UI API MINOR 7, LibriMela 4.10.28+; decisione
+-- pagina per pagina nei capitoli dalla 4.10.29). Una sola impostazione per i due
+-- plugin: Tascabile la legge e basta, senza regole sue.
+M.COLOR_LEVELS = { off = true, light = true, medium = true, strong = true }
+
+local function v17(name)
+    local api = M.bricks_api()
+    if not api or (tonumber(api.MINOR) or 0) < 7 or type(api[name]) ~= "function" then return nil end
+    return api
+end
+
+--- Livello in vigore ("off" | "light" | "medium" | "strong"): "off" senza la MINOR 7,
+-- su uno schermo grigio o se LibriMela dà un valore che non conosciamo.
+function M.color_level()
+    local api = v17("colorFix")
+    if not api then return "off" end
+    local ok, info = pcall(api.colorFix)
+    local level = ok and type(info) == "table" and info.level
+    if not M.COLOR_LEVELS[level] then
+        if not ok then warn("colorFix", info) end
+        return "off"
+    end
+    return level
+end
+
+--- Satura sul posto una copertina a colori (una copia di Tascabile, già alla sua misura)
+-- col livello di LibriMela. Senza la MINOR 7 o se LibriMela fallisce: com'era.
+function M.saturate(bb)
+    local api = v17("saturate")
+    if not (api and bb) then return bb end
+    local ok, err = pcall(api.saturate, bb)
+    if not ok then warn("saturate", err) end
+    return bb
+end
+
+--- Refresh di una schermata intera secondo LibriMela (a Forte un cambio pagina con
+-- copertine diventa "flashui"). Senza la MINOR 7: `mode` com'è.
+function M.refresh_mode(mode, has_images, page_change)
+    local api = v17("refreshMode")
+    if not api then return mode end
+    local ok, m = pcall(api.refreshMode, mode, has_images, page_change)
+    if not ok then warn("refreshMode", m) return mode end
+    if m == "ui" or m == "flashui" or m == mode then return m end
+    return mode
+end
+
 --- Tendina dall'alto di LibriMela su una finestra a tutto schermo aperta senza
 -- `attach` (cartelle, visori). Con LibriMela 4.1 o senza LibriMela non fa nulla.
 function M.enable_top_drawer(window)

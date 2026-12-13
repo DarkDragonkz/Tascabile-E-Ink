@@ -4,6 +4,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.38.0] — 2026-12-13
+
+Correzione colori di LibriMela anche nelle schermate di Tascabile, e ritocchi della revisione
+della 0.37.5.
+
+### Da provare sul Kindle
+- Kindle Colorsoft con LibriMela 4.10.29: cambia Altro › Correzione colori fra Spenta, Leggera,
+  Media e Forte e riapri Esplora › Libreria di Tascabile. Le copertine diventano più vive a ogni
+  livello. A Forte, girando pagina in una griglia di copertine lo schermo lampeggia una volta.
+- Kindle in bianco e nero: niente cambia.
+
+### Aggiunto
+- Le copertine delle schermate di Tascabile seguono la Correzione colori di LibriMela 4.10.29:
+  più sature a Leggera, Media e Forte, come quelle di LibriMela. A Forte, il cambio pagina di una
+  schermata con copertine usa il refresh a colori. Le regole sono di LibriMela, che decide anche
+  pagina per pagina nei capitoli aperti; Tascabile non ne aggiunge. Con LibriMela 4.10.27 o
+  precedenti non cambia niente.
+
+### Corretto
+- Atsumaru: se le ultime pagine non mostrano niente, il messaggio dice che il sito aveva solo
+  titoli già mostrati o segnati per adulti, che Tascabile non mostra.
+
+### Tolto
+- Tolti gli ultimi resti dell'accesso ad AniList con codice QR: l'id del client AniList non si
+  legge più da anilist.txt (la riga si ignora) e il gateway di prova non ha più quelle rotte.
+
 ## [0.37.6] — 2026-12-13
 
 Ritocchi della revisione della 0.37.3.
@@ -25,13 +51,14 @@ v0.37.4 è rimasto senza release: il suo commit aveva solo una parte dei file e 
 fermato.)
 
 ### Da provare sul Kindle
-- In LibriMela › Altro › Cronologia e Statistiche, la prima apertura dopo qualche lettura online
-  è veloce e i capitoli online hanno il loro nome.
+- In LibriMela › Altro › Cronologia e Statistiche i capitoli online hanno il loro nome. Quelli
+  letti online da questa versione in poi non fanno aprire l'archivio dei capitoli della serie;
+  quelli letti prima lo fanno aprire ancora (dalla 0.37.6 una volta sola).
 - Altro › AniList senza account collegato mostra solo «Collega con il file anilist.txt».
 
 ### Corretto
-- LibriMela trova il nome dei capitoli letti online senza caricare l'archivio dei capitoli della
-  serie: la prima apertura di Cronologia e Statistiche è più veloce.
+- LibriMela trova il nome dei capitoli letti online da questa versione in poi senza caricare
+  l'archivio dei capitoli della serie, quindi Cronologia e Statistiche si aprono più in fretta.
 - Ritrovati anche i nomi dei capitoli letti online con la 0.8.0 o prima.
 - Una voce rovinata della cronologia di lettura non toglie più il nome agli altri capitoli online.
 - Atsumaru: se il primo campo della copertina non è un'immagine valida si usa il successivo.
@@ -40,8 +67,8 @@ fermato.)
 ### Tolto
 - Tolto l'accesso ad AniList con codice QR: chiedeva al Network Gateway strade che nessun gateway
   ha. Per collegarsi resta il file anilist.txt.
-- Tolte le righe del menu per LibriMela 4.2 e precedenti (Content API 1.0): LibriMela le
-  ignorava da tempo.
+- Tolte le righe del menu per la Content API 1.0, che leggevano LibriMela 4.2 e precedenti: con
+  quelle versioni le azioni di Tascabile non compaiono più nel menu della Libreria.
 
 ## [0.37.3] — 2026-12-13
 

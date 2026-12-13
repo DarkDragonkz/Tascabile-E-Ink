@@ -17,7 +17,7 @@ temporanea). Regole per test e fixture: `CONTRIBUTING.md`.
 
 ## Stato attuale
 
-In CI (LuaJIT, Linux) passano **416 test** (0.37.6: la mappa ricorda i nomi delle voci vecchie, voci controllate una a una, limite di 500); `luacheck` dà 0 avvisi. Nei file ci sono 416 `T.test`,
+In CI (LuaJIT, Linux) passano **419 test** (0.38.0: copertine con la Correzione colori di LibriMela, refresh a colori a Forte, on_refresh, niente client_id di AniList); `luacheck` dà 0 avvisi. Nei file ci sono 419 `T.test`,
 tutti eseguiti. Con `lupa` su Windows alcuni test di
 `test_storage` e `test_downloads` falliscono per percorsi e rinomine di Windows: fa fede la CI.
 Gli esiti versione per versione fino alla 0.25.0 sono in

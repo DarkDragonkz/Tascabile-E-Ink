@@ -18,9 +18,7 @@ Controlli (file in DIR, letti a ogni richiesta):
 Registro delle richieste (senza token) in DIR/requests.log.
 
 AniList di prova (nessuna richiesta esce verso AniList):
-  POST /v1/anilist/login, GET /v1/anilist/login/{code}: il QR (contratto proposto in
-  docs/GATEWAY.md); il codice risulta approvato alla seconda domanda, oppure subito se
-  esiste DIR/anilist_approve. Il token di prova è in DIR/anilist_token.
+  il token di prova è in DIR/anilist_token (per anilist.txt).
   graphql.anilist.co arriva qui (provagw.c): Viewer, MediaListCollection, MediaList,
   SaveMediaListEntry, ricerca e Media; la lista sta in DIR/anilist.json.
 Anche readcomicsonline.ru e cdn.readcomicsonline.ru arrivano qui (provagw.c): una
@@ -67,7 +65,6 @@ ANILIST_LIST = {
     "30656": {"status": "PAUSED", "progress": 12},
     "85486": {"status": "CURRENT", "progress": 1},
 }
-QR_CODES = {}
 CHAPTERS = 6
 PAGES = 8
 DATES = ["Dec 1, 2026", "Dec 2, 2026", "Dec 3, 2026", "Dec 4, 2026", "Dec 5, 2026", "Dec 6, 2026"]
@@ -309,18 +306,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.wfile.write(body)
         if self.path == "/healthz":
             return self.send(200, {"ok": True})
-        m = re.match(r"^/v1/anilist/login/([\w-]+)$", self.path)
-        if m:
-            if not self.authorized():
-                return
-            code = m.group(1)
-            if code not in QR_CODES:
-                return self.send(404, {"error": "NOT_FOUND"})
-            QR_CODES[code] += 1
-            if QR_CODES[code] < 2 and not flag("anilist_approve"):
-                return self.send(200, {"status": "pending"})
-            del QR_CODES[code]
-            return self.send(200, {"status": "done", "accessToken": read_flag("anilist_token")})
         if self.path == "/v1/status":
             if not self.authorized():
                 return
@@ -339,13 +324,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(401, {"errors": [{"message": "Invalid token", "status": 401}]})
             out = anilist_graphql(req)
             return self.send(404 if out.get("errors") and not out.get("data") else 200, out)
-        if self.path == "/v1/anilist/login":
-            log("POST /v1/anilist/login")
-            if not self.authorized():
-                return
-            code = "PROVA-" + secrets.token_hex(2).upper()
-            QR_CODES[code] = 0
-            return self.send(200, {"code": code, "url": "https://%s:%d/a/%s" % (HOST, PORT, code), "expiresIn": 600})
         m = re.match(r"^/v1/sources/([\w-]+)/(fetch|image)$", self.path)
         if not m:
             return self.send(404, {"error": "NOT_FOUND"})

@@ -18,7 +18,6 @@ AniList.__index = AniList
 
 AniList.ENDPOINT = "https://graphql.anilist.co"
 AniList.HOST = "graphql.anilist.co"
-AniList.AUTHORIZE = "https://anilist.co/api/v2/oauth/authorize"
 AniList.PIN_REDIRECT = "https://anilist.co/api/v2/oauth/pin"
 
 --- Stati di AniList ↔ stati della Libreria.
@@ -234,10 +233,5 @@ function AniList:media_by_id(id)
     return item
 end
 
---- Indirizzo di autorizzazione (flusso «implicit»: il token torna nella pagina PIN
--- di AniList). Serve l'id di un client API registrato su AniList.
-function AniList.authorize_url(client_id)
-    return AniList.AUTHORIZE .. "?client_id=" .. tostring(client_id) .. "&response_type=token"
-end
 
 return AniList

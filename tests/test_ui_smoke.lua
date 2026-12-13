@@ -808,6 +808,16 @@ T.test("Catalogo: dopo una pagina tutta filtrata (18+) carica da solo la success
     local text = screen_text()
     T.ok(not text:find("Caricamento", 1, true), "non resta su «Caricamento…»")
     T.contains(text, "Carica altri")
+    T.contains(text, "solo titoli già mostrati")
+    T.ok(not text:find("adulti", 1, true), "MangaWorld non scarta titoli per adulti")
+    app:pop()
+    -- Atsumaru still drops the titles the site flags isAdult: the message says so (revisione 0.37.5)
+    local atsu = setmetatable({ catalog = function() return { items = {}, has_more = true, site_count = 24 } end },
+        { __index = ctx:source("atsu") })
+    cat = Catalog.new(app, { source = atsu, listing = { id = "latest" } })
+    app:push(cat)
+    for _ = 1, 6 do S.flush() end
+    T.contains(screen_text(), "per adulti")
     app:pop()
 end)
 
@@ -4334,6 +4344,184 @@ T.test("TS-UI-10: una copertina si decodifica una volta finché resta a schermo"
     app:pop()
     T.eq(log.live, 0)
     package.loaded["ui/renderimage"] = real
+end)
+
+-- LibriMela 4.10.29 (UI API MINOR 7, «Correzione colori»): a fake host whose level the test changes
+local function fake_colorfix(minor)
+    local st = { level = "medium", saturated = {}, modes = {}, calls = 0 }
+    local SAT = { off = 1.0, light = 1.2, medium = 1.35, strong = 1.5 }
+    st.api = {
+        API_VERSION = 1, MINOR = minor or 7,
+        active = function() return true end, available = function() return true end,
+        attach = function(_, o) st.opts = o return { x = 0, y = 36, w = S.SCREEN_W, h = S.SCREEN_H - 110 } end,
+        update = function() return true end, setTab = function() return true end,
+        tokens = function() return { colors = {}, fonts = {} } end,
+        colorFix = function()
+            return { level = st.level, saturation = SAT[st.level],
+                screen_refresh = st.level == "strong" and "flashui" or "ui" }
+        end,
+        saturate = function(bb)
+            st.calls = st.calls + 1
+            if st.level ~= "off" then st.saturated[#st.saturated + 1] = st.level bb.saturation = SAT[st.level] end
+            return bb
+        end,
+        refreshMode = function(mode, has_images, page_change)
+            st.modes[#st.modes + 1] = { mode, has_images, page_change }
+            if mode == "ui" and has_images and page_change ~= false and st.level == "strong" then return "flashui" end
+            return mode
+        end,
+    }
+    return st
+end
+
+T.test("0.38.0: copertine in cache saturate col livello di LibriMela, il livello nella chiave", function()
+    local LM = require("tascabile/ui/librimela")
+    local saved, real = package.loaded[LM.MODULE], package.loaded["ui/renderimage"]
+    local R, log = fake_render()
+    package.loaded["ui/renderimage"] = R
+    local was = S.COLOR
+    S.COLOR = true
+    app:_load_theme()
+    local dir = T.tmpdir("cf-cache")
+    local paths = {}
+    for i = 1, 2 do
+        paths[i] = dir .. "/c" .. i .. ".jpg"
+        local f = io.open(paths[i], "wb") f:write("img" .. i) f:close()
+    end
+    local st = fake_colorfix(7)
+    package.loaded[LM.MODULE] = st.api
+    app:push(cover_screen(paths))
+    T.eq(log.decoded, 2)
+    T.eq(#st.saturated, 2, "Media: le due copertine saturate")
+    app:refresh()
+    T.eq(log.decoded, 2, "un ridisegno allo stesso livello non decodifica")
+    T.eq(#st.saturated, 2, "e non satura di nuovo (già saturate in cache)")
+    -- the user picks Spenta: new cache entries, never saturated; the old ones are freed
+    st.level = "off"
+    app:refresh()
+    T.eq(log.decoded, 4, "il livello è nella chiave della cache")
+    T.eq(#st.saturated, 2, "Spenta: niente saturazione")
+    T.eq(st.calls, 2, "a Spenta Tascabile non chiede nemmeno la saturazione")
+    T.eq(log.live, 2, "le copertine del livello di prima liberate")
+    st.level = "strong"
+    app:refresh()
+    T.eq(log.decoded, 6)
+    T.eq(st.saturated[3], "strong")
+    T.eq(#st.saturated, 4)
+    -- a level Tascabile does not know (a newer LibriMela): as Spenta
+    st.level = "ultra"
+    app:refresh()
+    T.eq(st.calls, 4, "livello sconosciuto: niente saturazione")
+    app:pop()
+    -- LibriMela 4.10.28 or older (MINOR 6): no colour correction from Tascabile
+    S.COLOR = true
+    app:_load_theme()
+    local old = fake_colorfix(6)
+    old.level = "strong"
+    package.loaded[LM.MODULE] = old.api
+    app:push(cover_screen(paths))
+    T.eq(#old.saturated, 0, "MINOR 6: niente saturazione")
+    app:pop()
+    -- a LibriMela that fails: covers drawn as they are, no error
+    local bad = fake_colorfix(7)
+    bad.api.colorFix = function() error("rotto") end
+    bad.api.saturate = function() error("rotto") end
+    package.loaded[LM.MODULE] = bad.api
+    local okp, errp = pcall(function() app:push(cover_screen(paths)) end)
+    T.ok(okp, errp)
+    app:pop()
+    T.eq(log.live, 0)
+    package.loaded["ui/renderimage"] = real
+    -- gray theme (the stub renderer cannot make gray images): covers never saturated
+    package.loaded[LM.MODULE] = st.api
+    S.COLOR = false
+    app:_load_theme()
+    app:push(cover_screen(paths))
+    T.eq(#st.saturated, 4, "tema grigio: niente saturazione")
+    app:pop()
+    package.loaded[LM.MODULE] = saved
+    S.COLOR = was
+    app:_load_theme()
+end)
+
+T.test("0.38.0: refresh a colori delle griglie solo a Forte, solo al cambio pagina con copertine", function()
+    local LM = require("tascabile/ui/librimela")
+    local UIManager = require("ui/uimanager")
+    local saved, real, realR = package.loaded[LM.MODULE], UIManager.setDirty, package.loaded["ui/renderimage"]
+    package.loaded["ui/renderimage"] = (fake_render())
+    local asked
+    UIManager.setDirty = function(_, _w, fn) asked = { fn() } end
+    local st = fake_colorfix(7)
+    st.level = "strong"
+    package.loaded[LM.MODULE] = st.api
+    local dir = T.tmpdir("cf-refresh")
+    local f = io.open(dir .. "/c.jpg", "wb") f:write("x") f:close()
+    app:push(cover_screen({ dir .. "/c.jpg" }))
+    app.refresh_count = 0
+    app:refresh("flip")
+    T.eq(asked[1], "flashui", "Forte, cambio pagina con copertine: refresh a colori")
+    T.eq(st.modes[#st.modes][1], "ui")
+    T.eq(st.modes[#st.modes][2], true)
+    T.eq(st.modes[#st.modes][3], true, "la regola la decide LibriMela, con page_change")
+    app:refresh()
+    T.eq(asked[1], "ui", "un ridisegno qualsiasi resta ui")
+    app:refresh("full")
+    T.eq(asked[1], "full", "il refresh completo resta completo")
+    st.level = "medium"
+    app.refresh_count = 0
+    app:refresh("flip")
+    T.eq(asked[1], "partial", "Media: nessun refresh a colori")
+    app:pop()
+    st.level = "strong"
+    app.refresh_count = 0
+    app:refresh("flip")
+    T.eq(asked[1], "partial", "senza copertine: nessun refresh a colori")
+    -- MINOR 6: Tascabile's refreshes as before
+    local old = fake_colorfix(6)
+    old.level = "strong"
+    package.loaded[LM.MODULE] = old.api
+    app:push(cover_screen({ dir .. "/c.jpg" }))
+    app.refresh_count = 0
+    app:refresh("flip")
+    T.eq(asked[1], "partial")
+    T.eq(#old.modes, 0)
+    app:pop()
+    package.loaded[LM.MODULE] = saved
+    package.loaded["ui/renderimage"] = realR
+    UIManager.setDirty = real
+end)
+
+T.test("0.38.0: on_refresh di LibriMela ridisegna le copertine col livello nuovo", function()
+    local LM = require("tascabile/ui/librimela")
+    local saved, real = package.loaded[LM.MODULE], package.loaded["ui/renderimage"]
+    local R, log = fake_render()
+    package.loaded["ui/renderimage"] = R
+    local was = S.COLOR
+    S.COLOR = true
+    local st = fake_colorfix(7)
+    st.level = "off"
+    package.loaded[LM.MODULE] = st.api
+    local a = App:new({ ctx = new_context(T.tmpdir("cf-onrefresh")) })
+    a:show()
+    T.ok(a.integrated, "agganciata a LibriMela")
+    T.ok(st.opts and st.opts.on_refresh, "on_refresh dato a LibriMela")
+    local dir = T.tmpdir("cf-onrefresh-c")
+    local f = io.open(dir .. "/c.jpg", "wb") f:write("x") f:close()
+    a:push({ title = "Copertine", build = function()
+        return C.vgroup({ C.cover(a.theme, dir .. "/c.jpg", C.px(100), C.px(150), "x") })
+    end })
+    T.eq(#st.saturated, 0, "Spenta")
+    st.level = "medium"
+    st.opts.on_refresh()
+    T.eq(#st.saturated, 1, "dopo on_refresh: copertina saturata a Media")
+    T.eq(log.live, 1, "la copertina di prima liberata")
+    a:close()
+    T.eq(log.live, 0)
+    package.loaded[LM.MODULE] = saved
+    package.loaded["ui/renderimage"] = real
+    S.COLOR = was
+    app:_load_theme()
+    require("tascabile/ui/components").set_style(require("tascabile/ui/style").DEFAULT)
 end)
 
 T.test("TS-UI-12: il tema di LibriMela riparte dai valori predefiniti, non da quelli letti prima", function()

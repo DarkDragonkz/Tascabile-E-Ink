@@ -272,6 +272,22 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.38.0 (13/12/2026), colori.** UI API MINOR 7 di LibriMela 4.10.29 (`ui/librimela.lua`:
+  `color_level`, `saturate`, `refresh_mode`, solo con la MINOR 7, ognuna in `pcall`; un livello
+  sconosciuto vale Spenta). Le copertine in cache (`C.covers_begin(cache, fix)`) hanno il livello
+  nella chiave: un livello nuovo decodifica e satura una volta, le copertine del livello di prima
+  si liberano; a Spenta `saturate` non si chiama. Saturate anche le copertine in memoria di
+  KOReader (tema a colori). `App:refresh("flip")` chiede `refreshMode("ui", true, true)` solo se
+  la schermata ha copertine: a Forte "flashui", altrimenti "partial" come prima. Il livello si
+  rilegge a ogni ricostruzione, quindi anche con `on_refresh`. Nei capitoli aperti nessuna regola
+  di Tascabile: decide LibriMela pagina per pagina. Revisione 0.37.5: tolti `client_id`,
+  `set_client_id`, `authorize_url` e le rotte QR del gateway di prova (la riga `client_id=` di
+  anilist.txt si ignora, l'uscita dall'account lascia gli altri dati del file); KNOWN_LIMITATIONS,
+  NEXT_TASKS e commenti aggiornati; messaggio di Atsumaru con i titoli per adulti
+  (`hides_adult`); frasi del CHANGELOG [0.37.5]. Simula Colorsoft sulla copia del Kindle con
+  LibriMela 4.10.29: croma media delle copertine di Tascabile da 8,5 (Spenta) a 11,1 (Media),
+  quelle di LibriMela da 8,7 a 10,6. Test prima del codice; 14 mutazioni, 12 uccise (le
+  2 sopravvissute toglievano controlli ridondanti sul tema grigio, poi tolti dal codice). 419 test, luacheck 0.
 - **0.37.6 (13/12/2026), revisione della 0.37.3.** `describe` ricorda nella mappa il nome dei
   capitoli delle voci vecchie (`OnlineNames:learn`: in memoria, salvato dopo 5 s o con
   `Context:save`), sia per le voci della 0.37.3 senza nome sia per le letture trovate nella

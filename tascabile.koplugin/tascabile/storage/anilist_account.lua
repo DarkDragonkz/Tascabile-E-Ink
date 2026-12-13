@@ -6,7 +6,8 @@ esportazioni. Il token non va mai nei log, nei messaggi o in altri file.
 Importazione da `anilist.txt` (stessa cartella, preparato sul PC come
 `gateway.txt`): il file si legge, si elimina e poi si salva il token. Formati:
 - il solo token su una riga;
-- righe `token=…` (e facoltativa `client_id=…`, per l'accesso con il codice QR).
+- righe `token=…` (una riga `client_id=…`, dell'accesso con il codice QR tolto nella
+  0.37.5, si ignora).
 ]]
 
 local fs = require("tascabile/util/fs")
@@ -48,10 +49,6 @@ function Account:user()
     return { id = tonumber(self.data.user_id), name = self.data.user_name }
 end
 
-function Account:client_id()
-    return tonumber(self.data.client_id)
-end
-
 function Account:set_token(token, user, now)
     self.data.token = token
     self.data.expired = nil
@@ -67,11 +64,6 @@ function Account:set_user(user)
     return self:_write()
 end
 
-function Account:set_client_id(id)
-    self.data.client_id = tonumber(id)
-    return self:_write()
-end
-
 --- AniList ha rifiutato il token (scaduto o revocato): resta salvato finché non se
 -- ne imposta un altro, ma non si usa più.
 function Account:mark_expired()
@@ -79,25 +71,27 @@ function Account:mark_expired()
     return self:_write()
 end
 
---- Esce dall'account: il token si cancella dal file.
+--- Esce dall'account: si cancellano token e utente. Gli altri dati del file (un
+-- `client_id` salvato fino alla 0.37.4) restano com'erano.
+Account.ACCOUNT_FIELDS = { "token", "expired", "saved_at", "user_id", "user_name" }
+
 function Account:clear()
-    local client = self.data.client_id
-    self.data = { client_id = client }
+    for _, k in ipairs(Account.ACCOUNT_FIELDS) do self.data[k] = nil end
     return self:_write()
 end
 
---- Contenuto di anilist.txt: token ed eventuale client_id.
+--- Token contenuto in anilist.txt, oppure nil.
 function Account.parse_file(body)
-    local token, client_id
+    local token
     for line in (body or ""):gmatch("[^\r\n]+") do
         line = text.trim(line)
         local k, v = line:match("^([%w_]+)%s*[=:]%s*(.+)$")
         k = k and k:lower()
         if k == "token" or k == "access_token" then
             token = text.trim(v)
-        elseif k == "client_id" or k == "client" then
-            client_id = tonumber(text.trim(v))
-        elseif line ~= "" and not line:match("^#") and not token then
+        elseif line ~= "" and not line:match("^#") and not token
+            -- client_id=… of the old QR login (removed in 0.37.5): ignored, never the token
+            and k ~= "client_id" and k ~= "client" then
             token = line
         end
     end
@@ -105,7 +99,7 @@ function Account.parse_file(body)
     if token and token:find("access_token=", 1, true) then
         token = token:match("access_token=([^&%s]+)") or token
     end
-    return token, client_id
+    return token
 end
 
 --- Importa anilist.txt se c'è: legge, elimina, poi salva. Restituisce un messaggio
@@ -126,12 +120,9 @@ function Account:import_file(dir, valid_token)
         return "Impossibile eliminare anilist.txt: contiene il token in chiaro. Eliminalo dal PC; non è stato importato."
     end
     if not body then return "Impossibile leggere anilist.txt. Il file è stato eliminato." end
-    local token, client_id = Account.parse_file(body)
-    if client_id then self.data.client_id = client_id end
+    local token = Account.parse_file(body)
     if not token or not valid_token(token) then
-        if client_id then self:_write() end
-        return client_id and "anilist.txt: id del client AniList salvato; nessun token valido (il file è stato eliminato)."
-            or "anilist.txt non conteneva un token AniList valido: non è stato importato ed è stato eliminato."
+        return "anilist.txt non conteneva un token AniList valido: non è stato importato ed è stato eliminato."
     end
     local ok, err = self:set_token(token, nil)
     if not ok then return "AniList: token non salvato (" .. tostring(err) .. "). Il file è stato eliminato." end

@@ -51,7 +51,7 @@ end
 
 --- Apre la pagina di una categoria.
 function More:open(id)
-    -- AniList has its own screen (account, QR access, import)
+    -- AniList has its own screen (account from anilist.txt, import)
     if id == "anilist" then return self.app:push(require("tascabile/ui/screens/anilist").new(self.app)) end
     self.app:push(More.new(self.app, id))
 end

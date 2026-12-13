@@ -189,7 +189,9 @@ function Catalog:build(w, h)
         end
         if self.stalled and not self.loading then
             return C.empty_state(theme, w, h, "Nessun titolo in queste pagine",
-                "Le ultime pagine del sito avevano solo titoli già mostrati.",
+                self.source.hides_adult
+                    and "Le ultime pagine del sito avevano solo titoli già mostrati o segnati dal sito come per adulti, che Tascabile non mostra."
+                    or "Le ultime pagine del sito avevano solo titoli già mostrati.",
                 "Carica altri", function()
                     self.empty_run, self.stalled = 0, false
                     self:load_more()
