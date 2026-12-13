@@ -286,7 +286,16 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   P4: K15, README (blocco storico), DESIGN (filtro della Libreria). Dentro anche 60ef12c
   (`excerpt`); nel CHANGELOG niente «## [» citato, perché le versioni installate hanno ancora
   il difetto. 12 mutazioni (P1 ×3, stessa opera, Continua a leggere, moved_to, scheda, P2
-  ×3, P6), tutte uccise. 423 test, luacheck 0.
+  ×3, P6), tutte uccise. 423 test, luacheck 0. CI e ZIP a posto, `check_release.sh 0.39.2` OK.
+  Prova E-3 nell'emulatore con copia del Kindle (0.36.2 + LibriMela 4.10.22 → 0.39.2 dal menu):
+  il dialogo di aggiornamento mostra di nuovo tutti i punti dall'inizio; riavvio senza errori.
+  «Apocalypse Zero» (MangaDot) si apre con «Collega una fonte»; Gestisci fonti mostra MangaDot
+  «non più disponibile» come principale e propone serie Atsumaru con titoli diversi, quindi
+  non collegate. Nella copia l'unica serie MangaDot con un capitolo in corso («MF Ghost») era
+  già stata spostata (`moved_to`): Home apre la voce Atsumaru al cap. 81. Il collegamento a una
+  serie MangaDot in corso resta da provare sul Kindle (CHANGELOG). Uscita dal menu: mappa con 13
+  voci, tutte col nome; serie MangaDot come in `library.lua.bak` (21, 21 con AniList, 7 in
+  Libreria, 14 `moved_to`); account AniList invariato; log pulito.
 - **0.39.1 (13/12/2026), revisione della 0.38.3.** `check_release.sh`: di nuovo ancoraggi
   (`^…$`) con i punti della versione protetti (`${V//./\\.}`): fermano «### [V]», VERSION in un
   commento o con testo dopo, README fuori dalla riga «> **Stato»; provati su file finti. Test:
