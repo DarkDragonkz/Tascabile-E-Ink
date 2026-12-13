@@ -9,8 +9,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 I nomi dei capitoli letti online restano anche dopo la pulizia della cache, e qualche rifinitura.
 
 ### Da provare sul Kindle
-- Leggi un capitolo online, poi svuota «Letture online in cache» in Download: in LibriMela ›
-  Cronologia il capitolo resta «Serie · Capitolo N».
+- Leggi qualche pagina di un capitolo online, poi svuota «Letture online in cache» in Download: in
+  LibriMela › Statistiche › Più letti la serie resta col suo nome, mai «Senza titolo». (La
+  Cronologia di LibriMela non mostra i file che non ci sono più.)
 
 ### Corretto
 - Un capitolo letto online, tolto dalla cache, ora ha sempre il suo nome per LibriMela: Tascabile
@@ -19,8 +20,8 @@ I nomi dei capitoli letti online restano anche dopo la pulizia della cache, e qu
 - Le immagini non chiedono più ai siti il formato AVIF, che Tascabile non sa aprire.
 
 ### Tolto
-- L'icona per la barra di SimpleUI, rimasta nel plugin senza uso.
-- Nei modelli per segnalare un problema, la domanda su SimpleUI.
+- Tolta l'icona per la barra di SimpleUI, rimasta nel plugin senza uso.
+- Tolta la domanda su SimpleUI dai modelli per segnalare un problema.
 ## [0.37.2] — 2026-12-13
 
 I capitoli letti online hanno il loro nome anche nella Cronologia e nelle Statistiche di LibriMela.

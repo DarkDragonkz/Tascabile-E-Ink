@@ -262,7 +262,16 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   SimpleUI e LibriMela caricati insieme (un controllo su SimpleUI in `main.lua` lo fa fallire),
   documenti senza SimpleUI, modelli delle segnalazioni, README, tolta `icons/tascabile.svg`.
   Tolto AVIF dall'`Accept` delle immagini, con un test. Test prima del codice; 6 mutazioni sulle
-  correzioni, tutte uccise. 410 test, luacheck 0.
+  correzioni, tutte uccise. 410 test, luacheck 0. CI e ZIP a posto.
+  Prova E-3 nell'emulatore con copia del Kindle (0.36.2 + LibriMela 4.10.22 → 0.37.3 dal menu):
+  aggiornamento e riavvio senza errori; il capitolo 182 di One Piece letto online scrive la sua voce
+  nella mappa (serie e capitolo, nient'altro); dopo «Svuota» il file è tolto e la voce resta; Più
+  letti senza «Senza titolo»; sincronizzazione AniList, 0 mutazioni; uscita dal menu di KOReader.
+  Trovato: la Cronologia di LibriMela nasconde i file che non esistono più (`history_model.lua`),
+  quindi la mappa serve alle statistiche (`Data.scanHistory` chiede `describe` anche per i file
+  tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
+  il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
+  (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
