@@ -99,6 +99,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   detti all'utente), T-14 (margine prima di ogni pagina), T-12 (pausa all'ultimo istante: il CBZ
   finito si registra). Ogni difetto con il test prima della correzione; 386 test. Il costo di
   un `fsync` sul Kindle va misurato.
+  ZIP della release controllato (SHA-256, versione, contenuto del tag più LICENSE e
+  THIRD_PARTY_NOTICES). Aggiornamento dall'app provato nell'emulatore nei due ordini con LibriMela
+  (0.35.0 → 0.35.1, 4.10.21 → 4.10.22), partendo dallo ZIP della 0.35.0 con dati inventati e un CBZ
+  MangaDot: letture, capitoli e CBZ identici (in `library.lua` cambiano solo la registrazione del
+  CBZ al primo avvio, la risposta «Annulla» allo spostamento e il giorno del backup); nessuna
+  `tascabile.koplugin.old` né `.update`; Libreria e schermata AniList si aprono senza errori. La
+  finestra dell'aggiornamento non mostra più «Da provare sul Kindle» (correzione della 0.35.0).
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
