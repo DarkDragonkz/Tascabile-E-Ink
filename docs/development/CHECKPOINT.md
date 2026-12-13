@@ -198,6 +198,22 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   Funzioni della Content API di LibriMela che Tascabile usa ancora: `API_VERSION`, `MINOR`,
   `register`, `changed` (più i campi del fornitore). La vecchia guida è in
   `docs/archivio/SIMPLEUI.md`.
+  Prova di aggiornamento nell'emulatore, nei due ordini, da 0.36.3 + LibriMela 4.10.21 alla
+  0.37.0 + 4.10.27: SHA-256 verificati, nessun errore Lua, CBZ integro, in `library.lua` solo le
+  modifiche attese (`source_moves`, `_backup_day`, percorso del CBZ, conteggi), Libreria e Fonti
+  a posto. Fra i plugin restava una cartella `.old`: con ogni probabilità `librimela.koplugin.old`,
+  che l'updater di LibriMela tiene (c'è anche sul Kindle). Tascabile cancella i suoi avanzi
+  all'avvio. ZIP della release uguale al repository (tranne LICENSE e THIRD_PARTY_NOTICES).
+  **Emulatore con copia del Kindle** (0.36.2 + LibriMela 4.10.22, copia nuova): aggiornata dal
+  menu alla 0.37.0, riavvio senza errori. Controllati: Libreria di LibriMela (serie di
+  Tascabile con copertina e «Cap. N · %»), Libreria di Tascabile, scheda della serie, ripresa
+  online (Cap. 181 dalla cache), 5 capitoli in coda (la coda era già in pausa nei dati veri) e
+  scaricati (CBZ integri), un capitolo scaricato aperto, ritorno dal lettore alla scheda della
+  serie, AniList «Sincronizza ora» (95 serie collegate controllate, nessuna `mutation`). Nei dati
+  cambiano solo le cose fatte nella prova (cronologia, download, posizione) e lo stato del
+  controllo aggiornamenti. Difetto trovato: la finestra dell'aggiornamento mostra i punti senza il
+  titolo «Tolto», quindi il primo punto sembrava una novità. Corretto nel CHANGELOG (la release
+  pubblicata resta com'è); d'ora in poi ogni punto si legge da solo.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

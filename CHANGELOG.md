@@ -16,7 +16,7 @@ la usa più). Dentro LibriMela non cambia nulla.
   della serie.
 
 ### Tolto
-- Integrazione con SimpleUI: barre di SimpleUI attorno a Tascabile, moduli per la sua Home
+- Tolta l'integrazione con SimpleUI: barre di SimpleUI attorno a Tascabile, moduli per la sua Home
   («Continua a leggere» con libri e serie), serie nella sua Library, icona per la sua barra, stile e
   tema «SimpleUI». Tascabile non controlla più se SimpleUI è installato o acceso. Circa 870 righe
   di codice in meno.
