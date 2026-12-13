@@ -243,6 +243,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   copia del Kindle 10 dei 13 nomi a hash si ritrovano, compreso quello segnalato; i 3 restanti non
   sono nella cronologia di Tascabile. Test prima del codice (rosso per il motivo giusto), 406 test.
   Coordinato con LibriMela, che salva l'alias e così il nome resta anche nelle Statistiche.
+  ZIP della release uguale al repository. **Emulatore con copia del Kindle** (0.36.2 + LibriMela
+  4.10.22, copia nuova): prima dell'aggiornamento la Cronologia di LibriMela mostrava
+  «22a498a6e414f874»; aggiornata dal menu alla 0.37.2 e riavviata, la stessa riga dice «One
+  Piece · Capitolo 181», e in Statistiche › Più letti (7 giorni) non c'è nessun «Senza titolo».
+  La miniatura di quella riga resta la prima pagina del capitolo, non la copertina della serie
+  (scelta di LibriMela, segnalata). Ok anche Libreria, scheda, ripresa online, 5 capitoli in coda
+  e scaricati (CBZ integri), capitolo scaricato aperto, AniList «Sincronizza ora» senza
+  `mutation`; nei dati solo le cose fatte nella prova e lo stato del controllo aggiornamenti.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
