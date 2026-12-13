@@ -464,6 +464,22 @@ T.test("T-17: uno stato della Libreria non arrivato su AniList torna in coda al 
     T.eq(env.server.list[30002].status, "PAUSED", "lo stato della Libreria arriva su AniList")
 end)
 
+T.test("revisione della 0.36.0: il pull non riscrive lo stato scelto su AniList (In rilettura, In pausa, Abbandonato)", function()
+    for _, remote in ipairs({ "REPEATING", "PAUSED", "DROPPED" }) do
+        local env = setup("g5c-" .. remote)
+        env.lib:set_read_upto(env.mw, 5, true)
+        drain(env)
+        env.server.list[30002].status = remote
+        for i = 1, 3 do
+            env.tracker:pull({ force = true })
+            drain(env)
+            T.eq(env.server.list[30002].status, remote, remote .. " dopo il pull " .. i)
+        end
+        T.eq(env.lib:get(env.mw).reading_status, require("tascabile/network/anilist").TO_LOCAL[remote])
+        T.eq(env.tracker:queue_size(), 0, "niente in coda")
+    end
+end)
+
 T.test("T-21: dopo un cambio della fonte principale coda e domande seguono la serie", function()
     local env = setup("t21")
     local wc = env.lib:upsert({ source = "weebcentral", id = "berserk", title = "Berserk", lang = "en", kind = "manga" }).key

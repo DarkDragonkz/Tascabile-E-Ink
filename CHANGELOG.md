@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- AniList: uno stato «In rilettura» (e così «In pausa», «Abbandonato») messo sul sito non torna
+  più «In lettura» al secondo pull. Lo stato rimesso in coda dalla 0.36.0 riparte solo se la
+  Libreria dice davvero un'altra cosa (regressione della 0.36.0).
+
 ## [0.36.0] — 2026-12-13
 
 Ritocchi della revisione della 0.35.0 (1 problema medio, 3 bassi, test più stretti) e blocco C

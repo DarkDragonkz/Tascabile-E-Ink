@@ -545,8 +545,11 @@ function Tracker:_reconcile(p, remote)
         -- revisione della 0.35.0: AniList as last sent, but the Library's status is another
         -- one (a send dropped or lost): it goes again, as the chapters do with n > s.
         -- Not a lower status (that one asks first) nor one left behind by choice.
+        -- Revisione della 0.36.0: never when the Library already says what AniList says
+        -- (REPEATING is «reading» here, like CURRENT): the user's choice on AniList stays.
         local mine = AniList.FROM_LOCAL[e.reading_status or ""]
-        if mine and mine ~= ss and t.status_hold ~= mine and AniList.rank(mine) >= AniList.rank(ss) then
+        if mine and mine ~= ss and AniList.TO_LOCAL[ss] ~= e.reading_status
+            and t.status_hold ~= mine and AniList.rank(mine) >= AniList.rank(ss) then
             push.status = mine
         end
     end
