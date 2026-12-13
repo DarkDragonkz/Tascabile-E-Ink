@@ -283,7 +283,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   0.37.3 con i casi veri invece di «sempre». Misure: 60 serie da 1500 capitoli, 200 voci senza
   nome: 0.37.5 1443 e 1353 ms (60 archivi a ogni avvio), 0.37.6 1254 ms al primo avvio e 5,6 ms
   al secondo (0 archivi). Copia del Kindle (18 voci): 0.37.5 85 e 92 ms (11 archivi), 0.37.6 89 e
-  0,4 ms (0 archivi). Test prima del codice; 6 mutazioni, tutte uccise. 416 test, luacheck 0.
+  0,4 ms (0 archivi). Test prima del codice; 6 mutazioni, tutte uccise. 416 test, luacheck 0. CI e ZIP
+  a posto; il commit di versione è passato dal controllo prima del tag (albero pulito, file attesi
+  nel commit, VERSION e CHANGELOG). Prova E-3 nell'emulatore con copia del Kindle (0.36.2 +
+  LibriMela 4.10.22 → 0.37.6 dal menu): aggiornamento e riavvio senza errori; la mappa non c'era,
+  dopo l'apertura di Statistiche › Più letti ha 11 voci, tutte col nome del capitolo (letture
+  trovate nella cronologia); Più letti senza «Senza titolo»; nei dati cambiano solo i contatori
+  della serie (il file del Capitolo 181 manca nella copia: percorso relativo) e lo stato del
+  controllo aggiornamenti; uscita da Spegni › Esci da KOReader.
 - **0.37.5 (13/12/2026), pulizia gruppo 2 e revisione della 0.37.1-0.37.2.** Il tag v0.37.4 è
   senza release: `git add` si è fermato su un percorso già tolto e il commit «Tascabile 0.37.4»
   conteneva solo la fixture cancellata; la CI ha fermato la release (tag diverso dalla versione).
