@@ -80,6 +80,15 @@ T.test("Atsu: un campo copertina null o vuoto passa al successivo (json.null)", 
     T.eq(s.cover_url, CDN .. "/static/posters/m.jpg")
 end)
 
+T.test("Atsu: un campo copertina presente ma inutilizzabile passa al successivo", function()
+    local res = Atsu.parse_items('{"items":[{"id":"n","title":"N","posterMedium":"m-medium.webp",'
+        .. '"mediumImage":"https://altro.example/x.webp","poster":"posters/n.jpg"}]}', 24)
+    T.eq(res.items[1].cover_url, CDN .. "/static/posters/n.jpg", "nome senza cartella e altro host saltati")
+    local s = Atsu.parse_series('{"mangaPage":{"id":"m","title":"M","poster":'
+        .. '{"mediumImage":"m-medium.webp","image":"posters/m.jpg"}}}', "m")
+    T.eq(s.cover_url, CDN .. "/static/posters/m.jpg")
+end)
+
 T.test("Atsu: l'id del capitolo è il numero, qualunque gruppo vinca (T-01)", function()
     local list = Atsu.parse_chapters(T.fixture("atsu/chapters-sintetico.json"))
     local ids = {}

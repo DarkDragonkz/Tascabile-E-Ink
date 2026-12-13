@@ -401,22 +401,29 @@ local online_memo = { sig = nil, map = nil }
 
 local function history_signature(history)
     local h = history[1]
-    return h and table.concat({ #history, tostring(h.key), tostring(h.chapter), tostring(h.at) }, "|") or "0"
+    if type(h) ~= "table" then return tostring(#history) .. "|?" end
+    return table.concat({ #history, tostring(h.key), tostring(h.chapter), tostring(h.at) }, "|")
 end
 
 local function online_chapter(library, path)
-    local name = path:match("([^/]+)$") or ""
-    local id = name:match("^(%x+)%.cbz$") or name:match("^(%x+) %(%d+%)%.cbz$")
+    local OnlineNames = require("tascabile/storage/online_names")
+    local id = OnlineNames.id_of(path)
     if not id then return nil end
-    local history = library.data.history or {}
+    local history = type(library.data.history) == "table" and library.data.history or {}
     local sig = history_signature(history)
     if online_memo.sig ~= sig or online_memo.library ~= library then
-        local hash = require("tascabile/util/hash")
         local map = {}
         for _, h in ipairs(history) do
-            if h.key and h.chapter then
-                local k = hash.key(h.key .. "\0" .. h.chapter)
-                if not map[k] then map[k] = { h.key, h.chapter } end
+            -- a damaged entry is skipped alone (revisione 0.37.2): the others keep their name
+            local chapter = type(h) == "table" and h.chapter
+            if type(h) == "table" and type(h.key) == "string"
+                and (type(chapter) == "string" or type(chapter) == "number") then
+                chapter = tostring(chapter)
+                -- today's name, and the one of 0.8.0 and earlier
+                for _, file in ipairs({ OnlineNames.file_name(h.key, chapter), OnlineNames.old_file_name(h.key, chapter) }) do
+                    local k = OnlineNames.id_of(file)
+                    if not map[k] then map[k] = { h.key, chapter } end
+                end
             end
         end
         online_memo.sig, online_memo.map, online_memo.library = sig, map, library
@@ -431,7 +438,7 @@ end
 function M.describe(ctx, path, opts)
     if not M.owns(ctx, path, opts) then return nil end
     local library = ctx.library
-    local key, chapter_id
+    local key, chapter_id, label
     local ref = library.data.paths and library.data.paths[path]
     if ref then key, chapter_id = ref.key, ref.chapter end
     if not key then -- capitolo letto online: lo sa il lettore (Bridge.state.reading)
@@ -441,8 +448,8 @@ function M.describe(ctx, path, opts)
     end
     if not key and type(ctx.online_names) == "function" then
         -- read online and already deleted by the cache: the persistent map (0.37.3)
-        local okN, k, c = pcall(function() return ctx:online_names():find(path) end)
-        if okN and k then key, chapter_id = k, c end
+        local okN, k, c, l = pcall(function() return ctx:online_names():find(path) end)
+        if okN and k then key, chapter_id, label = k, c, l end
     end
     if not key then -- readings from before 0.37.3: from Tascabile's reading history
         key, chapter_id = online_chapter(library, path)
@@ -450,8 +457,11 @@ function M.describe(ctx, path, opts)
     local entry = key and library:get(key)
     if not entry then return nil end
     local out = { series = entry.title or tostring(key) }
-    local ch = chapter_id and library:find_chapter(key, chapter_id)
-    if ch and (ch.label or ch.number) then
+    -- with the map's name no chapter archive is loaded (LibriMela asks for its whole history)
+    local ch = not label and chapter_id and library:find_chapter(key, chapter_id)
+    if label then
+        out.chapter = label
+    elseif ch and (ch.label or ch.number) then
         out.chapter = ch.label and tostring(ch.label) or ("Capitolo " .. tostring(ch.number))
     end
     out.source = source_name(entry.source)
@@ -473,43 +483,18 @@ function M.register(get_ctx, open)
         id = M.PROVIDER_ID,
         label = "Tascabile",
         search_label = "Cerca «%1» nelle fonti di Tascabile",
-        items = function() return M.items(get_ctx()) end,
-        owns = function(path) return M.owns(get_ctx(), path) end,
-        describe = function(path) return M.describe(get_ctx(), path) end,
+        -- Content API 1.1 (LibriMela 4.3+): declared actions, status, progress, provenance,
+        -- series downloaded outside the library. The 1.0 rows (`actions`, `menu`) are gone
+        -- (0.37.5): LibriMela no longer reads them.
+        capabilities = M.CAPABILITIES,
+        items = function() return M.items(get_ctx(), { v11 = true }) end,
+        owns = function(path) return M.owns(get_ctx(), path, { device = true }) end,
+        describe = function(path) return M.describe(get_ctx(), path, { device = true }) end,
+        item_actions = function(key) return M.item_actions(get_ctx(), key) end,
+        run = function(key, id, sctx, done) return M.run(get_ctx(), open, key, id, sctx, done) end,
         open = function(key, sctx)
             -- host_origin: where the host was (LibriMela: "home" | "library"), for its lit tab
             open(key, nil, { origin = "library", host_origin = sctx and sctx.origin })
-        end,
-        actions = function(key, sctx)
-            local tctx = get_ctx()
-            local Resume = require("tascabile/ui/resume")
-            local info = Resume.for_series(tctx.library, key)
-            local rows = {}
-            if info.enabled then
-                rows[#rows + 1] = { text = info.text, callback = function()
-                    M.read(tctx, key, info.chapter.id, { origin = "library",
-                        host_origin = sctx and sctx.origin })
-                end }
-            end
-            rows[#rows + 1] = { text = "Apri la scheda della serie", callback = function()
-                open(key, nil, { origin = "library", host_origin = sctx and sctx.origin })
-            end }
-            local entry = tctx.library:get(key)
-            if entry and (entry.new_chapters or 0) > 0 then
-                rows[#rows + 1] = { text = "Mostra le novità (" .. entry.new_chapters .. ")", callback = function()
-                    open(key, nil, { origin = "library", chapter_filter = "new",
-                        host_origin = sctx and sctx.origin })
-                end }
-            end
-            return rows
-        end,
-        menu = function()
-            return {
-                { text = "Esplora fonti", callback = function() open(nil, "explore", { origin = "library" }) end },
-                { text = "Novità", callback = function() open(nil, "updates", { origin = "library" }) end },
-                { text = "Download", callback = function() open(nil, "downloads", { origin = "library" }) end },
-                { text = "Impostazioni di Tascabile", callback = function() open(nil, "more", { origin = "library" }) end },
-            }
         end,
         search_online = function(query)
             -- LibriMela 4.2+: a search started from Cerca keeps Cerca lit
@@ -517,24 +502,8 @@ function M.register(get_ctx, open)
             open(nil, "search", { origin = "library", query = query, host_origin = tab })
         end,
     }
-    -- LibriMela 4.3+ (Content API 1.1): declared actions, status, progress, provenance,
-    -- series downloaded outside the library. The 1.0 rows stay for LibriMela up to
-    -- 4.2 (4.3 would show both: none here).
-    local function provider_for(host)
-        if host ~= M.librimela_api() or (tonumber(host.MINOR) or 0) < 1 then return provider end
-        local p = {}
-        for k, v in pairs(provider) do p[k] = v end
-        p.actions = nil
-        p.capabilities = M.CAPABILITIES
-        p.items = function() return M.items(get_ctx(), { v11 = true }) end
-        p.owns = function(path) return M.owns(get_ctx(), path, { device = true }) end
-        p.describe = function(path) return M.describe(get_ctx(), path, { device = true }) end
-        p.item_actions = function(key) return M.item_actions(get_ctx(), key) end
-        p.run = function(key, id, sctx, done) return M.run(get_ctx(), open, key, id, sctx, done) end
-        return p
-    end
     for _, host in ipairs(todo) do
-        local ok, err = host.register(provider_for(host))
+        local ok, err = host.register(provider)
         if ok then
             hosts[host] = true
             registered = true

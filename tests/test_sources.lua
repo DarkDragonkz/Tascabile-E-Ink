@@ -100,8 +100,16 @@ end)
 local function mw_adult_card(page)
     local first = page:find('<article class="card', 1, true)
     local stop = page:find('</article>', first, true)
-    local card = page:sub(first, stop):gsub("genre=[%w%-]+", "genre=adulti", 1)
-    return page:sub(1, first - 1) .. card .. page:sub(stop + 1)
+    local card = page:sub(first, stop):gsub('genre=[%w%-]+">[^<]*<', 'genre=adulti">Adulti<', 1)
+    local rest = page:sub(stop + 1)
+    -- the second card gets «Hentai»: both names, as the site writes them (revisione 0.37.2, M1c)
+    local second = rest:find('<article class="card', 1, true)
+    if second then
+        local stop2 = rest:find('</article>', second, true)
+        local card2 = rest:sub(second, stop2):gsub('genre=[%w%-]+">[^<]*<', 'genre=hentai">Hentai<', 1)
+        rest = rest:sub(1, second - 1) .. card2 .. rest:sub(stop2 + 1)
+    end
+    return page:sub(1, first - 1) .. card .. rest
 end
 
 T.test("MangaWorld: una scheda con genere Adulti resta, come sul sito principale", function()
@@ -110,6 +118,12 @@ T.test("MangaWorld: una scheda con genere Adulti resta, come sul sito principale
     local res = assert(src:search("berserk", 1, {}))
     T.eq(#res.items, 3, "nessuna scheda scartata")
     T.eq(res.items[1].key, "mangaworld:2278/berserk")
+    local function has(list, name)
+        for _, g in ipairs(list or {}) do if g == name then return true end end
+        return false
+    end
+    T.ok(has(res.items[1].genres, "Adulti"), "la scheda con «Adulti» c'è, col suo genere")
+    T.ok(has(res.items[2].genres, "Hentai"), "la scheda con «Hentai» c'è, col suo genere")
 end)
 
 T.test("MangaWorld: «Ultimi» come la Home del sito, con una richiesta sola e site_count", function()

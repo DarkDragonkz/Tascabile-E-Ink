@@ -272,6 +272,25 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.37.5 (13/12/2026), pulizia gruppo 2 e revisione della 0.37.1-0.37.2.** Il tag v0.37.4 è
+  senza release: `git add` si è fermato su un percorso già tolto e il commit «Tascabile 0.37.4»
+  conteneva solo la fixture cancellata; la CI ha fermato la release (tag diverso dalla versione).
+  Il tag resta (niente cancellazioni di riferimenti senza permesso), il contenuto esce come 0.37.5. Tolto l'accesso
+  ad AniList con codice QR (`Gateway:anilist_login/anilist_poll`, schermata, test, sezione di
+  `docs/GATEWAY.md`): nessun gateway aveva le rotte; resta `anilist.txt`. Il fornitore per
+  LibriMela è solo Content API 1.1 (via `actions`, `menu` e il bivio per gli host senza MINOR).
+  `Settings._no_adult` resta per ora. Dalla revisione: la mappa della cache online tiene anche il
+  nome del capitolo, così `describe` non carica l'archivio dei capitoli (la cronologia di lettura
+  resta per le letture di prima); un nome solo per i file online (`OnlineNames.file_name`), usato
+  dalla coda e da `describe`; nomi della 0.8.0 (separatore `/`) ritrovati; voci rovinate della
+  cronologia saltate una a una; test sul limite di 200 voci; test sui nomi dei generi di
+  MangaWorld («Adulti», «Hentai»); Atsumaru prova ogni campo copertina con `Atsu.image`;
+  messaggio neutro in `catalog.lua`; tolta la fixture `weebcentral/latest-1-2026-11.html`; righe
+  vuote prima dei titoli del CHANGELOG. Test prima del codice; 13 mutazioni, tutte uccise (M1c,
+  M3a, M4c della revisione comprese). Tempi di `describe` sulla cronologia della copia del Kindle
+  (PC, 18 voci): 0.37.3 55,7 ms con 9 archivi, 0.37.4 73,5 ms con 11 archivi ma 14 righe
+  descritte invece di 11 (le 3 in più sono letture vecchie, ritrovate coi nomi della 0.8.0).
+  Le letture nuove non caricano archivi. 414 test, luacheck 0.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

@@ -93,7 +93,7 @@ function Catalog:load_more()
                 self.error = err or { message = "Errore sconosciuto." }
             else
                 self.site_page = site_page
-                -- a page the 18+ filter emptied (site_count) is not the end of the list
+                -- a page whose titles were all filtered out or already shown (site_count) is not the end of the list
                 self.has_more = result.has_more and (#result.items > 0 or (result.site_count or 0) > 0)
                 local added = 0
                 for _, item in ipairs(result.items) do
@@ -189,7 +189,7 @@ function Catalog:build(w, h)
         end
         if self.stalled and not self.loading then
             return C.empty_state(theme, w, h, "Nessun titolo in queste pagine",
-                "Le ultime pagine del sito avevano solo titoli nascosti dal filtro per adulti.",
+                "Le ultime pagine del sito avevano solo titoli già mostrati.",
                 "Carica altri", function()
                     self.empty_run, self.stalled = 0, false
                     self:load_more()

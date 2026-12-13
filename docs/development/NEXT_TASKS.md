@@ -124,9 +124,9 @@ Restano nelle attività del profilo le due voci dei cambi di capitolo. Non è un
   capitolo sul Kindle e su AniList, «+ Aggiungi» per scegliere a mano il titolo giusto.
 - **Loghi** delle fonti e di AniList accanto ai nomi (pulsanti delle fonti, «Gestisci fonti»,
   Tracking), per riconoscerle subito.
-- **Accesso con codice QR** sul Kindle tramite il Network Gateway (va aggiornato anche il
-  gateway); senza gateway, file `anilist.txt` di riserva, importato e cancellato come
-  `gateway.txt`.
+- **Accesso ad AniList con il file `anilist.txt`**, importato e cancellato come `gateway.txt`.
+  L'accesso con codice QR tramite il Network Gateway è stato tolto nella 0.37.5 (nessun
+  gateway aveva le rotte).
 
 ### Come farlo (proposta tecnica)
 

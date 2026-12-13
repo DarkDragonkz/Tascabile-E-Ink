@@ -17,7 +17,7 @@ temporanea). Regole per test e fixture: `CONTRIBUTING.md`.
 
 ## Stato attuale
 
-In CI (LuaJIT, Linux) passano **410 test** (0.37.3: mappa dei file della cache online, AVIF, SimpleUI con LibriMela); `luacheck` dà 0 avvisi. Nei file ci sono 410 `T.test`,
+In CI (LuaJIT, Linux) passano **414 test** (0.37.5: describe senza archivi, voci rovinate, nomi della 0.8.0, niente QR, solo Content API 1.1); `luacheck` dà 0 avvisi. Nei file ci sono 414 `T.test`,
 tutti eseguiti. Con `lupa` su Windows alcuni test di
 `test_storage` e `test_downloads` falliscono per percorsi e rinomine di Windows: fa fede la CI.
 Gli esiti versione per versione fino alla 0.25.0 sono in

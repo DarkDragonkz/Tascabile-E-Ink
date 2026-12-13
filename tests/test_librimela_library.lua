@@ -81,7 +81,7 @@ T.test("Fornitore: senza LibriMela (o con un'altra versione dell'API) non si reg
     Provider._reset()
 end)
 
-T.test("LibriMela 1.0: una voce per serie, anche senza download; offline solo con file veri", function()
+T.test("LibriMela: una voce per serie, anche senza download; offline solo con file veri", function()
     local ctx, root = new_context("sui-lib-items")
     local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 300)
     local bz = add_series(ctx, "weebcentral", "01ABC", "Berserk", "manga", 5)
@@ -96,7 +96,7 @@ T.test("LibriMela 1.0: una voce per serie, anche senza download; offline solo co
     with_librimela(ext, function(Provider)
         T.ok(Provider.register(function() return ctx end, function() end))
         local p = ext.providers.tascabile
-        T.ok(p and p.items and p.open and p.owns and p.actions and p.menu and p.search_online, "contratto completo")
+        T.ok(p and p.items and p.open and p.owns and p.item_actions and p.run and p.search_online, "contratto completo")
         local items = p.items()
         T.eq(#items, 3, "tre serie, tre voci (One Piece una volta sola)")
         local by = {}
@@ -116,7 +116,7 @@ T.test("LibriMela 1.0: una voce per serie, anche senza download; offline solo co
     end)
 end)
 
-T.test("LibriMela 1.0: file della serie riconosciuti solo per percorso registrato", function()
+T.test("LibriMela: file della serie riconosciuti solo per percorso registrato", function()
     local ctx, root = new_context("sui-lib-owns")
     local a = add_series(ctx, "mangaworld", "9/naruto", "Naruto", "manga", 3)
     local b = add_series(ctx, "weebcentral", "XYZ", "Naruto", "manga", 3) -- same title, other source
@@ -142,14 +142,15 @@ T.test("LibriMela 1.0: file della serie riconosciuti solo per percorso registrat
         for _, it in ipairs(p.items()) do keys[#keys + 1] = it.key end
         T.eq(#keys, 2)
         T.ok(keys[1] ~= keys[2], "titoli uguali da fonti diverse non si uniscono")
-        -- series removed from Tascabile's library: its files are local documents again
+        -- series removed from Tascabile's library with its chapters still on the Kindle:
+        -- still Tascabile's (Content API 1.1, T-02), one item each
         ctx.library:remove(a)
-        T.eq(p.owns(pa), false, "serie tolta: i file restano visibili come documenti")
-        T.eq(#p.items(), 1)
+        T.eq(p.owns(pa), true, "serie scaricata fuori dalla libreria: resta di Tascabile")
+        T.eq(#p.items(), 2)
     end)
 end)
 
-T.test("LibriMela 1.0: tocco, azioni e voci del menu aprono Tascabile con la provenienza", function()
+T.test("LibriMela: tocco e ricerca aprono Tascabile con la provenienza", function()
     local ctx = new_context("sui-lib-open")
     local key = add_series(ctx, "mangaworld", "2/berserk", "Berserk", "manga", 5)
     ctx.library:set_progress(key, "c2", 1, 10)
@@ -162,12 +163,6 @@ T.test("LibriMela 1.0: tocco, azioni e voci del menu aprono Tascabile con la pro
         T.eq(calls[1][3].origin, "library")
         T.eq(calls[1][3].host_origin, "home", "LibriMela: la scheda da cui si è partiti resta accesa")
         T.eq(calls[1][3].library_state, nil, "niente stato della Library di SimpleUI")
-        local rows = p.actions(key, {})
-        T.contains(rows[1].text, "Riprendi · Cap. 2", "stessa regola di Continua")
-        T.eq(rows[2].text, "Apri la scheda della serie")
-        local labels = {}
-        for _, e in ipairs(p.menu()) do labels[#labels + 1] = e.text end
-        T.eq(table.concat(labels, "|"), "Esplora fonti|Novità|Download|Impostazioni di Tascabile")
         p.search_online("berserk")
         T.eq(calls[#calls][2], "search")
         T.eq(calls[#calls][3].query, "berserk", "ricerca nelle fonti separata, con la parola cercata")
@@ -176,6 +171,22 @@ T.test("LibriMela 1.0: tocco, azioni e voci del menu aprono Tascabile con la pro
         Provider.changed()
         T.eq(ext.changes, before + 1)
     end)
+end)
+
+T.test("Pulizia gruppo 2 (0.37.5): solo il contratto 1.1, senza le righe actions e menu della 1.0", function()
+    -- LibriMela reads item_actions/run since 4.3 (Content API 1.1) and no longer reads
+    -- actions/menu: a host that does not say its MINOR gets the 1.1 provider too
+    local ctx = new_context("lm-no10")
+    add_series(ctx, "mangaworld", "2/berserk", "Berserk", "manga", 5)
+    for _, host in ipairs({ fake_librimela(), (function() local r = fake_librimela() r.MINOR = 7 return r end)() }) do
+        with_librimela(host, function(Provider)
+            Provider.register(function() return ctx end, function() end)
+            local p = host.providers.tascabile
+            T.eq(p.actions, nil, "niente actions (1.0)")
+            T.eq(p.menu, nil, "niente menu (1.0)")
+            T.ok(p.item_actions and p.run and p.capabilities, "azioni dichiarate (1.1)")
+        end)
+    end
 end)
 
 T.test("LibriMela: il fornitore si registra in LibriMela", function()
@@ -289,6 +300,55 @@ T.test("LibriMela: describe() di un capitolo letto online anche dopo che la cach
     local c = Provider.describe(ctx, ctx:online_dir() .. "/" .. hash.key(op .. "\0" .. "c9") .. ".cbz")
     T.eq(c and c.chapter, "Capitolo 9")
     T.eq(Provider.describe(ctx, ctx:online_dir() .. "/0123456789abcdef.cbz"), nil, "hash sconosciuto: nil")
+end)
+
+T.test("describe(): voci rovinate della cronologia saltate una a una; nomi della 0.8.0 ritrovati", function()
+    local ctx = new_context("lm-describe-broken")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
+    assert(ctx.library:set_progress(op, "c7", 2, 10))
+    assert(ctx.library:set_progress(op, "c3", 2, 10))
+    local h = ctx.library.data.history
+    table.insert(h, 1, { key = {}, chapter = "c1", at = 1 })
+    table.insert(h, 2, 42)
+    table.insert(h, 3, { key = op, chapter = false, at = 2 })
+    local Provider = require("tascabile/ui/librimela_library")
+    local OnlineNames = require("tascabile/storage/online_names")
+    local d = Provider.describe(ctx, ctx:online_dir() .. "/" .. OnlineNames.file_name(op, "c7"))
+    T.eq(d and d.chapter, "Capitolo 7", "le voci buone restano trovate")
+    -- up to 0.8.0 the online file was hash(key .. "/" .. chapter)
+    local old = require("tascabile/util/hash").key(op .. "/" .. "c3") .. ".cbz"
+    local o = Provider.describe(ctx, ctx:online_dir() .. "/" .. old)
+    T.eq(o and o.chapter, "Capitolo 3", "file della 0.8.0")
+end)
+
+T.test("Cronologia di Tascabile: al massimo 200 voci", function()
+    local ctx = new_context("lm-history-max")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
+    for i = 1, 201 do assert(ctx.library:set_progress(op, "c" .. (i % 30 + 1), i % 9 + 1, 10)) end
+    T.eq(#ctx.library.data.history, 200)
+end)
+
+T.test("describe(): con la mappa non carica l'archivio dei capitoli e dà la copertina della serie", function()
+    local ctx = new_context("lm-describe-fast")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
+    local entry = ctx.library:get(op)
+    entry.cover_url = "https://cdn.mangaworld.me/cover-op.jpg"
+    local fs = require("tascabile/util/fs")
+    fs.mkdirp(ctx.covers.dir)
+    local cover = ctx.covers.dir .. "/" .. require("tascabile/util/hash").key(entry.cover_url) .. ".jpg"
+    local f = assert(io.open(cover, "wb")); f:write(T.JPEG); f:close()
+    local OnlineNames = require("tascabile/storage/online_names")
+    local name = OnlineNames.file_name(op, "c4")
+    assert(ctx:online_names():remember(name, op, "c4", 100, "Capitolo 4"))
+    local Provider = require("tascabile/ui/librimela_library")
+    local saved = ctx.library.chapter_data
+    ctx.library.chapter_data = function() error("archivio dei capitoli caricato") end
+    local ok, d = pcall(Provider.describe, ctx, ctx:online_dir() .. "/" .. name)
+    ctx.library.chapter_data = saved
+    T.ok(ok, d)
+    T.eq(d.series, "One Piece")
+    T.eq(d.chapter, "Capitolo 4")
+    T.eq(d.cover_file, cover, "copertina della serie anche per un capitolo già tolto")
 end)
 
 T.test("Mappa dei file della cache online: limitata, salvata in modo atomico, letta da describe()", function()

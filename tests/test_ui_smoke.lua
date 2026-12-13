@@ -3594,6 +3594,23 @@ T.test("AniList: anilist.txt copiato a finestra aperta si importa aprendo la sch
     S.flush()
 end)
 
+T.test("Pulizia gruppo 2 (0.37.5): AniList si collega solo col file anilist.txt, niente codice QR", function()
+    -- the QR login needed routes that no Network Gateway has (inventario delle funzioni, 13/12/2026)
+    local test_ctx = new_context(T.tmpdir("ui-anilist-noqr"))
+    local a = App:new({ ctx = test_ctx })
+    a:show()
+    a:push(require("tascabile/ui/screens/anilist").new(a))
+    local text = S.render(a)
+    T.contains(text, "anilist.txt")
+    T.ok(not text:find("codice QR", 1, true), "nessuna riga del codice QR")
+    local Gateway = require("tascabile/network/gateway")
+    T.eq(Gateway.anilist_login, nil)
+    T.eq(Gateway.anilist_poll, nil)
+    T.eq(require("tascabile/ui/screens/anilist").start_qr, nil)
+    a:close()
+    S.flush()
+end)
+
 T.test("UI: le serie di una fonte tolta (MangaDot) restano, «non più disponibile» e segnalate", function()
     local root = T.tmpdir("ui-retired")
     local test_ctx = new_context(root)
@@ -4032,7 +4049,7 @@ T.test("§1.2: ogni schermata sta nell'altezza che riceve (stili, Paperwhite, or
     T.eq(#fails, 0, "schermate che sforano:\n" .. table.concat(fails, "\n"))
 end)
 
-T.test("TS-UI-03: offline, rifiutato il Wi-Fi, verifica fonte, codice QR e collegamento non restano «in corso»", function()
+T.test("TS-UI-03: offline, rifiutato il Wi-Fi, verifica fonte e collegamento non restano «in corso»", function()
     local NetworkMgr = require("ui/network/manager")
     local orig_run, orig_conn, orig_online = NetworkMgr.runWhenOnline, NetworkMgr.isConnected, NetworkMgr.isOnline
     NetworkMgr.isConnected = function() return false end
@@ -4059,14 +4076,6 @@ T.test("TS-UI-03: offline, rifiutato il Wi-Fi, verifica fonte, codice QR e colle
         s:check(source)
         stop()
         T.ok(not seen[s], "verifica fonte: ridisegnata dopo l'errore")
-        local Account = require("tascabile/ui/screens/anilist")
-        local acc = Account.new(a)
-        a:push(acc)
-        test_ctx.gateway = test_ctx.gateway or { anilist_login = function() error("rete inattesa") end }
-        stop = watch(acc, function() return acc.qr and acc.qr.state end)
-        acc:start_qr()
-        stop()
-        T.eq(seen[acc], "error", "codice QR: ridisegnato dopo l'errore")
         local SeriesSources = require("tascabile/ui/screens/series_sources")
         local ss = setmetatable({ app = a, key = "mangaworld:x" }, { __index = SeriesSources })
         a.alert = function() end
@@ -4115,16 +4124,6 @@ T.test("TS-UI-03: Wi-Fi accettato dopo l'avviso offline: di nuovo «in corso», 
         wifi_on()
         T.eq(#tasks, 1, "verifica partita col Wi-Fi, una volta sola")
         T.eq(seen[1], true, "di nuovo «in corso» prima del lavoro")
-        -- QR code
-        local Account = require("tascabile/ui/screens/anilist")
-        local acc = Account.new(a)
-        a:push(acc)
-        test_ctx.gateway = test_ctx.gateway or { anilist_login = function() error("rete inattesa") end }
-        acc.__state = function() return acc.qr and acc.qr.state end
-        acc:start_qr()
-        T.eq(acc.qr.state, "error")
-        wifi_on()
-        T.eq(seen[2], "asking", "codice QR di nuovo «in corso»")
         -- link from «Fonti della serie», tapped twice while offline
         local SeriesSources = require("tascabile/ui/screens/series_sources")
         local ss = setmetatable({ app = a, key = "mangaworld:x" }, { __index = SeriesSources })
@@ -4135,8 +4134,8 @@ T.test("TS-UI-03: Wi-Fi accettato dopo l'avviso offline: di nuovo «in corso», 
         T.eq(alerts, 0, "nessun «Collegamento non riuscito» prima della risposta sul Wi-Fi")
         T.eq(ss.linking, nil)
         wifi_on()
-        T.eq(#tasks, 3, "un collegamento solo, non due")
-        T.eq(seen[3], "mangaworld:x", "collegamento di nuovo «in corso»")
+        T.eq(#tasks, 2, "un collegamento solo, non due")
+        T.eq(seen[2], "mangaworld:x", "collegamento di nuovo «in corso»")
         -- revisione della 0.36.0: searches tapped twice while offline start once
         local key = test_ctx.library:upsert({ source = "mangaworld", id = "1/b", title = "B", kind = "manga", lang = "it" }).key
         local tr = require("tascabile/ui/screens/tracking").new(a, key)
@@ -4145,7 +4144,7 @@ T.test("TS-UI-03: Wi-Fi accettato dopo l'avviso offline: di nuovo «in corso», 
         tr:search("Uno")
         tr:search("Due")
         wifi_on()
-        T.eq(#tasks, 4, "Tracking: una ricerca sola, non tre")
+        T.eq(#tasks, 3, "Tracking: una ricerca sola, non tre")
         T.eq(tr.query, "Due")
         local ss2 = require("tascabile/ui/screens/series_sources").new(a, { key = key, entry = test_ctx.library:get(key) })
         a:push(ss2)
@@ -4153,7 +4152,7 @@ T.test("TS-UI-03: Wi-Fi accettato dopo l'avviso offline: di nuovo «in corso», 
         ss2:search("Uno")
         ss2:search("Due")
         wifi_on()
-        T.eq(#tasks, 5, "Fonti della serie: una ricerca sola, non due")
+        T.eq(#tasks, 4, "Fonti della serie: una ricerca sola, non due")
     end)
     NetworkMgr.runWhenOnline, NetworkMgr.isConnected, NetworkMgr.isOnline = orig_run, orig_conn, orig_online
     pcall(a.close, a)
@@ -4205,7 +4204,7 @@ T.test("TS-UI-08: dopo la lettura AniList e Tracking si aggiornano ancora", func
     S.flush()
 end)
 
-T.test("TS-UI-07/08: dopo la lettura nessuna schermata resta «in corso»; l'attesa del QR riprende", function()
+T.test("TS-UI-07/08: dopo la lettura nessuna schermata resta «in corso»", function()
     local test_ctx = new_context(T.tmpdir("ts-ui-08b"))
     local a = App:new({ ctx = test_ctx })
     a:show()
@@ -4216,7 +4215,6 @@ T.test("TS-UI-07/08: dopo la lettura nessuna schermata resta «in corso»; l'att
     a:push(tr)
     -- work in flight when the window closes (a chapter opened from another tab)
     tr.searching = true
-    acc.qr = { state = "asking" }
     local saved = a:snapshot()
     a:close(true)
     S.flush()
@@ -4224,17 +4222,8 @@ T.test("TS-UI-07/08: dopo la lettura nessuna schermata resta «in corso»; l'att
     b:show()
     T.ok(b:restore(saved))
     T.ok(not tr.searching, "Tracking non resta su «Cerco…»")
-    T.ok(not (acc.qr and acc.qr.state == "asking"), "Account non resta su «in corso»")
+    T.ok(acc.listener, "Account di nuovo in ascolto di AniList")
     b:close(true)
-    S.flush()
-    -- a QR code shown: waiting for the login starts again
-    acc.qr = { state = "waiting", code = "X", expires = os.time() + 600 }
-    acc.poll_fn = nil
-    local c = App:new({ ctx = test_ctx })
-    c:show()
-    T.ok(c:restore(saved))
-    T.ok(acc.poll_fn, "attesa del QR ripresa")
-    c:close()
     S.flush()
 end)
 

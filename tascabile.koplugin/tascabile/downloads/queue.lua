@@ -566,7 +566,7 @@ function Queue:start()
     local root = temporary and ctx:online_dir() or ctx:download_dir()
     local dest
     if temporary then
-        dest = root .. "/" .. hash.key(job.key .. "\0" .. job.chapter) .. ".cbz"
+        dest = root .. "/" .. require("tascabile/storage/online_names").file_name(job.key, job.chapter)
     else
         dest = Worker.chapter_path(root, entry, chapter)
     end
@@ -637,7 +637,9 @@ function Queue:start()
         if temporary and info.path and type(ctx.online_names) == "function" then
             -- 0.37.3: who this file is, also after the cache deletes it (LibriMela's History)
             local okN, saved, nerr = pcall(function()
-                return ctx:online_names():remember(info.path, job.key, job.chapter, info.at)
+                local label = chapter and (chapter.label and tostring(chapter.label)
+                    or (chapter.number and ("Capitolo " .. tostring(chapter.number)))) or nil
+                return ctx:online_names():remember(info.path, job.key, job.chapter, info.at, label)
             end)
             if not okN or not saved then
                 require("tascabile/util/log").warn("mappa della cache online non salvata:", tostring(okN and nerr or saved))

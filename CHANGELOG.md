@@ -4,6 +4,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.37.5] — 2026-12-13
+
+Pulizia del codice vecchio (gruppo 2) e ritocchi della revisione della 0.37.1 e 0.37.2. (Il tag
+v0.37.4 è rimasto senza release: il suo commit aveva solo una parte dei file e la CI l'ha
+fermato.)
+
+### Da provare sul Kindle
+- In LibriMela › Altro › Cronologia e Statistiche, la prima apertura dopo qualche lettura online
+  è veloce e i capitoli online hanno il loro nome.
+- Altro › AniList senza account collegato mostra solo «Collega con il file anilist.txt».
+
+### Corretto
+- LibriMela trova il nome dei capitoli letti online senza caricare l'archivio dei capitoli della
+  serie: la prima apertura di Cronologia e Statistiche è più veloce.
+- Ritrovati anche i nomi dei capitoli letti online con la 0.8.0 o prima.
+- Una voce rovinata della cronologia di lettura non toglie più il nome agli altri capitoli online.
+- Atsumaru: se il primo campo della copertina non è un'immagine valida si usa il successivo.
+- Il messaggio «Nessun titolo in queste pagine» non parla più di un filtro per adulti che non c'è.
+
+### Tolto
+- Tolto l'accesso ad AniList con codice QR: chiedeva al Network Gateway strade che nessun gateway
+  ha. Per collegarsi resta il file anilist.txt.
+- Tolte le righe del menu per LibriMela 4.2 e precedenti (Content API 1.0): LibriMela le
+  ignorava da tempo.
+
 ## [0.37.3] — 2026-12-13
 
 I nomi dei capitoli letti online restano anche dopo la pulizia della cache, e qualche rifinitura.
@@ -22,6 +47,7 @@ I nomi dei capitoli letti online restano anche dopo la pulizia della cache, e qu
 ### Tolto
 - Tolta l'icona per la barra di SimpleUI, rimasta nel plugin senza uso.
 - Tolta la domanda su SimpleUI dai modelli per segnalare un problema.
+
 ## [0.37.2] — 2026-12-13
 
 I capitoli letti online hanno il loro nome anche nella Cronologia e nelle Statistiche di LibriMela.
@@ -35,6 +61,7 @@ I capitoli letti online hanno il loro nome anche nella Cronologia e nelle Statis
 - Un capitolo letto online, una volta tolto dalla cache, non aveva più nome per LibriMela. Ora
   Tascabile lo ritrova dalla sua cronologia di lettura (le ultime 200 letture), anche per le
   letture fatte prima di questa versione. Più vecchie di così restano senza nome.
+
 ## [0.37.1] — 2026-12-13
 
 MangaWorld mostra tutto il suo sito principale, e le copertine di Atsumaru sono più leggere.
@@ -58,6 +85,7 @@ MangaWorld mostra tutto il suo sito principale, e le copertine di Atsumaru sono 
 - Atsumaru: un campo copertina vuoto nella risposta del sito non fa più sparire la copertina:
   si passa al campo successivo.
 - MangaWorld: una pagina di «Ultimi capitoli» vuota non chiude più l'elenco prima del tempo.
+
 ## [0.37.0] — 2026-12-13
 
 Plugin più leggero, primo passo: tolta l'integrazione con SimpleUI (decisione dell'utente, che non

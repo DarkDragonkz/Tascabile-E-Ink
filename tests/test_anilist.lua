@@ -1,8 +1,7 @@
--- Client AniList (risposte GraphQL finte), accesso con il QR del Network Gateway
--- (contratto proposto) e importazione della lista. Token e indirizzi sono finti.
+-- Client AniList (risposte GraphQL finte) e importazione della lista. Token e
+-- indirizzi sono finti.
 local T = require("t")
 local AniList = require("tascabile/network/anilist")
-local Gateway = require("tascabile/network/gateway")
 local Http = require("tascabile/network/http")
 local Library = require("tascabile/storage/library")
 local Tracker = require("tascabile/core/tracker")
@@ -11,8 +10,6 @@ local model = require("tascabile/core/model")
 local json = require("tascabile/util/json")
 
 local TOKEN = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJlLWRpLXByb3Zh"
-local ORIGIN = "https://gateway.example.test:8445"
-local GW_TOKEN = string.rep("ab12", 16)
 
 local function client(handler)
     local transport, log = T.fake_transport({ [AniList.ENDPOINT] = function(req)
@@ -96,49 +93,6 @@ T.test("AniList: stati locali e di AniList nei due sensi", function()
     T.eq(AniList.TO_LOCAL.REPEATING, "reading")
     T.ok(AniList.rank("COMPLETED") > AniList.rank("CURRENT"))
     T.ok(AniList.rank("CURRENT") > AniList.rank("PLANNING"))
-end)
-
--- --------------------------------------------------------- QR (gateway) --
-
-local function gateway(routes)
-    local transport, log = T.fake_transport(routes)
-    local http = Http.new({ transport = transport, sleep = function() end })
-    return Gateway.new({ origin = ORIGIN, token = GW_TOKEN, http = http }), log
-end
-
-T.test("Gateway: codice QR per AniList e attesa dell'accesso (contratto proposto)", function()
-    local polls = 0
-    local gw, log = gateway({
-        [ORIGIN .. "/v1/anilist/login"] = { status = 200, body = json.encode({ code = "AB12-CD", url = "https://gateway.example.test:8445/a/AB12-CD", expiresIn = 300 }) },
-        [ORIGIN .. "/v1/anilist/login/AB12-CD"] = function()
-            polls = polls + 1
-            if polls == 1 then return { status = 200, body = json.encode({ status = "pending" }) } end
-            return { status = 200, body = json.encode({ status = "done", accessToken = TOKEN }) }
-        end,
-    })
-    local login = assert(gw:anilist_login())
-    T.eq(login.code, "AB12-CD")
-    T.eq(login.expires_in, 300)
-    T.contains(login.url, "https://")
-    T.eq(log[1].method, "POST")
-    T.eq(assert(gw:anilist_poll(login.code)).status, "pending")
-    local done = assert(gw:anilist_poll(login.code))
-    T.eq(done.status, "done")
-    T.eq(done.token, TOKEN)
-    -- an unknown code is an expired one
-    T.eq(assert(gw:anilist_poll("ZZ")).status, "expired")
-end)
-
-T.test("Gateway: senza la strada AniList si propone il file anilist.txt", function()
-    local gw = gateway({})
-    local r, err = gw:anilist_login()
-    T.eq(r, nil)
-    T.eq(err.code, "ANILIST_NOT_SUPPORTED")
-    T.contains(err.message, "anilist.txt")
-    gw = gateway({ [ORIGIN .. "/v1/anilist/login"] = { status = 200, body = json.encode({ code = "X", url = "http://non-sicuro" }) } })
-    r, err = gw:anilist_login()
-    T.eq(r, nil)
-    T.eq(err.code, "INVALID_RESPONSE", "indirizzo non https rifiutato")
 end)
 
 -- ---------------------------------------------------------- importazione --
