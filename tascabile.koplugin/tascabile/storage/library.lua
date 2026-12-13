@@ -760,8 +760,20 @@ function Library:continue_reading(limit)
             end
         end
     end
-    for _, entry in pairs(best) do list[#list + 1] = entry end
-    table.sort(list, function(a, b) return a.last_read_at > b.last_read_at end)
+    -- 0.39.3: in a work whose primary is a source Tascabile has, a MangaDot entry is never
+    -- shown: the primary stands for it (its page resumes from the chapter read furthest)
+    local at = {}
+    for work, entry in pairs(best) do
+        local w = self:_works()[work]
+        local primary = w and self.data.series[w.primary]
+        if Registry.gone(entry.source) and primary and primary ~= entry and not Registry.gone(primary.source) then
+            at[primary] = math.max(primary.last_read_at or 0, entry.last_read_at)
+            entry = primary
+        end
+        list[#list + 1] = entry
+    end
+    local function when(e) return at[e] or e.last_read_at end
+    table.sort(list, function(a, b) return when(a) > when(b) end)
     if limit then
         for i = #list, limit + 1, -1 do list[i] = nil end
     end

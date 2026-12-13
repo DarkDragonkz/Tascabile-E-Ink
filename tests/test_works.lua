@@ -314,3 +314,182 @@ T.test("Collegare di nuovo una fonte già nell'opera di una MangaDot principale:
     T.eq(lib:primary_key(md), at, "la fonte che c'è diventa principale")
     T.eq(lib:get(at).last_chapter and lib:get(at).last_chapter.id, "a2")
 end)
+
+-- 0.39.3 (revisione della 0.39.2)
+T.test("Collegamento a MangaDot: la lettura propria della nuova fonte non torna mai indietro (Q1)", function()
+    -- Atsumaru read later, further on: stays at a4 page 3
+    local lib, clock = new_library("works-q1-later")
+    local md = mangadot_reading(lib, clock)
+    local at = atsu_series(lib)
+    clock.t = 8000
+    lib:set_progress(at, "a4", 3, 20)
+    assert(lib:link(md, at))
+    T.eq(lib:primary_key(md), at)
+    T.eq(lib:get(at).last_chapter.id, "a4", "resta al capitolo 4")
+    T.eq(lib:get(at).last_chapter.page, 3, "alla sua pagina")
+    -- Atsumaru read later at a lower chapter (a re-read): its own reading wins
+    lib, clock = new_library("works-q1-reread")
+    md = mangadot_reading(lib, clock)
+    at = atsu_series(lib)
+    clock.t = 8000
+    lib:set_progress(at, "a1", 5, 20)
+    assert(lib:link(md, at))
+    T.eq(lib:get(at).last_chapter.id, "a1", "la lettura più recente di Atsumaru resta")
+    -- Atsumaru further on but read earlier: never backwards by number
+    lib, clock = new_library("works-q1-further")
+    at = atsu_series(lib)
+    clock.t = 3000
+    lib:set_progress(at, "a3", 2, 20)
+    md = mangadot_reading(lib, clock)
+    assert(lib:link(md, at))
+    T.eq(lib:get(at).last_chapter.id, "a3", "più avanti per numero: resta")
+end)
+
+T.test("Collegamento a MangaDot: il capitolo in corso manca nella nuova fonte, si prende il più vicino sotto (Q2)", function()
+    local lib, clock = new_library("works-q2-missing")
+    local md = add_series(lib, "mangadot", "77", "en", { anilist_id = 99, library = true, chapters = chapters("u", 1, 12) })
+    lib:set_status(md, "reading")
+    for n = 1, 11 do lib:set_read(md, "u" .. n, true) end
+    clock.t = 5000
+    lib:set_progress(md, "u12", 4, 20)
+    local at = add_series(lib, "atsu", "Q2", "en", { anilist_id = 99, chapters = chapters("a", 1, 10) })
+    assert(lib:link(md, at))
+    T.eq(lib:get(at).last_chapter.id, "a10", "il più vicino sotto il 12")
+    T.eq(lib:get(at).last_chapter.page, nil, "senza la pagina di un altro capitolo")
+    local list = lib:continue_reading(5)
+    T.eq(list[1] and list[1].key, at, "Continua a leggere: Atsumaru")
+    T.eq(lib:resume(at).action, "caught_up", "Atsumaru non ha ancora il 12")
+end)
+
+T.test("Unione automatica senza opera: Atsumaru principale prende il capitolo in corso di MangaDot (Q2)", function()
+    local lib, clock = new_library("works-q2-auto")
+    local md = mangadot_reading(lib, clock)
+    clock.t = 6000
+    local at = atsu_series(lib)
+    lib:add(at) -- same AniList id, no work yet
+    T.eq(lib:primary_key(md), at)
+    T.eq(lib:get(at).last_chapter and lib:get(at).last_chapter.id, "a2")
+    local list = lib:continue_reading(5)
+    T.eq(list[1] and list[1].key, at)
+end)
+
+T.test("Opere collegate nella 0.39.0–0.39.1: si sistemano all'apertura, e Continua a leggere non mostra MangaDot (Q2)", function()
+    -- «Rendi principale» in 0.39.1: Atsumaru primary without the chapter in progress
+    local lib, clock = new_library("works-q2-old")
+    local md = mangadot_reading(lib, clock)
+    local at = atsu_series(lib)
+    lib:_works().w3 = { primary = at, members = { md, at } }
+    lib:get(md).work, lib:get(at).work = "w3", "w3"
+    local list = lib:continue_reading(5)
+    T.eq(list[1] and list[1].key, at, "già prima di sistemare: la principale al posto di MangaDot")
+    lib:settle_gone_works()
+    T.eq(lib:get(at).last_chapter and lib:get(at).last_chapter.id, "a2", "all'apertura: capitolo in corso")
+    T.eq(lib:get(at).last_chapter.page, 7)
+    -- linked in 0.39.0: MangaDot still primary
+    lib, clock = new_library("works-q2-old-md")
+    md = mangadot_reading(lib, clock)
+    at = atsu_series(lib)
+    lib:_works().w4 = { primary = md, members = { md, at } }
+    lib:get(md).work, lib:get(at).work = "w4", "w4"
+    lib:settle_gone_works()
+    T.eq(lib:primary_key(md), at, "MangaDot lascia il posto ad Atsumaru")
+    T.eq(lib:get(at).reading_status, "reading")
+    T.eq(lib:get(at).last_chapter and lib:get(at).last_chapter.id, "a2")
+    -- nothing to do in a work without sources that are gone
+    local before = lib:primary_key(at)
+    lib:settle_gone_works()
+    T.eq(lib:primary_key(at), before)
+end)
+
+T.test("Una fonte che non si carica per un errore non è «tolta»: la principale non si sposta (Q3)", function()
+    local Registry = require("tascabile/sources/registry")
+    T.eq(Registry.retired("mangadot"), true)
+    T.eq(Registry.retired("weebcentral"), false, "una fonte che c'è")
+    T.eq(Registry.retired("fonte-futura"), false, "una fonte sconosciuta non è tolta")
+    local lib = new_library("works-q3")
+    local fut = add_series(lib, "fonte-futura", "1", "en", { anilist_id = 5, library = true, chapters = chapters("f", 1, 2) })
+    local at = add_series(lib, "atsu", "F", "en", { anilist_id = 6, chapters = chapters("a", 1, 2) })
+    assert(lib:link(fut, at))
+    T.eq(lib:primary_key(fut), fut, "una fonte sconosciuta resta principale")
+end)
+
+T.test("Registro: un modulo che fallisce non lascia un elenco parziale delle fonti (Q3)", function()
+    local Registry = require("tascabile/sources/registry")
+    local saved_defs = Registry.definitions()
+    local name = Registry.MODULES[3]
+    local real = package.loaded[name]
+    -- a fresh registry, a module that fails once
+    package.loaded["tascabile/sources/registry"] = nil
+    local R = require("tascabile/sources/registry")
+    package.loaded[name] = nil
+    package.preload[name] = function() error("rotto") end
+    T.ok(not pcall(R.definitions), "il primo caricamento fallisce")
+    package.preload[name] = nil
+    package.loaded[name] = real
+    T.eq(R.gone(real.id), nil, "dopo l'errore la fonte non risulta tolta")
+    T.eq(#R.definitions(), #saved_defs, "elenco completo")
+    package.loaded["tascabile/sources/registry"] = Registry
+end)
+
+T.test("Scollegare la principale: passa a una fonte attiva, non a MangaDot (Q6); «Scollega da AniList» passa con lei (Q5)", function()
+    local lib, clock = new_library("works-q6")
+    local md = mangadot_reading(lib, clock)
+    lib:get(md).tracking = nil
+    lib:get(md).tracking_off = true -- «Scollega da AniList» on MangaDot
+    local at = atsu_series(lib)
+    assert(lib:link(md, at))
+    T.eq(lib:get(at).tracking_off, true, "la scelta passa alla nuova principale")
+    T.eq(lib:get(md).tracking_off, nil)
+    local mw = add_series(lib, "mangaworld", "q6", "it", { chapters = chapters("m", 1, 3) })
+    assert(lib:link(at, mw))
+    -- members: MangaDot first, then Atsumaru (primary), then MangaWorld
+    lib:unlink(at)
+    T.eq(lib:primary_key(md), mw, "MangaWorld, non MangaDot")
+end)
+
+T.test("Numeri di capitolo ripetuti: si prende quello nella stessa posizione (Q7)", function()
+    local lib, clock = new_library("works-q7")
+    local md = add_series(lib, "mangadot", "q7", "en", { anilist_id = 77, library = true })
+    lib:set_chapters(md, model.normalize_chapters({ { id = "u1", number = 1 }, { id = "u2", number = 2 },
+        { id = "v1", number = 1 }, { id = "v2", number = 2 } }, "asc", "manga"))
+    clock.t = 5000
+    lib:set_progress(md, "v2", 6, 20) -- the second «2»
+    local at = add_series(lib, "atsu", "Q7", "en", { anilist_id = 77 })
+    lib:set_chapters(at, model.normalize_chapters({ { id = "a1", number = 1 }, { id = "a2", number = 2 },
+        { id = "b1", number = 1 }, { id = "b2", number = 2 } }, "asc", "manga"))
+    assert(lib:link(md, at))
+    T.eq(lib:get(at).last_chapter.id, "b2", "il secondo «2», non il primo")
+end)
+
+T.test("Collegare dalla pagina di Atsumaru una MangaDot già in un'opera: niente ripresa all'indietro; «Rendi principale» e «Scollega da AniList» (0.39.3)", function()
+    -- MangaDot primary of a work with MangaWorld; Atsumaru re-read later at a1
+    local lib, clock = new_library("works-other-side")
+    local md = mangadot_reading(lib, clock)
+    local mw = add_series(lib, "mangaworld", "os", "it", { chapters = chapters("m", 1, 3) })
+    lib:_works().w7 = { primary = md, members = { md, mw } }
+    lib:get(md).work, lib:get(mw).work = "w7", "w7"
+    local at = atsu_series(lib)
+    clock.t = 8000
+    lib:set_progress(at, "a1", 5, 20)
+    assert(lib:link(at, md)) -- from the Atsumaru side
+    T.eq(lib:primary_key(md), at)
+    T.eq(lib:get(at).last_chapter.id, "a1", "la lettura più recente di Atsumaru resta")
+    -- «Rendi principale» of a source that is there, in a work whose primary is MangaDot
+    lib, clock = new_library("works-make-primary")
+    md = mangadot_reading(lib, clock)
+    at = atsu_series(lib)
+    lib:_works().w8 = { primary = md, members = { md, at } }
+    lib:get(md).work, lib:get(at).work = "w8", "w8"
+    lib:make_primary(at)
+    T.eq(lib:get(at).last_chapter and lib:get(at).last_chapter.id, "a2", "prende il capitolo in corso")
+    lib:make_primary(md)
+    T.eq(lib:primary_key(md), at, "MangaDot non torna principale")
+    -- «Scollega da AniList» on a secondary MangaDot entering a work
+    lib, clock = new_library("works-off-merge")
+    md = mangadot_reading(lib, clock)
+    lib:get(md).tracking, lib:get(md).tracking_off = nil, true
+    at = atsu_series(lib)
+    assert(lib:link(at, md))
+    T.eq(lib:get(at).tracking_off, true, "la scelta passa all'opera")
+    T.eq(lib:get(md).tracking_off, nil)
+end)

@@ -18,7 +18,7 @@ temporanea). Regole per test e fixture: `CONTRIBUTING.md`.
 
 ## Stato attuale
 
-In CI (LuaJIT, Linux) passano **423 test** (0.39.2: collegamento a una serie MangaDot, «Continua a leggere», moved_to, copertine e menu delle fonti tolte, estratto delle novità); `luacheck` dà 0 avvisi. Nei file ci sono 423 `T.test`,
+In CI (LuaJIT, Linux) passano **432 test** (0.39.3: ripresa che non torna indietro, capitolo più vicino, opere già collegate, registro, Libreria di LibriMela, tracking_off, scollegamento, numeri ripetuti; 0.39.2: collegamento a una serie MangaDot, «Continua a leggere», moved_to, copertine e menu delle fonti tolte, estratto delle novità); `luacheck` dà 0 avvisi. Nei file ci sono 432 `T.test`,
 tutti eseguiti. Con `lupa` su Windows alcuni test di
 `test_storage` e `test_downloads` falliscono per percorsi e rinomine di Windows: fa fede la CI.
 Gli esiti versione per versione fino alla 0.25.0 sono in

@@ -154,7 +154,13 @@ local function series_list(library, opts)
     local seen = {}
     for _, e in ipairs(list) do seen[e.key] = true end
     for _, e in ipairs(library:with_downloads("last_read")) do
-        if not seen[e.key] then list[#list + 1] = e end
+        -- 0.39.3: a secondary source of a work (MangaDot with its files) is not a series of
+        -- its own: the primary stands for it, once
+        local key = library:primary_key(e.key)
+        if not seen[key] then
+            seen[key] = true
+            list[#list + 1] = library:get(key)
+        end
     end
     return list
 end

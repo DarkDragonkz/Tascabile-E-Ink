@@ -25,10 +25,13 @@ local definitions
 
 function Registry.definitions()
     if not definitions then
-        definitions = {}
+        -- 0.39.3: kept only once every module loaded; a require that fails (inside a
+        -- pcall) leaves no partial list that would make the next sources look gone
+        local list = {}
         for _, name in ipairs(Registry.MODULES) do
-            definitions[#definitions + 1] = require(name)
+            list[#list + 1] = require(name)
         end
+        definitions = list
     end
     return definitions
 end
@@ -45,6 +48,13 @@ end
 function Registry.gone(id)
     if id == nil or id == "local" or Registry.definition(id) then return nil end
     return { name = FORMER_NAMES[id] or tostring(id) }
+end
+
+--- Fonte tolta davvero da Tascabile (in `FORMER_NAMES`): solo per queste la principale di
+-- un'opera passa da sola a un'altra fonte. Una fonte che manca per un errore o perché è di
+-- una versione più nuova non conta (0.39.3).
+function Registry.retired(id)
+    return id ~= nil and FORMER_NAMES[id] ~= nil and not Registry.definition(id)
 end
 
 --- Messaggio per una serie di una fonte tolta.

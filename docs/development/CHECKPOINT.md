@@ -272,6 +272,20 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   tolti); punto «Da provare» del CHANGELOG corretto (la Release pubblicata resta com'è). Nella copia
   il Capitolo 181 risulta «File mancante» perché il suo percorso sul Kindle è relativo
   (`./settings/…`) e l'emulatore parte da un'altra cartella: sul Kindle si apre.
+- **0.39.3 (13/12/2026), revisione della 0.39.2.** Q1: `link` legge le date di lettura di
+  tutte le voci prima dell'unione (`before`); `carry_progress(old, new, before)` non torna mai
+  indietro (nuova già a un numero uguale o più alto, o letta più di recente secondo `before`).
+  Q2: capitolo mancante → il più vicino sotto, senza pagina; `_settle_gone(work, prefer,
+  before)` sostituisce `_replace_gone_primary` e porta il capitolo in corso dalla fonte tolta
+  letta per ultima anche quando la principale è già attiva (unione automatica, «Rendi
+  principale» via `make_primary`); `settle_gone_works()` all'apertura del Context sistema le
+  opere collegate nella 0.39.0–0.39.1; `continue_reading` mette la principale attiva al posto di
+  una voce di fonte tolta. Q3: `Registry.retired` (solo `FORMER_NAMES`) per le regole delle
+  opere; `definitions()` assegna l'elenco solo a caricamento finito. Q4: `series_list` mostra la
+  principale al posto di una secondaria con download. Q5: `tracking_off` passa con
+  `_set_primary` e `_merge_library`. Q6: `unlink` della principale preferisce una fonte attiva.
+  Q7: numeri ripetuti → stessa posizione relativa. «Rendi principale» nascosto per una fonte
+  tolta. 19 mutazioni, tutte uccise (3 dopo test aggiunti). 432 test, luacheck 0.
 - **0.39.2 (13/12/2026), revisione della 0.39.0–0.39.1.** P1: `Works:link` chiama
   `_replace_gone_primary(work, other)` (anche nel ramo «stessa opera»): una principale di una
   fonte tolta passa a `other` se attiva, altrimenti alla migliore delle attive

@@ -4,6 +4,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.39.3] — 2026-12-13
+
+Ritocchi della revisione della 0.39.2: la ripresa delle serie MangaDot collegate.
+
+### Da provare sul Kindle
+- Una serie MangaDot collegata ad Atsumaru nella 0.39.0 o nella 0.39.1: all'apertura di
+  Tascabile la scheda mostra Atsumaru come principale, e «Continua a leggere» la riprende.
+
+### Corretto
+- Collegando una serie MangaDot, la lettura della nuova fonte non torna più indietro: se lì eri
+  già più avanti, o l'avevi letta più di recente, resta dov'era.
+- Se il capitolo in corso su MangaDot non c'è ancora nella nuova fonte, la ripresa parte dal
+  capitolo più vicino prima di quello.
+- «Continua a leggere» non mostra più una voce MangaDot quando la serie ha una fonte che c'è:
+  anche dopo l'unione automatica per id AniList e dopo «Rendi principale».
+- Le serie collegate nella 0.39.0 e nella 0.39.1, con MangaDot ancora principale, passano
+  da sole alla fonte che c'è all'apertura di Tascabile, con stato e capitolo in corso.
+- In «Gestisci fonti» MangaDot non ha più «Rendi principale»; scollegando la principale, il
+  posto va a una fonte che c'è, non a MangaDot.
+- «Scollega da AniList» passa alla nuova principale, così la serie non si ricollega da sola.
+- Nella Libreria di LibriMela una serie MangaDot con capitoli scaricati non compare più accanto
+  alla sua nuova fonte.
+- Una fonte che una volta non si carica per un errore non risulta più «non più disponibile»
+  per il resto della sessione.
+
 ## [0.39.2] — 2026-12-13
 
 Ritocchi della revisione della 0.39.0 e della 0.39.1.

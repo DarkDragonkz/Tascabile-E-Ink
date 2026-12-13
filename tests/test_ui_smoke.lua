@@ -3805,8 +3805,27 @@ T.test("UI: collegare Atsumaru a una serie MangaDot da Gestisci fonti basta per 
     local r = lib:resume(cont[1].key)
     T.eq(r.chapter.id, "a2", "capitolo 2 di Atsumaru")
     T.eq(r.progress and r.progress.page, 4, "alla pagina giusta")
+    -- 0.39.3: in «Gestisci fonti» MangaDot can only be unlinked, not made primary again
+    series:manage_sources()
+    local txt2 = S.render(a)
+    T.contains(txt2, "non più disponibile")
+    T.ok(not txt2:find("Rendi principale", 1, true), "niente «Rendi principale» per MangaDot")
+    a:pop()
     a:close()
     S.flush()
+    -- 0.39.3: a work linked in 0.39.0 with MangaDot primary passes to Atsumaru when Tascabile opens
+    local root = T.tmpdir("ui-gone-heal")
+    local old = require("tascabile/storage/library").open(root .. "/tascabile/library")
+    local md2 = old:upsert({ source = "mangadot", id = "9", title = "Vecchia", kind = "manga", lang = "en" }).key
+    local at2 = old:upsert({ source = "atsu", id = "V9", title = "Vecchia", kind = "manga", lang = "en" }).key
+    old:add(md2)
+    old:_works().w1 = { primary = md2, members = { md2, at2 } }
+    old:get(md2).work, old:get(at2).work = "w1", "w1"
+    old.store:mark_dirty()
+    old:save()
+    local healed = new_context(root)
+    T.eq(healed.library:primary_key(md2), at2, "all'apertura la principale è Atsumaru")
+    T.eq(healed.library:get(at2).in_library, true)
 end)
 
 T.test("Ultimi aggiornamenti: un errore su una serie non blocca il giro (resta l'errore, «Aggiorna» riparte)", function()

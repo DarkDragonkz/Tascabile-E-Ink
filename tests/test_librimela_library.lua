@@ -604,6 +604,15 @@ T.test("LibriMela 1.1: azioni della serie e loro esecuzione", function()
     local m = ids(Provider.item_actions(ctx, md))
     T.eq(m.download, nil, "niente «Scarica capitoli…» per una fonte tolta")
     T.ok(m.info and m.library_remove, "la scheda e «Togli dalla Libreria» restano")
+    -- 0.39.3 (Q4): MangaDot with a downloaded chapter, linked to Atsumaru: one item only
+    ctx.library:set_chapters(md, chapters(3))
+    download(ctx, root, md, "c1")
+    local at = ctx.library:upsert({ source = "atsu", id = "Q4", title = "Lanterna", kind = "manga", lang = "en" }).key
+    assert(ctx.library:link(md, at))
+    local count = {}
+    for _, item in ipairs(Provider.items(ctx, { v11 = true })) do count[item.key] = (count[item.key] or 0) + 1 end
+    T.eq(count[md], nil, "la voce MangaDot non compare accanto alla principale")
+    T.eq(count[at], 1, "la principale una volta sola")
     -- run
     local opened = {}
     local function open(key, tab, opts) opened[#opened + 1] = { key = key, tab = tab, opts = opts } end

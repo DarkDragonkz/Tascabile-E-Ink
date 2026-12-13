@@ -204,7 +204,10 @@ Stati: ● non letto · ◐ parziale (con %) · ✓ letto · "Scaricato" · "In 
 Home e in Gestisci fonti (il menu del filtro della Libreria elenca solo le fonti attive: il nome
 compare solo se quel filtro era già scelto; nel filtro «Fonte» di LibriMela c'è); collegando
 un'altra fonte da Gestisci fonti quella diventa la principale e prende il capitolo in corso
-(0.39.2); quando il capitolo da leggere non è
+(0.39.2; mai indietro, e se il numero manca il capitolo più vicino prima, 0.39.3). Una fonte
+tolta non ha «Rendi principale» e non torna principale finché c'è una fonte attiva; le opere
+collegate prima si sistemano all'apertura (`settle_gone_works`). «Tolta» per queste regole
+vuol dire solo in `FORMER_NAMES` (`Registry.retired`), non «manca per un errore»; quando il capitolo da leggere non è
 scaricato il pulsante grande è «Collega una fonte» (corto: in orizzontale sta nella colonna) (apre Gestisci fonti); i capitoli
 non scaricati dicono «Non scaricato» (non «Nessun file»: non è una cartella locale);
 «Scarica…» non c'è (spento nei pulsanti quadrati di Scaffale); in orizzontale la

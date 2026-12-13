@@ -248,14 +248,20 @@ function SeriesSources:build(w, h)
             trailing = C.text(theme, "Principale", 15, { bold = true })
         else
             local bw = C.px(170)
-            trailing = C.hgroup({
-                C.button(theme, "Rendi principale", bw, function()
-                    lib:make_primary(k) app:save_data(lib) app:refresh()
-                end, { height = C.px(38), size = 14 }),
-                C.hspace(C.px(8)),
-                C.button(theme, "Scollega", C.px(38), function() self:confirm_unlink(k) end,
-                    { height = C.px(38), size = 14, icon = "close" }),
-            }, "center")
+            local unlink = C.button(theme, "Scollega", C.px(38), function() self:confirm_unlink(k) end,
+                { height = C.px(38), size = 14, icon = "close" })
+            -- 0.39.3: a source that is gone (MangaDot) does not become primary again
+            if require("tascabile/storage/works").is_gone(entry) then
+                trailing = unlink
+            else
+                trailing = C.hgroup({
+                    C.button(theme, "Rendi principale", bw, function()
+                        lib:make_primary(k) app:save_data(lib) app:refresh()
+                    end, { height = C.px(38), size = 14 }),
+                    C.hspace(C.px(8)),
+                    unlink,
+                }, "center")
+            end
         end
         local thumb, thumb_w = self:thumb(entry, name)
         rows[#rows + 1] = C.row(theme, inner, {

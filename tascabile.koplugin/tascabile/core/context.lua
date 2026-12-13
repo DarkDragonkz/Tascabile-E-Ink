@@ -17,7 +17,7 @@ local fs = require("tascabile/util/fs")
 local Context = {}
 Context.__index = Context
 
-Context.VERSION = "0.39.2"
+Context.VERSION = "0.39.3"
 
 local function default_download_dir()
     local ok_dev, Device = pcall(require, "device")
@@ -51,6 +51,8 @@ function Context.new(opts)
     fs.mkdirp(data_dir .. "/cache")
     self.settings = Settings.open(data_dir .. "/settings.lua")
     self.library = Library.open(data_dir .. "/library")
+    -- 0.39.3: works linked before 0.39.2 with MangaDot as primary pass to a source that is there
+    self.library:settle_gone_works()
     self.http = Registry.http_client({
         transport = opts.transport, clock = opts.clock, sleep = opts.sleep,
         rate_limit_dir = data_dir .. "/cache",

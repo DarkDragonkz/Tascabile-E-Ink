@@ -123,6 +123,9 @@ function Methods:_merge_library(work, keys)
             if not primary.anilist_id then primary.anilist_id = entry.anilist_id end
             if not primary.tracking and entry.tracking then
                 primary.tracking, entry.tracking = entry.tracking, nil
+            elseif not primary.tracking and entry.tracking_off then
+                -- 0.39.3: «Scollega da AniList» is a choice for the work
+                primary.tracking_off, entry.tracking_off = true, nil
             end
             if (entry.last_read_at or 0) > (primary.last_read_at or 0) then primary.last_read_at = entry.last_read_at end
         end
@@ -130,55 +133,124 @@ function Methods:_merge_library(work, keys)
 end
 
 local function is_gone(entry)
-    return entry ~= nil and require("tascabile/sources/registry").gone(entry.source) ~= nil
+    -- 0.39.3: only a source really taken out (MangaDot), never one missing by an error
+    return entry ~= nil and require("tascabile/sources/registry").retired(entry.source)
+end
+M.is_gone = is_gone
+
+--- Capitolo di `data` per il capitolo in corso `last` di `old_key`: lo stesso numero (con
+-- numeri ripetuti, quello nella stessa posizione relativa della lista), altrimenti il più
+-- vicino sotto quel numero. Il secondo valore dice se il numero è lo stesso.
+function Methods:_matching_chapter(old_key, last, data)
+    local n = tonumber(last.number)
+    local same, below = {}, nil
+    for i, ch in ipairs(data.chapters) do
+        local cn = tonumber(ch.number)
+        if cn == n then same[#same + 1] = i
+        elseif cn and cn < n and (not below or cn > tonumber(data.chapters[below].number)) then below = i end
+    end
+    if #same == 1 then return data.chapters[same[1]], true end
+    if #same > 1 then
+        local _, oi = self:find_chapter(old_key, last.id)
+        local total = #self:chapter_data(old_key).chapters
+        local best = same[1]
+        if oi and total > 0 then
+            local where = oi / total
+            for _, i in ipairs(same) do
+                if math.abs(i / #data.chapters - where) < math.abs(best / #data.chapters - where) then best = i end
+            end
+        end
+        return data.chapters[best], true
+    end
+    return below and data.chapters[below] or nil, false
 end
 
---- Capitolo in corso di `old_key` → lo stesso numero in `new_key` (pagina e percentuale),
--- se la nuova voce non ha una lettura più recente. Era dello spostamento da MangaDot
--- (0.31–0.38); dalla 0.39.2 lo usa il collegamento a una serie di una fonte tolta.
-function Methods:carry_progress(old_key, new_key)
+--- Capitolo in corso di `old_key` → `new_key`, per numero di capitolo: con lo stesso numero
+-- anche pagina e percentuale, altrimenti il capitolo più vicino sotto quel numero. Mai
+-- indietro: se la nuova voce è già a un capitolo uguale o più avanti, o l'ha letta più di
+-- recente, resta com'è. `before`: le date di lettura prima dell'unione (l'unione le porta
+-- tutte al massimo dell'opera). Era dello spostamento da MangaDot (0.31–0.38); dalla 0.39.2
+-- lo usa il collegamento a una serie di una fonte tolta.
+function Methods:carry_progress(old_key, new_key, before)
     local old, new = self.data.series[old_key], self.data.series[new_key]
     local last = old and old.last_chapter
-    if not (new and last and tonumber(last.number)) then return false end
-    if new.last_chapter and (new.last_read_at or 0) > (old.last_read_at or 0) then return false end
-    local data, store = self:chapter_data(new_key)
-    for _, ch in ipairs(data.chapters) do
-        if tonumber(ch.number) == tonumber(last.number) then
-            local p = self:progress(old_key, last.id)
-            if p and not data.read[ch.id] then
-                data.progress[ch.id] = { page = p.page, pages = p.pages, percent = p.percent, at = p.at }
-                store:mark_dirty()
-            end
-            new.last_chapter = { id = ch.id, label = ch.label, order = ch.order, number = ch.number,
-                page = last.page, pages = last.pages, percent = last.percent }
-            new.last_read_at = math.max(new.last_read_at or 0, old.last_read_at or 0)
-            self.store:mark_dirty()
-            return true
-        end
+    local n = last and tonumber(last.number)
+    if not (new and n) then return false end
+    before = before or {}
+    local cur = new.last_chapter
+    if cur then
+        local cn = tonumber(cur.number)
+        if cn and cn >= n then return false end
+        local new_at = before[new_key] or new.last_read_at or 0
+        local old_at = before[old_key] or old.last_read_at or 0
+        if new_at > old_at then return false end
     end
-    return false
+    local data, store = self:chapter_data(new_key)
+    local ch, same = self:_matching_chapter(old_key, last, data)
+    if not ch then return false end
+    if cur and cur.id == ch.id then return false end
+    if same then
+        local p = self:progress(old_key, last.id)
+        if p and not data.read[ch.id] then
+            data.progress[ch.id] = { page = p.page, pages = p.pages, percent = p.percent, at = p.at }
+            store:mark_dirty()
+        end
+        new.last_chapter = { id = ch.id, label = ch.label, order = ch.order, number = ch.number,
+            page = last.page, pages = last.pages, percent = last.percent }
+    else
+        new.last_chapter = { id = ch.id, label = ch.label, order = ch.order, number = ch.number }
+    end
+    new.last_read_at = math.max(new.last_read_at or 0, old.last_read_at or 0)
+    self.store:mark_dirty()
+    return true
 end
 
---- Una principale di una fonte tolta (MangaDot) lascia il posto a una fonte che c'è:
--- `prefer` se è attiva, altrimenti la migliore delle altre. Stato, Libreria e tracciamento
--- passano con `make_primary`, il capitolo in corso per numero.
-function Methods:_replace_gone_primary(work, prefer)
-    local old_key = work.primary
-    if not is_gone(self.data.series[old_key]) then return end
-    local best
-    if prefer and prefer ~= old_key and self.data.series[prefer] and not is_gone(self.data.series[prefer]) then
-        best = prefer
-    else
-        for _, k in ipairs(work.members) do
-            local e = self.data.series[k]
-            if e and k ~= old_key and not is_gone(e) and (not best or M.better_primary(e, self.data.series[best])) then
-                best = k
+--- Opere con una fonte tolta (MangaDot):
+-- - se la principale è tolta, passa a una fonte che c'è: `prefer` se è attiva, altrimenti
+--   la migliore delle altre (stato, Libreria, preferito, raccolte, tracciamento);
+-- - la principale prende il capitolo in corso della fonte tolta letta per ultima.
+-- `before`: le date di lettura di prima dell'unione, quando c'è stata.
+function Methods:_settle_gone(work, prefer, before)
+    local series = self.data.series
+    before = before or {}
+    if is_gone(series[work.primary]) then
+        local best
+        if prefer and prefer ~= work.primary and series[prefer] and contains(work.members, prefer)
+            and not is_gone(series[prefer]) then
+            best = prefer
+        else
+            for _, k in ipairs(work.members) do
+                local e = series[k]
+                if e and k ~= work.primary and not is_gone(e) and (not best or M.better_primary(e, series[best])) then
+                    best = k
+                end
+            end
+        end
+        if not best then return end
+        self:_set_primary(work, best)
+    end
+    local from
+    local function at(k) return before[k] or series[k].last_read_at or 0 end
+    for _, k in ipairs(work.members) do
+        local e = series[k]
+        if e and k ~= work.primary and is_gone(e) and e.last_chapter and (not from or at(k) > at(from)) then
+            from = k
+        end
+    end
+    if from then self:carry_progress(from, work.primary, before) end
+end
+
+--- Opere collegate prima della 0.39.2 (o con «Rendi principale» nella 0.39.0–0.39.1): la
+-- principale di una fonte tolta passa a una fonte che c'è, che prende il capitolo in corso.
+-- All'apertura della libreria; non cambia niente nelle opere senza fonti tolte.
+function Methods:settle_gone_works()
+    for _, work in pairs(self:_works()) do
+        if type(work) == "table" and type(work.members) == "table" and self.data.series[work.primary] then
+            for _, k in ipairs(work.members) do
+                if is_gone(self.data.series[k]) then self:_settle_gone(work) break end
             end
         end
     end
-    if not best then return end
-    self:make_primary(best)
-    self:carry_progress(old_key, best)
 end
 
 --- Collega `other` all'opera di `key` (la crea se serve). Le opere di entrambi si
@@ -190,12 +262,16 @@ function Methods:link(key, other, opts)
     local a, b = self.data.series[key], self.data.series[other]
     if not a or not b then return nil, "serie sconosciuta" end
     if not M.linkable(a) or not M.linkable(b) then return nil, "si collegano solo manga di fonti online" end
+    -- reading dates before the merge, which raises them to the latest of the work
+    local before = {}
+    for _, k in ipairs(self:members(key)) do before[k] = self.data.series[k].last_read_at or 0 end
+    for _, k in ipairs(self:members(other)) do before[k] = self.data.series[k].last_read_at or 0 end
     local works = self:_works()
     local wa, ida = self:work(key)
     local wb, idb = self:work(other)
     if wa and wa == wb then
-        if opts.primary then self:make_primary(opts.primary) end
-        self:_replace_gone_primary(wa, other)
+        if opts.primary and contains(wa.members, opts.primary) then self:_set_primary(wa, opts.primary) end
+        self:_settle_gone(wa, other, before)
         return wa
     end
     local work, id = wa, ida
@@ -233,26 +309,39 @@ function Methods:link(key, other, opts)
     self:_merge_library(work, work.members)
     self:_mirror(work.primary)
     self:_sync_reads(work)
-    self:_replace_gone_primary(work, other)
+    self:_settle_gone(work, other, before)
     self.store:mark_dirty()
     self:_emit("linked", work.primary)
     return work
 end
 
---- La fonte diventa la principale: la Libreria mostra lei, e il tracciamento passa a lei.
-function Methods:make_primary(key)
-    local work = self:work(key)
-    if not work then return nil, "la serie non ha altre fonti" end
-    if work.primary == key then return work end
+--- Passa la principale a `key`: Libreria, stato, raccolte e tracciamento (anche la scelta
+-- «Scollega da AniList», 0.39.3) vanno a lei.
+function Methods:_set_primary(work, key)
+    if work.primary == key then return end
     local old, new = self.data.series[work.primary], self.data.series[key]
     for _, f in ipairs(M.LIBRARY_FIELDS) do new[f] = old[f] end
     new.collections = copy_set(old.collections)
     if old.tracking then new.tracking, old.tracking = old.tracking, nil end
+    if old.tracking_off then
+        if not new.tracking then new.tracking_off = true end
+        old.tracking_off = nil
+    end
     new.anilist_id = new.anilist_id or old.anilist_id
     if (old.last_read_at or 0) > (new.last_read_at or 0) then new.last_read_at = old.last_read_at end
     work.primary = key
     self:_mirror(key)
     self.store:mark_dirty()
+end
+
+--- La fonte diventa la principale: la Libreria mostra lei, e il tracciamento passa a lei.
+-- Se la vecchia principale è di una fonte tolta, la nuova prende anche il capitolo in corso
+-- (0.39.3); una fonte tolta non torna principale finché nell'opera c'è una fonte attiva.
+function Methods:make_primary(key)
+    local work = self:work(key)
+    if not work then return nil, "la serie non ha altre fonti" end
+    self:_set_primary(work, key)
+    self:_settle_gone(work)
     return work
 end
 
@@ -262,11 +351,15 @@ function Methods:unlink(key)
     local work, id = self:work(key)
     if not work then return nil, "la serie non ha altre fonti" end
     if work.primary == key then
+        -- 0.39.3: a source Tascabile still has comes first, not MangaDot
         local next_key
         for _, k in ipairs(work.members) do
-            if k ~= key and self.data.series[k] then next_key = k break end
+            local e = self.data.series[k]
+            if k ~= key and e and (not next_key or (is_gone(self.data.series[next_key]) and not is_gone(e))) then
+                next_key = k
+            end
         end
-        if next_key then self:make_primary(next_key) end
+        if next_key then self:_set_primary(work, next_key) end
     end
     for i, k in ipairs(work.members) do
         if k == key then table.remove(work.members, i) break end
@@ -408,8 +501,7 @@ end
 -- poi una fonte che Tascabile ha ancora (MangaDot, tolta, non torna principale), poi
 -- la più letta di recente, poi quella in Libreria, poi quella in italiano.
 function M.better_primary(a, b)
-    local Registry = require("tascabile/sources/registry")
-    local gone_a, gone_b = Registry.gone(a.source) ~= nil, Registry.gone(b.source) ~= nil
+    local gone_a, gone_b = is_gone(a), is_gone(b)
     if gone_a ~= gone_b then return gone_b end
     if (a.last_read_at or 0) ~= (b.last_read_at or 0) then return (a.last_read_at or 0) > (b.last_read_at or 0) end
     if (a.in_library and 1 or 0) ~= (b.in_library and 1 or 0) then return a.in_library and true or false end
