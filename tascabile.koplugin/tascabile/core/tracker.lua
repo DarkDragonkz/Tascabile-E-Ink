@@ -246,6 +246,8 @@ function Tracker:_enqueue(p, fields, no_flush)
     op.key = p
     op.at = self.clock()
     op.seq = (tonumber(op.seq) or 0) + 1
+    -- a new change is a new try: the count and the wait of the old one do not apply
+    op.failures, op.retry_at = nil, nil
     if fields.progress ~= nil then op.progress, op.force_progress = fields.progress, fields.force_progress end
     if fields.status ~= nil then
         op.status, op.force_status, op.expect_status = fields.status, fields.force_status, t.synced_status
@@ -353,18 +355,22 @@ function Tracker.push(client, user, ops)
 end
 
 function Tracker:flush(on_done)
-    if self.flushing or not self:logged_in() or next(self.data.queue) == nil or not self:_online() then
+    local now = self.clock()
+    local ops = {}
+    for _, op in pairs(self.data.queue) do
+        -- revisione della 0.35.0: after an error AniList is asked again only later
+        if not (tonumber(op.retry_at) and op.retry_at > now) then
+            local copy = {}
+            for k, v in pairs(op) do copy[k] = v end
+            ops[#ops + 1] = copy
+        end
+    end
+    if self.flushing or not self:logged_in() or #ops == 0 or not self:_online() then
         if on_done then on_done(nil) end
         return
     end
     self.flushing = true
     local client, user = self:client(), self.account:user()
-    local ops = {}
-    for _, op in pairs(self.data.queue) do
-        local copy = {}
-        for k, v in pairs(op) do copy[k] = v end
-        ops[#ops + 1] = copy
-    end
     Async.run(function() return Tracker.push(client, user, ops) end, function(result, err)
         self.flushing = false
         self:_after_push(result, err)
@@ -372,24 +378,43 @@ function Tracker:flush(on_done)
     end)
 end
 
---- Errori che un nuovo tentativo non cambia (media unito o tolto, richiesta rifiutata).
-local PERMANENT = { api = true, not_found = true, invalid = true }
+--- Errori che vengono da AniList e non dalla rete (quelli di rete non si contano mai).
+-- Solo `not_found` (manga unito o tolto da AniList) è permanente: `api` e `invalid`
+-- possono venire da un guasto passeggero del server (revisione della 0.35.0) e la voce
+-- resta in coda, con un'attesa crescente fra un tentativo e l'altro.
+local COUNTED = { api = true, not_found = true, invalid = true }
+local PERMANENT = { not_found = true }
 Tracker.MAX_FAILURES = 3
+Tracker.RETRY_WAIT = { 60, 300, 900, 3600 } -- secondi; poi sempre l'ultimo
 
---- T-17: un invio non riuscito resta in coda; dopo `MAX_FAILURES` errori permanenti
--- si toglie, con il motivo nella schermata AniList e nel registro.
+local function field_names(op)
+    if op.status and op.progress then return "Stato e capitolo", "inviati" end
+    if op.status then return "Stato", "inviato" end
+    return "Capitolo letto", "inviato"
+end
+
+--- T-17: un invio non riuscito resta in coda. Dopo un errore di AniList si riprova più
+-- tardi; dopo `MAX_FAILURES` errori permanenti la voce si toglie e l'utente lo sa
+-- (avviso nella finestra di Tascabile, schermata AniList e registro).
 function Tracker:_push_failed(id, op, r)
     local msg = type(r.err) == "table" and r.err.message or tostring(r.err)
     self.last_error = msg
     local kind = type(r.err) == "table" and r.err.kind
-    if not (op and op.seq == r.seq and PERMANENT[kind or ""]) then return end
+    if not (op and op.seq == r.seq and COUNTED[kind or ""]) then return end
     op.failures = (tonumber(op.failures) or 0) + 1
-    if op.failures < Tracker.MAX_FAILURES then return end
+    if not PERMANENT[kind] or op.failures < Tracker.MAX_FAILURES then
+        local waits = Tracker.RETRY_WAIT
+        op.retry_at = self.clock() + waits[math.min(op.failures, #waits)]
+        return
+    end
     self.data.queue[id] = nil
     local e = self:entry(r.key)
     local title = e and e.title or ("manga " .. id)
-    self.last_error = "Invio ad AniList annullato per «" .. title .. "»: " .. msg
-    require("tascabile/util/log").warn("AniList: invio annullato dopo", op.failures, "errori:", title, msg)
+    local what, sent = field_names(op)
+    self.last_error = what .. " di «" .. title .. "» non " .. sent .. " ad AniList: " .. msg
+    require("tascabile/util/log").warn("AniList: invio tolto dalla coda dopo", op.failures, "errori:", title, msg)
+    self.data.pending[#self.data.pending + 1] = { kind = "dropped", key = r.key, title = title,
+        what = what, sent = sent, message = msg }
 end
 
 function Tracker:_unauthorized()
@@ -515,6 +540,14 @@ function Tracker:_reconcile(p, remote)
         else
             self:_ask({ kind = "remote_status_back", key = p, from = ss, to = rs,
                 current = AniList.FROM_LOCAL[e.reading_status or ""] })
+        end
+    elseif ss and e.in_library then
+        -- revisione della 0.35.0: AniList as last sent, but the Library's status is another
+        -- one (a send dropped or lost): it goes again, as the chapters do with n > s.
+        -- Not a lower status (that one asks first) nor one left behind by choice.
+        local mine = AniList.FROM_LOCAL[e.reading_status or ""]
+        if mine and mine ~= ss and t.status_hold ~= mine and AniList.rank(mine) >= AniList.rank(ss) then
+            push.status = mine
         end
     end
     lib.store:mark_dirty()
@@ -732,6 +765,14 @@ function Tracker:question(item)
                 .. "». Vuoi lo stesso stato anche qui?",
             buttons = { { id = "apply", text = "Usa «" .. status_label(item.to) .. "»" },
                         { id = "keep", text = "Tieni «" .. status_label(item.current or item.from) .. "»" } },
+        }
+    elseif item.kind == "dropped" then
+        return {
+            title = item.what .. " di «" .. tostring(item.title or title) .. "» non " .. item.sent .. " ad AniList",
+            text = tostring(item.message) .. "\nAniList ha risposto con lo stesso errore " .. Tracker.MAX_FAILURES
+                .. " volte: l'invio è stato tolto dalla coda. Su questo Kindle non cambia nulla; puoi"
+                .. " aggiornare la voce dal sito di AniList o collegare di nuovo la serie.",
+            buttons = { { id = "ok", text = "OK" } },
         }
     elseif item.kind == "local_status_back" then
         return {

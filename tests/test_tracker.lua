@@ -371,7 +371,15 @@ T.test("T-17: dopo un 429 l'invio si ferma; un errore permanente non resta in co
         { media = 2, key = "b", seq = 1, progress = 2 }, { media = 3, key = "c", seq = 1, progress = 2 } })
     T.eq(calls, 1, "una richiesta sola dopo il 429")
     T.ok(out.rate_limited)
-    -- a permanent error: given up after a few tries, with a line in the log
+    -- a 429 on the save too: the others wait
+    local saves = 0
+    client = { list_entry = function() return { progress = 0 } end,
+        save = function() saves = saves + 1 return nil, { kind = "rate_limited", message = "429" } end }
+    out = Tracker.push(client, { id = 7 }, { { media = 1, key = "a", seq = 1, progress = 2 },
+        { media = 2, key = "b", seq = 1, progress = 2 }, { media = 3, key = "c", seq = 1, progress = 2 } })
+    T.eq(saves, 1, "un salvataggio solo dopo il 429")
+    T.ok(out.rate_limited)
+    -- a transient error stays in the queue
     local env = setup("t17")
     env.net.online = false
     env.lib:set_read_upto(env.mw, 4, true)
@@ -380,13 +388,80 @@ T.test("T-17: dopo un 429 l'invio si ferma; un errore permanente non resta in co
     env.server.fail = { kind = "timeout", message = "tempo scaduto" }
     for _ = 1, 5 do env.tracker:flush() end
     T.eq(env.tracker:queue_size(), 1, "un errore passeggero resta in coda")
+end)
+
+T.test("T-17: api e invalid non tolgono mai la voce: resta in coda, con un'attesa crescente", function()
+    local env = setup("t17b")
+    env.lib:set_read_upto(env.mw, 5, true)
+    drain(env)
+    T.eq(env.tracker:queue_size(), 0, "inviato")
+    T.eq(env.server.list[30002].status, "CURRENT")
+    env.server.fail = { kind = "invalid", message = "Risposta di AniList non valida" }
+    env.lib:set_status(env.mw, "paused")
+    env.lib:set_read_upto(env.mw, 8, true)
+    for _ = 1, Tracker.MAX_FAILURES + 3 do
+        env.clock.t = env.clock.t + 24 * 3600
+        env.tracker:flush()
+    end
+    T.eq(env.tracker:queue_size(), 1, "la voce resta")
+    local before = #env.server.calls
+    env.tracker:flush()
+    T.eq(#env.server.calls, before, "subito dopo un errore nessun nuovo tentativo")
+    env.server.fail = { kind = "api", message = "Errore interno di AniList" }
+    env.clock.t = env.clock.t + 24 * 3600
+    env.tracker:flush()
+    T.eq(env.tracker:queue_size(), 1)
+    -- AniList answers again: status and chapter arrive
+    env.server.fail = nil
+    env.clock.t = env.clock.t + 24 * 3600
+    env.tracker:flush()
+    T.eq(env.server.list[30002].status, "PAUSED")
+    T.eq(env.server.list[30002].progress, 8)
+    T.eq(env.tracker:queue_size(), 0)
+end)
+
+T.test("T-17: not_found toglie la voce solo dopo MAX_FAILURES errori, e lo dice all'utente", function()
+    local env = setup("t17c")
+    env.lib:set_read_upto(env.mw, 5, true)
+    drain(env)
+    env.server.fail = { kind = "not_found", message = "AniList: manga non trovato" }
+    env.lib:set_status(env.mw, "paused") -- first try, first error
+    for _ = 2, Tracker.MAX_FAILURES - 1 do
+        env.clock.t = env.clock.t + 24 * 3600
+        env.tracker:flush()
+    end
+    T.eq(env.tracker:queue_size(), 1, "dopo MAX_FAILURES - 1 errori la voce c'è ancora")
     local Log = require("tascabile/util/log")
     Log.recent = {}
-    env.server.fail = { kind = "api", message = "AniList: media non valido" }
-    for _ = 1, Tracker.MAX_FAILURES do env.tracker:flush() end
-    T.eq(env.tracker:queue_size(), 0, "tolto dopo gli errori permanenti")
-    T.contains(env.tracker.last_error or "", "media non valido")
-    T.ok(Log.has("AniList"), "nel registro")
+    env.clock.t = env.clock.t + 24 * 3600
+    env.tracker:flush()
+    T.eq(env.tracker:queue_size(), 0, "tolta")
+    T.ok(Log.has("Berserk"), "nel registro")
+    local q = env.questions[#env.questions]
+    T.ok(q, "avviso all'utente")
+    T.contains(q and q.q.title or "", "Stato di «Berserk» non inviato ad AniList")
+    if q then q.answer("ok") end
+    -- an error about an older send does not count after a new change
+    local op = { media = 30002, key = env.mw, seq = 5, status = "PAUSED" }
+    env.tracker.data.queue["30002"] = op
+    for _ = 1, Tracker.MAX_FAILURES do
+        env.tracker:_push_failed("30002", op, { media = 30002, key = env.mw, seq = 4, err = env.server.fail })
+    end
+    T.ok(env.tracker.data.queue["30002"], "errori su dati vecchi non contano")
+end)
+
+T.test("T-17: uno stato della Libreria non arrivato su AniList torna in coda al pull", function()
+    local env = setup("t17d")
+    env.lib:set_read_upto(env.mw, 5, true)
+    drain(env)
+    env.net.online = false
+    env.lib:set_status(env.mw, "paused")
+    T.eq(env.tracker:queue_size(), 1)
+    env.tracker.data.queue = {} -- lost (0.35.0 dropped it after three errors)
+    env.net.online = true
+    env.tracker:pull({ force = true })
+    drain(env)
+    T.eq(env.server.list[30002].status, "PAUSED", "lo stato della Libreria arriva su AniList")
 end)
 
 T.test("T-21: dopo un cambio della fonte principale coda e domande seguono la serie", function()

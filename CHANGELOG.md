@@ -4,6 +4,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+- AniList: un invio non riuscito per un errore di AniList (`api`, `invalid`) non si toglie più
+  dalla coda dopo 3 tentativi: può venire da un guasto passeggero. Resta in coda e si riprova più
+  tardi (1, 5, 15 minuti, poi ogni ora). Si toglie solo un manga che AniList non trova più, dopo 3
+  risposte uguali, e l'utente lo sa: «Stato di «X» non inviato ad AniList». Al pull uno stato della
+  Libreria che non è arrivato su AniList torna in coda, come già il capitolo letto (T-17).
+
 ## [0.35.1] — 2026-12-13
 
 Ritocchi della revisione della 0.34.0 (gruppo 5, blocco A): 2 problemi medi e 4 bassi.
