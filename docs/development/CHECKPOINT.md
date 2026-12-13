@@ -290,7 +290,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   M3a, M4c della revisione comprese). Tempi di `describe` sulla cronologia della copia del Kindle
   (PC, 18 voci): 0.37.3 55,7 ms con 9 archivi, 0.37.4 73,5 ms con 11 archivi ma 14 righe
   descritte invece di 11 (le 3 in più sono letture vecchie, ritrovate coi nomi della 0.8.0).
-  Le letture nuove non caricano archivi. 414 test, luacheck 0.
+  Le letture nuove non caricano archivi. 414 test, luacheck 0. CI e ZIP a posto. Prova E-3
+  nell'emulatore con copia del Kindle (0.36.2 + LibriMela 4.10.22 → 0.37.5 dal menu): aggiornamento
+  e riavvio senza errori; il Capitolo 182 letto online scrive nella mappa serie, capitolo e
+  «Capitolo 182»; dopo «Svuota» Più letti senza «Senza titolo»; nella Libreria di LibriMela la
+  pressione lunga su una serie di Tascabile mostra le azioni 1.1 (Leggi il successivo, Segna tutto,
+  Scarica capitoli…, Apri la scheda…); Altro › AniList collegato, sincronizzazione senza
+  `mutation`; uscita da Spegni › Esci da KOReader.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
