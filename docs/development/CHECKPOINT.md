@@ -146,6 +146,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   Hentai e Smut); MangaWorld e WeebCentral sempre filtrati. Corretti gli id Atsumaru con `-` e `_`.
   Indagine sul sito in `correzioni/atsu-18-indagine.md` delle note condivise. 9 mutazioni sulle
   modifiche fanno fallire la suite. 407 test.
+  ZIP della release controllato (SHA-256, versione, contenuto del tag più LICENSE e
+  THIRD_PARTY_NOTICES). Aggiornamento dall'app provato nell'emulatore nei due ordini con LibriMela
+  (0.36.1 → 0.36.2, 4.10.21 → 4.10.22), dallo ZIP della 0.36.1 con l'interruttore 18+ acceso
+  (globale e per Atsumaru, MangaWorld, WeebCentral, scritto dalla 0.36.1 stessa) e un CBZ: dopo
+  l'aggiornamento `settings.lua` non ha più chiavi per adulti e le altre impostazioni restano;
+  «Gestione delle fonti» senza interruttori 18+; in `library.lua` cambiano solo la registrazione
+  del CBZ, la risposta «Annulla» allo spostamento e il giorno del backup; nessuna
+  `tascabile.koplugin.old` né `.update`; Libreria e AniList si aprono senza errori.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
