@@ -119,19 +119,14 @@ end
 
 function Tracking:choose(media)
     local app, tracker = self.app, tracker_of(self.app)
-    local current = tracker:tracking(self.key)
     local function apply()
         local ok, err = tracker:track(self.key, media, "search")
         if not ok then return app:alert(tostring(err)) end
         if app:save_ctx() then app:notice("Collegata a «" .. (media.title or "AniList") .. "»") end
         app:refresh()
     end
-    if current and current.media ~= media.id then
-        app:confirm("Collegare la serie a «" .. (media.title or "") .. "» invece della voce attuale?\nSu AniList la voce attuale resta com'è.",
-            "Collega", apply, { title = "Cambia collegamento" })
-    else
-        apply()
-    end
+    -- S-03: on AniList the current entry stays as it is: no confirmation
+    apply()
 end
 
 function Tracking:link_known()
@@ -158,13 +153,12 @@ function Tracking:status_menu()
     app:menu("Stato di lettura", items)
 end
 
-function Tracking:confirm_untrack()
+--- S-03: on AniList the entry stays as it is: at once, with a notice.
+function Tracking:untrack()
     local app = self.app
-    app:confirm("Scollegare la serie da AniList?\nSu AniList la voce resta com'è; qui non si sincronizza più e non si ricollega da sola.",
-        "Scollega", function()
-            tracker_of(app):untrack(self.key)
-            app:refresh()
-        end, { title = "Scollega da AniList" })
+    tracker_of(app):untrack(self.key)
+    app:notice("Scollegata da AniList: qui non si sincronizza più")
+    app:refresh()
 end
 
 function Tracking:open_account()
@@ -233,7 +227,7 @@ function Tracking:build(w, h)
                 app:online(function() tracker:pull({ force = true }) app:notice("Sincronizzazione avviata") end)
             end, { primary = true, height = C.px(44), size = 16 }),
             C.hspace(C.px(16)),
-            C.button(theme, "Scollega da AniList", bw, function() self:confirm_untrack() end, { height = C.px(44), size = 16 }),
+            C.button(theme, "Scollega da AniList", bw, function() self:untrack() end, { height = C.px(44), size = 16 }),
         }), C.vspace(C.px(8)) })
     else
         local known, from = tracker:known_media(p)

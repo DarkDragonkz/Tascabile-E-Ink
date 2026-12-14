@@ -89,9 +89,10 @@ function More:gateway_rows(row)
     local origin = s:get("gateway_url")
     local token = s:get("gateway_token")
     local has_token = Gateway.valid_token(token)
-    local function applied(ok, warning)
+    local function applied(ok, warning, done)
         if not ok then return app:alert(warning) end
         ctx:reload_gateway()
+        if done then app:notice(done) end
         app:refresh()
         if warning then app:alert(warning) end
     end
@@ -154,10 +155,10 @@ function More:gateway_rows(row)
         end)
     end })
     if origin or has_token then
+        -- S-03: deletes no file: at once, with a notice
         row({ title = "Rimuovi indirizzo e token del Gateway", callback = function()
-            app:confirm("Rimuovere indirizzo e token del Network Gateway?", "Rimuovi", function()
-                applied(s:clear_gateway())
-            end, { title = "Network Gateway" })
+            local ok, warning = s:clear_gateway()
+            applied(ok, warning, "Network Gateway rimosso")
         end })
     end
 end
@@ -208,13 +209,11 @@ function More:collection_actions(name)
                 app:refresh()
             end)
         end },
-        { text = "Elimina…", callback = function()
-            app:confirm("Eliminare la raccolta «" .. name .. "»? Le serie restano nella Libreria, "
-                .. "solo fuori da questa raccolta.", "Elimina", function()
-                lib:delete_collection(name)
-                if app:save_data(lib) then app:notice("Raccolta eliminata") end
-                app:refresh()
-            end, { title = "Elimina raccolta" })
+        -- S-03: the series stay in the Library: at once, with a notice
+        { text = "Elimina", callback = function()
+            lib:delete_collection(name)
+            if app:save_data(lib) then app:notice("Raccolta eliminata: le serie restano nella Libreria") end
+            app:refresh()
         end },
     })
 end
@@ -246,7 +245,8 @@ function More:root_rows()
     end
     section("Preferenze")
     self:category_row(row, "lettura", "Direzione, doppie pagine e fine capitolo")
-    self:category_row(row, "aspetto", "Colori e aggiornamento E-Ink")
+    -- S-05: inside LibriMela colours and flashes are LibriMela's: only the catalogues' columns
+    self:category_row(row, "aspetto", hub and "Copertine per riga nei cataloghi" or "Colori e aggiornamento E-Ink")
     self:category_row(row, "fonti", "Cataloghi, lingue e verifica delle fonti")
     self:category_row(row, "archivio", "Cartella, cache e spazio libero")
     section("Servizi e dati")
@@ -267,7 +267,8 @@ function More:root_rows()
             right = tostring(#collections), callback = function() self:collections_menu() end })
     end
     self:category_row(row, "dati", "Esporta, crea e ripristina backup")
-    self:category_row(row, "aggiornamenti", "Versione installata " .. ctx.VERSION)
+    -- S-05: inside LibriMela updates are in its Altro › Aggiornamenti (Tascabile's row there)
+    if not hub then self:category_row(row, "aggiornamenti", "Versione installata " .. ctx.VERSION) end
     self:category_row(row, "info", "Plugin, integrazione e licenze")
     return rows
 end
@@ -290,6 +291,9 @@ function More:rows()
         app:menu(title, items)
     end
     local cat = self.category
+    -- S-05: inside LibriMela the settings LibriMela already rules are not shown (the
+    -- saved values do not act there either: App:_load_theme, App:refresh, main.lua)
+    local hub = app.hub and app:hub()
 
     if cat == "archivio" then
     section("Download")
@@ -347,6 +351,7 @@ function More:rows()
             { "koreader", "Come KOReader" } },
             function(v) s:set("chapter_end", v) app:save_data(s) app:refresh() end)
     end })
+    if not hub then
     row({ title = "Barra di stato nei capitoli", subtitle = s:get("reader_footer") == "hide" and "Nascosta: la tavola usa tutto lo schermo"
         or "Quella di KOReader, come negli altri documenti",
         right = s:get("reader_footer") == "hide" and "Nascosta" or "Come KOReader", callback = function()
@@ -354,6 +359,7 @@ function More:rows()
             { { "hide", "Nascosta" }, { "show", "Come KOReader" } },
             function(v) s:set("reader_footer", v) app:save_data(s) app:refresh() end)
     end })
+    end
     section("Dopo la lettura")
     row({ title = "Torna a Tascabile dopo la lettura", subtitle = "Chiudendo il capitolo si riapre la scheda",
         right = on_off(s:get("return_after_reading")), switch = s:get("return_after_reading") and true or false,
@@ -363,14 +369,16 @@ function More:rows()
     section("Schermo")
     local screen_color = require("tascabile/ui/theme").screen_color()
     local desc, value = More.color_description(screen_color, s:get("color_mode"), app.theme and app.theme.screen_inverted)
-    if screen_color then
-        row({ title = "Colori", subtitle = desc, subtitle_lines = 2, right = value, callback = function()
-            pick("Colori", s:get("color_mode") == "gray" and "gray" or "auto",
-                { { "auto", "A colori" }, { "gray", "Bianco e nero" } },
-                function(v) if v ~= (s:get("color_mode") == "gray" and "gray" or "auto") then app:set_color_mode(v) end end)
-        end })
-    else
-        row({ title = "Colori", subtitle = desc, right = value, chevron = false })
+    if not hub then
+        if screen_color then
+            row({ title = "Colori", subtitle = desc, subtitle_lines = 2, right = value, callback = function()
+                pick("Colori", s:get("color_mode") == "gray" and "gray" or "auto",
+                    { { "auto", "A colori" }, { "gray", "Bianco e nero" } },
+                    function(v) if v ~= (s:get("color_mode") == "gray" and "gray" or "auto") then app:set_color_mode(v) end end)
+            end })
+        else
+            row({ title = "Colori", subtitle = desc, right = value, chevron = false })
+        end
     end
     -- 0.40.1: was in Tascabile's Libreria (Scaffale set 4); the catalogues' grids keep it
     row({ title = "Colonne dei cataloghi", subtitle = "Copertine per riga nei cataloghi delle fonti",
@@ -378,12 +386,14 @@ function More:rows()
         pick("Colonne dei cataloghi", s:get("library_columns"), { { 2, "2" }, { 3, "3" }, { 4, "4" } },
             function(n) s:set("library_columns", n) app:save_data(s) app:refresh() end)
     end })
+    if not hub then
     row({ title = "Refresh completo", subtitle = "Ogni quanti cambi di pagina pulire lo schermo",
         right = s:get("full_refresh_every") == 0 and "Mai" or ("Ogni " .. s:get("full_refresh_every")), callback = function()
         local choices = {}
         for _, n in ipairs({ 1, 3, 6, 10, 0 }) do choices[#choices + 1] = { n, n == 0 and "Mai" or ("Ogni " .. n) } end
         pick("Refresh completo", s:get("full_refresh_every"), choices, function(n) s:set("full_refresh_every", n) app:save_data(s) app:refresh() end)
     end })
+    end
 
     elseif cat == "fonti" then
     section("Fonti")

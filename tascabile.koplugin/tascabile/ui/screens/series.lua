@@ -397,15 +397,8 @@ function Series:download_menu()
     items[#items + 1] = { text = "Prossimi 10 da leggere", callback = function() self:enqueue(pick(function(ch, s) return s and not data.read[ch.id] end, 10)) end }
     for _, it in ipairs({
         { text = "Tutti i non letti", callback = function() self:enqueue(pick(function(ch) return not data.read[ch.id] end)) end },
-        { text = "Tutti (" .. #data.chapters .. ")", callback = function()
-            -- asks only when something is left to download, saying how much
-            local ids = pick(function() return true end)
-            if #ids == 0 then return self:enqueue(ids) end
-            self.app:confirm("Scaricare " .. (#ids == 1 and "1 capitolo" or (#ids .. " capitoli")) .. " di «"
-                .. (self.entry.title or "") .. "»?\nOccupano spazio sul Kindle; si possono eliminare quando vuoi "
-                .. "da Download o dalla scheda.", "Scarica", function() self:enqueue(ids) end,
-                { title = "Scarica tutti" })
-        end },
+        -- S-03: deletes nothing, so at once; the notice says how many went in the queue
+        { text = "Tutti (" .. #data.chapters .. ")", callback = function() self:enqueue(pick(function() return true end)) end },
         { text = "Seleziona capitoli…", callback = function() self.selecting = true self.app:refresh() end },
     }) do items[#items + 1] = it end
     self.app:menu("Scarica capitoli", items)
@@ -550,16 +543,22 @@ function Series:chapter_menu(ch)
             local _, err = queue:enqueue(self.key, { ch.id })
             done(err == nil, err)
         end)
-        add("Togli dalla cache", function() done(queue:delete_download(self.key, ch.id)) end)
+        -- S-03: it deletes a file, so it asks
+        add("Togli dalla cache", function()
+            app:confirm("Togliere dalla cache “" .. text.chapter_label(ch.label) .. "”?\nSi libera " .. text.bytes(fs.size(info.path)) ..
+                ". Il progresso di lettura resta salvato; il capitolo si può riaprire online.", "Togli", function()
+                done(queue:delete_download(self.key, ch.id))
+            end, { title = "Togli dalla cache" })
+        end)
     elseif state == "imported" then
         add("Elimina il file importato…", function() self:confirm_delete_imported(ch, info) end)
     elseif state == "missing" or state == "damaged" then
         if self.source then add("Scarica di nuovo", function() Bridge.redownload(app.ctx, self.key, ch.id, { app = app }) end) end
+        -- S-03: deletes no file (letture e progressi restano): at once, with a notice
         add("Dimentica il file", function()
-            app:confirm("Dimenticare il file di “" .. text.chapter_label(ch.label) .. "”?\nIl capitolo resta nella serie; letture e progressi restano salvati."
-                .. ((state == "damaged") and "\nIl file non viene cancellato." or ""), "Dimentica", function()
-                done(lib:forget_file(self.key, ch.id))
-            end, { title = "Dimentica il file" })
+            local ok, err = lib:forget_file(self.key, ch.id)
+            if ok then app:notice("File dimenticato: il capitolo resta nella serie") end
+            done(ok, err or (not ok and "File non dimenticato") or nil)
         end)
     elseif self.source then
         add("Scarica", function() self:enqueue({ ch.id }) end)

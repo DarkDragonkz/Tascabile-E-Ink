@@ -4,6 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Cambiato (scelte dell'utente sull'analisi dell'interfaccia, gruppo 2)
+
+- **S-05:** dentro LibriMela le Impostazioni Tascabile non mostrano più «Barra di stato nei
+  capitoli», «Colori» (bianco e nero), «Refresh completo» e la pagina Aggiornamenti (è in Altro ›
+  Aggiornamenti di LibriMela), e il menu del lettore non ha più «Inverti la direzione di
+  lettura» (c'è nel pannello del lettore). I valori già salvati restano nel file ma dentro
+  LibriMela non agiscono: colori, lampi e barra di stato sono quelli di LibriMela. Da soli, in
+  Esplora ridotta, tutto resta com'era. Il controllo automatico degli aggiornamenti di
+  Tascabile resta acceso come prima.
+- **S-03:** conferme solo per cancellare file. «Scarica tutti», «Togli i non riusciti»,
+  «Dimentica il file», «Scollega» di una fonte, il cambio di collegamento AniList, «Scollega da
+  AniList», «Esci da AniList», «Elimina» di una raccolta e «Rimuovi indirizzo e token del
+  Gateway» agiscono subito, con un avviso; se non riescono lo dicono, senza avviso di riuscita.
+  «Togli dalla cache» di un capitolo ora chiede conferma, perché cancella il file.
+
 ## [0.41.0] — 2026-12-14
 
 Le prime scelte dell'utente sull'analisi dell'interfaccia (S-01, S-08, S-14…S-19): un fumetto

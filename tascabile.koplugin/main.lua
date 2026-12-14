@@ -387,6 +387,8 @@ end
 -- Al tick successivo, dopo i ReaderReady degli altri moduli.
 function Tascabile:hide_footer()
     if context().settings:get("reader_footer") ~= "hide" then return end
+    -- S-05: with LibriMela the status bar is its own (its reader panel)
+    if require("tascabile/ui/librimela").hosting() then return end
     UIManager:nextTick(function()
         local view = self.ui and self.ui.view
         local footer = view and view.footer
@@ -604,7 +606,7 @@ function Tascabile:addToMainMenu(menu_items)
         sorting_hint = "main",
         sub_item_table_func = function()
             local tracked = self:tracking() ~= nil
-            return {
+            local items = {
                 {
                     text = "Apri Tascabile",
                     callback = function()
@@ -634,11 +636,15 @@ function Tascabile:addToMainMenu(menu_items)
                         end
                     end,
                 },
-                {
+            }
+            -- S-05: with LibriMela its reader panel has the reading direction
+            if not require("tascabile/ui/librimela").hosting() then
+                items[#items + 1] = {
                     text = "Inverti la direzione di lettura",
                     callback = function() self.ui:handleEvent(Event:new("ToggleReadingOrder")) end,
-                },
-            }
+                }
+            end
+            return items
         end,
     }
 end

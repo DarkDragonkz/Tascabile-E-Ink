@@ -92,6 +92,13 @@ function M.safe(api)
     return proxy
 end
 
+--- S-05: LibriMela è l'interfaccia in uso, anche dentro un capitolo (dove `active()` è
+-- falso). Allora le impostazioni di Tascabile che LibriMela comanda già (barra di stato,
+-- «Inverti la direzione») non si mostrano e non agiscono.
+function M.hosting()
+    return M.bricks_api() ~= nil
+end
+
 --- I «mattoni» delle schermate di LibriMela (UI Integration API 1.2, LibriMela
 -- 4.0.0-alpha.13): largeTitle, groupCaption, searchField, group, segmented,
 -- roundButton. nil con LibriMela più vecchio, spento o assente: allora Tascabile

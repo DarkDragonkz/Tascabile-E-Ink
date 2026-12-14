@@ -92,11 +92,10 @@ function Bulk.remove_failed(app)
     local q = app.ctx.queue
     local n = q:failed_count()
     if n == 0 then return app:notice("Nessun download non riuscito") end
-    app:confirm("Togliere dalla coda " .. plural(n, "capitolo non riuscito", "capitoli non riusciti") .. "?\n"
-        .. "Si potranno scaricare di nuovo dalla scheda della serie.", "Togli", function()
-            q:clear_finished()
-            app:refresh()
-        end, { title = "Coda dei download" })
+    -- S-03: at once, with a notice (they can be downloaded again from the series page)
+    q:clear_finished()
+    app:notice(plural(n, "capitolo non riuscito tolto", "capitoli non riusciti tolti") .. " dalla coda")
+    app:refresh()
 end
 
 --- Riprova i capitoli non riusciti (con la coda in pausa restano in attesa).

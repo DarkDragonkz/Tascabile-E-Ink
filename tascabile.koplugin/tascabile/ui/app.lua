@@ -132,6 +132,8 @@ function App:_load_theme()
     local s = self.ctx.settings
     local color = Theme.use_color(s)
     if self.integrated and self.host == "librimela" then
+        -- S-05: LibriMela's colour rendering rules; a saved «bianco e nero» does not act
+        color = Theme.screen_color()
         -- inside LibriMela: its colours and serif titles; night mode is KOReader's
         -- inversion there (no pre-inverted dark palette)
         local LM = require("tascabile/ui/librimela")
@@ -372,7 +374,9 @@ function App:refresh(mode)
     local refresh = "ui"
     if mode == "flip" or mode == "page" then
         self.refresh_count = self.refresh_count + 1
-        local every = self.ctx.settings:get("full_refresh_every") or 6
+        -- S-05: inside LibriMela no periodic full refresh of Tascabile's own (LibriMela's
+        -- screens flash only by its rules); a saved «Refresh completo» does not act
+        local every = self:hub() and 0 or self.ctx.settings:get("full_refresh_every") or 6
         if every > 0 and self.refresh_count >= every then
             self.refresh_count = 0
             refresh = "full"

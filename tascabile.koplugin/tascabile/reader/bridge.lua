@@ -349,13 +349,12 @@ function Bridge.file_problem(ctx, key, chapter_id, state, info, reason, opts)
         add("Apri comunque", function() Bridge.open_file(ctx, path, key, chapter_id, opts) end)
     end
     if info then
+        -- S-03: deletes no file (letture e progressi restano): at once, with a notice
         add("Dimentica il file", function()
-            Sheet.confirm("Dimenticare il file di “" .. label .. "”?\nIl capitolo resta nella serie; letture e progressi restano salvati."
-                .. (state ~= "missing" and "\nIl file non viene cancellato." or ""), "Dimentica", function()
-                    local ok, err = lib:forget_file(key, chapter_id)
-                    if not ok and err then Sheet.message(err, nil, sheet_opts) end
-                    refresh(opts)
-                end, { app = opts.app, settings = ctx.settings, title = "Dimentica il file" })
+            local ok, err = lib:forget_file(key, chapter_id)
+            Sheet.message(ok and "File dimenticato: il capitolo resta nella serie"
+                or ("File non dimenticato: " .. tostring(err or "errore")), ok and 2 or nil, sheet_opts)
+            refresh(opts)
         end)
     end
     refresh(opts)

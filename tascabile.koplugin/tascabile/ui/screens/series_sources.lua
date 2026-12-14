@@ -9,6 +9,7 @@ Le letture valgono per numero di capitolo su tutte le fonti (storage/works.lua).
 ]]
 
 local C = require("tascabile/ui/components")
+local logger = require("logger")
 local Grid = require("tascabile/ui/grid")
 local Logos = require("tascabile/ui/logos")
 local Works = require("tascabile/storage/works")
@@ -193,17 +194,20 @@ function SeriesSources:link(item)
     end)
 end
 
-function SeriesSources:confirm_unlink(key)
+--- S-03: deletes nothing (capitoli letti, progressi e download restano): at once.
+function SeriesSources:unlink(key)
     local app, lib = self.app, self.app.ctx.library
     local entry = lib:get(key)
     local source = app.ctx:source(entry.source)
-    app:confirm("Scollegare " .. (source and source.name or entry.source) .. " da questa serie?\n" ..
-        "Capitoli letti, progressi e download di questa fonte restano salvati; la fonte esce dalla Libreria.",
-        "Scollega", function()
-            lib:unlink(key)
-            app:save_data(lib)
-            app:refresh()
-        end, { title = "Scollega fonte" })
+    local name = source and source.name or entry.source
+    local ok, err = lib:unlink(key)
+    if not ok then
+        logger.warn("Tascabile: fonte non scollegata:", err)
+        app:notice(name .. " non scollegata: " .. tostring(err or "errore"))
+        return app:refresh()
+    end
+    if app:save_data(lib) then app:notice(name .. " scollegata: letture, progressi e download restano") end
+    app:refresh()
 end
 
 --- Descrizione di una fonte collegata: lingua, capitoli, ultimo aggiornamento.
@@ -249,7 +253,7 @@ function SeriesSources:build(w, h)
             trailing = C.text(theme, "Principale", 15, { bold = true })
         else
             local bw = C.px(170)
-            local unlink = C.button(theme, "Scollega", C.px(38), function() self:confirm_unlink(k) end,
+            local unlink = C.button(theme, "Scollega", C.px(38), function() self:unlink(k) end,
                 { height = C.px(38), size = 14, icon = "close" })
             -- 0.39.3: a source that is gone (MangaDot) does not become primary again
             if require("tascabile/storage/works").is_gone(entry) then
@@ -269,7 +273,7 @@ function SeriesSources:build(w, h)
             title = name, subtitle = self:describe(entry), bold = true,
             leading = thumb, leading_w = thumb_w + C.px(12),
             trailing = trailing, height = C.px(ROW_H),
-            hold = (#members > 1) and function() self:confirm_unlink(k) end or nil,
+            hold = (#members > 1) and function() self:unlink(k) end or nil,
         })
     end
     blocks[#blocks + 1] = C.vgroup({ C.group_header(theme, w, "Collegate"), C.group(theme, w, rows) })

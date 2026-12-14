@@ -1843,9 +1843,10 @@ T.test("Raccolte: rinomina ed elimina da Altro; colonne dei cataloghi in Aspetto
     T.ok(lib:get(key).collections["Rinominata R5"], "la serie resta nella sua raccolta")
     lib:delete_collection("Altra R5")
     root:collection_actions("Rinominata R5")
-    pick("Elimina…")
-    T.eq(asked.title, "Elimina raccolta")
-    T.contains(asked.text, "Le serie restano")
+    asked = nil
+    pick("Elimina")
+    T.eq(asked, nil, "S-03: «Elimina raccolta» senza conferma")
+    T.contains(notices[#notices], "Raccolta eliminata")
     T.eq(lib:get(key).collections["Rinominata R5"], nil, "tolta dalla serie")
     T.ok(lib:get(key).in_library, "la serie resta nella Libreria")
     for _, name in ipairs(lib:collections()) do T.ok(name ~= "Rinominata R5") end
@@ -2535,8 +2536,9 @@ T.test("UI N-06: file sparito o danneggiato → avviso con le scelte, la finestr
     Bridge.read(ctx, key, ch.id, { app = a })
     dlg = S.last("choice")
     T.contains(dlg.text, "danneggiato o incompleto")
+    S.shown = {}
     for _, b in ipairs(dlg.buttons_list) do if b.text == "Dimentica il file" then b.callback() end end
-    S.last("confirm").ok_callback()
+    T.eq(S.last("confirm"), nil, "S-03: «Dimentica il file» senza conferma")
     T.eq(ctx.library:file_state(key, ch.id), "online")
     T.ok(fs.is_file(p), "il file non viene cancellato")
     T.eq(ctx.library:progress(key, ch.id).page, 5)
@@ -3152,6 +3154,97 @@ T.test("§30: i messaggi citano il percorso giusto delle impostazioni (Altro o I
     app.hub = hub
 end)
 
+T.test("S-05: dentro LibriMela niente barra di stato, bianco e nero, refresh completo né Aggiornamenti, e i valori salvati non agiscono", function()
+    local More = require("tascabile/ui/screens/more")
+    local UIManager = require("ui/uimanager")
+    local function titles(cat)
+        local t = {}
+        for _, r in ipairs(More.new(app, cat):rows()) do if r.title then t[r.title] = r end end
+        return t
+    end
+    local s = ctx.settings
+    local keep = { app.hub, app.integrated, app.host, s:get("full_refresh_every"), s:get("color_mode"), UIManager.setDirty, S.COLOR,
+        app.content_w, app.content_h }
+    local asked
+    local ok, err = pcall(function()
+        S.COLOR = true
+        s:set("full_refresh_every", 1)
+        s:set("color_mode", "gray")
+        UIManager.setDirty = function(_, _w, fn) asked = { fn() } end
+        -- Tascabile da solo (Esplora ridotta): tutto come prima
+        app.hub = function() return false end
+        T.ok(titles(nil)["Aggiornamenti"], "da solo: Aggiornamenti c'è")
+        T.ok(titles("lettura")["Barra di stato nei capitoli"], "da solo: barra di stato c'è")
+        T.ok(titles("aspetto")["Refresh completo"], "da solo: refresh completo c'è")
+        T.ok(titles("aspetto")["Colori"], "da solo: colori c'è")
+        app.refresh_count = 0
+        app:refresh("flip")
+        T.eq(asked[1], "full", "da solo: «ogni 1» vale ancora")
+        app:_load_theme()
+        T.eq(app.theme.color, false, "da solo: «bianco e nero» vale ancora")
+        -- dentro LibriMela: comanda LibriMela
+        app.hub = function() return true end
+        app.integrated, app.host = true, "librimela"
+        app.content_w, app.content_h = app.dimen.w, app.dimen.h
+        T.eq(titles(nil)["Aggiornamenti"], nil, "Aggiornamenti è in Altro di LibriMela")
+        T.eq(titles("lettura")["Barra di stato nei capitoli"], nil, "la barra di stato è quella di LibriMela")
+        T.eq(titles("aspetto")["Refresh completo"], nil, "i lampi li conta LibriMela")
+        T.eq(titles("aspetto")["Colori"], nil, "i colori sono quelli di LibriMela")
+        T.ok(titles("aspetto")["Colonne dei cataloghi"], "resta la voce dei cataloghi")
+        app.refresh_count = 0
+        for _ = 1, 3 do
+            app:refresh("flip")
+            T.ok(asked[1] ~= "full", "«ogni 1» salvato non lampeggia dentro LibriMela")
+        end
+        app:_load_theme()
+        T.eq(app.theme.color, true, "«bianco e nero» salvato non spegne i colori dentro LibriMela")
+    end)
+    app.hub, app.integrated, app.host = keep[1], keep[2], keep[3]
+    s:set("full_refresh_every", keep[4])
+    s:set("color_mode", keep[5])
+    UIManager.setDirty, S.COLOR = keep[6], keep[7]
+    app.content_w, app.content_h = keep[8], keep[9]
+    app:_load_theme()
+    assert(ok, err)
+end)
+
+T.test("S-05: dentro LibriMela il menu del lettore non ha «Inverti la direzione» e la barra di stato resta a LibriMela", function()
+    local LM = require("tascabile/ui/librimela")
+    local UIManager = require("ui/uimanager")
+    local saved_lm, saved_tick = package.loaded[LM.MODULE], UIManager.nextTick
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local reader_ui = {
+        menu = { registerToMainMenu = function() end },
+        document = { file = cbz_path, getPageCount = function() return 24 end },
+        getCurrentPage = function() return 1 end,
+        handleEvent = function() end,
+    }
+    local function texts(plugin)
+        local items, t = {}, {}
+        plugin:addToMainMenu(items)
+        for _, it in ipairs(items.tascabile.sub_item_table_func()) do t[it.text] = true end
+        return t
+    end
+    local ticks = 0
+    local ok, err = pcall(function()
+        UIManager.nextTick = function() ticks = ticks + 1 end
+        local plugin = Plugin:new({ ui = reader_ui })
+        T.ok(texts(plugin)["Inverti la direzione di lettura"], "da solo: c'è")
+        plugin:hide_footer()
+        T.eq(ticks, 1, "da solo: la barra di stato si nasconde come prima")
+        -- LibriMela is the interface (inside a book `active()` is false, `available()` true)
+        package.loaded[LM.MODULE] = { API_VERSION = 1, MINOR = 7, active = function() return false end,
+            available = function() return true end, attach = function() end }
+        T.eq(texts(plugin)["Inverti la direzione di lettura"], nil, "dentro LibriMela: il pannello del lettore basta")
+        T.ok(texts(plugin)["Capitolo successivo"], "il resto del menu resta")
+        plugin:hide_footer()
+        T.eq(ticks, 1, "dentro LibriMela la barra di stato la decide LibriMela")
+    end)
+    package.loaded[LM.MODULE], UIManager.nextTick = saved_lm, saved_tick
+    assert(ok, err)
+end)
+
 T.test("UI API 1.5 (LibriMela 4.10): spunta nei fogli, badge fuori dall'icona, arancio dai token, Controlla con done, impostazioni da Altro", function()
     local LM = require("tascabile/ui/librimela")
     local Theme = require("tascabile/ui/theme")
@@ -3387,18 +3480,22 @@ T.test("Conferme: solo per cancellare file; «Togli dalla Libreria» subito con 
                 T.eq(act.text, "Togli dalla Libreria")
             end
         end
-        -- «Tutti»: asks only when something is left to download, with a title
+        -- «Tutti» (S-03): at once, the notice says how many
         s.entry = lib:get(key)
         local items
         a.menu = function(_, _, it) items = it end
         s:download_menu()
         local all
         for _, it in ipairs(items) do if it.text:match("^Tutti %(") then all = it end end
-        asked = nil
+        local was_paused = ctx.queue.paused
+        ctx.queue:pause()
+        asked, notices = nil, {}
         all.callback()
-        T.ok(asked, "un capitolo da scaricare: conferma")
-        T.eq(asked.title, "Scarica tutti")
-        T.contains(asked.text, "1 capitolo")
+        S.flush()
+        T.eq(asked, nil, "S-03: «Scarica tutti» senza conferma")
+        T.contains(table.concat(notices, "|"), "1 capitolo in coda")
+        ctx.queue:cancel(key, "k2")
+        if not was_paused then ctx.queue:resume() end
         local cbz2 = cbz:gsub("k1%.cbz$", "k2.cbz")
         require("tascabile/util/fs").write_atomic(cbz2, "PK")
         T.ok(lib:set_download(key, "k2", { path = cbz2, size = 2, pages = 3 }))
@@ -3414,6 +3511,154 @@ T.test("Conferme: solo per cancellare file; «Togli dalla Libreria» subito con 
     Sheet.confirm = confirm
     lib:remove(key)
     assert(ok, err)
+end)
+
+T.test("S-03: «Dimentica il file», «Togli i non riusciti» e «Rimuovi» del Gateway subito; «Togli dalla cache» chiede", function()
+    local Series = require("tascabile/ui/screens/series")
+    local Bulk = require("tascabile/ui/bulk")
+    local More = require("tascabile/ui/screens/more")
+    local Sheet = require("tascabile/ui/sheet")
+    local UIManager = require("ui/uimanager")
+    local fs = require("tascabile/util/fs")
+    local lib, q, st = ctx.library, ctx.queue, ctx.settings
+    local key = lib:upsert({ source = "mangaworld", id = "s03/subito", title = "Subito", kind = "manga" }).key
+    lib:set_chapters(key, {
+        { id = "c1", number = 1, order = 1, label = "Capitolo 1" },
+        { id = "c2", number = 2, order = 2, label = "Capitolo 2" },
+    })
+    local show, confirm = UIManager.show, Sheet.confirm
+    local notices, asked = {}, nil
+    UIManager.show = function(um, w, ...) if w.kind == "info" then notices[#notices + 1] = w.text end return show(um, w, ...) end
+    Sheet.confirm = function(text, ok_text, on_ok, opts)
+        asked = { text = text, title = opts and opts.title, ok = on_ok }
+        return confirm(text, ok_text, on_ok, opts)
+    end
+    local gw = { st:get("gateway_url"), st:get("gateway_token") }
+    local a = App:new({ ctx = ctx })
+    local ok, err = pcall(function()
+        a:show()
+        local s = Series.new(a, { key = key, source = "mangaworld", id = "s03/subito", title = "Subito" })
+        local function item(ch, label)
+            local items
+            local real = a.menu
+            a.menu = function(_, _, it) items = it end
+            s:chapter_menu(ch)
+            a.menu = real
+            for _, it in ipairs(items) do if it.text == label then return it end end
+            error("voce mancante: " .. label)
+        end
+        local ch1 = lib:find_chapter(key, "c1")
+        local dir = T.tmpdir("s03")
+        -- a file that is gone: forgotten at once
+        T.ok(lib:set_download(key, "c1", { path = dir .. "/sparito.cbz" }))
+        asked, notices = nil, {}
+        item(ch1, "Dimentica il file").callback()
+        S.flush()
+        T.eq(asked, nil, "«Dimentica il file» senza conferma")
+        T.eq(lib:file_state(key, "c1"), "online")
+        T.contains(table.concat(notices, "|"), "File dimenticato")
+        -- «Togli dalla cache» deletes a file: it asks first
+        fs.mkdirp(ctx:online_dir())
+        local cached = ctx:online_dir() .. "/s03-cache.cbz"
+        T.ok(require("tascabile/downloads/zip").write(cached, { { name = "001.jpg", data = "x" } }))
+        T.ok(lib:set_download(key, "c1", { path = cached, temporary = true }))
+        asked = nil
+        item(ch1, "Togli dalla cache").callback()
+        T.ok(asked, "«Togli dalla cache» chiede conferma")
+        T.eq(asked.title, "Togli dalla cache")
+        T.ok(fs.is_file(cached), "prima della conferma il file resta")
+        asked.ok()
+        T.ok(not fs.is_file(cached), "confermato: il file si cancella")
+        -- failed downloads leave the queue at once
+        table.insert(q.store.data.jobs, { key = key, chapter = "c2", state = "failed" })
+        asked, notices = nil, {}
+        Bulk.remove_failed(a)
+        S.flush()
+        T.eq(asked, nil, "«Togli i non riusciti» senza conferma")
+        T.eq(q:failed_count(), 0)
+        T.contains(table.concat(notices, "|"), "tolto dalla coda")
+        -- the Gateway's address and token: removed at once
+        T.ok(st:save_gateway("https://gw.example.org", nil))
+        local remove
+        for _, r in ipairs(More.new(a, "gateway"):rows()) do if r.title == "Rimuovi indirizzo e token del Gateway" then remove = r end end
+        asked, notices = nil, {}
+        remove.callback()
+        S.flush()
+        T.eq(asked, nil, "«Rimuovi indirizzo e token del Gateway» senza conferma")
+        T.eq(st:get("gateway_url"), nil)
+        T.contains(table.concat(notices, "|"), "Network Gateway rimosso")
+    end)
+    UIManager.show, Sheet.confirm = show, confirm
+    st:save_gateway(gw[1], gw[2])
+    pcall(a.close, a)
+    S.flush()
+    assert(ok, err)
+end)
+
+T.test("S-03: AniList, fonti e raccolte senza conferma; l'avviso solo se è riuscito", function()
+    local Tracking = require("tascabile/ui/screens/tracking")
+    local Account = require("tascabile/ui/screens/anilist")
+    local SeriesSources = require("tascabile/ui/screens/series_sources")
+    local More = require("tascabile/ui/screens/more")
+    local asked, notices, alerts, calls = 0, {}, {}, {}
+    local tracker = {
+        tracking = function() return { media = 1 } end,
+        track = function(_, _, media) calls[#calls + 1] = "track " .. media.id return true end,
+        untrack = function(_, key) calls[#calls + 1] = "untrack " .. key end,
+        account = { clear = function() calls[#calls + 1] = "clear" return true end },
+    }
+    local unlink_err
+    local lib = {
+        get = function() return { source = "mangaworld" } end,
+        unlink = function(_, key) calls[#calls + 1] = "unlink " .. key if unlink_err then return nil, unlink_err end return true end,
+        delete_collection = function(_, name) calls[#calls + 1] = "delete " .. name return true end,
+    }
+    local menu
+    local fake = {
+        ctx = { tracker = tracker, library = lib, source = function() return { name = "MangaWorld" } end },
+        confirm = function() asked = asked + 1 end,
+        notice = function(_, t) notices[#notices + 1] = t end,
+        alert = function(_, t) alerts[#alerts + 1] = t end,
+        refresh = function() end,
+        save_ctx = function() return true end,
+        save_data = function() return true end,
+        menu = function(_, _, items) menu = items end,
+    }
+    local function said() return table.concat(notices, "|") .. "|" .. table.concat(alerts, "|") end
+    local function of(M, t) t.app = fake return setmetatable(t, { __index = M }) end
+    of(Tracking, { key = "k" }):choose({ id = 2, title = "Altra" })
+    T.eq(asked, 0, "«Cambia collegamento» senza conferma")
+    T.eq(calls[#calls], "track 2")
+    T.contains(said(), "Collegata a «Altra»")
+    of(Tracking, { key = "k" }):untrack()
+    T.eq(asked, 0, "«Scollega da AniList» senza conferma")
+    T.eq(calls[#calls], "untrack k")
+    T.contains(said(), "Scollegata da AniList")
+    of(Account, {}):logout()
+    T.eq(asked, 0, "«Esci da AniList» senza conferma")
+    T.eq(calls[#calls], "clear")
+    T.contains(said(), "Uscito da AniList")
+    -- a failure says so in a short message, never the success notice
+    tracker.account.clear = function() return nil, "disco pieno" end
+    notices, alerts = {}, {}
+    of(Account, {}):logout()
+    T.ok(not said():find("Uscito", 1, true), "non riuscito: nessun avviso di riuscita")
+    T.contains(said(), "disco pieno")
+    notices = {}
+    of(SeriesSources, {}):unlink("k")
+    T.eq(asked, 0, "«Scollega fonte» senza conferma")
+    T.eq(calls[#calls], "unlink k")
+    T.contains(said(), "MangaWorld scollegata")
+    unlink_err, notices, alerts = "la serie non ha altre fonti", {}, {}
+    of(SeriesSources, {}):unlink("k")
+    T.ok(not said():find("download restano", 1, true), "non riuscito: nessun avviso di riuscita")
+    T.contains(said(), "non ha altre fonti")
+    notices = {}
+    of(More, {}):collection_actions("R")
+    for _, it in ipairs(menu) do if it.text == "Elimina" then it.callback() end end
+    T.eq(asked, 0, "«Elimina raccolta» senza conferma")
+    T.eq(calls[#calls], "delete R")
+    T.contains(said(), "Raccolta eliminata")
 end)
 
 T.test("Conferme: ogni dialogo di conferma ha un titolo, oltre alla spiegazione", function()

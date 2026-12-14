@@ -10,6 +10,7 @@ Da leggere, In pausa: italiano prima), serie collegate, «Esci dall'account».
 ]]
 
 local C = require("tascabile/ui/components")
+local logger = require("logger")
 local Logos = require("tascabile/ui/logos")
 
 local Account = {}
@@ -46,13 +47,17 @@ function Account:on_leave()
     if self.listener then self.app.ctx.tracker:off_change(self.listener) self.listener = nil end
 end
 
-function Account:confirm_logout()
+--- S-03: the series' links and the queue stay (al prossimo accesso riprendono): at once.
+function Account:logout()
     local app, tracker = self.app, self.app.ctx.tracker
-    app:confirm("Uscire dall'account AniList?\nIl token si cancella da questo Kindle. I collegamenti delle serie e la coda restano: al prossimo accesso riprendono.",
-        "Esci", function()
-            tracker.account:clear()
-            app:refresh()
-        end, { title = "Esci da AniList" })
+    local ok, err = tracker.account:clear()
+    if ok then
+        app:notice("Uscito da AniList: collegamenti e coda restano")
+    else
+        logger.warn("Tascabile: uscita da AniList non riuscita:", err)
+        app:notice("Uscita da AniList non riuscita: " .. tostring(err or "errore"))
+    end
+    app:refresh()
 end
 
 function Account:tracked_count()
@@ -135,7 +140,7 @@ function Account:build(w, h)
     }) })
     if logged or account:token() then
         blocks[#blocks + 1] = C.group(theme, w, { C.row(theme, inner, { title = "Esci dall'account",
-            subtitle = "Il token si cancella da questo Kindle", callback = function() self:confirm_logout() end }) })
+            subtitle = "Il token si cancella da questo Kindle", callback = function() self:logout() end }) })
     end
     return C.block_pages(theme, w, h, blocks, self, function(pg) self.page = pg app:refresh("page") end)
 end
