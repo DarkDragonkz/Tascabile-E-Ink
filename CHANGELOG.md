@@ -10,6 +10,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   l'errore va nel registro.
 - Nei nomi delle raccolte un byte che non fa parte di un carattere UTF-8 valido conta come un
   carattere: il limite di 60 non si aggira più.
+- Chiudendo un capitolo, la pagina della serie torna con un lampo solo invece di due: si apre
+  mentre compare il FileManager, nello stesso disegno (T-08 di LibriMela).
 
 ### Interno
 - Tolti gli avanzi del segno offline nella griglia (`Grid.offline_label`, i campi offline di

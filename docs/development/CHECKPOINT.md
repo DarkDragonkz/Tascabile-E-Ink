@@ -333,7 +333,16 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   serie»). Poi (14/12/2026), senza release: skill condivise aggiornate (21 file, `sha256sum -c`
   OK); `emu-iso.sh librimela` riceve una cartella estratta da Windows e vuole `KODEV` e `DISP`
   propri; AGENTS, CONTRIBUTING e TEST allineati alla prova E-3 e senza copia MTP sul Kindle; K12
-  senza «apertura di Libreria».
+  senza «apertura di Libreria». Poi T-08 di LibriMela (`KNOWN_LIMITATIONS` §5 di LibriMela, due
+  lampi chiudendo un capitolo): `main.lua` riapre la serie con l'evento Show del FileManager
+  (`Tascabile:onShow`, non consumato), prima del disegno, come LibriMela in cef9440; il
+  `nextTick` resta come ripiego e non riapre una seconda volta. Test nuovo, che fallisce prima
+  della correzione; tre mutazioni (riapre due volte, Show consumato, niente ripiego) tutte
+  uccise. 441 test, luacheck 0. Simulazione Colorsoft (`tools/colorsoft_sim` di LibriMela
+  12b4a85, `emu-iso.sh` in cartelle proprie, LibriMela 4.10.35 in modo nativo, gateway di prova,
+  «Alfa di prova» n. 1 chiuso verso la scheda): con la 0.40.4 due refresh, `full` GC16 e poi
+  `full` GCC16; con la correzione uno solo, `full` GCC16, stessa scheda; 0 ERROR. Non provato
+  sul Kindle fisico né con la Home di LibriMela in modo autonomo.
 - **0.40.2 (13/12/2026), loghi in notte.** Nella prova E-3 della 0.40.1 (copia del Kindle,
   modalità notte attivata da Controlli di LibriMela) i loghi della scheda serie erano quadratini
   bianchi senza lettere. Causa: il quadratino conteneva solo uno spazio di 1 px, e in KOReader

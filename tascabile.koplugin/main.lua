@@ -123,14 +123,33 @@ function Tascabile:init()
             local saved = state.saved_ui
             local opts = origin or {}
             opts.restore = saved
-            UIManager:nextTick(function()
+            -- T-08: opened with the FileManager's Show event (onShow below), so the
+            -- reader's "full" refresh and the series page go in one repaint, one flash;
+            -- on the next tick the FileManager flashed first. The tick stays as a fallback.
+            self._tasc_reopen = function()
                 self:open(key, nil, opts)
                 if open_failed then self:show_open_failure(open_failed) end
-            end)
+            end
+            UIManager:nextTick(function() self:run_pending_reopen() end)
         end
         state.origin = nil
         state.saved_ui = nil
     end
+end
+
+--- La scheda da riaprire dopo la lettura, una volta sola (init).
+function Tascabile:run_pending_reopen()
+    local reopen = self._tasc_reopen
+    if not reopen then return end
+    self._tasc_reopen = nil
+    reopen()
+end
+
+--- UIManager:show manda Show alla finestra e il FileManager lo passa ai suoi moduli:
+-- il FileManager è sullo schermo e non ancora disegnato (T-08). Non consumato.
+function Tascabile:onShow()
+    if self._tasc_reopen and not (self.ui and self.ui.document) then self:run_pending_reopen() end
+    return false
 end
 
 --- Il lettore non ha aperto il file (eccezione in showReader): la finestra lasciata

@@ -485,6 +485,46 @@ T.test("Lettore: progressi salvati alla chiusura e ritorno a Tascabile", functio
     T.eq(sub[2].text, "Capitolo successivo")
 end)
 
+T.test("T-08 di LibriMela: chiudendo un capitolo la scheda si apre con lo Show del FileManager, un lampo solo", function()
+    -- the reader closes with a "full" refresh and shows a new FileManager; the series
+    -- page must be shown with the FileManager's Show event (UIManager:show sends it to
+    -- the modules before painting), so both go in one repaint, not one tick later
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local state = require("tascabile/reader/bridge").state
+    local before = { state.reopen, state.reopen_series, state.origin, state.saved_ui }
+    local orig_open = Plugin.open
+    local opened = {}
+    Plugin.open = function(_, key) opened[#opened + 1] = key end
+    local fm_ui = { menu = { registerToMainMenu = function() end } }
+    local ok, err = pcall(function()
+        state.reopen, state.reopen_series = true, "mangaworld:2278/berserk"
+        local fm = Plugin:new({ ui = fm_ui })
+        T.eq(#opened, 0, "niente mentre il FileManager si costruisce")
+        T.ok(fm.onShow ~= nil, "il plugin riceve lo Show del FileManager")
+        T.eq(fm:onShow(), false, "Show non è consumato: arriva anche agli altri moduli")
+        T.eq(#opened, 1, "la scheda si apre con lo Show, prima del disegno")
+        T.eq(opened[1], "mangaworld:2278/berserk")
+        S.flush()
+        T.eq(#opened, 1, "e non una seconda volta al tick dopo")
+        -- without a Show event the next tick still opens it, as before
+        state.reopen, state.reopen_series = true, "mangaworld:2278/berserk"
+        local fm2 = Plugin:new({ ui = fm_ui })
+        S.flush()
+        T.eq(#opened, 2, "senza Show, il tick dopo la apre come prima")
+        fm2:onShow()
+        T.eq(#opened, 2, "uno Show arrivato dopo non la riapre")
+        -- a FileManager with nothing to reopen
+        local fm3 = Plugin:new({ ui = fm_ui })
+        T.eq(fm3:onShow(), false)
+        S.flush()
+        T.eq(#opened, 2, "niente da riaprire: niente")
+    end)
+    Plugin.open = orig_open
+    state.reopen, state.reopen_series, state.origin, state.saved_ui = before[1], before[2], before[3], before[4]
+    assert(ok, err)
+end)
+
 T.test("UI: Tascabile riaperto parte da Esplora; la lettura riprende con capitolo e percentuale", function()
     local app2 = App:new({ ctx = new_context(data_dir) })
     app2:show()
