@@ -231,6 +231,32 @@ T.test("aggiornamenti: installazione e download della coda si escludono", functi
     T.ok(ok, err)
 end)
 
+T.test("S-09: la release già trovata si ricostruisce senza rete (URL di GitHub, SHA-256 al download)", function()
+    local s = {}
+    local settings = { get = function(_, k) return s[k] end, set = function(_, k, v) s[k] = v end }
+    local ctx = { VERSION = "0.41.0", settings = settings }
+    s.update_status = { checked = 1, latest = "0.42.0", notes = "Novità" }
+    local rel = Updater.saved_release(ctx)
+    T.ok(rel, "stato «available»: c'è")
+    T.eq(rel.version, "0.42.0")
+    T.eq(rel.zip_name, "tascabile-e-ink-v0.42.0.zip")
+    T.eq(rel.zip_url, "https://github.com/" .. Updater.REPO .. "/releases/download/v0.42.0/tascabile-e-ink-v0.42.0.zip")
+    T.eq(rel.sha_url, rel.zip_url .. ".sha256", "lo SHA-256 si verifica come sempre")
+    T.eq(rel.excerpt, "Novità", "l'estratto salvato, già pronto")
+    s.update_status = { checked = 1, latest = "0.41.0" }
+    T.eq(Updater.saved_release(ctx), nil, "già installata: niente")
+    s.update_status = { checked = 1, latest = "0.42.0/../../x" }
+    T.eq(Updater.saved_release(ctx), nil, "versione non valida: niente URL")
+    s.update_status = { checked = 1, latest = "0.42.0", error = "GitHub non risponde" }
+    T.eq(Updater.saved_release(ctx), nil, "ultimo controllo fallito: si ricontrolla")
+    -- the check remembers the excerpt of the notes, for the offer without network
+    s = {}
+    local notes = "## [0.42.0] — 2026-12-20\n\n- Correzioni varie.\n\n## [0.41.0]\n- Vecchio\n"
+    Updater.remember(settings, { release = { version = "0.42.0", notes = notes } }, nil, 7)
+    T.eq(s.update_status.latest, "0.42.0")
+    T.eq(s.update_status.notes, "• Correzioni varie.")
+end)
+
 T.test("aggiornamenti: il controllo terminato dopo la chiusura non offre installazione", function()
     local Async = require("tascabile/network/async")
     local checked_at, pending, offered

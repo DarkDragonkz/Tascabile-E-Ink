@@ -354,7 +354,8 @@ function Updater.install_flow(app, rel)
 end
 
 function Updater.offer(app, rel)
-    local notes = Updater.excerpt(rel.notes)
+    -- a release rebuilt from the saved status (S-09) carries the excerpt already made
+    local notes = rel.excerpt or Updater.excerpt(rel.notes)
     app:confirm("È disponibile Tascabile E-Ink " .. rel.version .. " (installata: " .. app.ctx.VERSION .. ")."
         .. (notes ~= "" and ("\n\n" .. notes) or "")
         .. "\n\nScaricarla da GitHub e installarla?", "Installa", function()
@@ -368,7 +369,10 @@ function Updater.remember(settings, result, err, now)
     now = now or os.time()
     settings:set("update_last_check", now)
     if result and result.release then
-        settings:set("update_status", { checked = now, latest = result.release.version })
+        -- S-09: the excerpt of the notes too, to offer the install without a second check
+        local notes = Updater.excerpt(result.release.notes)
+        settings:set("update_status", { checked = now, latest = result.release.version,
+            notes = notes ~= "" and notes or nil })
     elseif err then
         local prev = settings:get("update_status")
         settings:set("update_status", { checked = now, latest = type(prev) == "table" and prev.latest or nil,
@@ -402,12 +406,36 @@ function Updater.status(ctx, offline)
     return out
 end
 
+--- S-09: la release trovata dall'ultimo controllo (riga «Aggiorna» di LibriMela),
+-- ricostruita senza rete: le URL di una release sono fisse (come in `parse_release`) e lo
+-- SHA-256 si verifica al download come sempre. nil se l'ultimo controllo è fallito, se la
+-- versione salvata non è valida o non è più nuova di quella installata.
+function Updater.saved_release(ctx)
+    local saved = ctx.settings:get("update_status")
+    if type(saved) ~= "table" or saved.error or type(saved.latest) ~= "string" then return nil end
+    local version = saved.latest
+    -- `newer` is false for a version that does not parse: no URL from a bad value
+    if not Updater.newer(version, ctx.VERSION) then return nil end
+    local tag = "v" .. version
+    local zip_name = "tascabile-e-ink-" .. tag .. ".zip"
+    local base = "https://github.com/" .. Updater.REPO .. "/releases/download/" .. tag .. "/"
+    return { tag = tag, version = version, zip_name = zip_name, zip_url = base .. zip_name,
+        sha_url = base .. zip_name .. ".sha256", excerpt = type(saved.notes) == "string" and saved.notes or "" }
+end
+
 --- Controllo richiesto dall'utente (Altro → Aggiornamenti).
 --- `done` (facoltativo): chiamata a controllo finito, dopo aver salvato l'esito
 -- (LibriMela 4.10 ridisegna subito la riga di Tascabile).
 function Updater.check_now(app, done)
     local ctx = app.ctx
     if Updater.installed then return app:alert("Aggiornamento installato: riavvia KOReader.") end
+    -- S-09: LibriMela's row already says «Aggiorna» (done given): the install is offered at
+    -- once, without a second check (its confirmation stays)
+    local known = done and Updater.saved_release(ctx)
+    if known then
+        pcall(done)
+        return Updater.offer(app, known)
+    end
     app:notice("Controllo degli aggiornamenti…", 2)
     require("tascabile/network/async").run(function()
         return Updater.check(ctx.http, ctx.VERSION)
@@ -418,7 +446,8 @@ function Updater.check_now(app, done)
         if app.closed then return end
         if not result then return app:alert(tostring(err and err.message or err), "Controllo non riuscito") end
         if result.available then return Updater.offer(app, result.release) end
-        app:alert("Hai già l'ultima versione (" .. ctx.VERSION .. ").")
+        -- S-09: from LibriMela (done) its row already says it is the latest: no alert to close
+        if not done then app:alert("Hai già l'ultima versione (" .. ctx.VERSION .. ").") end
     end)
 end
 

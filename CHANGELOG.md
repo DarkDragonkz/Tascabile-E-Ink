@@ -26,6 +26,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   di una serie al singolare («Completata», «Abbandonata»), «Mostra tutti ›» anche nella ricerca
   compatta, «Novità» anche da sola (prima «Aggiornamenti»), e i messaggi citano la pagina giusta
   delle impostazioni («Impostazioni Tascabile» dentro LibriMela, «Altro» da sola).
+- **S-09 (parte di Tascabile):** quando la riga «Tascabile» del centro aggiornamenti di LibriMela
+  dice già «Aggiorna», il tocco apre subito la conferma di installazione con le novità salvate,
+  senza un secondo controllo su GitHub (le URL della release sono fisse e lo SHA-256 si verifica al
+  download come sempre). «Controlla» da LibriMela con niente di nuovo non apre più l'avviso «Hai già
+  l'ultima versione» da chiudere: lo dice la riga. Da Tascabile l'avviso resta.
 
 ## [0.41.0] — 2026-12-14
 

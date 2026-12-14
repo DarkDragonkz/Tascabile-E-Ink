@@ -3316,6 +3316,58 @@ T.test("UI API 1.5 (LibriMela 4.10): spunta nei fogli, badge fuori dall'icona, a
     T.ok(ok, err)
 end)
 
+T.test("S-09: «Aggiorna» di LibriMela offre subito l'installazione; «Controlla» senza un avviso da chiudere", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    Plugin._shared.app = nil
+    local Updater = require("tascabile/core/updater")
+    local Async = require("tascabile/network/async")
+    local Sheet = require("tascabile/ui/sheet")
+    local run, installed, confirm = Async.run, Updater.installed, Sheet.confirm
+    local saved_status = ctx.settings:get("update_status")
+    local checks, asked, pending = 0, nil, nil
+    Async.run = function(_, on_done) checks = checks + 1 pending = on_done end
+    Sheet.confirm = function(text, _, _, opts) asked = { text = text, title = opts and opts.title } end
+    Updater.installed = nil
+    local plugin = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+    local function said()
+        local t = {}
+        for _, w in ipairs(S.shown) do t[#t + 1] = tostring(w.text or "") end
+        return table.concat(t, "|")
+    end
+    local ok, err = pcall(function()
+        -- the row already says «Aggiorna»: no second check, the install confirmation stays
+        ctx.settings:set("update_status", { checked = 1, latest = "9.1.0", notes = "Novità di prova" })
+        T.eq(plugin:librimelaUpdateStatus().state, "available")
+        local done_n = 0
+        plugin.onTascabileCheckUpdates(plugin, function() done_n = done_n + 1 end)
+        T.eq(checks, 0, "nessun secondo controllo di rete")
+        T.ok(asked, "la conferma di installazione resta")
+        T.eq(asked.title, "Aggiornamento disponibile")
+        T.contains(asked.text, "9.1.0")
+        T.contains(asked.text, "Novità di prova")
+        T.eq(done_n, 1, "done subito: LibriMela ridisegna la riga")
+        -- «Controlla» from LibriMela with nothing new: its row says so, no alert to close
+        ctx.settings:set("update_status", { checked = 1, latest = ctx.VERSION })
+        asked, S.shown = nil, {}
+        plugin.onTascabileCheckUpdates(plugin, function() end)
+        T.eq(checks, 1, "stato «current»: si controlla")
+        pending({ available = false, release = { version = ctx.VERSION } })
+        S.flush()
+        T.ok(not said():find("Hai già l'ultima versione", 1, true), "nessun avviso da chiudere")
+        -- without done (Tascabile's own row, older LibriMela): it says so, as before
+        S.shown = {}
+        plugin.onTascabileCheckUpdates(plugin)
+        pending({ available = false, release = { version = ctx.VERSION } })
+        S.flush()
+        T.contains(said(), "Hai già l'ultima versione")
+    end)
+    Async.run, Updater.installed, Sheet.confirm = run, installed, confirm
+    ctx.settings:set("update_status", saved_status)
+    S.flush()
+    assert(ok, err)
+end)
+
 T.test("Richieste 7 e 8: «Controlla» chiama done a controllo finito; «Tascabile E-Ink» in Altro apre le impostazioni", function()
     local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
     Plugin._shared.ctx = ctx
