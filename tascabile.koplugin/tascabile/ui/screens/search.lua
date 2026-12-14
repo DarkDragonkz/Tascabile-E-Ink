@@ -13,7 +13,8 @@ Search.__index = Search
 local PER_GROUP = 3
 
 function Search.new(app, query, scope)
-    local self = setmetatable({ app = app, query = query, scope = scope or "all", groups = {} }, Search)
+    local self = setmetatable({ app = app, query = query, scope = scope or "all", groups = {},
+        is_search_result = true }, Search)
     self.title = "“" .. query .. "”"
     for _, source in ipairs(app.ctx:enabled_sources()) do
         if self.scope == "all" or self.scope == source.id then

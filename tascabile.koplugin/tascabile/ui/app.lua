@@ -218,6 +218,19 @@ function App:push(screen)
     if self.shown then self:_store_problems() end
 end
 
+--- S-06: apre i risultati di una ricerca. Se la pagina in cima è già un risultato di
+-- ricerca, la nuova ne prende il posto invece di impilarsi (dopo tre ricerche
+-- «indietro» torna dove si era partiti con un tocco); se era la pagina d'ingresso da
+-- LibriMela, lo diventa la nuova.
+function App:open_search(screen)
+    local stack = self:stack()
+    local top = stack[#stack]
+    if not (top and top.is_search_result and #stack > 1) then return self:push(screen) end
+    self:_leave(table.remove(stack))
+    if self.entry and self.entry.screen == top then self.entry.screen = screen end
+    self:push(screen)
+end
+
 --- Schermata d'ingresso aperta da fuori (Home o Libreria di LibriMela): "indietro"
 -- da lì chiude Tascabile e torna da dove si era partiti, invece di scendere
 -- alla radice della sezione.

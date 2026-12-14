@@ -28,6 +28,7 @@ function Catalog.new(app, opts)
         error = nil,
     }, Catalog)
     self.title = opts.query and ("“" .. opts.query .. "”") or (opts.listing and opts.listing.title or opts.source.name)
+    self.is_search_result = opts.query ~= nil -- S-06: a new search takes its place
     return self
 end
 
@@ -50,7 +51,7 @@ function Catalog:search_here()
     app:prompt("Cerca in " .. self.source.name, self.query or "", "Titolo", "Cerca", function(q)
         q = (q or ""):gsub("^%s+", ""):gsub("%s+$", "")
         if q == "" then return end
-        app:push(Catalog.new(app, { source = self.source, query = q, filters = self.filters }))
+        app:open_search(Catalog.new(app, { source = self.source, query = q, filters = self.filters }))
     end)
 end
 

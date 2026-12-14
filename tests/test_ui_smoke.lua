@@ -143,6 +143,57 @@ T.test("UI: ricerca globale raggruppata per fonte, errore esplicito per RCO", fu
     app:pop()
 end)
 
+T.test("S-06: una nuova ricerca sostituisce la precedente; nella pagina della fonte resta solo la lente", function()
+    local Catalog = require("tascabile/ui/screens/catalog")
+    local SourceScreen = require("tascabile/ui/screens/source")
+    local source = ctx:source("mangaworld")
+    local function ask(text, open)
+        S.next_input = text
+        open()
+        S.last("input").buttons[1][2].callback()
+        S.flush()
+    end
+    -- over a page that is not a search (the earlier test left its results on top, and the
+    -- next ones use them)
+    local below = app:current()
+    app:push(SourceScreen.new(app, source))
+    local base = #app:stack()
+    ask("berserk", function() require("tascabile/ui/screens/explore").global_search(app) end)
+    local first = app:current()
+    T.eq(#app:stack(), base + 1)
+    -- from the results, the magnifier: the new search takes the place of the old one
+    ask("vagabond", function() first:top_bar().actions[1].callback() end)
+    T.eq(#app:stack(), base + 1, "non si impila")
+    T.eq(app:current().query, "vagabond")
+    T.ok(first.left, "la ricerca di prima è lasciata (niente lavoro in ritardo)")
+    -- one source's results: the same
+    app:push(Catalog.new(app, { source = source, query = "berserk" }))
+    local n = #app:stack()
+    ask("monster", function() app:current():search_here() end)
+    T.eq(#app:stack(), n, "ricerca in una fonte: sostituita")
+    T.eq(app:current().query, "monster")
+    app:pop()
+    -- a search started from a catalogue (not a search) still opens over it
+    app:push(Catalog.new(app, { source = source, listing = source.listings[1] }))
+    n = #app:stack()
+    ask("monster", function() app:current():search_here() end)
+    T.eq(#app:stack(), n + 1, "dal catalogo si apre sopra")
+    app:pop()
+    app:pop()
+    -- opened from LibriMela's Cerca: the new search stays the page that closes Tascabile
+    app.entry = { tab = app.tab, screen = app:current() }
+    ask("akira", function() app:current():top_bar().actions[1].callback() end)
+    T.eq(app.entry.screen, app:current(), "«indietro» chiude ancora Tascabile")
+    app.entry = nil
+    app:pop()
+    T.eq(#app:stack(), base)
+    -- the source page: only the magnifier, no «Cerca in …» row
+    T.ok(not screen_text():find("Cerca in", 1, true), "niente riga «Cerca in …»")
+    T.eq(app:current():top_bar().actions[1].icon, "search", "la lente resta")
+    app:pop()
+    T.eq(app:current(), below, "pila com'era")
+end)
+
 T.test("UI: offline — catalogo, ricerca e serie mostrano «Sei offline» con Riprova, poi caricano", function()
     local NetworkMgr = require("ui/network/manager")
     local orig_run, orig_conn = NetworkMgr.runWhenOnline, NetworkMgr.isConnected
@@ -166,7 +217,9 @@ T.test("UI: offline — catalogo, ricerca e serie mostrano «Sei offline» con R
         S.flush()
         T.ok(#app:current().items > 0, "catalogo caricato dopo la connessione")
         app:pop()
-        -- search: one offline page, not one error row per source
+        -- search: one offline page, not one error row per source (over a source page:
+        -- over the earlier results it would take their place, S-06)
+        app:push(require("tascabile/ui/screens/source").new(app, source))
         NetworkMgr.isConnected = function() return false end
         S.next_input = "berserk"
         require("tascabile/ui/screens/explore").global_search(app)
@@ -175,6 +228,7 @@ T.test("UI: offline — catalogo, ricerca e serie mostrano «Sei offline» con R
         T.contains(txt, "Sei offline", "ricerca offline")
         local _, rows = txt:gsub("Sei offline", "")
         T.eq(rows, 1, "un solo stato offline per tutte le fonti")
+        app:pop()
         app:pop()
         -- series not yet in the library: reason and retry instead of «Nessun capitolo»
         app:open_series({ source = "mangaworld", id = "9999/offline", key = "mangaworld:9999/offline", title = "Serie offline", kind = "manga" })

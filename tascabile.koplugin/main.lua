@@ -253,7 +253,7 @@ function Tascabile:open(series_key, tab, opts)
             if opts.query and opts.query ~= "" then
                 local Search = require("tascabile/ui/screens/search")
                 if app.tab ~= "explore" then app:switch("explore") end
-                app:push(Search.new(app, opts.query, "all"))
+                app:open_search(Search.new(app, opts.query, "all"))
             else
                 require("tascabile/ui/screens/explore").global_search(app)
             end

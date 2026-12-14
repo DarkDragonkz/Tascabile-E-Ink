@@ -1,6 +1,7 @@
 --[[--
-Pagina di una fonte: cataloghi disponibili, ricerca solo in questa fonte e
-avviso sulle limitazioni note (es. verifica Cloudflare di Read Comics Online).
+Pagina di una fonte: cataloghi disponibili, ricerca solo in questa fonte (la lente in
+alto: S-06, niente riga doppia) e avviso sulle limitazioni note (es. verifica Cloudflare
+di Read Comics Online).
 ]]
 
 local C = require("tascabile/ui/components")
@@ -17,7 +18,7 @@ function SourceScreen:search()
     app:prompt("Cerca in " .. source.name, "", "Titolo", "Cerca", function(q)
         q = (q or ""):gsub("^%s+", ""):gsub("%s+$", "")
         if q == "" then return end
-        app:push(require("tascabile/ui/screens/catalog").new(app, { source = source, query = q }))
+        app:open_search(require("tascabile/ui/screens/catalog").new(app, { source = source, query = q }))
     end)
 end
 
@@ -42,7 +43,7 @@ function SourceScreen:build(w, h)
         items[#items + 1] = C.hgroup({ C.hspace(pad), C.notice(theme, w - pad * 2, notice, limited, 15) })
     end
     local Explore = require("tascabile/ui/screens/explore")
-    -- the catalogues as one rounded group, the search in its own
+    -- the catalogues as one rounded group; the search is the magnifier above (S-06)
     local inner = C.group_inner_w(w)
     local rows = {}
     for _, listing in ipairs(source.listings) do
@@ -51,9 +52,6 @@ function SourceScreen:build(w, h)
     end
     items[#items + 1] = C.group_header(theme, w, "Cataloghi")
     items[#items + 1] = C.group(theme, w, rows)
-    items[#items + 1] = C.vspace(C.px(16))
-    items[#items + 1] = C.group(theme, w, { C.row(theme, inner, { title = "Cerca in " .. source.name,
-        callback = function() self:search() end }) })
     return C.vgroup(items)
 end
 

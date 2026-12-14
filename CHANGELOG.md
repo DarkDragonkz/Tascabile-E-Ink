@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Cambiato (scelte dell'utente sull'analisi dell'interfaccia, gruppo 3)
+
+- **S-06 (parte di Tascabile):** una nuova ricerca dalla lente di una pagina di risultati prende
+  il posto della precedente invece di impilarsi: dopo tre ricerche «indietro» torna dove si era
+  partiti con un tocco. Vale per la ricerca in tutte le fonti e in una fonte sola; da un
+  catalogo la ricerca si apre ancora sopra. Nella pagina di una fonte resta solo la lente in
+  alto (tolta la riga «Cerca in …», che faceva la stessa cosa).
+
 ## [0.42.0] — 2026-12-14
 
 Il secondo gruppo di scelte dell'utente sull'analisi dell'interfaccia: dentro LibriMela le

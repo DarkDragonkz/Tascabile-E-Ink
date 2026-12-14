@@ -30,7 +30,7 @@ function Explore.global_search(app, scope)
         if query == "" then return end
         local Search = require("tascabile/ui/screens/search")
         if app.tab ~= "explore" then app:switch("explore") end
-        app:push(Search.new(app, query, scope or "all"))
+        app:open_search(Search.new(app, query, scope or "all"))
     end)
 end
 
