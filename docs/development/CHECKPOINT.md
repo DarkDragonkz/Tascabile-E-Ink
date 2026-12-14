@@ -324,6 +324,22 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `source_moves`), `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e
   `style`/`theme` intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0404/`).
   Revisione: base stabile (`correzioni/revisione-0404-tascabile.md`).
+- **0.42.0 (14/12/2026): analisi dell'interfaccia, gruppo 2.** S-05 `M.hosting()` (LibriMela
+  ospita Tascabile): dentro LibriMela niente «Barra di stato», «Colori», «Refresh completo», pagina
+  Aggiornamenti e «Inverti la direzione di lettura»; `hide_footer` non agisce; `refresh` senza
+  `full` periodici; i valori salvati restano. S-03 conferme solo dove si cancella un file
+  (`clear_queue`, cache, download, importati, backup, aggiornamento restano), le altre azioni
+  subito con un avviso solo se riuscite. S-07 `text.unit_word`/`chapter_end_title`,
+  `Series:unit`, `unit()` in `bridge.lua`: «Numero» in un fumetto (anche «Issue N» della fonte in
+  `describe`), «Torna a Esplora», testi di U-17, `settings_path` nei messaggi. S-09
+  `Updater.saved_release`: con `done` e stato «available» la conferma «Installa» subito, senza
+  rete; con `done` niente «Hai già l'ultima versione». Test nuovi che falliscono prima; 34
+  mutazioni uccise, una equivalente tolta (`parse_version` già in `newer`). 454 test, luacheck 0.
+  Simulazione Colorsoft (LibriMela 4.10.35, profilo finto): Impostazioni Tascabile senza
+  Aggiornamenti, Aspetto con le sole colonne, Lettura senza barra di stato; fine del numero
+  «Numero finito» / «Numero successivo: Numero 2» / «Torna a Esplora», che apre la scheda; menu
+  «…» e «Scarica numeri» con «numeri»; uguale di notte; 0 errori. Ritagli in
+  `analisi-ux/tascabile-gruppo2/`.
 - **0.41.0 (14/12/2026): analisi dell'interfaccia, gruppo 1, più quanto era su main dopo la
   0.40.4.** Scelte dell'utente (note `analisi-ux/scelte.md`): S-01 `M.open_item` (serie già
   aperta: `M.read` con `direct`, e `onCloseDocument` non riapre la scheda; mai aperta o in pari:

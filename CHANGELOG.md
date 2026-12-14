@@ -4,6 +4,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.42.0] — 2026-12-14
+
+Il secondo gruppo di scelte dell'utente sull'analisi dell'interfaccia: dentro LibriMela le
+impostazioni che LibriMela già governa non si vedono più due volte, si conferma solo quando si
+cancellano file, i fumetti dicono «Numero» dappertutto e «Aggiorna» di LibriMela installa senza un
+secondo controllo.
+
 ### Cambiato (scelte dell'utente sull'analisi dell'interfaccia, gruppo 2)
 
 - **S-05:** dentro LibriMela le Impostazioni Tascabile non mostrano più «Barra di stato nei
