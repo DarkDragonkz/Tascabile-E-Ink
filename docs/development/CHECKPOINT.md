@@ -333,13 +333,28 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `Series:unit`, `unit()` in `bridge.lua`: «Numero» in un fumetto (anche «Issue N» della fonte in
   `describe`), «Torna a Esplora», testi di U-17, `settings_path` nei messaggi. S-09
   `Updater.saved_release`: con `done` e stato «available» la conferma «Installa» subito, senza
-  rete; con `done` niente «Hai già l'ultima versione». Test nuovi che falliscono prima; 34
+  rete; con `done` niente «Hai già l'ultima versione». Test nuovi che falliscono prima; 39
   mutazioni uccise, una equivalente tolta (`parse_version` già in `newer`). 454 test, luacheck 0.
   Simulazione Colorsoft (LibriMela 4.10.35, profilo finto): Impostazioni Tascabile senza
   Aggiornamenti, Aspetto con le sole colonne, Lettura senza barra di stato; fine del numero
   «Numero finito» / «Numero successivo: Numero 2» / «Torna a Esplora», che apre la scheda; menu
   «…» e «Scarica numeri» con «numeri»; uguale di notte; 0 errori. Ritagli in
-  `analisi-ux/tascabile-gruppo2/`.
+  `analisi-ux/tascabile-gruppo2/`. Prova E-3 nell'emulatore con copia del Kindle (0.36.2 + LibriMela
+  4.10.22 → 0.42.0 da Altro › Aggiornamenti di LibriMela, SHA-256 verificato, «Riavvia»).
+  Il primo giro è stato rifatto: nell'emulatore KOReader carica i plugin anche da `inst/`, dove
+  era rimasta la 0.41.0 della prova precedente, e partivano due Tascabile. Rifatto con copia
+  nuova e una cartella sola come sul Kindle (la 0.42.0 scritta dall'aggiornamento al posto di
+  quella dei dati). Riavvio senza errori, nessuna `.old` nuova, 0 `mutation` verso AniList.
+  S-09: «Controlla» con la 0.42.0 aggiorna la riga («Aggiornato · controllo oggi») senza avviso
+  da chiudere. Impostazioni Tascabile senza Aggiornamenti, Lettura senza barra di stato. Dalla
+  Home un tocco su One Piece apre il capitolo 181 alla pagina salvata (tendina «Capitolo 181 ·
+  MangaWorld»); tornati alla Home One Piece è primo e al 15%. Uscita dal menu di KOReader. Dati:
+  124 serie prima e dopo, `anilist.lua` uguale; in `library.lua` cambiano solo cronologia, data
+  di lettura e `_backup_day`, in `settings.lua` lo stato degli aggiornamenti (più la chiave
+  nuova `update_status.notes`), in `queue.lua` e `anilist_sync.lua` solo date. Come nella
+  0.41.0, il capitolo in cache con il percorso relativo del Kindle è stato riscaricato come
+  «(2).cbz» (effetto della copia). Ritagli nelle note (`copia-kindle/e3-0420/`). Non provato sul
+  Kindle fisico.
 - **0.41.0 (14/12/2026): analisi dell'interfaccia, gruppo 1, più quanto era su main dopo la
   0.40.4.** Scelte dell'utente (note `analisi-ux/scelte.md`): S-01 `M.open_item` (serie già
   aperta: `M.read` con `direct`, e `onCloseDocument` non riapre la scheda; mai aperta o in pari:
