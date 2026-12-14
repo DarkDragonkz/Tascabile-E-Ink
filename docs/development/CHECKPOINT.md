@@ -333,7 +333,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   luacheck 0/0. Emulatore con simulazione Colorsoft e LibriMela 4.10.37: casetta dal menu in
   alto del lettore, sia da un numero aperto dalla Libreria sia da «Leggi il successivo» nella
   scheda, porta alla Home («Numero 4 · 12%», «serie 50%»); «Torna a Esplora» a fine numero
-  riapre la scheda. Ritagli in `analisi-ux/tascabile-gruppo3/`.
+  riapre la scheda. Ritagli in `analisi-ux/tascabile-gruppo3/`. E-3 nell'emulatore con copia
+  del Kindle (copia nuova, 0.36.2 + LibriMela 4.10.22 → 0.43.2 da Altro › Aggiornamenti, SHA-256
+  verificato, «Riavvia», plugin spostato come prima). Con LibriMela 4.10.22 (MINOR < 8) tutto
+  come nella 0.43.0: One Piece dalla Home al capitolo 181, la casetta riporta alla Home, One
+  Piece primo al 15%. Uscita dal menu. Dati: 124 serie, `anilist.lua` e `anilist_sync.lua`
+  uguali, 0 `mutation`, nessuna `.old` nuova, coda senza lavori prima e dopo. Ritagli nelle note
+  (`copia-kindle/e3-0432/`). Non provato sul Kindle fisico.
 - **0.43.1 (14/12/2026): copertine di Atsumaru.** Segnalato dall'utente: niente copertine di
   Atsumaru nella Home. Causa sul sito: `/api/manga/page` dà `poster.mediumImage` come
   «-w360.avif» (elenchi e ricerca restano «-medium.avif»); `Atsu.image` ne faceva «-w360.webp»,
