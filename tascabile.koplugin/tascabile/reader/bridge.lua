@@ -87,6 +87,12 @@ local function seed_doc_settings(path, rtl, page, strip)
     if changed then ds:flush() end
 end
 
+--- S-07: «capitolo» o «numero» (fumetti) per la serie `key`; `n` 1 se omesso.
+local function unit(ctx, key, n)
+    local entry = key and ctx.library:get(key)
+    return require("tascabile/util/text").units(entry and entry.kind, n or 1)
+end
+
 local function reader_is_current(reader, document)
     return not reader or (require("apps/reader/readerui").instance == reader and reader.document == document)
 end
@@ -94,7 +100,7 @@ end
 --- Apre un file già presente sul dispositivo.
 function Bridge.open_file(ctx, path, key, chapter_id, opts)
     opts = opts or {}
-    if not fs.is_file(path) then return nil, "Il file di questo capitolo non è più sul dispositivo." end
+    if not fs.is_file(path) then return nil, "Il file di questo " .. unit(ctx, key) .. " non è più sul dispositivo." end
     local entry = key and ctx.library:get(key)
     local source = entry and ctx:source(entry.source)
     local rtl
@@ -161,7 +167,7 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
                 Bridge.on_open_failed(request)
             else
                 local InfoMessage = require("ui/widget/infomessage")
-                UIManager:show(InfoMessage:new({ text = "Impossibile aprire il capitolo nel lettore." }))
+                UIManager:show(InfoMessage:new({ text = "Impossibile aprire il " .. unit(ctx, key) .. " nel lettore." }))
             end
         end
     end)
@@ -188,7 +194,7 @@ function Bridge.read(ctx, key, chapter_id, opts)
     end
     local entry = ctx.library:get(key)
     if not entry or entry.source == "local" then
-        return nil, "Il file di questo capitolo non è più sul dispositivo."
+        return nil, "Il file di questo " .. unit(ctx, key) .. " non è più sul dispositivo."
     end
     local UIManager = require("ui/uimanager")
     local InfoMessage = require("ui/widget/infomessage")
@@ -215,10 +221,10 @@ function Bridge.read(ctx, key, chapter_id, opts)
             if ok then return end
             error_message = open_err
         end
-        UIManager:show(InfoMessage:new({ text = "Impossibile aprire il capitolo.\n\n" .. error_message }))
+        UIManager:show(InfoMessage:new({ text = "Impossibile aprire il " .. unit(ctx, key) .. ".\n\n" .. error_message }))
     end
     message = InfoMessage:new({
-        text = "Preparazione del capitolo…\nLe pagine vengono scaricate e poi aperte nel lettore.\n\nTocca per annullare.",
+        text = "Preparazione del " .. unit(ctx, key) .. "…\nLe pagine vengono scaricate e poi aperte nel lettore.\n\nTocca per annullare.",
         dismiss_callback = function()
             cancelled = true
             -- Un download già accodato (o reso permanente nel frattempo) ha una richiesta propria.
@@ -314,7 +320,7 @@ function Bridge.file_problem(ctx, key, chapter_id, state, info, reason, opts)
         message = imported
             and ("Il file importato “" .. name .. "” non è più nella cartella " .. folder
                 .. ".\nPotrebbe essere stato spostato, rinominato o cancellato, oppure la memoria che lo contiene non è collegata.")
-            or "Il file scaricato di questo capitolo non è più sul dispositivo: potrebbe essere stato cancellato fuori da Tascabile."
+            or "Il file scaricato di questo " .. unit(ctx, key) .. " non è più sul dispositivo: potrebbe essere stato cancellato fuori da Tascabile."
     elseif state == "unreadable" then
         message = "Il lettore non è riuscito ad aprire “" .. name .. "”: il file potrebbe essere danneggiato o in un formato non supportato."
     else
@@ -341,7 +347,7 @@ function Bridge.file_problem(ctx, key, chapter_id, state, info, reason, opts)
             if lib:file_state(key, chapter_id) ~= "missing" and lib:find_chapter(key, chapter_id) then
                 Bridge.read(ctx, key, chapter_id, opts)
             else
-                Sheet.message(n .. (n == 1 and " file trovato" or " file trovati") .. " nella cartella: questo capitolo non c'è più.", nil, sheet_opts)
+                Sheet.message(n .. (n == 1 and " file trovato" or " file trovati") .. " nella cartella: questo " .. unit(ctx, key) .. " non c'è più.", nil, sheet_opts)
             end
         end, true)
     end
@@ -352,7 +358,7 @@ function Bridge.file_problem(ctx, key, chapter_id, state, info, reason, opts)
         -- S-03: deletes no file (letture e progressi restano): at once, with a notice
         add("Dimentica il file", function()
             local ok, err = lib:forget_file(key, chapter_id)
-            Sheet.message(ok and "File dimenticato: il capitolo resta nella serie"
+            Sheet.message(ok and ("File dimenticato: il " .. unit(ctx, key) .. " resta nella serie")
                 or ("File non dimenticato: " .. tostring(err or "errore")), ok and 2 or nil, sheet_opts)
             refresh(opts)
         end)
@@ -364,7 +370,10 @@ end
 --- Capitolo adiacente (successivo con step = 1) a quello indicato.
 function Bridge.read_adjacent(ctx, key, chapter_id, step, opts)
     local nxt = ctx.library:adjacent_chapter(key, chapter_id, step)
-    if not nxt then return nil, step > 0 and "Questo è l'ultimo capitolo disponibile." or "Questo è il primo capitolo." end
+    if not nxt then
+        local word = unit(ctx, key)
+        return nil, step > 0 and ("Questo è l'ultimo " .. word .. " disponibile.") or ("Questo è il primo " .. word .. ".")
+    end
     return Bridge.read(ctx, key, nxt.id, opts)
 end
 

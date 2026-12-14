@@ -483,6 +483,15 @@ T.test("Lettore: progressi salvati alla chiusura e ritorno a Tascabile", functio
     plugin:addToMainMenu(items)
     local sub = items.tascabile.sub_item_table_func()
     T.eq(sub[2].text, "Capitolo successivo")
+    -- S-07: in a comic, «Numero»
+    local own = Plugin._shared.ctx.library:get("mangaworld:2278/berserk")
+    local kind = own.kind
+    own.kind = "comic"
+    sub = items.tascabile.sub_item_table_func()
+    own.kind = kind
+    T.eq(sub[2].text, "Numero successivo")
+    T.eq(sub[3].text, "Numero precedente")
+    T.eq(sub[4].text, "Conserva questo numero nei download")
 end)
 
 T.test("S-01: un capitolo aperto dalla Home di LibriMela, chiuso, torna a LibriMela e non alla scheda", function()
@@ -3895,6 +3904,14 @@ T.test("S-07: parole uniche (Numero nei fumetti, Libreria, stati al singolare, N
         local s = Series.new(a, { key = key, source = "batcave", id = "s07/fumetto", title = "Fumetto S07" })
         s:download_menu()
         T.eq(titles[#titles].title, "Scarica numeri", "un fumetto ha numeri")
+        T.eq(titles[#titles].items[#titles[#titles].items].text, "Seleziona numeri…")
+        s:filter_menu()
+        T.eq(titles[#titles].title, "Mostra numeri")
+        T.eq(Series.queued_text(1, "comic"), "1 numero in coda")
+        T.eq(Series.queued_text(3, "comic"), "3 numeri in coda")
+        T.eq(Series.queued_text(3), "3 capitoli in coda")
+        s:delete_menu()
+        T.eq(notices[#notices], "Nessun numero scaricato in questa serie")
         -- adding and removing say «Libreria» the same way
         s:toggle_library()
         T.contains(notices[#notices], "Aggiunta alla Libreria")

@@ -329,6 +329,18 @@ T.test("S-07: describe() e le azioni dicono «Numero» per i fumetti, anche con 
     local by = {}
     for _, it in ipairs(Provider.item_actions(ctx, bc)) do by[it.id or it.text] = it end
     T.eq(by.download and by.download.text, "Scarica numeri…")
+    T.eq(by.x_delete and by.x_delete.text, "Elimina numeri scaricati (1)…")
+    T.contains(by.x_delete.confirm.text, "1 numero scaricato")
+    local r = Provider.run(ctx, function() end, bc, "mark_read")
+    T.eq(r.message, "Tutti i numeri segnati come letti")
+    -- the reader of a comic says «numero» too
+    local Bridge = require("tascabile/reader/bridge")
+    local _, why = Bridge.read_adjacent(ctx, bc, "c3", 1)
+    T.eq(why, "Questo è l'ultimo numero disponibile.")
+    _, why = Bridge.read_adjacent(ctx, bc, "c1", -1)
+    T.eq(why, "Questo è il primo numero.")
+    _, why = Bridge.open_file(ctx, root .. "/manca.cbz", bc, "c1")
+    T.eq(why, "Il file di questo numero non è più sul dispositivo.")
     local op = add_series(ctx, "mangaworld", "1/manga", "Manga", "manga", 3)
     by = {}
     for _, it in ipairs(Provider.item_actions(ctx, op)) do by[it.id or it.text] = it end

@@ -611,6 +611,11 @@ function Tascabile:addToMainMenu(menu_items)
         sorting_hint = "main",
         sub_item_table_func = function()
             local tracked = self:tracking() ~= nil
+            -- S-07: «Numero» in a comic
+            local T = require("tascabile/util/text")
+            local current = tracked and context().library:get(self:tracking().key)
+            local Word = T.unit_word(current and current.kind)
+            local word = Word:lower()
             local items = {
                 {
                     text = "Apri Tascabile",
@@ -620,10 +625,10 @@ function Tascabile:addToMainMenu(menu_items)
                         self:open(t and t.key)
                     end,
                 },
-                { text = "Capitolo successivo", enabled = tracked, callback = function() self:adjacent(1) end },
-                { text = "Capitolo precedente", enabled = tracked, callback = function() self:adjacent(-1) end },
+                { text = Word .. " successivo", enabled = tracked, callback = function() self:adjacent(1) end },
+                { text = Word .. " precedente", enabled = tracked, callback = function() self:adjacent(-1) end },
                 {
-                    text = "Conserva questo capitolo nei download",
+                    text = "Conserva questo " .. word .. " nei download",
                     enabled_func = function()
                         local t = self:tracking()
                         local info = t and context().library:download(t.key, t.chapter)
@@ -635,8 +640,8 @@ function Tascabile:addToMainMenu(menu_items)
                             local ctx = context()
                             ctx.queue:enqueue(t.key, { t.chapter })
                             local info = ctx.library:download(t.key, t.chapter)
-                            local text = info and not info.temporary and "Capitolo conservato nella cartella dei download."
-                                or "Impossibile conservare il capitolo nella cartella dei download."
+                            local text = info and not info.temporary and (Word .. " conservato nella cartella dei download.")
+                                or ("Impossibile conservare il " .. word .. " nella cartella dei download.")
                             require("tascabile/ui/sheet").message(text, 3, { settings = ctx.settings })
                         end
                     end,

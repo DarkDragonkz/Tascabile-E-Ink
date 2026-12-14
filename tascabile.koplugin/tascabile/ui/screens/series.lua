@@ -105,7 +105,7 @@ function Series:fetch(opts)
                 lib:upsert(result)
                 local _, why = lib:set_chapters(self.key, chapters or {})
                 if app:save_data(lib) and why == "empty" then
-                    app:notice("La fonte non ha restituito capitoli: resta l'elenco salvato.", 4)
+                    app:notice("La fonte non ha restituito " .. self:unit() .. ": resta l'elenco salvato.", 4)
                 end
                 self.entry = lib:get(self.key)
                 self.title = self.entry.title
@@ -172,7 +172,7 @@ end
 --- "Vai al capitolo": porta alla pagina del capitolo e lo evidenzia (▶).
 function Series:ask_chapter()
     local list = self:chapters()
-    if #list == 0 then return self.app:notice("Nessun capitolo da cercare") end
+    if #list == 0 then return self.app:notice("Nessun " .. self:unit(1) .. " da cercare") end
     local nums = {}
     for _, ch in ipairs(list) do if ch.number then nums[#nums + 1] = ch.number end end
     table.sort(nums)
@@ -186,11 +186,11 @@ function Series:ask_chapter()
         local unnumbered = #list - #nums
         if unnumbered > 0 then hint = hint .. string.format(", %d senza numero", unnumbered) end
     end
-    C.ask("Vai al capitolo", hint, "Vai", function(value)
+    C.ask("Vai al " .. self:unit(1), hint, "Vai", function(value)
         local index, exact = Series.find_chapter(list, value)
-        if not index then return self.app:notice("Nessun capitolo trovato") end
+        if not index then return self.app:notice("Nessun " .. self:unit(1) .. " trovato") end
         self:go_to(list[index].id)
-        if not exact then self.app:notice("Capitolo più vicino: " .. (list[index].label or "")) end
+        if not exact then self.app:notice(text.unit_word(self.entry.kind) .. " più vicino: " .. text.chapter_label(list[index].label or "")) end
     end)
 end
 
@@ -211,7 +211,7 @@ function Series:show_current()
     local info = self:resume_info()
     local id = info.chapter and info.chapter.id or (self.entry.last_chapter and self.entry.last_chapter.id)
     if not id or not self.app.ctx.library:find_chapter(self.key, id) then
-        return self.app:notice("Nessun capitolo in lettura")
+        return self.app:notice("Nessun " .. self:unit(1) .. " in lettura")
     end
     self:go_to(id)
 end
@@ -237,15 +237,15 @@ function Series:delete_menu()
     local function is_read(_, id) return lib:is_read(self.key, id) end
     local read_n = queue:count_downloads(self.key, is_read)
     local all_n = queue:count_downloads(self.key)
-    if all_n == 0 then return app:notice("Nessun capitolo scaricato in questa serie") end
-    app:menu("Elimina capitoli scaricati", {
+    if all_n == 0 then return app:notice("Nessun " .. self:unit(1) .. " scaricato in questa serie") end
+    app:menu("Elimina " .. self:unit() .. " scaricati", {
         { text = "Già letti (" .. read_n .. ")", enabled = read_n > 0, callback = function()
-            Bulk.delete_downloads(app, self.key, is_read, read_n == 1 and "capitolo già letto" or "capitoli già letti")
+            Bulk.delete_downloads(app, self.key, is_read, self:unit(read_n) .. (read_n == 1 and " già letto" or " già letti"))
         end },
         { text = "Tutti gli scaricati (" .. all_n .. ")", callback = function()
             Bulk.delete_downloads(app, self.key, nil)
         end },
-        { text = "Seleziona capitoli…", callback = function() self.selecting = true app:refresh() end },
+        { text = "Seleziona " .. self:unit() .. "…", callback = function() self.selecting = true app:refresh() end },
     })
 end
 
@@ -300,7 +300,7 @@ function Series:filter_menu()
         buttons[#buttons + 1] = { text = (f == self.filter and "✓ " or "") .. Series.FILTER_LABELS[f],
             callback = function() self:set_filter(f) end }
     end
-    self.app:menu("Mostra capitoli", buttons)
+    self.app:menu("Mostra " .. self:unit(), buttons)
 end
 
 --- "Dettagli": trama e metadati estesi in una pagina propria (screens/details.lua),
@@ -345,22 +345,28 @@ function Series:toggle_library()
     end
 end
 
---- «1 capitolo in coda», «3 capitoli in coda» (U-17: era «1 capitoli»).
-function Series.queued_text(n)
-    return n .. (n == 1 and " capitolo in coda" or " capitoli in coda")
+--- «1 capitolo in coda», «3 capitoli in coda» (U-17: era «1 capitoli»); per un
+-- fumetto «1 numero», «3 numeri» (S-07).
+function Series.queued_text(n, kind)
+    return n .. " " .. text.units(kind, n) .. " in coda"
+end
+
+--- S-07: «capitoli» o «numeri» (`n` 1: al singolare) per il tipo di questa serie.
+function Series:unit(n)
+    return text.units(self.entry and self.entry.kind, n or 2)
 end
 
 function Series:enqueue(ids)
-    if #ids == 0 then return self.app:notice("Nessun capitolo da scaricare") end
+    if #ids == 0 then return self.app:notice("Nessun " .. self:unit(1) .. " da scaricare") end
     local ctx = self.app.ctx
     self.app:online(function()
         local added, err = ctx.queue:enqueue(self.key, ids)
         if err then
             self.app:notice(err)
         elseif ctx.queue.paused then
-            self.app:notice(Series.queued_text(added) .. " (coda in pausa: riprendila da Download)", 3)
+            self.app:notice(Series.queued_text(added, self.entry.kind) .. " (coda in pausa: riprendila da Download)", 3)
         else
-            self.app:notice(Series.queued_text(added))
+            self.app:notice(Series.queued_text(added, self.entry.kind))
         end
         self.app:refresh()
     end)
@@ -399,7 +405,7 @@ function Series:download_menu()
         { text = "Tutti i non letti", callback = function() self:enqueue(pick(function(ch) return not data.read[ch.id] end)) end },
         -- S-03: deletes nothing, so at once; the notice says how many went in the queue
         { text = "Tutti (" .. #data.chapters .. ")", callback = function() self:enqueue(pick(function() return true end)) end },
-        { text = "Seleziona capitoli…", callback = function() self.selecting = true self.app:refresh() end },
+        { text = "Seleziona " .. self:unit() .. "…", callback = function() self.selecting = true self.app:refresh() end },
     }) do items[#items + 1] = it end
     self.app:menu("Scarica " .. text.units(self.entry.kind, 2), items)
 end
@@ -478,7 +484,7 @@ function Series:more_menu()
     end
     add("Aggiorna informazioni", function() self:fetch() app:refresh() end, self.source ~= nil)
     add("Ricontrolla la cartella", function() self:rescan() end, self.source == nil and entry.source == "local")
-    add("Rileggi dal primo capitolo", function()
+    add("Rileggi dal primo " .. self:unit(1), function()
         -- re-reading is explicit: nothing is marked unread, Continua follows the new position
         self:read(lib:chapter_data(self.key).chapters[1])
     end, chapters[1] ~= nil)
@@ -498,8 +504,8 @@ function Series:more_menu()
         total > 0 and done < total)
     add("Segna tutto come non letto", function() lib:set_read_upto(self.key, nil, false) app:save_data(lib) app:refresh() end,
         done > 0)
-    add("Elimina capitoli scaricati…", function() self:delete_menu() end, self.source ~= nil)
-    add("Seleziona capitoli…", function() self.selecting = true app:refresh() end)
+    add("Elimina " .. self:unit() .. " scaricati…", function() self:delete_menu() end, self.source ~= nil)
+    add("Seleziona " .. self:unit() .. "…", function() self.selecting = true app:refresh() end)
     add("Riferimento alla fonte (QR)", function()
         require("tascabile/ui/sheet").qr("Pagina della serie sulla fonte", entry.url, { app = app })
     end, entry.url ~= nil)
@@ -546,7 +552,7 @@ function Series:chapter_menu(ch)
         -- S-03: it deletes a file, so it asks
         add("Togli dalla cache", function()
             app:confirm("Togliere dalla cache “" .. text.chapter_label(ch.label) .. "”?\nSi libera " .. text.bytes(fs.size(info.path)) ..
-                ". Il progresso di lettura resta salvato; il capitolo si può riaprire online.", "Togli", function()
+                ". Il progresso di lettura resta salvato; il " .. self:unit(1) .. " si può riaprire online.", "Togli", function()
                 done(queue:delete_download(self.key, ch.id))
             end, { title = "Togli dalla cache" })
         end)
@@ -557,13 +563,13 @@ function Series:chapter_menu(ch)
         -- S-03: deletes no file (letture e progressi restano): at once, with a notice
         add("Dimentica il file", function()
             local ok, err = lib:forget_file(self.key, ch.id)
-            if ok then app:notice("File dimenticato: il capitolo resta nella serie") end
+            if ok then app:notice("File dimenticato: il " .. self:unit(1) .. " resta nella serie") end
             done(ok, err or (not ok and "File non dimenticato") or nil)
         end)
     elseif self.source then
         add("Scarica", function() self:enqueue({ ch.id }) end)
     end
-    add("Seleziona più capitoli", function()
+    add("Seleziona più " .. self:unit(), function()
         self.selecting = true
         self.selected[ch.id] = true
         app:refresh()
@@ -591,7 +597,7 @@ function Series:confirm_delete_imported(ch, info)
     local folder = info.path:match("^(.*)/[^/]+$") or ""
     app:confirm("Eliminare dal dispositivo il file importato “" .. name .. "”?\n\nCartella: " .. folder ..
         "\nÈ il file originale, non una copia: l'eliminazione non si può annullare (" .. text.bytes(fs.size(info.path)) ..
-        "). Il capitolo resta nella serie come file mancante; letture e progressi restano salvati.",
+        "). Il " .. self:unit(1) .. " resta nella serie come file mancante; letture e progressi restano salvati.",
         "Elimina il file", function()
             local ok, err = app.ctx.queue:delete_imported(self.key, ch.id)
             if not ok and err then app:notice(err) end
@@ -668,7 +674,7 @@ function Series:header_data()
             d.read_label, d.read = "Collega una fonte", function() self:manage_sources() end
             d.resume = { text = d.read_label, short = d.read_label, enabled = true }
         elseif self.source and #self.app.ctx.library:chapter_data(self.key).chapters == 0 then
-            d.read_label, d.read = "Carica i capitoli", function() self:fetch() self.app:refresh() end
+            d.read_label, d.read = "Carica i " .. self:unit(), function() self:fetch() self.app:refresh() end
             d.resume = { text = d.read_label, short = d.read_label, enabled = true }
         end
     end
@@ -1215,7 +1221,7 @@ function Series:build_list(w, h, list, data, first_top, side)
         if total > 0 and self.filter ~= "all" then
             -- nothing in this filter: say so and offer all chapters
             empty = C.vgroup({
-                C.center(w, C.px(70), C.text(theme, "Nessun capitolo: " .. Series.FILTER_LABELS[self.filter]:lower(), 17, { color = theme.text2 })),
+                C.center(w, C.px(70), C.text(theme, "Nessun " .. self:unit(1) .. ": " .. Series.FILTER_LABELS[self.filter]:lower(), 17, { color = theme.text2 })),
                 C.center(w, C.px(56), C.button(theme, "Mostra tutti", math.floor(w / 2), function() self:set_filter("all") end, { height = C.px(44), size = 16 })),
             })
         elseif self.error and not self.loading then
@@ -1227,7 +1233,7 @@ function Series:build_list(w, h, list, data, first_top, side)
             })
         else
             empty = C.center(w, C.px(120), C.text(theme,
-                self.loading and "Caricamento dei capitoli…" or "Nessun capitolo disponibile", 17, { color = theme.text2 }))
+                self.loading and ("Caricamento dei " .. self:unit() .. "…") or ("Nessun " .. self:unit(1) .. " disponibile"), 17, { color = theme.text2 }))
         end
         local parts = {}
         if first_top then parts[#parts + 1] = first_top end

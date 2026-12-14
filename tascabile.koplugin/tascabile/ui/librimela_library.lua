@@ -272,10 +272,10 @@ function M.item_actions(tctx, key)
     if queue and entry.source ~= "local" then n, bytes = queue:downloads_size(key) end
     if n > 0 then
         out[#out + 1] = { id = "x_delete", destructive = true,
-            text = "Elimina capitoli scaricati (" .. n .. ")…", confirm = {
+            text = "Elimina " .. text.units(entry.kind, 2) .. " scaricati (" .. n .. ")…", confirm = {
                 title = "Elimina download",
-                text = "Eliminare " .. n .. (n == 1 and " capitolo scaricato" or " capitoli scaricati")
-                    .. " di «" .. title .. "»?\nSi liberano " .. require("tascabile/util/text").bytes(bytes)
+                text = "Eliminare " .. n .. " " .. text.units(entry.kind, n) .. (n == 1 and " scaricato" or " scaricati")
+                    .. " di «" .. title .. "»?\nSi liberano " .. text.bytes(bytes)
                     .. ". Per rileggerli offline andranno scaricati di nuovo. I file importati non vengono "
                     .. "toccati. Letture e progressi restano salvati.",
                 ok_label = "Elimina",
@@ -334,7 +334,7 @@ function M.run(tctx, open, key, id, sctx, done)
     end
     if id == "resume" then
         local info = require("tascabile/ui/resume").for_series(library, key)
-        if not info.enabled then return { ok = false, error = "Nessun capitolo da riprendere." } end
+        if not info.enabled then return { ok = false, error = "Nessun " .. text.units(entry.kind, 1) .. " da riprendere." } end
         -- S-01: like the tap, back to LibriMela when the chapter closes
         local ok, err = M.read(tctx, key, info.chapter.id, with({ direct = true }))
         return { ok = ok and true or false, error = (not ok) and err or nil }
@@ -360,14 +360,15 @@ function M.run(tctx, open, key, id, sctx, done)
         return saved(require("tascabile/ui/bulk").remove(library, key))
     elseif id == "mark_read" or id == "mark_unread" then
         library:set_read_upto(key, nil, id == "mark_read")
-        return saved(id == "mark_read" and "Tutti i capitoli segnati come letti"
-            or "Tutti i capitoli segnati come non letti")
+        local units = text.units(entry.kind, 2)
+        return saved(id == "mark_read" and ("Tutti i " .. units .. " segnati come letti")
+            or ("Tutti i " .. units .. " segnati come non letti"))
     elseif id == "x_delete" then
         if not tctx.queue then return { ok = false, error = "Download non disponibili." } end
         local removed, err = tctx.queue:delete_downloads(key, nil)
-        if removed == 0 then return { ok = false, error = err or "Nessun capitolo da eliminare." } end
-        return { ok = true, changed = true, message = removed .. (removed == 1 and " capitolo eliminato"
-            or " capitoli eliminati") .. (err and ("\n" .. err) or "") }
+        if removed == 0 then return { ok = false, error = err or ("Nessun " .. text.units(entry.kind, 1) .. " da eliminare.") } end
+        return { ok = true, changed = true, message = removed .. " " .. text.units(entry.kind, removed)
+            .. (removed == 1 and " eliminato" or " eliminati") .. (err and ("\n" .. err) or "") }
     elseif id == "library_add" or id == "x_status" then
         local rows = {}
         for _, status in ipairs(Library.STATUSES) do

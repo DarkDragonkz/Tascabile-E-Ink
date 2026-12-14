@@ -20,7 +20,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   «Togli dalla cache» di un capitolo ora chiede conferma, perché cancella il file.
 - **S-07:** parole uniche. Nei fumetti «Numero» anche dove arrivava «Issue» dalla fonte: nella
   tendina e nella Cronologia di LibriMela (`describe`), nel foglio di fine capitolo («Numero
-  finito», «Numero successivo: …») e in «Scarica numeri». A fine capitolo «Torna a Esplora» (prima
+  finito», «Numero successivo: …»), in tutte le voci e gli avvisi della scheda di un fumetto
+  («Scarica numeri», «Seleziona numeri…», «Mostra numeri», «1 numero in coda»…), nelle azioni
+  della Libreria di LibriMela, nei messaggi del lettore e nel suo menu («Numero successivo»).
+  Download, Novità e le operazioni su più serie, dove manga e fumetti si mescolano, restano
+  «capitoli». A fine capitolo «Torna a Esplora» (prima
   «Torna a Tascabile»), e così l'impostazione «Torna a Esplora dopo la lettura». Più i testi di
   U-17: «Aggiunta alla Libreria», «Togli dalla Libreria» (senza puntini: è immediato), gli stati
   di una serie al singolare («Completata», «Abbandonata»), «Mostra tutti ›» anche nella ricerca
