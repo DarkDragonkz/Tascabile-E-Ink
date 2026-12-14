@@ -200,6 +200,7 @@ function Bridge.read(ctx, key, chapter_id, opts)
     local InfoMessage = require("ui/widget/infomessage")
     local message
     local cancelled = false
+    local word = unit(ctx, key)
     local requested_job
     local queue = ctx.queue
     local reader = opts.reader_ui
@@ -208,8 +209,8 @@ function Bridge.read(ctx, key, chapter_id, opts)
         return not cancelled and not (opts.app and opts.app.closed) and reader_is_current(reader, document)
     end
     local function close_message()
-        message.dismiss_callback = nil
-        UIManager:close(message)
+        -- closed without «Annulla»: the work goes on or is over
+        if message and not message.closed then message:dismiss() end
     end
     local function done(done_info, err)
         if cancelled then return end
@@ -221,23 +222,38 @@ function Bridge.read(ctx, key, chapter_id, opts)
             if ok then return end
             error_message = open_err
         end
-        UIManager:show(InfoMessage:new({ text = "Impossibile aprire il " .. unit(ctx, key) .. ".\n\n" .. error_message }))
+        UIManager:show(InfoMessage:new({ text = "Impossibile aprire il " .. word .. ".\n\n" .. error_message }))
     end
-    message = InfoMessage:new({
-        text = "Preparazione del " .. unit(ctx, key) .. "…\nLe pagine vengono scaricate e poi aperte nel lettore.\n\nTocca per annullare.",
-        dismiss_callback = function()
-            cancelled = true
-            -- Un download già accodato (o reso permanente nel frattempo) ha una richiesta propria.
-            if requested_job and queue:find(key, chapter_id) == requested_job
-                    and (opts.permanent or requested_job.temporary) then
-                queue:cancel(key, chapter_id)
-            elseif queue:find(key, chapter_id) then
-                -- a chapter that was already queued stays there, as a normal download
-                -- (still waiting if the queue is paused: N-07)
-                queue:drop_interactive(key, chapter_id)
+    local function cancel()
+        cancelled = true
+        -- Un download già accodato (o reso permanente nel frattempo) ha una richiesta propria.
+        if requested_job and queue:find(key, chapter_id) == requested_job
+                and (opts.permanent or requested_job.temporary) then
+            queue:cancel(key, chapter_id)
+        elseif queue:find(key, chapter_id) then
+            -- a chapter that was already queued stays there, as a normal download
+            -- (still waiting if the queue is paused: N-07)
+            queue:drop_interactive(key, chapter_id)
+        end
+    end
+    -- S-11: how far it is (the pages of this chapter, or what it waits for)
+    local function wait_text()
+        local line
+        local current = queue.current and queue.current.job
+        if current and current.key == key and current.chapter == chapter_id and queue.progress then
+            local p = queue:progress()
+            if type(p) == "table" and tonumber(p.total) and p.total > 0 and tonumber(p.done) then
+                line = "Pagina " .. math.floor(p.done) .. " di " .. math.floor(p.total)
             end
-        end,
-    })
+        end
+        local waiting = not queue.current and queue.waiting
+        if not line and type(waiting) == "table" then
+            line = waiting.gateway and "In attesa del Network Gateway…"
+                or (waiting.network or not waiting.name) and "In attesa della rete…"
+                or ("In attesa di " .. waiting.name .. "…")
+        end
+        return (line or "Avvio del download…") .. "\nLe pagine vengono scaricate e poi aperte nel lettore."
+    end
     local function start()
         if not active() then
             if not cancelled then close_message() end
@@ -256,15 +272,18 @@ function Bridge.read(ctx, key, chapter_id, opts)
         })
         if not existing then requested_job = queue:find(key, chapter_id) end
     end
-    require("tascabile/ui/present").show(message, function()
-        if not active() then return close_message() end
-        local ok, NetworkMgr = pcall(require, "ui/network/manager")
-        if ok and NetworkMgr and NetworkMgr.runWhenOnline then
-            NetworkMgr:runWhenOnline(start)
-        else
-            start()
-        end
-    end)
+    message = require("tascabile/ui/sheet").wait("Preparazione del " .. word, wait_text, {
+        app = opts.app, settings = ctx.settings, on_cancel = cancel,
+        after = function()
+            if not active() then return close_message() end
+            local ok, NetworkMgr = pcall(require, "ui/network/manager")
+            if ok and NetworkMgr and NetworkMgr.runWhenOnline then
+                NetworkMgr:runWhenOnline(start)
+            else
+                start()
+            end
+        end,
+    })
     return true
 end
 

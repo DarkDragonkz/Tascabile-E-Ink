@@ -873,7 +873,11 @@ T.test("LibriMela: «Riprendi» apre il file della serie indicata anche con id d
     local Bridge = require("tascabile/reader/bridge")
     -- the order the host shows: last read first (the grid of LibriMela moves)
     local order = {}
-    for _, item in ipairs(Provider.items(ctx, { v11 = true })) do order[#order + 1] = item.key end
+    for _, item in ipairs(Provider.items(ctx, { v11 = true })) do
+        order[#order + 1] = item.key
+        -- S-12 (Content API MINOR 3): the bar is the series, the caption the chapter
+        T.eq(item.progress_label, "serie", "nome della barra")
+    end
     T.eq(order[1], alfa, "l'ultima letta per prima")
     T.eq(order[2], omonima)
     T.eq(order[3], beta)

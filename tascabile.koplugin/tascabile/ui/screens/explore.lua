@@ -225,7 +225,7 @@ function Explore:mela_parts(w, list)
     items[#items + 1] = C.group(theme, w, hub)
     if #sources == 0 then
         items[#items + 1] = C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
-            "Attiva almeno una fonte in " .. app:settings_path("Fonti", "Gestione delle fonti") .. ".", "Gestisci fonti",
+            "Attiva almeno una fonte in " .. app:settings_path("Fonti") .. ".", "Gestisci fonti",
             function() app:push(require("tascabile/ui/screens/sources").new(app)) end)
         return items
     end

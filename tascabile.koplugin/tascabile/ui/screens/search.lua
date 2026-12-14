@@ -230,7 +230,7 @@ function Search:build(w, h)
         })
     end
     if #self.groups == 0 then
-        return C.empty_state(theme, w, h, "Nessuna fonte attiva", "Attiva una fonte in " .. app:settings_path("Fonti", "Gestione delle fonti") .. ".")
+        return C.empty_state(theme, w, h, "Nessuna fonte attiva", "Attiva una fonte in " .. app:settings_path("Fonti") .. ".")
     end
     return self:build_mela(w, h)
 end

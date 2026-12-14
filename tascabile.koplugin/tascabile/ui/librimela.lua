@@ -239,9 +239,10 @@ function M.current_tab()
 end
 
 --- Scheda di LibriMela da tenere accesa: quella da cui si è arrivati.
--- Una ricerca nata da Cerca tiene accesa Cerca (UI API 1.4).
+-- Una ricerca nata da Cerca tiene accesa Cerca (UI API 1.4); le impostazioni aperte da
+-- Altro tengono accesa Altro (S-11).
 function M.tab_for(origin)
-    if origin == "home" or origin == "library" or origin == "search" then return origin end
+    if origin == "home" or origin == "library" or origin == "search" or origin == "more" then return origin end
     return "explore"
 end
 

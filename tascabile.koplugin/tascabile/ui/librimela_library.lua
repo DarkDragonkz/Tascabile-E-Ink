@@ -171,7 +171,7 @@ end
 -- `source` (nome della fonte: due serie omonime di fonti diverse restano distinte)
 -- e `new_count` (capitoli nuovi, lo stesso numero della didascalia).
 -- Con `opts.v11` (Content API 1.1, LibriMela 4.3+): `status`, `progress`, `storage`,
--- `favorite`, e le serie scaricate fuori dalla libreria.
+-- `favorite`, e le serie scaricate fuori dalla libreria; `progress_label` (MINOR 3).
 function M.items(ctx, opts)
     local library = ctx.library
     local v11 = opts and opts.v11
@@ -204,6 +204,9 @@ function M.items(ctx, opts)
         if v11 then
             item.status = M.status(entry)
             item.progress = M.progress(entry)
+            -- S-12 (Content API MINOR 3, LibriMela 4.10.37): the bar measures the series,
+            -- while the caption has the chapter's own percent («Numero 1 · 12%»)
+            item.progress_label = "serie"
             item.storage = M.storage(entry)
             item.favorite = entry.favorite == true
             -- T-05: last chapter published (seconds), for an order «Aggiornati»

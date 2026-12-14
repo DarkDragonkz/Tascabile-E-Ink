@@ -334,7 +334,16 @@ function Tascabile:open_settings()
         app:open_section("more")
         return true
     end
-    self:open(nil, nil, { host_origin = "explore", after = function(a) a:open_section("more") end })
+    -- S-11: from LibriMela's Altro (it keeps that tab lit, UI API currentTab) «indietro»
+    -- from the settings goes back to Altro: the settings page is the entry screen
+    local from_more = require("tascabile/ui/librimela").current_tab() == "more"
+    self:open(nil, nil, { host_origin = from_more and "more" or "explore", after = function(a)
+        a:open_section("more")
+        if from_more then
+            local stack = a:stack()
+            a.entry = { tab = a.tab, screen = stack[#stack] }
+        end
+    end })
     return true
 end
 

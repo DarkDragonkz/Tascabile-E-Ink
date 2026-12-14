@@ -11,6 +11,33 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   partiti con un tocco. Vale per la ricerca in tutte le fonti e in una fonte sola; da un
   catalogo la ricerca si apre ancora sopra. Nella pagina di una fonte resta solo la lente in
   alto (tolta la riga «Cerca in …», che faceva la stessa cosa).
+- **S-11 (parte di Tascabile):**
+  - le impostazioni di Tascabile aperte dall'Altro di LibriMela tornano all'Altro, con la sua
+    scheda accesa (prima tornavano a Esplora);
+  - «Fonti» nelle impostazioni apre subito l'elenco delle fonti (prima una pagina con la sola
+    riga «Gestione delle fonti»);
+  - la pagina Download senza niente da mostrare è un riquadro solo: niente «Coda» vuota e niente
+    «Sul dispositivo» vuoto; con la sola cache resta il collegamento alla cache;
+  - nell'archivio «Elimina capitoli già letti» diventa «Libera spazio…», con lo spazio occupato:
+    apre le tre scelte di sempre (già letti, tutti gli scaricati, cache);
+  - l'attesa di un capitolo da leggere online dice a che punto è («Pagina 3 di 24», «In attesa
+    della rete…») e si annulla solo con il pulsante «Annulla»: prima bastava un tocco qualsiasi
+    sullo schermo;
+  - le capsule della scheda di una serie («In Libreria», «Scarica…», le fonti, «Tutti»,
+    «Recenti», «In lettura», «Vai al numero») e i pulsanti di «Gestisci fonti» sono alti almeno
+    44, come le altre aree di tocco;
+  - nella pagina Download un cambio in coda ridisegna solo la riga che cambia e la scheda di
+    stato; si ricostruisce tutto solo quando la lista cambia. Anche dentro LibriMela la scheda
+    di stato si aggiorna da sola senza ridisegnare lo schermo intero.
+- **S-12 (parte di Tascabile):** le serie date alla Libreria di LibriMela dicono che la barra misura
+  la serie (`progress_label`, Content API MINOR 3, LibriMela 4.10.37): nella scheda di Continua a
+  leggere la percentuale della serie ha il suo nome e non si confonde con quella del numero nella
+  didascalia («Numero 1 · 12%»).
+
+### Corretto
+
+- **S-07:** eliminare i download di una serie a fumetti chiede «Eliminare 2 numeri scaricati?» e
+  conferma «2 numeri eliminati» (diceva ancora «capitoli»).
 
 ## [0.42.0] — 2026-12-14
 

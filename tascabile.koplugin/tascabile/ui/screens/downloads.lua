@@ -33,7 +33,7 @@ function Downloads:on_enter()
         -- the space used changes only when files come or go, not at every page
         local t = event and event.type
         if t == "done" or t == "delete" or t == "clear" then self.space = nil end
-        self.app:refresh_soon(self)
+        self:patch_soon()
     end)
 end
 
@@ -154,6 +154,53 @@ function Downloads:rows()
             callback = function() self:job_menu(job, title, entry) end }
     end
     return rows
+end
+
+--- Quello che una riga della coda mostra: cambiato, la riga si ridisegna.
+local function row_print(r)
+    return table.concat({ r.title or "", r.subtitle or "", r.right or "", r.icon or "", tostring(r.live and r.running) }, "\1")
+end
+
+--- S-11: dopo un cambio in coda (raggruppati come App:refresh_soon) si ridisegnano
+-- solo le righe cambiate e la scheda di stato. Se cambia la lista della pagina
+-- (un capitolo entra o esce, le pagine, lo spazio sul dispositivo) si ricostruisce tutto.
+function Downloads:patch_soon()
+    if self.patch_pending then return end
+    local ok, UIManager = pcall(require, "ui/uimanager")
+    if not ok or not UIManager.scheduleIn then return self.app:refresh_soon(self) end
+    self.patch_pending = true
+    UIManager:scheduleIn(0.8, function()
+        self.patch_pending = false
+        self:patch()
+    end)
+end
+
+function Downloads:patch()
+    local app = self.app
+    if app.closed or not self.listener or app:current() ~= self then return end
+    local rows = self:rows()
+    local shown = self.shown_rows
+    local start = shown and (self.page - 1) * (self.per or 0)
+    local same = shown and self.space ~= nil and self.live and #rows == self.n_rows and #rows > 0
+    if same then
+        for i, old in ipairs(shown) do
+            if rows[start + i] == nil or rows[start + i].job ~= old.row.job then same = false break end
+        end
+    end
+    if not same then return app:refresh() end
+    local changed = {}
+    for i, old in ipairs(shown) do
+        local r = rows[start + i]
+        if row_print(r) ~= old.print then
+            old.row, old.print = r, row_print(r)
+            if not old.live:update() then return app:refresh() end
+            changed[#changed + 1] = old.live
+        end
+    end
+    if not self.live:update() then return app:refresh() end
+    -- the top bar counts the elements: the same number here
+    app:refresh_region(self.live)
+    for _, live in ipairs(changed) do app:refresh_region(live) end
 end
 
 function Downloads:on_page(delta)
@@ -337,9 +384,9 @@ function Downloads:build_mela(w, h, rows, downloaded)
                 height = C.px(64), leading = C.cover(theme, app:cover_path(self, e.cover_url, Grid.referer_for(e.source), e.source), C.px(32), C.px(48), ""),
                 leading_w = C.px(46), callback = function() app:open_series(e) end })
         end
-        if #downloaded == 0 then
-            list[1] = C.row(theme, inner, { title = "Nessun capitolo scaricato", chevron = false })
-        end
+        -- S-11 (P-13): no empty boxes. Nothing on the device: no «Sul dispositivo» at
+        -- all; only the online cache: the header with its link
+        if #downloaded == 0 and space.cache == 0 then return {} end
         local parts = { C.group_header(theme, w, "Sul dispositivo", space.total > 0 and ("Spazio occupato: " .. text.bytes(space.total)) or nil) }
         -- a full queue may leave room for no series: then only the link, not an empty group
         if #list > 0 then parts[#parts + 1] = C.group(theme, w, list) end
@@ -359,11 +406,11 @@ function Downloads:build_mela(w, h, rows, downloaded)
     end
     local row_h = C.px(60)
     local pager_h = C.px(48)
-    local fixed = height(top) + C.group_header(theme, w, "Coda"):getSize().h + C.px(4)
+    local fixed = height(top) + (#rows > 0 and C.group_header(theme, w, "Coda"):getSize().h + C.px(4) or 0)
     local shown = math.min(#downloaded, #rows == 0 and 5 or 2)
     local bottom = bottom_part(shown)
     -- room for three queue rows (or the «empty» row), in portrait and landscape alike
-    local need = #rows > 0 and row_h * 3 + pager_h or row_h
+    local need = #rows > 0 and row_h * 3 + pager_h or 0
     while shown > 0 and h - fixed - height(bottom) < need do
         shown = shown - 1
         bottom = bottom_part(shown)
@@ -376,21 +423,27 @@ function Downloads:build_mela(w, h, rows, downloaded)
     self.pages = math.max(1, math.ceil(#rows / per))
     if self.page > self.pages then self.page = self.pages end
     local queue = {}
-    if #rows == 0 then
-        -- the hint is already in the status card
-        queue[1] = C.row(theme, inner, { title = "La coda è vuota", chevron = false })
-    end
+    -- S-11: each row redraws by itself (Downloads:patch)
+    self.per, self.n_rows, self.shown_rows = per, #rows, {}
     for i = (self.page - 1) * per + 1, math.min(#rows, self.page * per) do
-        local r = rows[i]
-        -- the chapter in the status card: its pages only there, which updates by itself
-        -- (the row would keep an older count: «5 di 8» against «3 di 8»)
-        local subtitle = r.live and r.running and "Avanzamento nella scheda in alto" or r.subtitle
-        queue[#queue + 1] = C.row(theme, inner, { title = r.title, subtitle = subtitle, right = r.right, size = 17,
-            height = row_h, leading = C.icon(theme, r.icon, C.px(22)), leading_w = C.px(38), callback = r.callback })
+        local slot = { row = rows[i], print = row_print(rows[i]) }
+        slot.live = C.live(inner, function()
+            local r = slot.row
+            -- the chapter in the status card: its pages only there, which updates by itself
+            -- (the row would keep an older count: «5 di 8» against «3 di 8»)
+            local subtitle = r.live and r.running and "Avanzamento nella scheda in alto" or r.subtitle
+            return C.row(theme, inner, { title = r.title, subtitle = subtitle, right = r.right, size = 17,
+                height = row_h, leading = C.icon(theme, r.icon, C.px(22)), leading_w = C.px(38), callback = r.callback })
+        end)
+        self.shown_rows[#self.shown_rows + 1] = slot
+        queue[#queue + 1] = slot.live
     end
     local items = top
-    items[#items + 1] = C.group_header(theme, w, "Coda")
-    items[#items + 1] = C.group(theme, w, queue)
+    -- S-11 (P-13): an empty queue is said by the status card above, not by a group of its own
+    if #rows > 0 then
+        items[#items + 1] = C.group_header(theme, w, "Coda")
+        items[#items + 1] = C.group(theme, w, queue)
+    end
     if self.pages > 1 then
         items[#items + 1] = C.pager(theme, w, self.page, self.pages, function(pg) self:on_page(pg - self.page) end)
     end

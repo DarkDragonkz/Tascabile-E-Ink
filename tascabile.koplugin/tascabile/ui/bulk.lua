@@ -59,13 +59,17 @@ end
 function Bulk.delete_downloads(app, key, filter, what, on_done)
     local q = app.ctx.queue
     local n, bytes = q:downloads_size(key, filter)
-    if n == 0 then return app:notice("Nessun capitolo da eliminare") end
-    app:confirm("Eliminare " .. n .. " " .. (what or (n == 1 and "capitolo scaricato" or "capitoli scaricati")) .. "?\n"
+    -- S-07: one series says its own word (a comic has «numeri»); all series «capitoli»
+    local entry = key and app.ctx.library:get(key)
+    local kind = entry and entry.kind
+    local function units(k) return text.units(kind, k) end
+    if n == 0 then return app:notice("Nessun " .. units(1) .. " da eliminare") end
+    app:confirm("Eliminare " .. n .. " " .. (what or (units(n) .. (n == 1 and " scaricato" or " scaricati"))) .. "?\n"
         .. "Si liberano " .. text.bytes(bytes) .. ". I file vengono cancellati dal dispositivo: per rileggerli offline "
         .. "andranno scaricati di nuovo. I file importati non vengono toccati. " .. KEEP,
         "Elimina", function()
             local removed, err = q:delete_downloads(key, filter)
-            app:notice(plural(removed, "capitolo eliminato", "capitoli eliminati") .. (err and "\n" .. err or ""))
+            app:notice(removed .. " " .. units(removed) .. (removed == 1 and " eliminato" or " eliminati") .. (err and "\n" .. err or ""))
             if on_done then on_done() end
             app:refresh()
         end, { title = "Elimina download" })

@@ -271,7 +271,7 @@ end
 
 --- Percorso delle impostazioni da citare nei messaggi: la pagina si chiama
 -- «Impostazioni Tascabile» dentro LibriMela (rotella in Esplora), «Altro»
--- altrove. `...`: le pagine successive («Fonti», «Gestione delle fonti»).
+-- altrove. `...`: le pagine successive («Backup e dati», «Network Gateway»).
 function App:settings_path(...)
     local parts = { self:hub() and "Impostazioni Tascabile" or "Altro" }
     for _, p in ipairs({ ... }) do parts[#parts + 1] = p end
@@ -416,11 +416,13 @@ function App:refresh(mode)
 end
 
 --- Ridisegna sullo schermo solo la zona di `widget` (già disposto: C.live), senza
--- ricostruire la schermata. Dentro LibriMela, dove l'origine non coincide, tutto.
+-- ricostruire la schermata. S-11: anche dentro LibriMela (la zona è quella dove il
+-- widget si è disegnato, già spostata sotto la barra di LibriMela: provato con la
+-- simulazione Colorsoft il 14/12/2026). Mai disegnato: tutto.
 function App:refresh_region(widget)
     if self.closed or not self.shown then return end
     local d = widget and widget.dimen
-    if self.integrated or not d then return self:refresh() end
+    if not d then return self:refresh() end
     UIManager:setDirty(self, function()
         return "ui", Geom:new({ x = d.x, y = d.y, w = d.w, h = d.h }), self.dithered
     end)

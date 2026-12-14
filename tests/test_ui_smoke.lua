@@ -745,6 +745,89 @@ T.test("UI §27: l'avanzamento aggiorna solo la scheda di stato, senza ricostrui
     q:resume()
 end)
 
+T.test("S-11: un cambio in coda ridisegna solo la riga che cambia (e la scheda di stato)", function()
+    local UIManager = require("ui/uimanager")
+    local key = "mangaworld:2278/berserk"
+    local chapters = ctx.library:chapter_data(key).chapters
+    local q = ctx.queue
+    q:pause()
+    q:enqueue(key, { chapters[5].id, chapters[6].id, chapters[7].id })
+    app:push(require("tascabile/ui/screens/downloads").new(app))
+    S.flush()
+    T.contains(screen_text(), "Non avviato")
+    local rebuilds, regions = 0, {}
+    local rebuild, set_dirty = app.rebuild, UIManager.setDirty
+    local ok, err = pcall(function()
+        app.rebuild = function(...) rebuilds = rebuilds + 1 return rebuild(...) end
+        UIManager.setDirty = function(_, _w, fn)
+            local _, region = fn()
+            regions[#regions + 1] = region
+        end
+        -- the second chapter fails: its row and the card change, nothing moves
+        local job = q:jobs()[2]
+        job.state, job.error = "failed", "Pagina 3 non trovata"
+        q:_notify({ type = "failed", job = job })
+        S.flush()
+        local txt = screen_text()
+        T.contains(txt, "Non riuscito")
+        T.contains(txt, "Pagina 3 non trovata")
+        T.contains(txt, "1 non riuscito", "la scheda di stato aggiornata")
+        T.eq(rebuilds, 0, "nessuna ricostruzione della schermata")
+        T.eq(#regions, 2, "la riga e la scheda")
+        for _, r in ipairs(regions) do
+            T.ok(r and r.h < app.dimen.h / 3, "solo una zona, non lo schermo")
+        end
+        -- nothing changed: nothing redrawn
+        regions = {}
+        q:_notify({ type = "change" })
+        S.flush()
+        T.eq(#regions, 1, "solo la scheda di stato")
+        -- one more chapter: the list changes, the screen is built again
+        q:enqueue(key, { chapters[8].id })
+        S.flush()
+        T.eq(rebuilds, 1, "un capitolo in più: ricostruita")
+        T.contains(screen_text(), "4 elementi")
+        -- as many as before, but another chapter in the place of one: built again
+        q:cancel(key, chapters[5].id)
+        q:enqueue(key, { chapters[9].id })
+        S.flush()
+        T.eq(rebuilds, 2, "un capitolo al posto di un altro: ricostruita")
+        -- a row goes away: the list moves, the screen is built again
+        q:cancel(key, chapters[8].id)
+        S.flush()
+        T.eq(rebuilds, 3, "un capitolo in meno: ricostruita")
+        T.contains(screen_text(), "3 elementi")
+    end)
+    app.rebuild, UIManager.setDirty = nil, set_dirty
+    for i = 5, 9 do q:cancel(key, chapters[i].id) end
+    app:pop()
+    S.flush()
+    q:resume()
+    assert(ok, err)
+end)
+
+T.test("S-07: eliminare i download di una serie a fumetti dice «numeri»", function()
+    local Bulk = require("tascabile/ui/bulk")
+    local asked, said = {}, {}
+    local fake = {
+        ctx = {
+            library = { get = function(_, key) return key == "batcave:x" and { kind = "comic" } or nil end },
+            queue = {
+                downloads_size = function(_, key) return key and 2 or 0, 2048 end,
+                delete_downloads = function() return 2 end,
+            },
+        },
+        confirm = function(_, t, _ok, cb) asked[#asked + 1] = t cb() end,
+        notice = function(_, t) said[#said + 1] = t end,
+        refresh = function() end,
+    }
+    Bulk.delete_downloads(fake, "batcave:x", nil)
+    T.contains(asked[1], "Eliminare 2 numeri scaricati?")
+    T.eq(said[1], "2 numeri eliminati")
+    Bulk.delete_downloads(fake, nil, nil)
+    T.eq(said[2], "Nessun capitolo da eliminare", "fuori da una serie restano i capitoli")
+end)
+
 T.test("UI: eliminazione rapida dei capitoli scaricati", function()
     local key = "mangaworld:2278/berserk"
     local chapters = ctx.library:chapter_data(key).chapters
@@ -1330,7 +1413,6 @@ end)
 T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non annulla il lavoro", function()
     local Bridge = require("tascabile/reader/bridge")
     local NetworkMgr = require("ui/network/manager")
-    local UIManager = require("ui/uimanager")
     local original_online = NetworkMgr.runWhenOnline
     local connect, enqueued, cancelled, dropped = nil, 0, 0, 0
     local job, defer_result, last_opts
@@ -1360,7 +1442,7 @@ T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non
     }
     S.shown = {}
     Bridge.read(test_ctx, "mangaworld:1/a", "1")
-    UIManager:close(S.last("info"))
+    S.last("wait"):cancel()
     connect()
     local after_cancel = enqueued
     Bridge.read(test_ctx, "mangaworld:1/a", "2")
@@ -1373,13 +1455,13 @@ T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non
     Bridge.read(test_ctx, "mangaworld:1/a", "3")
     S.flush()
     connect()
-    UIManager:close(S.last("info"))
+    S.last("wait"):cancel()
     local after_existing = job
     job = nil
     Bridge.read(test_ctx, "mangaworld:1/a", "4")
     S.flush()
     connect()
-    UIManager:close(S.last("info"))
+    S.last("wait"):cancel()
     NetworkMgr.runWhenOnline = original_online
     T.eq(after_cancel, 0, "la callback Wi-Fi rispetta l'annullamento")
     T.eq(after_error, 0, "la chiusura del messaggio di avanzamento non annulla il lavoro fallito")
@@ -1388,6 +1470,111 @@ T.test("Lettore: annullare prima del Wi-Fi non avvia il download e un errore non
     T.eq(cancelled, 1, "si annulla solo il download aggiunto dalla lettura")
     T.eq(last_opts.interactive, true, "lettura come richiesta interattiva (N-07)")
     T.eq(dropped, 1, "annullata la lettura, il download preesistente torna normale")
+end)
+
+T.test("S-11: l'attesa di un capitolo dice la pagina e si annulla solo con «Annulla»", function()
+    local Bridge = require("tascabile/reader/bridge")
+    local NetworkMgr = require("ui/network/manager")
+    local original_online = NetworkMgr.runWhenOnline
+    NetworkMgr.runWhenOnline = function(_, cb) cb() end
+    local job, progress
+    local cancelled = 0
+    local test_ctx = {
+        library = { download = function() end, file_state = function() return "online" end,
+            get = function() return { source = "batcave", kind = "comic" } end },
+        queue = {
+            find = function() return job end,
+            enqueue = function(_, key, ids, o) job = { key = key, chapter = ids[1], temporary = o.temporary } end,
+            cancel = function() cancelled = cancelled + 1 job = nil end,
+            drop_interactive = function() end,
+            progress = function() return progress end,
+        },
+    }
+    local ok, err = pcall(function()
+        S.shown = {}
+        Bridge.read(test_ctx, "batcave:x", "i2")
+        local w = S.last("wait")
+        T.ok(w, "foglio d'attesa")
+        T.eq(w.title, "Preparazione del numero")
+        T.contains(w.text, "Avvio del download")
+        -- the queue is on this chapter: its pages
+        test_ctx.queue.current = { job = job }
+        progress = { done = 3, total = 24 }
+        w:poll()
+        T.contains(w.text, "Pagina 3 di 24", "la pagina")
+        -- another chapter in the queue: not its pages
+        test_ctx.queue.current = { job = { key = "batcave:y", chapter = "i9" } }
+        progress = { done = 7, total = 30 }
+        w:poll()
+        T.ok(not w.text:find("7 di 30", 1, true), "le pagine di un altro capitolo no")
+        test_ctx.queue.current, test_ctx.queue.waiting = nil, { network = true }
+        w:poll()
+        T.contains(w.text, "In attesa della rete")
+        -- the same text: nothing redrawn
+        local dirty = S.dirty
+        w:poll()
+        T.eq(S.dirty, dirty, "testo uguale, nessun ridisegno")
+        -- a tap outside the card does nothing: only «Annulla» cancels
+        w:onTapOutsideTascabile()
+        T.ok(not w.closed, "il tocco fuori non annulla")
+        T.eq(cancelled, 0)
+        w:cancel()
+        T.ok(w.closed)
+        T.eq(cancelled, 1, "«Annulla» toglie il download della lettura")
+        S.flush()
+        T.eq(#S.scheduled, 0, "chiuso, l'aggiornamento si ferma")
+    end)
+    NetworkMgr.runWhenOnline = original_online
+    S.shown = {}
+    assert(ok, err)
+end)
+
+T.test("S-11 (P-13): «Fonti» apre l'elenco, «Libera spazio…», Download vuoto in un riquadro solo", function()
+    local root = T.tmpdir("s11-p13")
+    local empty_ctx = new_context(root)
+    local a = App:new({ ctx = empty_ctx })
+    local ok, err = pcall(function()
+        a:show()
+        a:switch("more")
+        local More = require("tascabile/ui/screens/more")
+        -- «Fonti» opens the list of the sources, not a page with one row
+        local fonti
+        for _, r in ipairs(a:current():root_rows()) do if r.title == "Fonti" then fonti = r end end
+        T.ok(fonti, "riga Fonti")
+        fonti.callback()
+        T.eq(getmetatable(a:current()), require("tascabile/ui/screens/sources"), "subito l'elenco delle fonti")
+        a:pop()
+        -- «Libera spazio…» instead of «Elimina capitoli già letti»
+        a:push(More.new(a, "archivio"))
+        local txt = S.render(a)
+        T.contains(txt, "Libera spazio…")
+        T.ok(not txt:find("Elimina capitoli già letti", 1, true))
+        a:pop()
+        -- Download with nothing in the queue and nothing on the device: one box
+        a:push(require("tascabile/ui/screens/downloads").new(a))
+        txt = S.render(a)
+        T.contains(txt, "Nessun download in corso")
+        T.ok(not txt:find("La coda è vuota", 1, true), "niente riquadro «Coda» vuoto")
+        T.ok(not txt:find("CODA", 1, true), "neanche il titolo «Coda»")
+        T.ok(not txt:find("SUL DISPOSITIVO", 1, true), "né il titolo «Sul dispositivo»")
+        T.ok(not txt:find("Nessun capitolo scaricato", 1, true), "niente riquadro «Sul dispositivo» vuoto")
+        a:pop()
+        -- only the online cache on the device: its link, without an empty «no chapters» box
+        local fs = require("tascabile/util/fs")
+        local path = empty_ctx:online_dir() .. "/cache.cbz"
+        T.ok(fs.mkdirp(empty_ctx:online_dir()))
+        T.ok(fs.write_atomic(path, string.rep("x", 2048)))
+        empty_ctx.library:upsert({ source = "mangaworld", id = "1/a", title = "Prova", kind = "manga" })
+        empty_ctx.library:set_download("mangaworld:1/a", "1", { path = path, pages = 3, size = 2048, temporary = true })
+        a:push(require("tascabile/ui/screens/downloads").new(a))
+        txt = S.render(a)
+        T.contains(txt, "Letture online in cache")
+        T.ok(not txt:find("Nessun capitolo scaricato", 1, true), "niente riga vuota sopra la cache")
+        a:pop()
+    end)
+    a:close()
+    S.flush()
+    assert(ok, err)
 end)
 
 T.test("Lettore: la cache resta leggibile fino alla chiusura, anche oltre il limite", function()
@@ -2722,6 +2909,20 @@ T.test("S-08, S-15, S-17, S-18: scheda più compatta, ⬇ sui capitoli da scaric
     T.eq(screen:row_height(), C.px(46), "righe dei capitoli alte 46")
     T.ok(screen:row_height() >= C.px(44), "le righe restano sopra le 44 unità")
     assert_fits("scheda compatta")
+    -- S-11: every touch area of the sheet is at least 44 high (capsules were 36 and 38)
+    local function low_taps(w, out)
+        out = out or {}
+        if type(w) ~= "table" then return out end
+        if getmetatable(w) == C.Tap and w.height and w.height < C.px(44) then
+            S.texts = {}
+            pcall(function() w:paintTo(nil, 0, 0) end)
+            out[#out + 1] = (table.concat(S.texts, " ")) .. "=" .. w.height
+        end
+        for _, child in ipairs(w) do low_taps(child, out) end
+        return out
+    end
+    local low = low_taps(a)
+    T.eq(#low, 0, "aree di tocco sotto 44: " .. table.concat(low, ", "))
     -- S-08: ⬇ on the row of a chapter that is not on the device
     local function marked(w, out)
         out = out or {}
@@ -3467,6 +3668,24 @@ T.test("Richieste 7 e 8: «Controlla» chiama done a controllo finito; «Tascabi
         local root
         args.o.after({ open_section = function(_, id) root = id end })
         T.eq(root, "more")
+        -- S-11: LibriMela keeps «Altro» lit (currentTab): «indietro» from the settings goes
+        -- back there (the settings page is the entry screen, which closes Tascabile)
+        local LM = require("tascabile/ui/librimela")
+        local current_tab = LM.current_tab
+        LM.current_tab = function() return "more" end
+        local ok_more, err_more = pcall(function()
+            plugin.onTascabileOpenSettings(plugin)
+            T.eq(args.o.host_origin, "more", "Altro resta accesa")
+            T.eq(LM.tab_for("more"), "more")
+            local settings_page = { title = "Impostazioni Tascabile" }
+            local fake = { tab = "explore", stack = function() return { {}, settings_page } end,
+                open_section = function() end }
+            args.o.after(fake)
+            T.ok(fake.entry and fake.entry.screen == settings_page, "la pagina delle impostazioni chiude Tascabile")
+            T.eq(fake.entry.tab, "explore")
+        end)
+        LM.current_tab = current_tab
+        assert(ok_more, err_more)
     end)
     Async.run, Updater.installed = run, installed
     Plugin._shared.app = nil

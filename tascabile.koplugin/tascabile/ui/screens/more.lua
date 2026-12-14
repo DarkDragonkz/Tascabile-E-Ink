@@ -69,6 +69,8 @@ end
 function More:open(id)
     -- AniList has its own screen (account from anilist.txt, import)
     if id == "anilist" then return self.app:push(require("tascabile/ui/screens/anilist").new(self.app)) end
+    -- S-11 (P-13): «Fonti» is the list of the sources (it was a page with that one row)
+    if id == "fonti" then return self.app:push(require("tascabile/ui/screens/sources").new(self.app)) end
     self.app:push(More.new(self.app, id))
 end
 
@@ -301,8 +303,11 @@ function More:rows()
     row({ title = "Coda dei download", subtitle = app.hub and app:hub() and "Anche dal pulsante Download in Esplora" or "Anche dalla prima pagina di Altro",
         right = (pending > 0 and (pending .. " da scaricare") or "Vuota") .. (queue.paused and pending > 0 and " · in pausa" or ""),
         callback = function() app:push(require("tascabile/ui/screens/downloads").new(app)) end })
-    row({ title = "Elimina capitoli già letti", subtitle = "In tutte le serie; i progressi restano",
-        right = tostring(queue:count_downloads(nil, function(key, id) return ctx.library:is_read(key, id) end)),
+    -- S-11 (P-13): the menu it opens is «Libera spazio» (read, all, cache)
+    local _, dl_bytes = queue:downloads_size(nil)
+    local _, cache_bytes = queue:cache_size()
+    row({ title = "Libera spazio…", subtitle = "Capitoli già letti, tutti gli scaricati o la cache; i progressi restano",
+        right = require("tascabile/util/text").bytes((dl_bytes or 0) + (cache_bytes or 0)),
         callback = function() require("tascabile/ui/screens/downloads").delete_read({ app = app }) end })
     section("Archiviazione")
     row({ title = "Cartella dei download", subtitle = ctx:download_dir(), callback = function()

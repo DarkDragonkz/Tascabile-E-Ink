@@ -453,6 +453,53 @@ function Sheet.message(text, timeout, opts)
         text = opts.title and (opts.title .. "\n\n" .. text) or text, timeout = timeout }))
 end
 
+--- Attesa con un solo pulsante «Annulla» (S-11): il tocco fuori dalla scheda non
+-- annulla (prima bastava toccare lo schermo); il tasto Indietro sì. `text_of()` dà il
+-- testo, riletto ogni `opts.every` secondi (2): cambiato, si ridisegna solo la scheda.
+-- opts: { on_cancel, after (dopo l'apertura), every, theme, app, settings }.
+-- Restituisce la finestra: `poll()` rilegge il testo, `cancel()` è «Annulla».
+function Sheet.wait(title, text_of, opts)
+    opts = opts or {}
+    local theme = theme_for(opts)
+    local function build(text)
+        return mela_alert(theme, title, text, { { text = "Annulla", bold = true, callback = opts.on_cancel } },
+            { on_cancel = opts.on_cancel, dismissable = false })
+    end
+    local first = text_of()
+    local alert = build(first)
+    alert.kind, alert.title, alert.text = "wait", title, first
+    function alert:poll()
+        if self.closed then return end
+        local text = text_of()
+        if text == self.text then return end
+        local fresh = build(text)
+        -- the new card's «Annulla» acts on this window, the one on screen
+        fresh.dismiss = function(_, run) return self:dismiss(run) end
+        local before = self.card:getSize()
+        local x0, y0 = self.ox, self.oy
+        local x1, y1 = x0 + before.w, y0 + before.h
+        self.card, self.ox, self.oy, self.text = fresh.card, fresh.ox, fresh.oy, text
+        self[1] = self.card
+        local sz = self.card:getSize()
+        -- the old card and the new one (a shorter text leaves nothing behind)
+        x0, y0 = math.min(x0, self.ox), math.min(y0, self.oy)
+        x1, y1 = math.max(x1, self.ox + sz.w), math.max(y1, self.oy + sz.h)
+        local area = Geom:new({ x = x0, y = y0, w = x1 - x0, h = y1 - y0 })
+        UIManager:setDirty(self, function() return "ui", area end)
+    end
+    function alert:cancel() self:dismiss(opts.on_cancel) end
+    local every = opts.every or 2
+    local function tick()
+        if alert.closed then return end
+        alert:poll()
+        UIManager:scheduleIn(every, tick)
+    end
+    return require("tascabile/ui/present").show(alert, function()
+        UIManager:scheduleIn(every, tick)
+        if opts.after then opts.after(alert) end
+    end)
+end
+
 --- Codice QR di un indirizzo (§30): nella finestra di Tascabile o di LibriMela
 -- (titolo, indirizzo, codice, «Chiudi»); senza QRWidget il QRMessage di KOReader.
 function Sheet.qr(title, text, opts)

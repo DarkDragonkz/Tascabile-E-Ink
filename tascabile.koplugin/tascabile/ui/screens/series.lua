@@ -748,7 +748,7 @@ function Series:header_mela(w)
     -- local series has its files already: «Ricontrolla» rereads the folder), plot
     -- (two capsules when the black button already rereads the folder)
     local pill_gap = C.px(10)
-    local small = { height = C.px(36), size = 15 }
+    local small = { height = C.px(44), size = 15 } -- S-11: touch areas of at least 44
     local second
     if self.source then
         second = { "Scarica…", function() self:download_menu() end }
@@ -820,7 +820,7 @@ end
 function Series:source_chip(source_id, label, active, callback, strong)
     local theme = self.app.theme
     local FrameContainer = require("ui/widget/container/framecontainer")
-    local h = self._chip_h or C.px(36)
+    local h = self._chip_h or C.px(44)
     local content = { Logos.widget(theme, source_id, self._chip_h and 18 or 20) }
     if label then
         content[#content + 1] = C.hspace(C.px(8))
@@ -904,7 +904,7 @@ function Series:_links_row(inner)
             used = used + cw
         end
         local t = C.text(theme, mode == "logo" and "+" or "+ Gestisci", 15, { bold = true })
-        local mw, mh = t:getSize().w + C.px(20), self._chip_h or C.px(36)
+        local mw, mh = t:getSize().w + C.px(20), self._chip_h or C.px(44)
         row[#row + 1] = C.hspace(gap)
         row[#row + 1] = C.tap(C.center(mw, mh, t), function() self:manage_sources() end, nil, mw, mh)
         used = used + gap + mw
@@ -1107,7 +1107,7 @@ function Series:chapters_head(w, list)
         { label = "In lettura", callback = function() self:show_current() end },
         { label = comic and "Vai al numero" or "Vai al capitolo", callback = function() self:ask_chapter() end },
     }
-    local gap, size, seg_h = C.px(8), 15, C.px(38)
+    local gap, size, seg_h = C.px(8), 15, C.px(44)
     local natural, sum = {}, 0
     for i, sg in ipairs(segs) do
         natural[i] = C.text(theme, sg.label, size, { bold = true }):getSize().w + C.px(28)
