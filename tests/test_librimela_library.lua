@@ -320,6 +320,21 @@ T.test("LibriMela: describe() per la tendina del lettore (serie, capitolo, fonte
     T.eq(Provider.describe(ctx, nil), nil)
 end)
 
+T.test("S-07: describe() e le azioni dicono «Numero» per i fumetti, anche con l'etichetta inglese", function()
+    local ctx, root = new_context("lm-describe-s07")
+    local bc = add_series(ctx, "batcave", "x/fumetto", "Fumetto", "comic", 3)
+    local path = download(ctx, root, bc, "c2")
+    local Provider = require("tascabile/ui/librimela_library")
+    T.eq(Provider.describe(ctx, path).chapter, "Numero 2", "non «Issue #2»")
+    local by = {}
+    for _, it in ipairs(Provider.item_actions(ctx, bc)) do by[it.id or it.text] = it end
+    T.eq(by.download and by.download.text, "Scarica numeri…")
+    local op = add_series(ctx, "mangaworld", "1/manga", "Manga", "manga", 3)
+    by = {}
+    for _, it in ipairs(Provider.item_actions(ctx, op)) do by[it.id or it.text] = it end
+    T.eq(by.download and by.download.text, "Scarica capitoli…")
+end)
+
 T.test("LibriMela: describe() di un capitolo letto online anche dopo che la cache l'ha tolto", function()
     -- LibriMela asks describe() for every row of its History, also for files that the
     -- online cache has already deleted: their name is hash(serie, capitolo), not registered

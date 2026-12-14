@@ -137,8 +137,8 @@ T.test("UI: ricerca globale raggruppata per fonte, errore esplicito per RCO", fu
     T.contains(txt, "Riprova", "con «Riprova»")
     assert_fits("ricerca")
     -- five sources: the compact form puts «Tutti» in the captions, still tappable
-    T.contains(txt, "Tutti ›")
-    S.tap(app, "Tutti ›")
+    T.contains(txt, "Mostra tutti ›")
+    S.tap(app, "Mostra tutti ›")
     T.ok(app:current() ~= screen and app:current().query == "berserk", "«Tutti» apre la ricerca completa nella fonte")
     app:pop()
 end)
@@ -1116,6 +1116,9 @@ T.test("Lettore: fine capitolo → capitolo successivo nello stesso lettore", fu
     local dialog = S.shown[#S.shown]
     T.eq(dialog.name, "tascabile_chapter_end")
     T.contains(dialog.buttons[1][1].text, "Capitolo successivo: Capitolo 00.02")
+    local back
+    for _, row in ipairs(dialog.buttons) do for _, b in ipairs(row) do if b.text == "Torna a Esplora" then back = b end end end
+    T.ok(back, "S-07: «Torna a Esplora», il nome che l'utente vede")
     local key = "mangaworld:2278/berserk"
     local current = plugin:tracking().chapter
     local nxt = ctx.library:adjacent_chapter(key, current, 1)
@@ -1767,7 +1770,7 @@ T.test("Senza LibriMela, Novità si apre sopra Esplora con la freccia indietro (
     a:open_section("updates")
     T.eq(a.tab, "explore", "Esplora resta la scheda accesa")
     T.eq(#a:stack(), 2, "Novità come pagina sopra Esplora")
-    T.contains(S.render(a), "Aggiornamenti")
+    T.contains(S.render(a), "Novità", "S-07: la pagina si chiama come la voce")
     local images = table.concat(S.images, "\n")
     T.contains(images, "back.svg", "freccia indietro")
     T.ok(not images:find("close.svg", 1, true), "niente X che chiude Tascabile")
@@ -3812,6 +3815,58 @@ T.test("T-06: impostazioni e file dei capitoli guasti: avviso con il soggetto gi
     end)
     ctx.settings.store.load_state, ctx.settings.store.problem_shown = nil, nil
     lib.chapter_problems_found, lib.chapter_problems_shown = nil, nil
+    assert(ok, err)
+end)
+
+T.test("S-07: parole uniche (Numero nei fumetti, Libreria, stati al singolare, Novità, percorsi giusti)", function()
+    local Series = require("tascabile/ui/screens/series")
+    local Library = require("tascabile/storage/library")
+    local Updates = require("tascabile/ui/screens/updates")
+    local text = require("tascabile/util/text")
+    local lib = ctx.library
+    -- a series is one: singular states
+    T.eq(Library.STATUS_LABELS.completed, "Completata")
+    T.eq(Library.STATUS_LABELS.dropped, "Abbandonata")
+    -- words of a kind of series
+    T.eq(text.unit_word("comic"), "Numero")
+    T.eq(text.unit_word("manga"), "Capitolo")
+    T.eq(text.chapter_end_title("comic", true), "Numero finito")
+    T.eq(text.chapter_end_title("comic", false), "Numero finito. È l'ultimo numero disponibile.")
+    T.eq(text.chapter_end_title("manga", false), "Capitolo finito. È l'ultimo capitolo disponibile.")
+    local key = lib:upsert({ source = "batcave", id = "s07/fumetto", title = "Fumetto S07", kind = "comic" }).key
+    lib:set_chapters(key, { { id = "i1", number = 1, order = 1, label = "Issue 1" } })
+    local a = App:new({ ctx = ctx })
+    local notices, titles = {}, {}
+    a.notice = function(_, t) notices[#notices + 1] = t end
+    a.menu = function(_, title, items) titles[#titles + 1] = { title = title, items = items } end
+    local ok, err = pcall(function()
+        local s = Series.new(a, { key = key, source = "batcave", id = "s07/fumetto", title = "Fumetto S07" })
+        s:download_menu()
+        T.eq(titles[#titles].title, "Scarica numeri", "un fumetto ha numeri")
+        -- adding and removing say «Libreria» the same way
+        s:toggle_library()
+        T.contains(notices[#notices], "Aggiunta alla Libreria")
+        s.entry = lib:get(key)
+        s:status_menu()
+        local remove
+        for _, it in ipairs(titles[#titles].items) do if it.text:find("Libreria", 1, true) then remove = it.text end end
+        T.eq(remove, "Togli dalla Libreria", "stesso verbo e niente puntini: è immediato")
+        -- standalone, Novità is called Novità
+        local hub = a.hub
+        a.hub, a.integrated = function() return false end, nil
+        T.eq(Updates.new(a).title, "Novità")
+        -- the settings path inside LibriMela in the messages
+        a.hub = function() return true end
+        lib.interrupted_restore, lib.interrupted_restore_shown = "rolled_back", nil
+        local said
+        a.alert = function(_, t) said = t end
+        a:_store_problems()
+        S.flush()
+        T.contains(said or "", "Impostazioni Tascabile › Backup e dati")
+        a.hub = hub
+    end)
+    lib.interrupted_restore, lib.interrupted_restore_shown = nil, nil
+    lib:remove(key)
     assert(ok, err)
 end)
 

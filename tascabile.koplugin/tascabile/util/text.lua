@@ -84,6 +84,18 @@ function M.chapter_label(label)
     return label
 end
 
+--- S-07: «Numero» per i fumetti, «Capitolo» per il resto (la parola, con la maiuscola).
+function M.unit_word(kind)
+    return kind == "comic" and "Numero" or "Capitolo"
+end
+
+--- S-07: titolo del foglio di fine capitolo («Numero finito» per un fumetto).
+function M.chapter_end_title(kind, has_next)
+    local word = M.unit_word(kind)
+    if has_next then return word .. " finito" end
+    return word .. " finito. È l'ultimo " .. word:lower() .. " disponibile."
+end
+
 --- «12 capitoli», «1 numero» (comics): l'unità dei capitoli di un tipo di serie.
 function M.units(kind, n)
     if kind == "comic" then return n == 1 and "numero" or "numeri" end

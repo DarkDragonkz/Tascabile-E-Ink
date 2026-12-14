@@ -226,6 +226,7 @@ T.test("gateway: importazione una tantum da gateway.txt (file sempre eliminato)"
     fs.write_atomic(file, "\239\187\191# Network Gateway\r\nindirizzo = " .. ORIGIN .. "/\r\ntoken = " .. TOKEN:upper() .. "\r\n")
     local msg = ctx:import_gateway_file()
     T.contains(msg, "importato")
+    T.contains(msg, "Provalo in Impostazioni Tascabile › Network Gateway", "S-07: il nome della pagina, con la maiuscola")
     T.eq(msg:find(TOKEN, 1, true), nil, "token assente dal messaggio")
     T.eq(fs.is_file(file), false, "file eliminato")
     T.eq(ctx.settings:get("gateway_url"), ORIGIN)

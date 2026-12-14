@@ -340,7 +340,7 @@ function Series:toggle_library()
         Bulk.remove_from_library(self.app, self.key)
     else
         lib:add(self.key)
-        if self.app:save_data(lib) then self.app:notice("Aggiunto alla libreria") end
+        if self.app:save_data(lib) then self.app:notice("Aggiunta alla Libreria") end
         self.app:refresh()
     end
 end
@@ -401,7 +401,7 @@ function Series:download_menu()
         { text = "Tutti (" .. #data.chapters .. ")", callback = function() self:enqueue(pick(function() return true end)) end },
         { text = "Seleziona capitoli…", callback = function() self.selecting = true self.app:refresh() end },
     }) do items[#items + 1] = it end
-    self.app:menu("Scarica capitoli", items)
+    self.app:menu("Scarica " .. text.units(self.entry.kind, 2), items)
 end
 
 function Series:download_selected()
@@ -437,7 +437,7 @@ function Series:status_menu()
         end }
     end
     if not adding then
-        items[#items + 1] = { text = "Rimuovi dalla Libreria…", callback = function() self:toggle_library() end }
+        items[#items + 1] = { text = "Togli dalla Libreria", callback = function() self:toggle_library() end }
     end
     self.app:menu(adding and "Aggiungi alla Libreria come…" or "Stato di lettura", items)
 end

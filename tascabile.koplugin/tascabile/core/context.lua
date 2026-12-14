@@ -147,7 +147,9 @@ end
 -- `indirizzo = https://…` e `token = …` (accettati anche `url` / `address`).
 -- Rimuove il file prima di applicare le impostazioni perché contiene il token in chiaro.
 -- Restituisce un messaggio per l'utente, oppure nil se il file non c'è.
-function Context:import_gateway_file()
+-- `settings_root`: il nome della pagina delle impostazioni in uso («Impostazioni
+-- Tascabile» dentro LibriMela, predefinito; «Altro» da solo).
+function Context:import_gateway_file(settings_root)
     local path = self.data_dir .. "/gateway.txt"
     if not fs.is_file(path) then return nil end
     local text = fs.read(path)
@@ -170,7 +172,8 @@ function Context:import_gateway_file()
     self:reload_gateway()
     local message = "Network Gateway importato da gateway.txt (il file è stato eliminato)."
     if warning then message = message .. "\n" .. warning end
-    return message .. "\n\nProvalo in impostazioni di Tascabile › Network Gateway › Verifica il Network Gateway."
+    return message .. "\n\nProvalo in " .. (settings_root or "Impostazioni Tascabile")
+        .. " › Network Gateway › Verifica il Network Gateway."
 end
 
 --- Importazione una tantum del token AniList da `anilist.txt` (stessa cartella di

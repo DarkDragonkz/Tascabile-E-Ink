@@ -25,7 +25,7 @@ local HISTORY_MAX = 200
 
 Library.STATUSES = { "reading", "plan", "paused", "completed", "dropped" }
 Library.STATUS_LABELS = {
-    reading = "In lettura", plan = "Da leggere", paused = "In pausa", completed = "Completati", dropped = "Abbandonati",
+    reading = "In lettura", plan = "Da leggere", paused = "In pausa", completed = "Completata", dropped = "Abbandonata",
 }
 
 local MIGRATIONS = {

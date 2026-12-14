@@ -124,7 +124,7 @@ end
 
 --- Mela: una didascalia per fonte (nome e numero di risultati) e un gruppo
 -- arrotondato con i risultati; in fondo al gruppo «Mostra tutti» (con poco spazio,
--- «Tutti ›» nella didascalia).
+-- «Mostra tutti ›» nella didascalia: S-07, la stessa parola).
 function Search:build_mela(w, h)
     local inner = C.group_inner_w(w)
     local row_h = C.px(76)
@@ -188,7 +188,7 @@ function Search:_mela_groups(w, inner, row_h, thumb_w, thumb_h, per_of, compact)
             app:push(Catalog.new(app, { source = source, query = self.query }))
         end
         if compact and more then
-            local header = C.group_header(theme, w, label, "Tutti ›")
+            local header = C.group_header(theme, w, label, "Mostra tutti ›")
             local size = header:getSize()
             items[#items + 1] = C.tap(header, show_all, nil, size.w, size.h)
         else

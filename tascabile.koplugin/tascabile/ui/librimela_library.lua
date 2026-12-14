@@ -21,6 +21,7 @@ anche alla Library di SimpleUI: tolto nella 0.37.0 (decisione dell'utente, 13/12
 ]]
 
 local logger = require("logger")
+local text = require("tascabile/util/text")
 
 local M = {}
 
@@ -252,7 +253,7 @@ function M.item_actions(tctx, key)
     end
     -- 0.39.2: nothing to download from a source taken out of Tascabile (MangaDot)
     if entry.source and entry.source ~= "local" and not tctx:gone(entry.source) then
-        out[#out + 1] = { id = "download", text = "Scarica capitoli…" }
+        out[#out + 1] = { id = "download", text = "Scarica " .. text.units(entry.kind, 2) .. "…" }
     end
     out[#out + 1] = { id = entry.favorite and "unfavorite" or "favorite" }
     -- T-04: the same «Segna tutto come…» and «Elimina capitoli scaricati» of the
@@ -482,9 +483,11 @@ function M.describe(ctx, path, opts)
     -- with the map's name no chapter archive is loaded (LibriMela asks for its whole history)
     local ch = not label and chapter_id and library:find_chapter(key, chapter_id)
     if label then
-        out.chapter = label
+        out.chapter = text.chapter_label(label)
     elseif ch and (ch.label or ch.number) then
-        out.chapter = ch.label and tostring(ch.label) or ("Capitolo " .. tostring(ch.number))
+        -- S-07: «Numero» for comics, also with the source's English label («Issue 2»)
+        out.chapter = ch.label and text.chapter_label(tostring(ch.label))
+            or (text.unit_word(entry.kind) .. " " .. tostring(ch.number))
         -- an old entry (0.37.3) or a reading known from the history: the map learns the name,
         -- so the archive is opened once and not at the next start (revisione della 0.37.3)
         if (mapped or from_history or cached) and type(ctx.online_names) == "function" then

@@ -361,7 +361,7 @@ function More:rows()
     end })
     end
     section("Dopo la lettura")
-    row({ title = "Torna a Tascabile dopo la lettura", subtitle = "Chiudendo il capitolo si riapre la scheda",
+    row({ title = "Torna a Esplora dopo la lettura", subtitle = "Chiudendo il capitolo si riapre la scheda",
         right = on_off(s:get("return_after_reading")), switch = s:get("return_after_reading") and true or false,
         callback = function() s:set("return_after_reading", not s:get("return_after_reading")) app:save_data(s) app:refresh() end })
 

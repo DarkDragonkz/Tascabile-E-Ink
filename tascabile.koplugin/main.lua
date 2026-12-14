@@ -211,7 +211,8 @@ function Tascabile:open(series_key, tab, opts)
         local ctx = context()
         -- gateway.txt copied from the PC: imported once (then deleted) before any
         -- screen is built, so every screen uses the gateway from the start
-        local imported = ctx:import_gateway_file()
+        local imported = ctx:import_gateway_file(require("tascabile/ui/librimela").available()
+            and "Impostazioni Tascabile" or "Altro")
         -- anilist.txt: the AniList token, imported the same way (read, deleted, saved)
         local anilist_imported = ctx:import_anilist_file()
         if anilist_imported then imported = imported and (imported .. "\n\n" .. anilist_imported) or anilist_imported end
@@ -433,20 +434,24 @@ function Tascabile:handle_chapter_end()
         self:save_progress()
     end
     local nxt = ctx.library:adjacent_chapter(t.key, t.chapter, 1)
+    local text = require("tascabile/util/text")
+    local entry = ctx.library:get(t.key)
+    local kind = entry and entry.kind
     local items = {}
     if nxt then
         local downloaded = ctx.library:download(t.key, nxt.id) ~= nil
         items[#items + 1] = {
-            text = "Capitolo successivo: " .. require("tascabile/util/text").chapter_label(nxt.label or "") .. (downloaded and "" or " (da scaricare)"),
+            text = text.unit_word(kind) .. " successivo: " .. text.chapter_label(nxt.label or "") .. (downloaded and "" or " (da scaricare)"),
             bold = true,
             callback = function() self:adjacent(1) end,
         }
     end
     items[#items + 1] = {
-        text = "Torna a Tascabile",
+        -- S-07: Tascabile is «Esplora» for the user (LibriMela's tab, and the root alone)
+        text = "Torna a Esplora",
         callback = function()
             local state = bridge().state
-            state.reopen = true -- even with "Torna a Tascabile dopo la lettura" off
+            state.reopen = true -- even with "Torna a Esplora dopo la lettura" off
             state.reopen_series = t.key
             UIManager:nextTick(function()
                 if self.ui.status and self.ui.document then self.ui.status:openFileBrowser() end
@@ -459,7 +464,7 @@ function Tascabile:handle_chapter_end()
     local C = require("tascabile/ui/components")
     -- LibriMela 4.10.14+ (UI API MINOR 6): its sheets also inside the book
     if not require("tascabile/ui/librimela").bricks_api() then C.set_style("libreria") end
-    local title = nxt and "Capitolo finito" or "Capitolo finito. È l'ultimo capitolo disponibile."
+    local title = text.chapter_end_title(kind, nxt ~= nil)
     local on_close = function() self._chapter_end_open = nil end
     self._chapter_end_open = true
     Sheet.menu(title, items, { settings = ctx.settings, cancel_text = "Resta qui",

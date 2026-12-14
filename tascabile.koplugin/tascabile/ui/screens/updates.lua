@@ -12,11 +12,11 @@ local Updates = {}
 Updates.__index = Updates
 
 function Updates.new(app)
-    return setmetatable({ app = app, title = app.integrated and "Novità" or "Aggiornamenti", running = false, done = 0, total = 0, page = 1, errors = {}, gone = {} }, Updates)
+    return setmetatable({ app = app, title = "Novità", running = false, done = 0, total = 0, page = 1, errors = {}, gone = {} }, Updates)
 end
 
 function Updates:top_bar()
-    return { title = self.app.integrated and "Novità" or "Aggiornamenti",
+    return { title = "Novità",
         actions = { { icon = "refresh", callback = function() self:start() end } } }
 end
 
