@@ -335,6 +335,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   riscrittura della Libreria). Sulla copia del Kindle 4 copertine Atsumaru su 14 in cache.
   La risposta vera della scheda dà «-medium.webp», scaricata (200, WebP 360×540). Test che
   falliscono prima; 8 mutazioni uccise. 461 test, luacheck 0/0.
+  E-3 nell'emulatore con copia del Kindle (copia nuova, 0.36.2 + LibriMela 4.10.22 → 0.43.1 da
+  Altro › Aggiornamenti, SHA-256 verificato, «Riavvia»; plugin spostato come nella 0.43.0).
+  Atsumaru: 14 serie, 4 copertine in cache, indirizzi di prima del cambio del sito; Tomodachi
+  Game senza copertina (originale 6,5 MB). Aperta la sua scheda: `cover_url` `…-medium.webp`,
+  copertina arrivata e visibile nella Libreria di LibriMela (5 su 14). Uscita dal menu. Dati:
+  124 serie, `anilist.lua` e `queue.lua` uguali, 0 `mutation`, nessuna `.old` nuova; cambiano
+  `tracking.checked_at` (controllo AniList in lettura) e quel `cover_url`. Ritagli nelle note
+  (`copia-kindle/e3-0431/`). Non provato sul Kindle fisico.
 - **0.43.0 (14/12/2026): analisi dell'interfaccia, gruppo 3.** S-06 `App:open_search`: una
   ricerca da una pagina di risultati (`is_search_result`) prende il posto della precedente;
   tolta la riga «Cerca in …» della pagina di una fonte. S-11: impostazioni aperte dall'Altro di
