@@ -324,6 +324,26 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `source_moves`), `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e
   `style`/`theme` intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0404/`).
   Revisione: base stabile (`correzioni/revisione-0404-tascabile.md`).
+- **0.43.0 (14/12/2026): analisi dell'interfaccia, gruppo 3.** S-06 `App:open_search`: una
+  ricerca da una pagina di risultati (`is_search_result`) prende il posto della precedente;
+  tolta la riga «Cerca in …» della pagina di una fonte. S-11: impostazioni aperte dall'Altro di
+  LibriMela (`current_tab() == "more"`) con `host_origin = "more"` e `entry` sulla pagina, così
+  «indietro» torna all'Altro; `More:open("fonti")` apre `screens/sources`; Download senza gruppi
+  vuoti; «Libera spazio…» (`Downloads.delete_read`); `Sheet.wait` per l'attesa di un capitolo
+  (pagina dal file di avanzamento solo se la coda lavora su quel capitolo, stato dell'attesa,
+  tocco fuori ignorato, «Annulla» o Indietro annullano; testo riletto ogni 2 s e ridisegnata
+  solo la scheda); capsule della scheda serie e pulsanti di `series_sources` a 44; Download con
+  una `C.live` per riga e `Downloads:patch` (righe cambiate e scheda di stato, ricostruzione se
+  cambiano numero o ordine delle righe o lo spazio); `App:refresh_region` anche dentro LibriMela
+  (nella simulazione Colorsoft la zona 34,257 1204×411 coincide con la scheda di stato sotto la
+  barra di LibriMela). S-12 `progress_label = "serie"` (Content API MINOR 3). S-07: conferma ed
+  avviso di `Bulk.delete_downloads` di una serie a fumetti con «numeri». Test nuovi che
+  falliscono prima; 32 mutazioni uccise (6 di S-06, 26 di S-11, S-12 e S-07). 459 test,
+  luacheck 0. Simulazione Colorsoft (profilo finto, dentro LibriMela): attesa «Preparazione del
+  numero» con «Avvio del download…» e il solo «Annulla», poi il numero aperto; scheda della serie
+  con le capsule più alte che entra ancora nello schermo; Download vuoto in un riquadro; Download
+  durante un download (gateway finto rallentato) con la scheda che si aggiorna da sola; la pagina
+  di una fonte con la sola lente. Ritagli in `analisi-ux/tascabile-gruppo3/`.
 - **0.42.0 (14/12/2026): analisi dell'interfaccia, gruppo 2.** S-05 `M.hosting()` (LibriMela
   ospita Tascabile): dentro LibriMela niente «Barra di stato», «Colori», «Refresh completo», pagina
   Aggiornamenti e «Inverti la direzione di lettura»; `hide_footer` non agisce; `refresh` senza

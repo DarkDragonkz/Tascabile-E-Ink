@@ -4,6 +4,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.43.0] — 2026-12-14
+
+Il terzo e ultimo gruppo di scelte dell'utente sull'analisi dell'interfaccia: le ricerche non si
+impilano più, le impostazioni aperte dall'Altro di LibriMela tornano all'Altro, niente riquadri
+vuoti, l'attesa di un capitolo dice a che punto è e si annulla solo con un pulsante, aree di tocco
+di almeno 44 e una pagina Download che ridisegna solo quello che cambia.
+
 ### Cambiato (scelte dell'utente sull'analisi dell'interfaccia, gruppo 3)
 
 - **S-06 (parte di Tascabile):** una nuova ricerca dalla lente di una pagina di risultati prende
