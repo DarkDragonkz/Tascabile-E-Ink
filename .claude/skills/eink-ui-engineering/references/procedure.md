@@ -91,7 +91,8 @@ skill `koreader-emulator-testing`: qui si dice solo **che cosa** provare.
 
 ## 5. Preparare un confronto di gusto per l'utente
 
-È lo schema usato per la palette Kindle l'08/12/2026.
+Lo schema è stato usato l'08/12/2026 per la palette Kindle, poi scartata, e il 14/12/2026 per la
+pagina della serie più compatta.
 
 1. **Due o tre varianti**, con una tabella ruolo → valore per ciascuna. Valori sulla scala.
 2. **Applica le varianti a una copia** del plugin in un profilo temporaneo dell'emulatore. Nessun
@@ -103,40 +104,18 @@ skill `koreader-emulator-testing`: qui si dice solo **che cosa** provare.
 5. **Chiedi.** La decisione si registra nei documenti di lavoro (vedi skill
    `koreader-development`).
 
-## 6. Stile Kindle: impostare il lavoro
+## 6. Uno stile solo: Mela
 
-Si fa quando l'utente lo chiede, in LibriMela, dopo il modulo unico di colori e misure
-(LibriMela `NEXT_TASKS.md`, punti 5 e 6; Tascabile `NEXT_TASKS.md` §2). Valori: palette B in
-`riferimenti.md`.
+Lo stile «Kindle» (D80, mappa dei ruoli di D85) è stato **scartato** dall'utente il 14/12/2026,
+dopo averlo visto. Non va preparato né riproposto, e nessun altro stile, tema o palette
+alternativa va proposto senza una richiesta dell'utente.
 
-1. **Token una volta sola, nella UI API di LibriMela** (D80). È un'aggiunta al contratto: vedi
-   skill `koreader-plugin-integration`.
-2. **Mappa i ruoli di D85 sulle chiavi esistenti.** Proposta da confermare con l'utente:
-
-   | Chiave Tascabile (palette `librimela`, da `M.palette`) | Chiave LibriMela (`API.COLORS`) | Ruolo D85 | Valore |
-   |---|---|---|---|
-   | `bg` | `bg` | sfondo | `#FFFFFF` |
-   | `surface`, `card` | `card`, `fill` | superfici | `#EEEEEE` |
-   | `separator`, `border` | `rule`, `border`, `card_border` | separatori e bordi | `#AAAAAA` |
-   | `track` | `track` | binario | `#DDDDDD` |
-   | `text` | `text` | testo | `#000000` |
-   | `text2` | `text2` | testo secondario | `#666666` |
-   | — | `text3`, `disabled` | testo terziario e disabilitato | `#999999` |
-   | `accent`, `on_accent` | `accent`, `on_accent` | selezione | `#333333`, `#FFFFFF` |
-
-   Chiedi dove il ruolo non è chiaro: per esempio se `card` di Tascabile resta bianca, come in
-   Mela.
-3. **LibriMela** oggi non ha una scelta di stile: dove metterla e come si chiama la decide
-   l'utente.
-4. **Tascabile:** nessuno stile né tema nuovo (`AGENTS.md`). Dentro LibriMela la palette arriva
-   dai token (`M.palette` in `App:_load_theme`); fuori da LibriMela resta Mela. Se servono ruoli
-   che i token non hanno, chiedili come campo nuovo della UI API. L'accento spento lo dicono i
-   token (`highlight_on`, MINOR 5).
-5. **Copertine:** restano a colori sul Colorsoft. Lo stile non deve impostare
-   `color_mode = "gray"`.
-6. **Test:** in Tascabile la palette dai token entra nei controlli di contrasto e dei grigi neutri
-   di `tests/test_ui_smoke.lua`, con un host finto che dà i token Kindle.
-7. **Controllo:** foto dall'emulatore, a colori e in bianco e nero. Mela resta come prima.
+- Una modifica visiva si fa dentro Mela. Il confronto di gusto (§5) serve per varianti di Mela:
+  spazi, dimensioni, un colore o un grigio, una schermata più compatta.
+- Prima di proporre una modifica all'aspetto, giudica com'è oggi con la skill
+  `eink-visual-review`. Per i percorsi e i menu usa `eink-ux-audit`.
+- Tascabile non ha stili né temi propri (`AGENTS.md`). Dentro LibriMela prende i colori dai token
+  della UI API; fuori resta Mela.
 
 ## 7. Toccare la Correzione colori
 

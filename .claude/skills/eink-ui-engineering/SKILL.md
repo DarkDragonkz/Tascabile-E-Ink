@@ -1,6 +1,6 @@
 ---
 name: eink-ui-engineering
-description: Aspetto e schermo e-ink di LibriMela e Tascabile E-Ink su Kindle Paperwhite e Colorsoft. Usala quando tocchi colori, grigi, palette o l'accento arancio; lo stile Mela o il futuro stile Kindle; spazi, misure o caratteri di una schermata; il refresh (`setDirty`, lampeggi, ghosting); la «Correzione colori» di LibriMela (saturazione, lampo a colori sul Colorsoft); il bianco e nero (`isColorEnabled`); quando qualcosa non entra nello schermo o cambia fra Paperwhite e Colorsoft. Vale anche per richieste brevi come «sistema il colore di…», «è troppo chiaro», «lampeggia», «sul Paperwhite non si legge».
+description: Aspetto e schermo e-ink di LibriMela e Tascabile E-Ink su Kindle Paperwhite e Colorsoft. Usala quando tocchi colori, grigi, palette o l'accento arancio; lo stile Mela (l'unico); spazi, misure o caratteri di una schermata; il refresh (`setDirty`, lampeggi, ghosting); la «Correzione colori» di LibriMela (saturazione, lampo a colori sul Colorsoft); il bianco e nero (`isColorEnabled`); quando qualcosa non entra nello schermo o cambia fra Paperwhite e Colorsoft. Vale anche per richieste brevi come «sistema il colore di…», «è troppo chiaro», «lampeggia», «sul Paperwhite non si legge».
 ---
 
 # Interfaccia e-ink di LibriMela e Tascabile
@@ -15,12 +15,13 @@ stai toccando e non copiare la regola dell'altro senza chiedere.
 - **Un solo stile, Mela.** Tascabile si usa dentro LibriMela 4 e dalla 0.40.0 non ha stili né
   temi propri: Scaffale, Indice e i temi Paper, Bianco, Alto contrasto e Scuro sono stati tolti.
   Non reintrodurli (`AGENTS.md` di Tascabile).
-- **Stile Kindle:** deciso (D80) e non ancora nel codice. Lo fa LibriMela, più avanti; Tascabile
-  lo seguirà dai token della UI API, senza uno stile suo (Tascabile `NEXT_TASKS.md` §2).
-  Bianco, nero, pochi grigi, nessun accento. Palette B «Kindle morbido» (D85).
+- **Solo Mela, niente stili alternativi.** Lo stile «Kindle» (bianco, nero e grigi, D80 e D85)
+  l'utente l'ha visto il 14/12/2026 e l'ha **scartato**. Non proporre altri stili, temi o
+  palette alternative se l'utente non lo chiede. Per giudicare l'aspetto di oggi usa la skill
+  `eink-visual-review`; per menu e percorsi, `eink-ux-audit`.
 - **Accento arancio di Mela solo con i colori accesi** (Colorsoft); sul Paperwhite inchiostro
   nero (D81, aggiornata dall'utente l'08/12/2026).
-- **Copertine a colori sul Colorsoft anche nello stile Kindle:** in grigio va solo l'interfaccia.
+- **Copertine a colori sul Colorsoft:** non si rendono grigie per ragioni di stile.
 - **Le scelte di gusto le fa l'utente** (colori, spazi, cosa mostrare, i grigi esatti): prepara
   alternative affiancate in foto dall'emulatore, mai dai mockup HTML, e chiedi.
 
@@ -44,8 +45,8 @@ stai toccando e non copiare la regola dell'altro senza chiedere.
   KOReader ragiona a quei passi (`BB.COLOR_GRAY_*`, dithering a 16 livelli). Molti valori di Mela
   oggi sono fuori scala: un'occasione per arrotondarli, solo con l'accordo dell'utente.
 - **Un solo posto per colori e misure: è deciso, non c'è ancora.** In LibriMela le palette sono
-  quattro più molti colori letterali; Tascabile ha la sua copia di Mela. Il modulo unico viene
-  prima, poi lo stile Kindle (`NEXT_TASKS.md` di LibriMela, punti 5 e 6). Fino ad allora:
+  quattro più molti colori letterali; Tascabile ha la sua copia di Mela. Il modulo unico è nel
+  piano di LibriMela (`NEXT_TASKS.md`, punto 5), solo per Mela. Fino ad allora:
   - prendi il colore dalla palette più vicina al codice che tocchi;
   - scrivi nel resoconto ogni valore che hai dovuto duplicare.
 - **Il colore va dipinto come colore.** `paintRect` e gli sfondi dei `FrameContainer` lo riducono
@@ -147,12 +148,13 @@ Nel lettore il `"full"` periodico è di KOReader; LibriMela lo regola con i prof
 | Stile | LibriMela | Tascabile |
 |---|---|---|
 | Mela | l'unico oggi, senza scelta | l'unico dalla 0.40.0: id `libreria` da solo, `librimela` dentro LibriMela (`ui/style.lua`) |
-| Kindle | deciso, da fare | nessuno stile proprio: seguirà LibriMela dai token |
+
+Mela è l'unico stile e resta tale. Lo stile «Kindle» (D80, palette B di D85) è stato scartato
+dall'utente il 14/12/2026: non va fatto, e nessun altro stile va proposto senza una sua richiesta.
 
 In Tascabile `ui/style.lua` tiene le due varianti di Mela (carattere dei titoli e barra delle
 pagine) e `ui/theme.lua` le palette `mela` e `librimela` (dai token). `theme` e `style` salvati da
-versioni precedenti restano nel file e si leggono come Mela. Il Kindle va definito una volta nella
-UI API di LibriMela (D80), dopo il modulo unico. Per il contratto, vedi skill
+versioni precedenti restano nel file e si leggono come Mela. Per il contratto dei token, vedi skill
 `koreader-plugin-integration`.
 
 ## Resoconto di una modifica visiva
@@ -167,7 +169,7 @@ emulatori, vedi skill `koreader-emulator-testing`.
 
 - `references/procedure.md`: passi per cambiare un colore, scegliere un refresh, rendere
   qualcosa dipendente dal colore, far entrare una schermata, preparare un confronto per l'utente,
-  impostare lo stile Kindle, toccare la Correzione colori.
-- `references/riferimenti.md`: file e simboli, la palette Kindle B, le palette di oggi, la
+  toccare la Correzione colori.
+- `references/riferimenti.md`: file e simboli, le palette di oggi, la
   Correzione colori, la semantica dei refresh di KOReader, la matrice dei dispositivi, le insidie
   note.

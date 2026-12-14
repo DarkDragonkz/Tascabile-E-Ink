@@ -16,33 +16,23 @@ versione qui sopra.
 | LibriMela `docs/03-design-system.md` | principi, temi di lettura, misura del lampeggio sul Colorsoft, Seppia a luce calda, evidenziazioni, spaziature, componenti condivisi di LibriMela 4 | §3: l'accento è un punto aperto (`#FF9500` di Apple Books o `#E8590C` del codice) |
 | LibriMela `docs/04-tipografia.md` | font inclusi (OFL), profili del libro, consigli e-ink | |
 | LibriMela `docs/08-matrice-compatibilita.md` | dispositivi e schermo provati, con il livello di prova; riga della Correzione colori | solo Colorsoft e PW5 |
-| LibriMela `docs/development/DECISIONS.md` | D36, D37, D45, D56, D57, D60, D62 (aspetto); D80–D85 (decisioni dell'08/12/2026); D90 (Correzione colori) | D80 dice ancora «in Tascabile restano anche gli altri stili»: superata dalla 0.40.0 di Tascabile |
+| LibriMela `docs/development/DECISIONS.md` | D36, D37, D45, D56, D57, D60, D62 (aspetto); D81–D84 (decisioni dell'08/12/2026); D90 (Correzione colori) | D80 e D85 (stile «Kindle») superate: stile scartato dall'utente il 14/12/2026 |
 | LibriMela `docs/development/KNOWN_LIMITATIONS.md` | L-05 (Correzione colori), K-05 e K-13 (Paperwhite non provato) | |
 | Tascabile `docs/DESIGN.md` | stile Mela, principi e-ink, palette, tipografia, componenti | allineato alla 0.40.0 |
 | Tascabile `docs/development/CHECKPOINT.md`, «Decisioni di design» | Mela unico stile e tema, notte = inversione, colore di richiamo, coerenza voluta con LibriMela | |
-| Tascabile `docs/development/NEXT_TASKS.md` | §1 matrice dei dispositivi, §2 stile Kindle (lo fa LibriMela), §3 accento | |
+| Tascabile `docs/development/NEXT_TASKS.md` | §1 matrice dei dispositivi, §3 accento | §2 (stile Kindle) superato: stile scartato il 14/12/2026 |
 
-## Palette B «Kindle morbido» (D85): decisa, non implementata
+## Stile «Kindle» (D80, D85): scartato
 
-Valori sulla scala a 16 livelli. Nessun accento. Copertine a colori sul Colorsoft. Ruoli uniti
-dalla tabella di D85 e da quella di Tascabile `NEXT_TASKS.md` §2 (stessi valori).
+L'utente ha visto lo stile «Kindle» (bianco, nero e grigi, palette B di D85) il 14/12/2026 e l'ha
+scartato. Resta solo Mela: non si propongono stili, temi o palette alternative senza una sua
+richiesta. Le decisioni D80 e D85 di `DECISIONS.md` e il §2 di Tascabile `NEXT_TASKS.md` vanno
+lette come superate.
 
-| Ruolo | Valore |
-|---|---|
-| Sfondo | `#FFFFFF` |
-| Superfici (schede, fondi dei campi) | `#EEEEEE` |
-| Separatori e bordi | `#AAAAAA` |
-| Binario (barre, segmentati, interruttori spenti) | `#DDDDDD` |
-| Testo primario | `#000000` |
-| Testo secondario | `#666666` |
-| Testo terziario, segnaposto, disabilitato | `#999999` |
-| Selezione, elemento attivo | `#333333`, testo bianco |
-| Avanzamento | `#333333` su `#DDDDDD` |
-
-Scelta dall'utente fra tre varianti provate nell'emulatore (A essenziale, B morbida, C Mela
-arrotondata). Le foto del confronto non sono nei repository. Motivo concreto: con Mela le righe
-`#D6D6D6`/`#E2E2E2` sul bianco sono quasi invisibili (contrasto 1,3–1,5:1) e le schede `#F2F2F2`
-velano lo sfondo (LibriMela `NEXT_TASKS.md`, punto 6).
+Un'osservazione del confronto dell'08/12 resta utile per Mela: le righe `#D6D6D6`/`#E2E2E2` sul
+bianco sono quasi invisibili (contrasto 1,3–1,5:1) e le schede `#F2F2F2` velano lo sfondo. Se
+l'utente chiede più contrasto, è una modifica di Mela da proporre con un confronto (procedura §5),
+giudicando prima com'è oggi con la skill `eink-visual-review`.
 
 ## Palette e token di oggi
 
