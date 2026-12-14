@@ -71,6 +71,20 @@ T.test("Atsu: scheda con id AniList, autori, disegnatori e titoli alternativi", 
     T.eq(big.cover_url, CDN .. "/static/posters/g.jpg", "senza la media: la grande")
 end)
 
+T.test("Atsu: la media «-w360.avif» della scheda diventa «-medium.webp» (il CDN non ha «-w360.webp»)", function()
+    -- 14/12/2026: the series page names its posters -w360/-w240.avif; their WebP twins answer
+    -- 404, so the cover failed and left the Library and LibriMela's Home without it. The
+    -- same poster as -medium.webp (360x540) and -large.webp (400x600) is there.
+    local s = Atsu.parse_series('{"mangaPage":{"id":"w","title":"W","poster":{"image":"posters/w.jpg",'
+        .. '"smallImage":"posters/w-w240.avif","mediumImage":"posters/w-w360.avif",'
+        .. '"largeImage":"posters/w-large.avif"}}}', "w")
+    T.eq(s.cover_url, CDN .. "/static/posters/w-medium.webp", "la media in WebP, col nome che il CDN ha")
+    T.eq(Atsu.image("posters/w-w240.avif"), CDN .. "/static/posters/w-medium.webp", "mai la -w240 quadrata o assente")
+    T.eq(Atsu.image("/static/posters/w-large.avif"), CDN .. "/static/posters/w-large.webp")
+    T.eq(Atsu.image("posters/w-medium.avif"), CDN .. "/static/posters/w-medium.webp", "il nome di prima resta com'era")
+    T.eq(Atsu.image("posters/a-w360x.avif"), CDN .. "/static/posters/a-w360x.webp", "solo il suffisso esatto")
+end)
+
 T.test("Atsu: un campo copertina null o vuoto passa al successivo (json.null)", function()
     local res = Atsu.parse_items('{"items":[{"id":"n","title":"N","posterMedium":null,'
         .. '"mediumImage":"","poster":"posters/n.jpg","posterSmall":"posters/n-small.webp"}]}', 24)

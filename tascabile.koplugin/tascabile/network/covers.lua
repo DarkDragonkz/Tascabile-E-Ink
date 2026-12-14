@@ -49,9 +49,21 @@ function Covers.new(ctx)
     }, Covers)
 end
 
+--- L'indirizzo da chiedere per una copertina salvata. Atsumaru (14/12/2026): le serie
+-- aperte dopo il cambio del sito hanno in Libreria una «-w360.webp» che il CDN non ha
+-- (404); lo stesso poster c'è come «-medium.webp». Si legge così, senza riscrivere la
+-- Libreria: all'apertura della serie l'indirizzo giusto la sostituisce.
+function Covers.fix(cover_url)
+    if type(cover_url) == "string" and cover_url:find("^https://cdn%.atsu%.moe/") then
+        return (cover_url:gsub("%-w%d+%.webp$", "-medium.webp"))
+    end
+    return cover_url
+end
+
 --- Percorso locale della copertina se già in cache.
 function Covers:path(cover_url)
     if not cover_url or cover_url == "" then return nil end
+    cover_url = Covers.fix(cover_url)
     local base = self.dir .. "/" .. hash.key(cover_url)
     for _, ext in ipairs(EXTS) do
         local p = base .. "." .. ext
@@ -62,6 +74,7 @@ end
 
 --- Chiede la copertina: se manca la mette in coda; `on_ready(path)` quando arriva.
 function Covers:request(cover_url, referer, on_ready)
+    cover_url = Covers.fix(cover_url)
     if not cover_url or cover_url == "" or self.failed[cover_url] then return nil end
     local p = self:path(cover_url)
     if p then return p end
@@ -191,7 +204,7 @@ Covers.MAX_MB = 60
 -- (insieme di URL: le serie in Libreria). Restituisce quante ne ha tolte.
 function Covers:trim(max_mb, keep_urls)
     local keep = {}
-    for u in pairs(keep_urls or {}) do keep[hash.key(u)] = true end
+    for u in pairs(keep_urls or {}) do keep[hash.key(Covers.fix(u))] = true end
     local files, total = {}, 0
     for _, name in ipairs(fs.list(self.dir)) do
         local p = self.dir .. "/" .. name

@@ -264,6 +264,48 @@ T.test("copertine: limite in pixel letto dall'intestazione prima della decodific
     T.eq(check("broken.png", "\137PNG\r\n\26\nrotto"), true, "intestazione illeggibile: decide KOReader")
 end)
 
+T.test("copertine Atsumaru: un «-w360.webp» già salvato in Libreria si legge come «-medium.webp»", function()
+    -- series opened after the site's change (14/12/2026) stored a -w360.webp cover that the
+    -- CDN does not have (404): without reopening each of them, the cache asks and finds the
+    -- -medium.webp of the same poster, and the cache cleanup keeps it for the Library
+    local Covers = require("tascabile/network/covers")
+    local Async = require("tascabile/network/async")
+    local fs = require("tascabile/util/fs")
+    local hash = require("tascabile/util/hash")
+    local dir = T.tmpdir("atsu-w360")
+    fs.mkdirp(dir .. "/covers")
+    local asked = {}
+    local http = { download_image = function(_, url, part)
+        asked[#asked + 1] = url
+        fs.write_atomic(part, T.JPEG)
+        return "jpg"
+    end }
+    local run = Async.run
+    Async.run = function(work, cb) cb(work()) return { cancel = function() end } end
+    local ok, err = pcall(function()
+        local covers = Covers.new({ data_dir = dir, http = http })
+        local stored = "https://cdn.atsu.moe/static/posters/w-w360.webp"
+        local good = "https://cdn.atsu.moe/static/posters/w-medium.webp"
+        T.eq(Covers.fix(stored), good)
+        T.eq(Covers.fix("https://cdn.atsu.moe/static/posters/w.jpg"), "https://cdn.atsu.moe/static/posters/w.jpg",
+            "la grande originale resta com'è")
+        T.eq(Covers.fix("https://altro.example/x-w360.webp"), "https://altro.example/x-w360.webp", "solo il CDN di Atsumaru")
+        T.eq(Covers.fix("https://cdn.atsu.moe/static/posters/w-w360.jpg"), "https://cdn.atsu.moe/static/posters/w-w360.jpg",
+            "solo la WebP che il CDN non ha")
+        local got
+        covers:request(stored, nil, function(p) got = p end)
+        T.same(asked, { good }, "si chiede la media che il CDN ha")
+        T.eq(got, dir .. "/covers/" .. hash.key(good) .. ".jpg")
+        T.eq(covers:path(stored), got, "la Home di LibriMela la trova con l'indirizzo salvato")
+        T.eq(covers:request(stored), got, "già in cache: nessuna nuova richiesta")
+        T.eq(#asked, 1)
+        T.eq(covers:trim(0, { [stored] = true }), 0, "la pulizia la tiene per la Libreria")
+        T.ok(fs.is_file(got))
+    end)
+    Async.run = run
+    if not ok then error(err, 0) end
+end)
+
 T.test("T-22: copertine, un errore passeggero non le esclude fino al riavvio; rinomina fallita = errore", function()
     local Covers = require("tascabile/network/covers")
     local Async = require("tascabile/network/async")

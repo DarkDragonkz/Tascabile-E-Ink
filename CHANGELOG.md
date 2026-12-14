@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.43.1] — 2026-12-14
+
+### Corretto
+
+- **Copertine di Atsumaru:** la scheda di una serie ora chiama la copertina media «-w360.avif»
+  e Tascabile ne chiedeva la versione WebP, che il sito non ha (404): la copertina mancava nella
+  Libreria e nella Home di LibriMela. Si usa la media «-medium.webp» dello stesso poster
+  (360×540). Le serie già aperte dopo il cambio del sito si leggono allo stesso modo, senza
+  riaprirle una per una e senza riscrivere la Libreria.
+
 ## [0.43.0] — 2026-12-14
 
 Il terzo e ultimo gruppo di scelte dell'utente sull'analisi dell'interfaccia: le ricerche non si

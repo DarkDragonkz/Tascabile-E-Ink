@@ -99,11 +99,12 @@ end
 
 --- Immagine del CDN da un percorso del sito («posters/x.jpg», «/static/posters/x.jpg»
 -- o già assoluto). AVIF diventa WebP: Tascabile non decodifica AVIF, il sito ha
--- entrambe le varianti.
+-- entrambe le varianti. Le «-w360/-w240.avif» della scheda (14/12/2026) non hanno la
+-- gemella WebP (404): si usa la media verticale «-medium.webp» dello stesso poster.
 function Atsu.image(path)
     path = str(path)
     if not path then return nil end
-    path = path:gsub("%.avif$", ".webp")
+    path = path:gsub("%-w%d+%.avif$", "-medium.avif"):gsub("%.avif$", ".webp")
     if path:find("^https://cdn%.atsu%.moe/") then return path end
     if path:find("^https://atsu%.moe/static/") then return CDN .. path:sub(#BASE + 1) end
     if path:find("^/static/") then return CDN .. path end

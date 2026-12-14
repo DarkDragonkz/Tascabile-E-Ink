@@ -324,6 +324,17 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `source_moves`), `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e
   `style`/`theme` intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0404/`).
   Revisione: base stabile (`correzioni/revisione-0404-tascabile.md`).
+- **0.43.1 (14/12/2026): copertine di Atsumaru.** Segnalato dall'utente: niente copertine di
+  Atsumaru nella Home. Causa sul sito: `/api/manga/page` dà `poster.mediumImage` come
+  «-w360.avif» (elenchi e ricerca restano «-medium.avif»); `Atsu.image` ne faceva «-w360.webp»,
+  che il CDN non ha (404, anche «-w240.webp»), quindi `Covers.failed` e, dopo `upsert`, un
+  `cover_url` rotto in Libreria. Provato sul CDN: «-medium.webp» (360×540, 45–81 KB) e
+  «-large.webp» (400×600) ci sono per ogni poster; le originali arrivano a 7,5 MB (oltre i 2 MB
+  di `MAX_COVER`). Correzione: `Atsu.image` porta «-wN.avif» a «-medium», `Covers.fix` legge un
+  `cover_url` del CDN in «-wN.webp» come «-medium.webp» in `path`, `request` e `trim` (nessuna
+  riscrittura della Libreria). Sulla copia del Kindle 4 copertine Atsumaru su 14 in cache.
+  La risposta vera della scheda dà «-medium.webp», scaricata (200, WebP 360×540). Test che
+  falliscono prima; 8 mutazioni uccise. 461 test, luacheck 0/0.
 - **0.43.0 (14/12/2026): analisi dell'interfaccia, gruppo 3.** S-06 `App:open_search`: una
   ricerca da una pagina di risultati (`is_search_result`) prende il posto della precedente;
   tolta la riga «Cerca in …» della pagina di una fonte. S-11: impostazioni aperte dall'Altro di
