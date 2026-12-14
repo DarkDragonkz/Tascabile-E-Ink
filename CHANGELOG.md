@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.41.0] — 2026-12-14
+
+Le prime scelte dell'utente sull'analisi dell'interfaccia (S-01, S-08, S-14…S-19): un fumetto
+si riprende con un tocco dalla Home di LibriMela, un capitolo si scarica dalla sua riga, la scheda
+della serie è più compatta. In più T-08 di LibriMela: un lampo solo chiudendo un capitolo.
+
 ### Cambiato (scelte dell'utente sull'analisi dell'interfaccia, 14/12/2026)
 - **S-01:** nella Home («Continua a leggere») e nella Libreria di LibriMela, un tocco su una
   serie già aperta apre subito il capitolo da riprendere, come per un libro. Chiuso il

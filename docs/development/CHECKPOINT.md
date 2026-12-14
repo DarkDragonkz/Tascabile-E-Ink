@@ -324,7 +324,21 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `source_moves`), `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e
   `style`/`theme` intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0404/`).
   Revisione: base stabile (`correzioni/revisione-0404-tascabile.md`).
-- **Su main dopo la 0.40.4, senza release** (usciranno con la prossima). N1: `text.char_count`
+- **0.41.0 (14/12/2026): analisi dell'interfaccia, gruppo 1, più quanto era su main dopo la
+  0.40.4.** Scelte dell'utente (note `analisi-ux/scelte.md`): S-01 `M.open_item` (serie già
+  aperta: `M.read` con `direct`, e `onCloseDocument` non riapre la scheda; mai aperta o in pari:
+  la scheda), S-08 `Series:download_button` (56 × riga, `enqueue`, tocco lungo = menu), S-14
+  `label` delle azioni di `C.large_header`, S-15 spunta per `downloaded`/`imported`, S-16
+  `C.pager` con il numero a sinistra e le frecce a destra in posti fissi, S-17 niente «N
+  disponibili», S-18 `COVER_SHARE` 0,13, `TITLE_SIZE` 24, righe 46; S-19 niente da fare;
+  «1 capitolo in coda». Stile «Kindle» scartato (NEXT_TASKS §2). Test nuovi che falliscono prima
+  delle correzioni; 8 mutazioni (S-01 ×3, S-08 ×2, S-16, S-14, S-18) tutte uccise. 446 test,
+  luacheck 0. Simulazione Colorsoft (LibriMela 4.10.35 con la Home attiva, gateway di prova,
+  profilo copiato prima e dopo): dalla Home al capitolo di «Alfa di prova» prima 2 tocchi e 3
+  `full`, ora 1 tocco e 1 `full`; chiuso il capitolo si torna alla Home con 1 `full`; uguale di
+  notte; la ⬇ mette in coda senza lampi; scheda con 5 numeri invece di 4; 0 ERROR. Confronti in
+  `analisi-ux/tascabile-gruppo1/`. Non provato sul Kindle fisico.
+- **Prima, su main dopo la 0.40.4.** N1: `text.char_count`
   conta un byte fuori da una sequenza UTF-8 valida come un carattere. N2: con UI API 1 e `attach`
   che fallisce, «LibriMela non ha accettato Tascabile: riavvia KOReader» e l'errore nel registro;
   «Aggiorna LibriMela» resta per un'altra UI API. N3: tolti `Grid.offline_label`, il ramo offline
