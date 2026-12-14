@@ -343,7 +343,21 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   numero» con «Avvio del download…» e il solo «Annulla», poi il numero aperto; scheda della serie
   con le capsule più alte che entra ancora nello schermo; Download vuoto in un riquadro; Download
   durante un download (gateway finto rallentato) con la scheda che si aggiorna da sola; la pagina
-  di una fonte con la sola lente. Ritagli in `analisi-ux/tascabile-gruppo3/`.
+  di una fonte con la sola lente. Con LibriMela 4.10.37 nello stesso emulatore: impostazioni
+  aperte dall'Altro con l'Altro acceso, «Fonti» che apre l'elenco, «indietro» che torna all'Altro;
+  nella Home «serie 33%» accanto a «Numero 2 · letto». Ritagli in `analisi-ux/tascabile-gruppo3/`.
+  Prova E-3 nell'emulatore con copia del Kindle (copia nuova, 0.36.2 + LibriMela 4.10.22 →
+  0.43.0 da Altro › Aggiornamenti di LibriMela, SHA-256 verificato, «Riavvia»; la 0.43.0 scritta
+  al posto del collegamento di `inst/` spostata nella cartella dei dati, una cartella sola come
+  sul Kindle). Riavvio senza errori, «Installata 0.43.0». Download vuoto in un riquadro; scheda
+  di One Piece con le capsule a 44 (fonti e AniList compresi) che entrano nello schermo. Con
+  LibriMela 4.10.22 le impostazioni aperte dall'Altro tornano ancora a Esplora: la parte di
+  LibriMela di S-11 arriva con la 4.10.36. Dalla Home One Piece al capitolo 181 pagina 1 di 20;
+  tornati alla Home è primo al 15%. Uscita dal menu di KOReader. Dati: 124 serie prima e dopo,
+  `anilist.lua` uguale, 0 `mutation`, nessuna `.old` nuova; in `library.lua` cambiano cronologia,
+  data di lettura, `_backup_day` e `paths` (la cache «(2).cbz», effetto della copia), in
+  `settings.lua` lo stato degli aggiornamenti e `_backup_day`. Ritagli nelle note
+  (`copia-kindle/e3-0430/`). Non provato sul Kindle fisico.
 - **0.42.0 (14/12/2026): analisi dell'interfaccia, gruppo 2.** S-05 `M.hosting()` (LibriMela
   ospita Tascabile): dentro LibriMela niente «Barra di stato», «Colori», «Refresh completo», pagina
   Aggiornamenti e «Inverti la direzione di lettura»; `hide_footer` non agisce; `refresh` senza
