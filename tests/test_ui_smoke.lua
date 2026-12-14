@@ -619,6 +619,79 @@ T.test("T-08 di LibriMela: chiudendo un capitolo la scheda si apre con lo Show d
     assert(ok, err)
 end)
 
+T.test("S-13: la casetta di LibriMela dentro un capitolo porta alla Home, la scheda non si riapre", function()
+    -- LibriMela 4.10.36 (UI API MINOR 8): homeAfterReader() is true when the book was closed
+    -- with its house (top menu, «Home», gesture); then the series page is not reopened over
+    -- the Home. Other ways out (✕, end of chapter) and an older LibriMela reopen it (T-08).
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local LM = require("tascabile/ui/librimela")
+    local state = require("tascabile/reader/bridge").state
+    local before = { state.reopen, state.reopen_series, state.origin, state.saved_ui, state.open_failed }
+    local had = package.loaded[LM.MODULE]
+    local orig_open = Plugin.open
+    local opened = {}
+    Plugin.open = function(_, key) opened[#opened + 1] = key end
+    local fm_ui = { menu = { registerToMainMenu = function() end } }
+    local home, asked = true, 0
+    local api = { API_VERSION = LM.API_VERSION, MINOR = 8,
+        active = function() return false end, attach = function() end,
+        homeAfterReader = function() asked = asked + 1 return home end }
+    local function close_chapter()
+        state.reopen, state.reopen_series = true, "mangaworld:2278/berserk"
+        local fm = Plugin:new({ ui = fm_ui })
+        fm:onShow()
+        S.flush()
+    end
+    local ok, err = pcall(function()
+        package.loaded[LM.MODULE] = api
+        close_chapter()
+        T.eq(#opened, 0, "casetta: la Home, nessuna scheda sopra")
+        T.eq(asked, 1, "letta una volta, quando si prepara la riapertura")
+        T.eq(state.reopen, false, "la riapertura è consumata, non resta per dopo")
+        home = false
+        close_chapter()
+        T.eq(#opened, 1, "✕ o fine del capitolo: la scheda torna (T-08)")
+        home = true
+        api.MINOR = 7
+        close_chapter()
+        T.eq(#opened, 2, "LibriMela prima della 4.10.36: come oggi")
+        api.MINOR, api.API_VERSION = 8, LM.API_VERSION + 1
+        close_chapter()
+        T.eq(#opened, 3, "un'altra UI API: come oggi")
+        api.API_VERSION = LM.API_VERSION
+        api.homeAfterReader = nil
+        close_chapter()
+        T.eq(#opened, 4, "MINOR 8 senza la funzione: come oggi")
+        api.homeAfterReader = function() error("rotta") end
+        close_chapter()
+        T.eq(#opened, 5, "una funzione che fallisce: come oggi")
+        api.homeAfterReader = function() return "sì" end
+        close_chapter()
+        T.eq(#opened, 6, "solo true vale")
+        package.loaded[LM.MODULE] = nil
+        close_chapter()
+        T.eq(#opened, 7, "senza LibriMela: come oggi")
+        -- a file the reader refused: the page comes back with the reason, house or not
+        package.loaded[LM.MODULE] = { API_VERSION = LM.API_VERSION, MINOR = 8,
+            active = function() return false end, attach = function() end,
+            homeAfterReader = function() return true end }
+        local shown = 0
+        local orig_fail = Plugin.show_open_failure
+        Plugin.show_open_failure = function() shown = shown + 1 end
+        state.open_failed = { key = "mangaworld:2278/berserk", message = "x" }
+        close_chapter()
+        Plugin.show_open_failure = orig_fail
+        T.eq(#opened, 8, "file rifiutato: la scheda torna comunque")
+        T.eq(shown, 1)
+    end)
+    Plugin.open = orig_open
+    package.loaded[LM.MODULE] = had
+    state.reopen, state.reopen_series, state.origin, state.saved_ui, state.open_failed =
+        before[1], before[2], before[3], before[4], before[5]
+    assert(ok, err)
+end)
+
 T.test("UI: Tascabile riaperto parte da Esplora; la lettura riprende con capitolo e percentuale", function()
     local app2 = App:new({ ctx = new_context(data_dir) })
     app2:show()

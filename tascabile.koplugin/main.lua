@@ -115,6 +115,9 @@ function Tascabile:init()
             state.reopen = false
             local open_failed = state.open_failed
             state.open_failed = nil
+            -- S-13: a book closed with LibriMela's house goes to the Home, the series page
+            -- is not reopened over it; a file the reader refused still comes back (N-06)
+            local home = not open_failed and require("tascabile/ui/librimela").home_after_reader()
             local key = state.reopen_series
             -- back where the chapter was opened from: the series page, inside
             -- the Library when it was opened from there
@@ -126,11 +129,13 @@ function Tascabile:init()
             -- T-08: opened with the FileManager's Show event (onShow below), so the
             -- reader's "full" refresh and the series page go in one repaint, one flash;
             -- on the next tick the FileManager flashed first. The tick stays as a fallback.
-            self._tasc_reopen = function()
-                self:open(key, nil, opts)
-                if open_failed then self:show_open_failure(open_failed) end
+            if not home then
+                self._tasc_reopen = function()
+                    self:open(key, nil, opts)
+                    if open_failed then self:show_open_failure(open_failed) end
+                end
+                UIManager:nextTick(function() self:run_pending_reopen() end)
             end
-            UIManager:nextTick(function() self:run_pending_reopen() end)
         end
         state.origin = nil
         state.saved_ui = nil

@@ -324,6 +324,16 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `source_moves`), `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e
   `style`/`theme` intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0404/`).
   Revisione: base stabile (`correzioni/revisione-0404-tascabile.md`).
+- **0.43.2 (14/12/2026): S-13.** `ui/librimela.home_after_reader()`: UI API stessa versione,
+  MINOR ≥ 8 e `homeAfterReader` funzione, chiamata in `pcall`, vale solo `true`. All'init del
+  FileManager, se è vera e il lettore non ha rifiutato il file (N-06), non si prepara
+  `_tasc_reopen`: arriva la Home di LibriMela. Senza LibriMela, MINOR < 8, altra UI API, funzione
+  assente o in errore: riapertura come prima (T-08). Test che fallisce prima; 7 mutazioni, 6
+  uccise, 1 equivalente (senza il controllo del tipo il `pcall` dà già falso). 462 test,
+  luacheck 0/0. Emulatore con simulazione Colorsoft e LibriMela 4.10.37: casetta dal menu in
+  alto del lettore, sia da un numero aperto dalla Libreria sia da «Leggi il successivo» nella
+  scheda, porta alla Home («Numero 4 · 12%», «serie 50%»); «Torna a Esplora» a fine numero
+  riapre la scheda. Ritagli in `analisi-ux/tascabile-gruppo3/`.
 - **0.43.1 (14/12/2026): copertine di Atsumaru.** Segnalato dall'utente: niente copertine di
   Atsumaru nella Home. Causa sul sito: `/api/manga/page` dà `poster.mediumImage` come
   «-w360.avif» (elenchi e ricerca restano «-medium.avif»); `Atsu.image` ne faceva «-w360.webp»,

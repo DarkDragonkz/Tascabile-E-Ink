@@ -231,6 +231,18 @@ end
 
 --- Scheda di LibriMela in cui si trova l'utente ("home", "library", "explore",
 -- "search", "more") oppure nil (LibriMela 4.1 o più vecchio).
+--- S-13 (UI API MINOR 8, LibriMela 4.10.36): vero se il libro si è chiuso con la
+-- casetta di LibriMela (menu in alto, «Home», gesto): l'utente vuole la Home, la scheda
+-- della serie non si riapre. Si legge all'init del nuovo FileManager, quando LibriMela
+-- non è ancora «attivo»: basta la sua UI API. Più vecchio, assente o in errore: falso.
+function M.home_after_reader()
+    local api = package.loaded[M.MODULE]
+    if type(api) ~= "table" or api.API_VERSION ~= M.API_VERSION then return false end
+    if (tonumber(api.MINOR) or 0) < 8 or type(api.homeAfterReader) ~= "function" then return false end
+    local ok, home = pcall(api.homeAfterReader)
+    return ok and home == true
+end
+
 function M.current_tab()
     local api = M.v14("currentTab")
     if not api then return nil end

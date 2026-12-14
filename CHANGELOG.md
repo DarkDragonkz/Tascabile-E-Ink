@@ -4,6 +4,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.43.2] — 2026-12-14
+
+### Cambiato
+
+- **S-13:** chiudendo un capitolo con la casetta di LibriMela (menu in alto, «Home», gesto) si
+  arriva alla Home, senza la scheda della serie sopra. Gli altri modi di chiudere il capitolo,
+  come «Torna a Esplora» a fine capitolo, riportano alla scheda come prima. Serve LibriMela
+  4.10.36 o successiva; con una versione più vecchia o senza LibriMela non cambia niente.
+
 ## [0.43.1] — 2026-12-14
 
 ### Corretto
