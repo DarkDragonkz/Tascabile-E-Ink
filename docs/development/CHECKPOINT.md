@@ -337,7 +337,18 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   profilo copiato prima e dopo): dalla Home al capitolo di «Alfa di prova» prima 2 tocchi e 3
   `full`, ora 1 tocco e 1 `full`; chiuso il capitolo si torna alla Home con 1 `full`; uguale di
   notte; la ⬇ mette in coda senza lampi; scheda con 5 numeri invece di 4; 0 ERROR. Confronti in
-  `analisi-ux/tascabile-gruppo1/`. Non provato sul Kindle fisico.
+  `analisi-ux/tascabile-gruppo1/`. Prova E-3 nell'emulatore con copia del Kindle (0.36.2 +
+  LibriMela 4.10.22 → 0.41.0 dal menu Aggiornamenti, SHA-256 verificato, «Riavvia»): riavvio
+  senza errori, nessuna `.old` nuova, 0 `mutation` verso AniList. Dalla Home un tocco su One Piece
+  apre il capitolo 181 alla pagina salvata; chiuso, si torna alla Home con One Piece primo e
+  sempre al 15%. Scheda di One Piece con ⬇ e frecce a destra, di giorno e di notte. Uscita dal
+  menu di KOReader. Dati: 124 serie prima e dopo, `anilist.lua` uguale; in `library.lua`
+  cambiano solo date di controllo e cronologia, in `queue.lua`, `settings.lua` e
+  `anilist_sync.lua` solo date e stato degli aggiornamenti. Effetto della copia: la voce in cache
+  del capitolo aveva il percorso relativo del Kindle («./settings/…»), che nell'emulatore non si
+  risolve, quindi il capitolo è stato riscaricato come «(2).cbz» con la stessa posizione (5%); il
+  vecchio file resta. Ritagli nelle note (`copia-kindle/e3-0410/`). Non provato sul Kindle
+  fisico.
 - **Prima, su main dopo la 0.40.4.** N1: `text.char_count`
   conta un byte fuori da una sequenza UTF-8 valida come un carattere. N2: con UI API 1 e `attach`
   che fallisce, «LibriMela non ha accettato Tascabile: riavvia KOReader» e l'errore nel registro;
