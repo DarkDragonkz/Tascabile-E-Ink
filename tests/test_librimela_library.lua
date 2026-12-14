@@ -153,8 +153,8 @@ end)
 
 T.test("LibriMela: tocco e ricerca aprono Tascabile con la provenienza", function()
     local ctx = new_context("sui-lib-open")
+    -- never opened: the tap opens the series page (S-01 reads an opened one at once)
     local key = add_series(ctx, "mangaworld", "2/berserk", "Berserk", "manga", 5)
-    ctx.library:set_progress(key, "c2", 1, 10)
     local ext, calls = fake_librimela(), {}
     with_librimela(ext, function(Provider)
         Provider.register(function() return ctx end, function(k, tab, opts) calls[#calls + 1] = { k, tab, opts } end)
@@ -171,6 +171,53 @@ T.test("LibriMela: tocco e ricerca aprono Tascabile con la provenienza", functio
         local before = ext.changes
         Provider.changed()
         T.eq(ext.changes, before + 1)
+    end)
+end)
+
+T.test("S-01: il tocco su una serie già aperta riprende subito il capitolo; una mai aperta apre la scheda", function()
+    local ctx = new_context("lm-s01")
+    local started = add_series(ctx, "batcave", "s01-a", "Alfa", "comic", 6)
+    local fresh = add_series(ctx, "batcave", "s01-b", "Beta", "comic", 6)
+    local caught = add_series(ctx, "batcave", "s01-c", "Gamma", "comic", 2)
+    ctx.library:set_progress(started, "c2", 3, 24)
+    ctx.library:set_progress(caught, "c2", 24, 24)
+    ctx.library:set_read_upto(caught, nil, true)
+    local ext, opened, reads = fake_librimela(), {}, {}
+    with_librimela(ext, function(Provider)
+        local orig_read = Provider.read
+        Provider.read = function(_, k, chapter, origin) reads[#reads + 1] = { k, chapter, origin } return true end
+        local ok, err = pcall(function()
+            Provider.register(function() return ctx end, function(k, tab, opts) opened[#opened + 1] = { k, tab, opts } end)
+            local p = ext.providers.tascabile
+            p.open(started, { origin = "home" })
+            T.eq(#opened, 0, "niente scheda: il capitolo si apre subito")
+            T.eq(#reads, 1)
+            T.eq(reads[1][1], started)
+            T.eq(reads[1][2], "c2", "il capitolo di «Riprendi»")
+            T.eq(reads[1][3].origin, "library")
+            T.eq(reads[1][3].host_origin, "home")
+            T.eq(reads[1][3].direct, true, "chiuso il capitolo si torna a LibriMela, come per un libro")
+            p.open(fresh, { origin = "library" })
+            T.eq(#reads, 1, "serie mai aperta: niente lettura")
+            T.eq(opened[1][1], fresh, "si apre la scheda")
+            T.eq(opened[1][3].direct, nil)
+            p.open(caught, { origin = "home" })
+            T.eq(#reads, 1, "niente da riprendere (in pari): la scheda")
+            T.eq(opened[2][1], caught)
+            -- the long-press «Riprendi» opens it the same way
+            local actions = p.item_actions(started)
+            T.eq(actions[1].id, "resume")
+            T.eq(actions[2].id, "info", "la scheda resta col tocco lungo")
+            p.run(started, "resume", { origin = "library" }, function() end)
+            T.eq(#reads, 2)
+            T.eq(reads[2][3].direct, true)
+            -- a reading that does not start (no file and no source): the series page
+            Provider.read = function() return nil, "Il file di questo capitolo non è più sul dispositivo." end
+            p.open(started, { origin = "home" })
+            T.eq(opened[3][1], started, "lettura non partita: la scheda, con il motivo")
+        end)
+        Provider.read = orig_read
+        assert(ok, err)
     end)
 end)
 

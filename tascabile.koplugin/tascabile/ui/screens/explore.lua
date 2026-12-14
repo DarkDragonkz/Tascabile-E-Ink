@@ -38,12 +38,13 @@ function Explore:top_bar()
     local app = self.app
     if app.hub and app:hub() and #app:stack() == 1 then
         -- inside LibriMela: Download and Tascabile's settings as round buttons (its
-        -- bottom bar has no room for them); the other sections are rows below
+        -- bottom bar has no room for them), with their names below (S-14); the other
+        -- sections are rows below
         local pending = app.ctx.queue:pending_count()
         return { title = "Esplora", actions = {
-            { icon = "download", count = pending, callback = function()
+            { icon = "download", label = "Download", count = pending, callback = function()
                 app:push(require("tascabile/ui/screens/downloads").new(app)) end },
-            { icon = "settings", callback = function() app:open_section("more") end },
+            { icon = "settings", label = "Impostazioni", callback = function() app:open_section("more") end },
         } }
     end
     -- the search capsule is right below the title, a magnifier as well was doubled

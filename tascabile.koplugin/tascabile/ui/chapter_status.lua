@@ -24,10 +24,11 @@ Status.LABELS = {
 }
 
 --- Icona accanto alla parola (§25 e V-13: mai solo testo o solo colore); stessa
--- forma nella scheda della serie e nel Download Manager.
+-- forma nella scheda della serie e nel Download Manager. S-15: un file già sul
+-- dispositivo ha la spunta, uno stato; la freccia è il pulsante ⬇ che scarica (S-08).
 Status.ICONS = {
     running = "download", paused = "pause", queued = "clock", failed = "warning",
-    missing = "warning", damaged = "warning", imported = "download", downloaded = "download",
+    missing = "warning", damaged = "warning", imported = "check", downloaded = "check",
     cached = "cache", online = "offline",
 }
 

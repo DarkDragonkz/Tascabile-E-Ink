@@ -510,7 +510,9 @@ function Tascabile:onCloseDocument()
     pcall(function() require("tascabile/ui/librimela_library").changed() end)
     if state.switching then
         state.switching = false
-    elseif context().settings:get("return_after_reading") then
+    elseif not (state.origin and state.origin.direct) and context().settings:get("return_after_reading") then
+        -- S-01: a chapter opened at once from LibriMela's Home or Libreria goes back
+        -- there, like a book (only «Torna a Esplora» at the end of it sets reopen)
         state.reopen = true
         state.reopen_series = t.key
     end

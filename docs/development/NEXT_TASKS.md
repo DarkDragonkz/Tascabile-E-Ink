@@ -22,35 +22,15 @@ di KOReader. Poi i due script degli emulatori e lo stub la leggono dalla stessa 
 tabella va concordata con LibriMela, che ha registrato la stessa incoerenza nel suo
 `NEXT_TASKS.md` (punto 4) senza scegliere il valore. Fino ad allora gli script restano come sono.
 
-## 2. Stile «Kindle»: lo fa LibriMela (più avanti)
+## 2. Stile «Kindle»: scartato
 
-**Stile Kindle: lo fa LibriMela (più avanti); Tascabile lo segue tramite la UI API, nessuno stile
-proprio.** Decisione dell'utente del 13/12/2026: si fa in LibriMela, dopo la pulizia. Dentro
-LibriMela, Tascabile segue lo stile e la palette di LibriMela tramite la UI API; fuori da LibriMela
-resta Mela. Dalla 0.40.0 Tascabile non ha più stili propri (Scaffale, Indice e i temi sono stati tolti).
+**Scartato dall'utente il 14/12/2026: resta solo Mela.** Non si fa né in Tascabile né in LibriMela.
+Dentro LibriMela Tascabile segue la palette di LibriMela tramite la UI API; fuori da LibriMela è
+Mela. Dalla 0.40.0 Tascabile non ha più stili propri (Scaffale, Indice e i temi sono stati tolti).
 
-Decisione precedente (08/12/2026, superata come sopra): gli stili attuali restano tutti (Mela,
-Scaffale, Indice); se ne aggiunge uno, **«Kindle»**, con i colori dell'interfaccia di sistema Amazon: bianco, nero, pochi
-grigi, **nessun colore d'accento**. Va anche in LibriMela: i due plugin condividono Mela e Kindle,
-quindi conviene definirli una volta sola nella UI API di LibriMela.
-
-Palette scelta dall'utente l'08/12/2026 (variante «B, Kindle morbido»), sulla scala a 16 livelli
-di grigio dell'E-Ink:
-
-| Ruolo | Valore |
-|---|---|
-| Sfondo | `#FFFFFF` |
-| Superfici e schede | `#EEEEEE` |
-| Separatori e bordi | `#AAAAAA` |
-| Binario di barre e segmentati | `#DDDDDD` |
-| Testo primario | `#000000` |
-| Testo secondario | `#666666` |
-| Testo disabilitato | `#999999` |
-| Selezione / elemento attivo | `#333333`, con testo bianco |
-| Avanzamento | `#333333` su `#DDDDDD` |
-
-Nessun colore d'accento. Sul Colorsoft le **copertine restano a colori** (decisione dell'utente):
-in grigio va solo l'interfaccia.
+Storia: l'08/12/2026 era stato deciso uno stile «Kindle» (bianco, nero, pochi grigi, nessun
+accento, variante «B, Kindle morbido»); il 13/12/2026 era passato a LibriMela, «più avanti». La
+palette scelta allora è nella cronologia di questo file (Git), se mai servisse.
 
 ## 3. Accento di Mela solo sul Colorsoft
 

@@ -220,7 +220,7 @@ T.test("UI: scheda serie con 403 capitoli, stati e paginazione", function()
     T.ok(screen:page_count() > 10)
     screen:on_page(1)
     -- from page 2: the series title on top, «Capitoli» and the count (mockup)
-    T.contains(screen_text(), "403 disponibili")
+    T.ok(not screen_text():find("disponibili", 1, true), "S-17: il conteggio è già nell'intestazione")
     T.contains(screen_text(), "Berserk")
     assert_fits("scheda serie pagina 2")
     screen:on_page(-1)
@@ -483,6 +483,37 @@ T.test("Lettore: progressi salvati alla chiusura e ritorno a Tascabile", functio
     plugin:addToMainMenu(items)
     local sub = items.tascabile.sub_item_table_func()
     T.eq(sub[2].text, "Capitolo successivo")
+end)
+
+T.test("S-01: un capitolo aperto dalla Home di LibriMela, chiuso, torna a LibriMela e non alla scheda", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local state = require("tascabile/reader/bridge").state
+    local before = { state.reopen, state.reopen_series, state.origin }
+    local reader_ui = {
+        menu = { registerToMainMenu = function() end },
+        document = { file = cbz_path, getPageCount = function() return 24 end },
+        getCurrentPage = function() return 1 end,
+        handleEvent = function() end,
+    }
+    local ok, err = pcall(function()
+        state.reopen = false
+        state.origin = { origin = "library", host_origin = "home", direct = true }
+        local plugin = Plugin:new({ ui = reader_ui })
+        plugin:onReaderReady()
+        plugin:onPageUpdate(10) -- the same page as the test above: later tests expect 41%
+        plugin:onCloseDocument()
+        T.eq(state.reopen, false, "come per un libro: niente scheda di Tascabile sopra la Home")
+        -- from the series page (no direct): back to the series page as before
+        state.origin = { origin = "library", host_origin = "home" }
+        local plugin2 = Plugin:new({ ui = reader_ui })
+        plugin2:onReaderReady()
+        plugin2:onPageUpdate(10)
+        plugin2:onCloseDocument()
+        T.ok(state.reopen, "aperto dalla scheda: si torna alla scheda")
+    end)
+    state.reopen, state.reopen_series, state.origin = before[1], before[2], before[3]
+    assert(ok, err)
 end)
 
 T.test("T-08 di LibriMela: chiudendo un capitolo la scheda si apre con lo Show del FileManager, un lampo solo", function()
@@ -2536,7 +2567,7 @@ T.test("UI N-04/N-14: stato del capitolo nella riga e «Solo online» senza rete
     T.ok(st.unavailable, "titolo in grigio")
     -- §25/V-13: every file state with its icon beside the word
     T.eq(st.parts[1].icon, "offline")
-    T.eq(screen:chapter_state(ch, data).parts[1].icon, "download")
+    T.eq(screen:chapter_state(ch, data).parts[1].icon, "check", "S-15: la spunta")
     T.eq(screen:chapter_state(ch, data).right, "Scaricato", "un file sul dispositivo resta leggibile offline")
     NetStatus.set(nil)
     -- long press: actions of the state
@@ -2601,6 +2632,117 @@ T.test("UI N-09: le serie scaricate fuori dalla Libreria sono raggiungibili", fu
     a:close()
 end)
 
+T.test("S-08, S-15, S-17, S-18: scheda più compatta, ⬇ sui capitoli da scaricare, «Scaricato» con la spunta", function()
+    local Series = require("tascabile/ui/screens/series")
+    local ChapterStatus = require("tascabile/ui/chapter_status")
+    local C = require("tascabile/ui/components")
+    -- S-15: a state, not a button
+    T.eq(ChapterStatus.ICONS.downloaded, "check", "«Scaricato» con la spunta, non con la freccia di download")
+    T.eq(ChapterStatus.ICONS.imported, "check", "anche i file importati sono già sul dispositivo")
+    local key = "mangaworld:2278/berserk"
+    local a = App:new({ ctx = ctx })
+    a:show()
+    a:open_series(ctx.library:get(key))
+    local screen = a:current()
+    local txt = S.render(a)
+    -- S-17: «403 capitoli» is already in the header
+    T.ok(not txt:find("disponibil", 1, true), "niente «N disponibili», che ripete il conteggio")
+    T.contains(txt, "403 capitoli")
+    -- S-18: the compact variant
+    T.eq(Series.COVER_SHARE, 0.13, "copertina al 13% della larghezza")
+    T.eq(Series.TITLE_SIZE, 24, "titolo 24")
+    T.eq(screen:row_height(), C.px(46), "righe dei capitoli alte 46")
+    T.ok(screen:row_height() >= C.px(44), "le righe restano sopra le 44 unità")
+    assert_fits("scheda compatta")
+    -- S-08: ⬇ on the row of a chapter that is not on the device
+    local function marked(w, out)
+        out = out or {}
+        if type(w) ~= "table" then return out end
+        if w.chapter_download then out[#out + 1] = w end
+        for _, child in ipairs(w) do marked(child, out) end
+        return out
+    end
+    local buttons = marked(a)
+    T.ok(#buttons >= 3, "un ⬇ per ogni capitolo da scaricare: " .. #buttons)
+    local b = buttons[1]
+    T.ok(b:getSize().w >= C.px(44) and b:getSize().h >= C.px(44), "area di tocco di almeno 44")
+    S.texts, S.images = {}, {}
+    b:paintTo(nil, 0, 0)
+    T.contains(table.concat(S.images, "\n"), "download.svg", "la freccia di download")
+    local id = b.chapter_download
+    T.eq(ctx.queue:find(key, id), nil)
+    local was_paused = ctx.queue.paused
+    ctx.queue:pause() -- the job stays in the queue to be seen (no network in the tests)
+    b.callback()
+    S.flush()
+    T.ok(ctx.queue:find(key, id), "un tocco mette in coda quel capitolo, senza aprire menu")
+    local again = 0
+    for _, w in ipairs(marked(a)) do if w.chapter_download == id then again = again + 1 end end
+    T.eq(again, 0, "in coda: niente più ⬇ su quella riga")
+    ctx.queue:cancel(key, id)
+    if not was_paused then ctx.queue:resume() end
+    -- selecting: rows toggle, no ⬇
+    screen.selecting = true
+    a:refresh()
+    T.eq(#marked(a), 0, "in selezione niente ⬇")
+    screen.selecting, screen.selected = false, {}
+    a:close()
+end)
+
+T.test("S-16: le frecce di pagina restano nello stesso posto, a destra, su ogni pagina", function()
+    local C = require("tascabile/ui/components")
+    local saved = C.style.pager
+    local ok, err = pcall(function()
+        for _, full in ipairs({ true, false }) do
+            C.style.pager = full and "full" or nil
+            local function layout(page, pages)
+                local bar = C.pager(app.theme, 600, page, pages, function() end)
+                local out, x = { arrows = {} }, 0
+                for _, child in ipairs(bar) do
+                    S.texts, S.images = {}, {}
+                    child:paintTo(nil, 0, 0)
+                    if table.concat(S.texts, " "):find("Pagina", 1, true) then
+                        out.label_x, out.label_end = x, x + child:getSize().w
+                    elseif #S.images > 0 then
+                        out.arrows[S.images[1]:match("([%w]+)%.svg$")] = x
+                    end
+                    x = x + child:getSize().w
+                end
+                return out
+            end
+            local first, mid, last = layout(1, 3), layout(2, 3), layout(3, 3)
+            local tag = full and "con prima e ultima" or "solo avanti e indietro"
+            T.eq(mid.label_x, 0, "il numero di pagina a sinistra (" .. tag .. ")")
+            for name, x in pairs(mid.arrows) do
+                T.ok(x >= mid.label_end, "freccia " .. name .. " a destra del numero (" .. tag .. ")")
+            end
+            T.eq(first.arrows.next, mid.arrows.next, "«avanti» nello stesso posto a pagina 1 e 2 (" .. tag .. ")")
+            T.eq(last.arrows.back, mid.arrows.back, "«indietro» nello stesso posto a pagina 2 e 3 (" .. tag .. ")")
+            T.eq(first.arrows.back, nil, "a pagina 1 niente «indietro»")
+        end
+    end)
+    C.style.pager = saved
+    assert(ok, err)
+end)
+
+T.test("S-14: in Esplora, dentro LibriMela, il nome sotto ⬇ e ⚙", function()
+    local Explore = require("tascabile/ui/screens/explore")
+    local C = require("tascabile/ui/components")
+    local opened = {}
+    local fake = { ctx = ctx, hub = function() return true end, stack = function() return { 1 } end,
+        push = function(_, s) opened[#opened + 1] = s end, open_section = function(_, s) opened[#opened + 1] = s end }
+    local bar = Explore.top_bar({ app = fake })
+    T.eq(bar.actions[1].label, "Download")
+    T.eq(bar.actions[2].label, "Impostazioni")
+    local header = C.large_header(app.theme, 600, bar)
+    local txt = S.render(header)
+    T.contains(txt, "Download")
+    T.contains(txt, "Impostazioni")
+    -- the name is part of the button
+    S.tap(header, "Impostazioni")
+    T.eq(opened[#opened], "more", "il nome apre le impostazioni come il pulsante")
+end)
+
 T.test("§25: scheda Mela come il mockup — niente trama nella scheda, «Capitoli» e segmenti su ogni pagina", function()
     local key = "mangaworld:2278/berserk"
     local a = App:new({ ctx = ctx })
@@ -2613,7 +2755,7 @@ T.test("§25: scheda Mela come il mockup — niente trama nella scheda, «Capito
     local txt = S.render(a)
     local function absent(h, n, m) T.ok(not h:find(n, 1, true), m .. ": " .. n) end
     absent(txt, "Una trama di prova", "trama fuori dalla scheda")
-    for _, needle in ipairs({ "Trama e dettagli", "Capitoli", "disponibili", "Vai al capitolo", "In lettura" }) do
+    for _, needle in ipairs({ "Trama e dettagli", "Capitoli", "Vai al capitolo", "In lettura" }) do
         T.contains(txt, needle)
     end
     absent(txt, "▾", "segmenti senza ▾")

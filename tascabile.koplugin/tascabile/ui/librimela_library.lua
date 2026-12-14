@@ -334,7 +334,8 @@ function M.run(tctx, open, key, id, sctx, done)
     if id == "resume" then
         local info = require("tascabile/ui/resume").for_series(library, key)
         if not info.enabled then return { ok = false, error = "Nessun capitolo da riprendere." } end
-        local ok, err = M.read(tctx, key, info.chapter.id, with())
+        -- S-01: like the tap, back to LibriMela when the chapter closes
+        local ok, err = M.read(tctx, key, info.chapter.id, with({ direct = true }))
         return { ok = ok and true or false, error = (not ok) and err or nil }
     elseif id == "info" or id == "open" then
         open(key, nil, with())
@@ -511,6 +512,33 @@ function M.describe(ctx, path, opts)
     return out
 end
 
+--- S-01: tocco su una serie nella Home («Continua a leggere») o nella Libreria di
+-- LibriMela. Una serie già aperta nel lettore riprende subito il suo capitolo, come un
+-- libro, e chiuso il capitolo si torna a LibriMela (`direct`); una serie mai aperta, o
+-- senza un capitolo da riprendere (in pari, completata), apre la scheda. La scheda resta
+-- nel tocco lungo («Apri la scheda della serie») e a fine capitolo («Torna a Esplora»).
+function M.open_item(tctx, open, key, sctx)
+    -- host_origin: where the host was (LibriMela: "home" | "library"), for its lit tab
+    local where = { origin = "library", host_origin = sctx and sctx.origin }
+    local entry = tctx.library:get(key)
+    local err
+    if entry and opened(entry) then
+        local info = require("tascabile/ui/resume").for_series(tctx.library, key)
+        if info.enabled and info.chapter then
+            local ok
+            ok, err = M.read(tctx, key, info.chapter.id,
+                { origin = where.origin, host_origin = where.host_origin, direct = true }, true)
+            if ok then return end
+        end
+    end
+    -- the series page; a reading that did not start says why over it
+    open(key, nil, where)
+    if err then
+        local InfoMessage = require("ui/widget/infomessage")
+        require("ui/uimanager"):show(InfoMessage:new({ text = err }))
+    end
+end
+
 --- Registra il fornitore. `get_ctx()` dà il contesto di Tascabile; `open(key, tab, opts)`
 -- apre Tascabile (scheda di una serie o una sezione).
 function M.register(get_ctx, open)
@@ -531,10 +559,7 @@ function M.register(get_ctx, open)
         describe = function(path) return M.describe(get_ctx(), path, { device = true }) end,
         item_actions = function(key) return M.item_actions(get_ctx(), key) end,
         run = function(key, id, sctx, done) return M.run(get_ctx(), open, key, id, sctx, done) end,
-        open = function(key, sctx)
-            -- host_origin: where the host was (LibriMela: "home" | "library"), for its lit tab
-            open(key, nil, { origin = "library", host_origin = sctx and sctx.origin })
-        end,
+        open = function(key, sctx) M.open_item(get_ctx(), open, key, sctx) end,
         search_online = function(query)
             -- LibriMela 4.2+: a search started from Cerca keeps Cerca lit
             local tab = require("tascabile/ui/librimela").current_tab()
@@ -572,13 +597,14 @@ function M.changed_soon()
 end
 
 --- Legge un capitolo ricordando da dove si è partiti (per il ritorno dal lettore).
-function M.read(tctx, key, chapter_id, origin)
+-- `quiet`: l'errore non si mostra (lo mostra chi chiama).
+function M.read(tctx, key, chapter_id, origin, quiet)
     local Bridge = require("tascabile/reader/bridge")
     Bridge.state.origin = origin
     local ok, err = Bridge.read(tctx, key, chapter_id, {})
     if not ok then
         Bridge.state.origin = nil
-        if err then
+        if err and not quiet then
             local InfoMessage = require("ui/widget/infomessage")
             require("ui/uimanager"):show(InfoMessage:new({ text = err }))
         end

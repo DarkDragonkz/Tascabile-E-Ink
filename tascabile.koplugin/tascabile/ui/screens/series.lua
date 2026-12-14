@@ -345,6 +345,11 @@ function Series:toggle_library()
     end
 end
 
+--- «1 capitolo in coda», «3 capitoli in coda» (U-17: era «1 capitoli»).
+function Series.queued_text(n)
+    return n .. (n == 1 and " capitolo in coda" or " capitoli in coda")
+end
+
 function Series:enqueue(ids)
     if #ids == 0 then return self.app:notice("Nessun capitolo da scaricare") end
     local ctx = self.app.ctx
@@ -353,9 +358,9 @@ function Series:enqueue(ids)
         if err then
             self.app:notice(err)
         elseif ctx.queue.paused then
-            self.app:notice(added .. " capitoli in coda (coda in pausa: riprendila da Download)", 3)
+            self.app:notice(Series.queued_text(added) .. " (coda in pausa: riprendila da Download)", 3)
         else
-            self.app:notice(added .. " capitoli in coda")
+            self.app:notice(Series.queued_text(added))
         end
         self.app:refresh()
     end)
@@ -678,6 +683,12 @@ function Series:header(w)
     return self:header_mela(w) -- 0.40.0: the only style (Scaffale and Indice are gone)
 end
 
+--- S-18 (scelta dell'utente, 14/12/2026): scheda più compatta, 5 numeri per pagina
+-- nel Colorsoft verticale invece di 4: copertina al 13% della larghezza (era 18%),
+-- titolo 24 (era 28), righe dei capitoli alte 46 (erano 56, restano sopra le 44).
+Series.COVER_SHARE = 0.13
+Series.TITLE_SIZE = 24
+
 --- Mela (LibriMela / Apple Books), mockup Colorsoft approvato: copertina a
 -- sinistra; titolo serif, autore, fonte e stato, il numero dei capitoli (e dei
 -- nuovi) nel colore di richiamo e «Riprendi» nero a destra; sotto, a tutta
@@ -691,12 +702,12 @@ function Series:header_mela(w)
     local inner = w - pad * 2
     -- side by side (landscape): a column of its own, larger cover, capsules stacked
     local column = self.in_column
-    local cover_w = math.floor(w * (column and 0.3 or 0.18))
+    local cover_w = math.floor(w * (column and 0.3 or Series.COVER_SHARE))
     local cover_h = math.floor(cover_w * 1.5)
     local gap = C.px(16)
     local info_w = inner - cover_w - gap
     -- measured without max_width: a cut title is never wider than the column
-    local title = C.title_text(theme, entry.title or "", 28)
+    local title = C.title_text(theme, entry.title or "", Series.TITLE_SIZE)
     if title:getSize().w > info_w then
         -- long titles on two lines (KOReader's TextBoxWidget cuts the rest with "…")
         title = C.textbox(theme, entry.title or "", info_w, 22, { font = C.style.title_font, height = C.px(62) })
@@ -1000,13 +1011,20 @@ function Series:chapter_row(ch, data, w)
     local leading = C.state_mark(theme, mark)
     -- a new chapter: the dot in the highlight colour too (in grey mode the filled ink dot)
     if mark == "new" then leading = C.tint(theme, leading) end
+    local trailing = #st.parts > 0 and self:row_trailing(st.parts, math.floor(w * 0.45)) or nil
+    -- S-08: a chapter that is not on the device has its own ⬇ on the right, one tap to
+    -- download it (it used to take a long press or 4 taps); never while selecting
+    if st.state == "online" and self.source and not self.gone and not st.unavailable and not self.selecting then
+        local dl = self:download_button(ch)
+        trailing = trailing and C.hgroup({ trailing, C.hspace(C.px(6)), dl }, "center") or dl
+    end
     return C.row(theme, w, {
         title = text.chapter_label(ch.label),
         subtitle = #sub > 0 and table.concat(sub, " · ") or nil,
         bold = not st.read and not st.unavailable,
         title_color = st.unavailable and theme.text2 or nil,
         size = 18,
-        trailing = #st.parts > 0 and self:row_trailing(st.parts, math.floor(w * 0.45)) or nil,
+        trailing = trailing,
         chevron = false,
         height = self:row_height(),
         leading = leading,
@@ -1024,10 +1042,21 @@ function Series:chapter_row(ch, data, w)
 end
 
 
---- Altezza di una riga di capitolo: titolo e «Vol. · data» su due righe ariose, come
--- nel mockup Mela.
+--- S-08: ⬇ di un capitolo da scaricare, area di tocco di 56 × l'altezza della riga
+-- (almeno 44) al bordo destro, lontana dal titolo. Il tocco lungo apre il menu del
+-- capitolo, come sul resto della riga.
+function Series:download_button(ch)
+    local bw, h = C.px(56), self:row_height()
+    local button = C.tap(C.center(bw, h, C.icon(self.app.theme, "download", C.px(24))),
+        function() self:enqueue({ ch.id }) end, function() self:chapter_menu(ch) end, bw, h)
+    button.chapter_download = ch.id
+    return button
+end
+
+--- Altezza di una riga di capitolo: titolo e «Vol. · data» su due righe (S-18: 46,
+-- erano 56; sopra le 44 di un'area di tocco).
 function Series:row_height()
-    return C.px(56)
+    return C.px(46)
 end
 
 --- Riga d'accesso ai capitoli, uguale su ogni pagina: vai al capitolo, quello in
@@ -1037,9 +1066,9 @@ function Series:access_bar(w, list)
     return self:chapters_head(w, list)
 end
 
---- Mela (mockup): «Capitoli» grande con il conteggio a destra («1.203
--- disponibili», «12 di 1.203» con un filtro, l'aggiornamento o l'errore con
--- «Riprova»), poi quattro capsule: il filtro attivo in nero (tocco: scelta del
+--- Mela (mockup): «Capitoli» grande e a destra «12 di 1.203» con un filtro,
+-- l'aggiornamento o l'errore con «Riprova» (S-17: senza filtro niente, il conteggio
+-- è già nell'intestazione: «6 disponibili» ripeteva «6 numeri»), poi quattro capsule: il filtro attivo in nero (tocco: scelta del
 -- filtro), l'ordine, il capitolo in lettura, «Vai al capitolo». Uguale su ogni
 -- pagina, così il titolo della serie in alto e questa intestazione restano
 -- anche dalla seconda pagina e le righe per pagina non cambiano (N-01/N-02).
@@ -1057,7 +1086,7 @@ function Series:chapters_head(w, list)
     elseif (self.filter or "all") ~= "all" then
         info = text.thousands(#list) .. " di " .. text.thousands(total)
     else
-        info = text.thousands(total) .. (total == 1 and " disponibile" or " disponibili")
+        info = ""
     end
     local head_h = C.px(50)
     local heading = C.title_text(theme, comic and "Numeri" or "Capitoli", 26)

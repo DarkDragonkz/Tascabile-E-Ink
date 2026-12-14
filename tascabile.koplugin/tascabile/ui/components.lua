@@ -918,8 +918,17 @@ function C.large_header(theme, w, opts)
     local actions = {}
     for _, a in ipairs(list) do
         local b = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
+        if a.label then
+            -- S-14: the name under the button («Download», «Impostazioni»), part of it
+            local name = C.text(theme, a.label, 13, { color = theme.text2 })
+            local cw = math.max(b:getSize().w, name:getSize().w)
+            local nh = name:getSize().h
+            b = C.vgroup({ C.center(cw, b:getSize().h, b),
+                C.tap(C.center(cw, nh, name), a.callback, a.hold, cw, nh) })
+        end
         actions[#actions + 1] = b
         rw = rw + b:getSize().w + gap
+        h = math.max(h, b:getSize().h)
     end
     local lead_w = rounds.lead and (rounds.lead:getSize().w + C.px(14)) or 0
     local title_w = math.max(C.px(80), w - pad * 2 - rw - lead_w)
@@ -1007,7 +1016,9 @@ end
 --- Barra delle pagine, con icone in ogni stile: indietro e avanti (pressione lunga:
 -- prima e ultima pagina), dentro LibriMela anche «prima» e «ultima»; un tocco sul
 -- numero chiede la pagina. Le frecce che non portano da nessuna parte non compaiono
--- (il loro posto resta, così il numero non si sposta). Mela: pulsanti tondi grigi.
+-- (il loro posto resta). S-16: il numero a sinistra e tutte le frecce a destra, ognuna
+-- sempre nello stesso posto (prima «indietro» stava a sinistra e da pagina 1 a pagina 2
+-- le frecce cambiavano posto). Mela: pulsanti tondi grigi.
 function C.pager(theme, w, page, pages, on_change)
     local h = C.px(48)
     local full = C.style.pager == "full"
@@ -1033,10 +1044,10 @@ function C.pager(theme, w, page, pages, on_change)
         end, { number = true })
     end, nil, mid, h)
     if full then
-        return C.hgroup({ arrow("first", page > 1, 1), arrow("back", page > 1, page - 1), label,
+        return C.hgroup({ label, arrow("first", page > 1, 1), arrow("back", page > 1, page - 1),
             arrow("next", page < pages, page + 1), arrow("last", page < pages, pages) })
     end
-    return C.hgroup({ arrow("back", page > 1, page - 1, 1), label, arrow("next", page < pages, page + 1, pages) })
+    return C.hgroup({ label, arrow("back", page > 1, page - 1, 1), arrow("next", page < pages, page + 1, pages) })
 end
 
 --- Corpo paginato: la barra delle pagine c'è solo con più di una pagina; con una

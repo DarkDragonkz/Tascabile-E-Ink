@@ -4,7 +4,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Cambiato (scelte dell'utente sull'analisi dell'interfaccia, 14/12/2026)
+- **S-01:** nella Home («Continua a leggere») e nella Libreria di LibriMela, un tocco su una
+  serie già aperta apre subito il capitolo da riprendere, come per un libro. Chiuso il
+  capitolo si torna lì, non alla scheda. Una serie mai aperta, o già in pari, apre ancora la
+  scheda, che resta nel tocco lungo («Apri la scheda della serie») e a fine capitolo.
+- **S-08:** nella scheda della serie, un capitolo da scaricare ha il suo pulsante ⬇ a destra della
+  riga: un tocco lo mette in coda. Prima servivano il tocco lungo o 4 tocchi.
+- **S-14:** in Esplora, dentro LibriMela, i pulsanti ⬇ e ⚙ hanno il nome sotto: «Download» e
+  «Impostazioni».
+- **S-15:** «Scaricato» e «Importato» hanno la spunta, non la freccia di download, che sembrava
+  un pulsante.
+- **S-16:** le frecce di pagina stanno sempre a destra e sempre nello stesso posto; il numero
+  della pagina è a sinistra.
+- **S-17:** la scheda della serie non dice più «6 disponibili», che ripeteva «6 numeri».
+- **S-18:** la scheda della serie è più compatta: copertina al 13% della larghezza (era 18%),
+  titolo 24 (era 28), righe dei capitoli alte 46 (erano 56). Nel Colorsoft verticale stanno 5
+  numeri per pagina invece di 4.
+- **S-19:** le intestazioni delle pagine di Esplora restano come sono («‹» e titolo sulla stessa
+  riga).
+
 ### Corretto
+- «1 capitolo in coda» invece di «1 capitoli in coda».
 - Se LibriMela ha la versione giusta ma non accetta Tascabile, Esplora e Altro dicono
   «LibriMela non ha accettato Tascabile: riavvia KOReader» (non più «Aggiorna LibriMela»), e
   l'errore va nel registro.
@@ -14,6 +35,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   mentre compare il FileManager, nello stesso disegno (T-08 di LibriMela).
 
 ### Interno
+- Lo stile «Kindle» è scartato (scelta dell'utente del 14/12/2026): resta solo Mela
+  (NEXT_TASKS §2).
 - Tolti gli avanzi del segno offline nella griglia (`Grid.offline_label`, i campi offline di
   `Grid.from_entry`) e un commento rimasto senza funzione in `components.lua`.
 - TEST.md conta 440 `T.test`; NEXT_TASKS §7 (AniList) segnato come fatto.
