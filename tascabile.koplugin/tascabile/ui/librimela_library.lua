@@ -579,9 +579,16 @@ function M.register(get_ctx, open)
     local lm = M.librimela_api()
     if lm and not hosts[lm] then todo[1] = lm end
     if #todo == 0 then return registered end
+    -- 0.44.1: the covers folder, absolute. Without it LibriMela takes
+    -- <KOReader settings>/tascabile, which on the Kindle is relative («./settings»), and
+    -- drops every cover of Tascabile in Home and Libreria.
+    local okc, c = pcall(get_ctx)
+    local cover_dir = okc and type(c) == "table" and type(c.data_dir) == "string"
+        and c.data_dir:sub(1, 1) == "/" and c.data_dir or nil
     local provider = {
         id = M.PROVIDER_ID,
         label = "Tascabile",
+        cover_dir = cover_dir,
         search_label = "Cerca «%1» nelle fonti di Tascabile",
         -- Content API 1.1 (LibriMela 4.3+): declared actions, status, progress, provenance,
         -- series downloaded outside the library. The 1.0 rows (`actions`, `menu`) are gone

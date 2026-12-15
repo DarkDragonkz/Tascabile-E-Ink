@@ -17,7 +17,7 @@ local fs = require("tascabile/util/fs")
 local Context = {}
 Context.__index = Context
 
-Context.VERSION = "0.44.0"
+Context.VERSION = "0.44.1"
 
 local function default_download_dir()
     local ok_dev, Device = pcall(require, "device")
@@ -36,6 +36,26 @@ local function default_download_dir()
     return home:gsub("/+$", "") .. "/Tascabile"
 end
 
+--- Percorso assoluto di una cartella. Sul Kindle la cartella impostazioni di KOReader è
+-- relativa («./settings»): LibriMela usa solo copertine con un percorso assoluto dentro la
+-- cartella del fornitore, e con un percorso relativo nella Home e nella Libreria le
+-- copertine di Tascabile non si vedevano (0.44.1). `cwd` solo per i test.
+function Context.absolute(dir, cwd)
+    if type(dir) ~= "string" or dir:sub(1, 1) == "/" then return dir end
+    if not cwd then
+        local ok, util = pcall(require, "ffi/util")
+        if ok and type(util) == "table" and type(util.realpath) == "function" then
+            local okr, r = pcall(util.realpath, dir)
+            if okr and type(r) == "string" and r:sub(1, 1) == "/" then return r end
+        end
+        cwd = fs.lfs and fs.lfs.currentdir and fs.lfs.currentdir() or os.getenv("PWD")
+    end
+    if type(cwd) ~= "string" or cwd:sub(1, 1) ~= "/" then return dir end
+    local rel = dir:gsub("^%./+", "")
+    if rel == "." or rel == "" then return (cwd:gsub("/+$", "")) end
+    return cwd:gsub("/+$", "") .. "/" .. rel
+end
+
 --- @param opts { data_dir, download_dir, transport, clock, sleep } (facoltativi, usati dai test)
 function Context.new(opts)
     opts = opts or {}
@@ -45,8 +65,9 @@ function Context.new(opts)
         local DataStorage = require("datastorage")
         data_dir = DataStorage:getSettingsDir() .. "/tascabile"
     end
-    self.data_dir = data_dir
     fs.mkdirp(data_dir)
+    data_dir = Context.absolute(data_dir)
+    self.data_dir = data_dir
     fs.mkdirp(data_dir .. "/covers")
     fs.mkdirp(data_dir .. "/cache")
     self.settings = Settings.open(data_dir .. "/settings.lua")

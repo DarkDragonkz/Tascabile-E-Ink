@@ -1077,3 +1077,40 @@ T.test("Mappa della cache online: una data nel futuro vale «adesso»", function
     T.eq(names:find(string.format("%016x.cbz", 9)), nil, "esce quando arrivano voci più nuove")
     T.eq(names:count(), 3)
 end)
+
+T.test("0.44.1: sul Kindle (cartella impostazioni relativa) le copertine arrivano a LibriMela", function()
+    -- Context.absolute: «./settings/tascabile» on the Kindle, KOReader running in /mnt/us/koreader
+    T.eq(Context.absolute("./settings/tascabile", "/mnt/us/koreader"), "/mnt/us/koreader/settings/tascabile")
+    T.eq(Context.absolute("settings/tascabile", "/mnt/us/koreader/"), "/mnt/us/koreader/settings/tascabile")
+    T.eq(Context.absolute("/mnt/us/koreader/settings/tascabile", "/x"), "/mnt/us/koreader/settings/tascabile")
+    -- a context opened with a relative data folder, as KOReader gives it on the Kindle
+    local cwd = fs.lfs and fs.lfs.currentdir and fs.lfs.currentdir() or os.getenv("PWD")
+    T.ok(cwd and cwd:sub(1, 1) == "/", "cartella corrente nota")
+    local root = T.tmpdir("rel-ctx")
+    local depth = select(2, cwd:gsub("[^/]+", ""))
+    local rel = string.rep("../", depth) .. root:gsub("^/+", "") .. "/tascabile"
+    local ctx = Context.new({ data_dir = rel, download_dir = root .. "/Tascabile", transport = T.fake_transport({}) })
+    T.eq(ctx.data_dir:sub(1, 1), "/", "cartella dati assoluta: " .. ctx.data_dir)
+    T.ok(fs.is_dir(ctx.data_dir .. "/covers"))
+    T.eq(ctx:online_dir():sub(1, 1), "/", "anche la cache dei capitoli online (owns)")
+    local key = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 3)
+    -- the cover already in the cache, as on the Kindle
+    local Covers = require("tascabile/network/covers")
+    local hash = require("tascabile/util/hash")
+    local url = ctx.library:get(key).cover_url
+    local f = assert(io.open(ctx.data_dir .. "/covers/" .. hash.key(Covers.fix(url)) .. ".jpg", "wb"))
+    f:write("x"); f:close()
+    -- LibriMela's rule (registry.coverOk, 4.10.29+): absolute, inside the provider's cover folder
+    -- (cover_dir, else <KOReader settings>/tascabile = «./settings/tascabile» on the Kindle)
+    local reg = fake_librimela()
+    with_librimela(reg, function(Provider)
+        T.ok(Provider.register(function() return ctx end, function() end))
+        local p = reg.providers.tascabile
+        local dir = p.cover_dir or "./settings/tascabile"
+        T.eq(p.cover_dir, ctx.data_dir, "cartella delle copertine dichiarata, assoluta")
+        local item = p.items()[1]
+        local cf = item.cover_file
+        T.ok(type(cf) == "string" and cf:sub(1, 1) == "/" and cf:sub(1, #dir + 1) == dir .. "/",
+            "copertina accettata da LibriMela: " .. tostring(cf))
+    end)
+end)
