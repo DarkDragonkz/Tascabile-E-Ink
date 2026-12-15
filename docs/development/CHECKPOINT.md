@@ -345,6 +345,17 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   Novità e le pagine di fonti. Visto sull'emulatore finto (serie inventate) con LibriMela 4.14.1:
   Colorsoft da solo e dentro LibriMela, Paperwhite 1072×1448 B/N dentro e fuori; schede, scheda
   scelta → pagina della fonte, riquadro → catalogo, «Novità ›»; 0 traceback.
+  E-3 su una copia nuova del Kindle con LibriMela 4.14.1 (0.43.5 → 0.44.0 da Altro › Aggiornamenti):
+  il controllo trova 0.44.0 con la nota giusta, «SHA-256 verificato», «Riavvia»; dopo il riavvio
+  Esplora nuova con i dati veri (3 fonti su una riga, MangaWorld +1, cinque copertine, cataloghi),
+  piena fino alla barra, 0 traceback. Statistiche e `.sdr` invariati; `library.lua` e
+  `anilist_sync.lua` cambiano solo nelle date dei controlli (AniList in sola lettura), `settings.lua`
+  nello stato dell'aggiornamento; One Piece passa a «1 mancante» perché il capitolo in cache è salvato
+  col percorso `/mnt/us/…`, che sul PC non c'è (sul Kindle sì; il conteggio non è cambiato).
+  Nell'emulatore Tascabile deve stare solo nella cartella dati: con anche il collegamento nella
+  cartella plugin dell'emulatore l'aggiornamento sostituisce il collegamento e KOReader carica ancora
+  la copia vecchia della cartella dati (sul Kindle le due cartelle sono una). Asset della release:
+  stessi 115 file della build pulita, uguali byte per byte; lo zip cambia solo nel campo «creato su».
 - **0.43.5 (15/12/2026): Esplora dentro LibriMela.** Con LibriMela 4.11+ il titolo grande ha la
   riga nera sotto (`largeTitle` = `screenHead`), larga quanto lo spazio del titolo: arrivava al
   nome «Download». `C.large_header` lascia 16 di spazio tra il titolo e i pulsanti (non con
