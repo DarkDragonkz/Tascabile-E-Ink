@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+
+- **Esplora dentro LibriMela:** la riga nera sotto «Esplora» non tocca più il nome «Download»:
+  tra il titolo e i pulsanti c'è spazio. Vale per ogni intestazione grande con pulsanti.
+
 ## [0.43.4] — 2026-12-15
 
 ### Corretto

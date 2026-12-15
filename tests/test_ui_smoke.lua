@@ -3124,6 +3124,21 @@ T.test("S-14: in Esplora, dentro LibriMela, il nome sotto ⬇ e ⚙", function()
     T.eq(opened[#opened], "more", "il nome apre le impostazioni come il pulsante")
 end)
 
+T.test("0.43.5: tra il titolo (e la sua riga nera) e i pulsanti c'è spazio", function()
+    local C = require("tascabile/ui/components")
+    local header = C.large_header(app.theme, 600, { title = "Esplora",
+        actions = { { icon = "download", label = "Download", callback = function() end } } })
+    local row = header[2]
+    local span
+    for i, w in ipairs(row) do
+        -- the span right after the title's container (the 2nd item: 1st is the margin)
+        if i == 3 then span = w end
+    end
+    T.ok(span and span.width == C.px(16), "16 di spazio dopo il titolo")
+    local plain = C.large_header(app.theme, 600, { title = "Esplora" })
+    T.ok(#plain[2] == 3, "senza pulsanti nessuno spazio in più (margine, titolo, margine)")
+end)
+
 T.test("§25: scheda Mela come il mockup — niente trama nella scheda, «Capitoli» e segmenti su ogni pagina", function()
     local key = "mangaworld:2278/berserk"
     local a = App:new({ ctx = ctx })

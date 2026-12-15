@@ -931,7 +931,10 @@ function C.large_header(theme, w, opts)
         h = math.max(h, b:getSize().h)
     end
     local lead_w = rounds.lead and (rounds.lead:getSize().w + C.px(14)) or 0
-    local title_w = math.max(C.px(80), w - pad * 2 - rw - lead_w)
+    -- 0.43.5: room between the title (and its black rule inside LibriMela) and the
+    -- buttons: the rule under «Esplora» touched «Download»
+    local apart = (#actions > 0 and not opts.trailing) and C.px(16) or 0
+    local title_w = math.max(C.px(80), w - pad * 2 - rw - lead_w - apart)
     local size = opts.title_size or (opts.back and 26 or 34)
     -- root screens inside LibriMela 1.2: its own large title (same font and size as
     -- «Altro» and «Cerca»); pages with a back button keep the smaller title
@@ -948,6 +951,7 @@ function C.large_header(theme, w, opts)
         row[#row + 1] = C.hspace(C.px(14))
     end
     row[#row + 1] = C.left(title_w, h, title)
+    if apart > 0 then row[#row + 1] = C.hspace(apart) end
     if trailing then
         row[#row + 1] = C.right(trailing:getSize().w + C.px(10), h, trailing)
         if #actions > 0 then row[#row + 1] = C.hspace(gap) end
