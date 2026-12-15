@@ -324,6 +324,12 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `source_moves`), `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e
   `style`/`theme` intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0404/`).
   Revisione: base stabile (`correzioni/revisione-0404-tascabile.md`).
+- **E-3 della 0.43.3 (15/12/2026), emulatore con copia del Kindle** (0.36.2 → 0.43.3 da Altro ›
+  Aggiornamenti, LibriMela 4.10.22). Aperta solo la Libreria di LibriMela, nessuna scheda:
+  copertine Atsumaru 4/14 → 14/14, WeebCentral 17/21 → 21/21, MangaWorld 54/61 → 60/61,
+  MangaDot (tolta) ferma a 6/21. `library.lua` non riscritto. Home: «Cap. 181 · 5% · 1…», la
+  percentuale del capitolo resta. 124 serie, `anilist*.lua` e coda uguali, 0 mutation, nessuna
+  `.old` nuova; cambiano solo `_backup_day` e lo stato degli aggiornamenti. Errori: nessuno.
 - **0.43.3 (15/12/2026): correzioni dalla revisione di 0.43.2 + LibriMela 4.10.37**
   (`correzioni/revisione-41037-0432.md`). Copertine: `Covers.fix` porta anche il poster
   originale di Atsumaru (`/static/posters/<id>.<ext>`) a «-medium.webp»; in `_pump` un 404 sulla
