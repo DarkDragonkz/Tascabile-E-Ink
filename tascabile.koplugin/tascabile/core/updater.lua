@@ -452,7 +452,7 @@ function Updater.check_now(app, done)
 end
 
 --- Il controllo automatico è acceso? S-05 (0.43.3): dentro LibriMela, che ha gli
--- aggiornamenti in Altro › Aggiornamenti, decide il suo interruttore (UI API MINOR 9);
+-- aggiornamenti in Altro › Aggiornamenti, decide il suo interruttore (UI API MINOR 10, LibriMela 4.11.1);
 -- altrimenti quello di Tascabile, come prima.
 function Updater.auto_enabled(settings)
     local ok, LM = pcall(require, "tascabile/ui/librimela")

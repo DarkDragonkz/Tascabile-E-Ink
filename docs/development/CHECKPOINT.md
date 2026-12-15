@@ -324,6 +324,21 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `source_moves`), `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e
   `style`/`theme` intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0404/`).
   Revisione: base stabile (`correzioni/revisione-0404-tascabile.md`).
+- **0.43.3 (15/12/2026): correzioni dalla revisione di 0.43.2 + LibriMela 4.10.37**
+  (`correzioni/revisione-41037-0432.md`). Copertine: `Covers.fix` porta anche il poster
+  originale di Atsumaru (`/static/posters/<id>.<ext>`) a «-medium.webp»; in `_pump` un 404 sulla
+  media ripiega sull'indirizzo salvato (`entry.fallback`), un errore passeggero no; `path` trova
+  anche la copertina già in cache con l'indirizzo salvato; `trim` tiene entrambe. Le 14 serie
+  Atsumaru della copia hanno tutte la media sul CDN (30–89 KB). `librimela_library.cover_for`:
+  `items` e `describe` chiedono la copertina che manca (`Covers:request`, Referer della fonte) e
+  alla consegna `changed_soon`; una fonte tolta solo dalla cache. S-12: novità in fondo alla
+  didascalia con LibriMela ≤ 4.10, in testa con UI MINOR ≥ 9 (`v19()`, 4.11.0: `cardStats` legge
+  l'ultima parte), niente con `opts.new_badge` (Content API MINOR 4, 4.11.1). S-03: `Queue:clear_finished` restituisce i capitoli
+  con pagine parziali, l'avviso lo dice. S-05: `Updater.auto_enabled` segue
+  `ui/librimela.auto_update_check()` (UI API MINOR 10 `autoUpdateCheck`, LibriMela 4.11.1, solo
+  booleani, in `pcall`), altrimenti `update_check`. Nomi e versioni concordati con LibriMela.
+  Test nuovi per le conferme di `clear_queue` e del file importato e per `onShow` (buchi della
+  revisione). Test che falliscono prima; 29 mutazioni uccise. 467 test, luacheck 0/0.
 - **0.43.2 (14/12/2026): S-13.** `ui/librimela.home_after_reader()`: UI API stessa versione,
   MINOR ≥ 8 e `homeAfterReader` funzione, chiamata in `pcall`, vale solo `true`. All'init del
   FileManager, se è vera e il lettore non ha rifiutato il file (N-06), non si prepara

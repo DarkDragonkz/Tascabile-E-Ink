@@ -58,9 +58,11 @@ end
 --- Didascalia sotto la copertina: il capitolo e quanto è letto *di quel capitolo*,
 -- mai una percentuale della serie; prima le novità se ce ne sono. Una serie mai aperta
 -- ma con capitoli segnati come letti dice quanti («12 di 12 letti»).
--- S-12 (0.43.3): le novità vanno in fondo («Cap. 182 · 5% · 1 nuovo»): LibriMela toglie le
--- ultime parti che non entrano, e così resta la percentuale del capitolo. Con
--- `opts.new_badge` LibriMela mostra da sé `new_count`: la didascalia non le ripete.
+-- S-12 (0.43.3): con LibriMela fino alla 4.10 le novità vanno in fondo («Cap. 182 · 5% ·
+-- 1 nuovo»): LibriMela toglie le ultime parti che non entrano, e così resta la percentuale
+-- del capitolo. LibriMela 4.11.0 legge invece la percentuale dall'ultima parte
+-- (`cardStats`): lì restano in testa (`opts.news_first`). Con `opts.new_badge` (Content API
+-- MINOR 4, LibriMela 4.11.1) LibriMela mostra da sé `new_count`: la didascalia non le ripete.
 function M.caption(entry, opts)
     local Grid = require("tascabile/ui/grid")
     local sub = Grid.from_entry(entry).subtitle
@@ -72,7 +74,8 @@ function M.caption(entry, opts)
     end
     local new = tonumber(entry.new_chapters) or 0
     if new > 0 and not (opts and opts.new_badge) then
-        sub = sub .. " · " .. (new == 1 and "1 nuovo" or (new .. " nuovi"))
+        local news = new == 1 and "1 nuovo" or (new .. " nuovi")
+        sub = (opts and opts.news_first) and (news .. " · " .. sub) or (sub .. " · " .. news)
     end
     return sub
 end
@@ -197,6 +200,10 @@ M.cover_for = cover_for
 function M.items(ctx, opts)
     local library = ctx.library
     local v11 = opts and opts.v11
+    -- S-12: where the news goes in the caption (see M.caption)
+    local okL, LM = pcall(require, "tascabile/ui/librimela")
+    local caption_opts = { new_badge = opts and opts.new_badge == true,
+        news_first = okL and type(LM.v19) == "function" and LM.v19() ~= nil or false }
     -- a finished or removed download changes "offline" and the captions: one
     -- listener for the session, on the queue of the shared context
     if not listening and ctx.queue and ctx.queue.on_change then
@@ -212,7 +219,7 @@ function M.items(ctx, opts)
             title = entry.title or entry.key,
             authors = entry.author,
             kind = kind_of(entry),
-            caption = M.caption(entry, opts),
+            caption = M.caption(entry, caption_opts),
             cover_file = cover,
             recent_time = entry.last_read_at,
             added_time = entry.added_at,

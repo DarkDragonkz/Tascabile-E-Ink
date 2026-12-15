@@ -253,13 +253,13 @@ function M.home_after_reader()
     return ok and home == true
 end
 
---- S-05 (0.43.3, UI API MINOR 9): l'interruttore «Controllo automatico» di LibriMela
+--- S-05 (0.43.3, UI API MINOR 10, LibriMela 4.11.1): l'interruttore «Controllo automatico» di LibriMela
 -- (Altro › Aggiornamenti), che vale anche per Tascabile: true o false. nil se LibriMela
 -- non lo offre (più vecchio, assente, altra UI API, errore, valore non booleano).
 function M.auto_update_check()
     local api = package.loaded[M.MODULE]
     if type(api) ~= "table" or api.API_VERSION ~= M.API_VERSION then return nil end
-    if (tonumber(api.MINOR) or 0) < 9 or type(api.autoUpdateCheck) ~= "function" then return nil end
+    if (tonumber(api.MINOR) or 0) < 10 or type(api.autoUpdateCheck) ~= "function" then return nil end
     local ok, on = pcall(api.autoUpdateCheck)
     if ok and type(on) == "boolean" then return on end
     return nil

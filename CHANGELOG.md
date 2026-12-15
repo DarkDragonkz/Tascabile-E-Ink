@@ -4,6 +4,30 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.43.3] — 2026-12-15
+
+Correzioni dalla revisione di Tascabile 0.43.2 con LibriMela 4.10.37.
+
+### Corretto
+
+- **Copertine di Atsumaru:** compaiono nella Libreria e nella Home di LibriMela senza aprire le
+  schede. Anche le serie salvate col poster originale (fino a 7,5 MB, oltre il limite) chiedono
+  la copertina media dello stesso poster, con l'originale come ripiego se il sito non l'ha. Una
+  copertina già scaricata si usa com'è. La Libreria non viene riscritta.
+- **Copertine nella Libreria e nella Home di LibriMela:** quelle che mancano si scaricano quando
+  LibriMela le mostra, e la schermata si aggiorna appena arrivano (mai per una fonte tolta).
+- **S-12:** con capitoli nuovi la percentuale del capitolo resta visibile. Con LibriMela fino
+  alla 4.10 le novità vanno in fondo alla didascalia («Cap. 182 · 5% · 1 nuovo»); con la 4.11.0
+  restano in testa, perché lì LibriMela legge la percentuale dall'ultima parte; dalla 4.11.1
+  LibriMela mostra da sé i capitoli nuovi e la didascalia non li ripete.
+- **«Togli i non riusciti»:** l'avviso dice quando sono state tolte anche le pagine parziali.
+
+### Cambiato
+
+- **S-05:** dentro LibriMela il controllo automatico degli aggiornamenti di Tascabile segue
+  l'interruttore di LibriMela (Altro › Aggiornamenti), da LibriMela 4.11.1. Con LibriMela più
+  vecchio resta com'è.
+
 ## [0.43.2] — 2026-12-14
 
 ### Cambiato

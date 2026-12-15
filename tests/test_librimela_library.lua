@@ -499,7 +499,18 @@ T.test("S-12 (0.43.3): la percentuale del capitolo resta visibile anche con capi
     end
     T.eq(caption_of({ v11 = true }), base .. " · 3 nuovi")
     T.eq(caption_of({ v11 = true, new_badge = true }), base)
-    T.eq(caption_of(nil), base .. " · 3 nuovi", "senza opzioni come prima")
+    T.eq(caption_of(nil), base .. " · 3 nuovi", "senza opzioni: in fondo")
+    -- LibriMela 4.11.0 (UI MINOR 9) reads the chapter percent from the LAST part of the
+    -- caption (`cardStats`): there the news stays first, as before 0.43.3
+    T.eq(Provider.caption(entry, { news_first = true }), "3 nuovi · " .. base)
+    T.eq(Provider.caption(entry, { news_first = true, new_badge = true }), base)
+    local LM = require("tascabile/ui/librimela")
+    local v19 = LM.v19
+    LM.v19 = function() return {} end
+    local first, badge = caption_of({ v11 = true }), caption_of({ v11 = true, new_badge = true })
+    LM.v19 = v19
+    T.eq(first, "3 nuovi · " .. base, "LibriMela 4.11.0: novità in testa")
+    T.eq(badge, base, "con new_badge mai")
     -- never opened, with news: the count stays first-readable
     local un = add_series(ctx, "mangaworld", "2/x", "Mai aperta", "manga", 4)
     ctx.library:get(un).new_chapters = 2
