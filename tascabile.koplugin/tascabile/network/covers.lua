@@ -49,22 +49,25 @@ function Covers.new(ctx)
     }, Covers)
 end
 
---- L'indirizzo da chiedere per una copertina salvata. Atsumaru (14/12/2026): le serie
--- aperte dopo il cambio del sito hanno in Libreria una «-w360.webp» che il CDN non ha
--- (404); lo stesso poster c'è come «-medium.webp». Si legge così, senza riscrivere la
--- Libreria: all'apertura della serie l'indirizzo giusto la sostituisce.
+--- L'indirizzo da chiedere per una copertina salvata, letto senza riscrivere la Libreria
+-- (all'apertura della serie l'indirizzo della scheda prende il suo posto). Atsumaru:
+-- - 14/12/2026: le serie aperte dopo il cambio del sito hanno una «-w360.webp» che il
+--   CDN non ha (404); lo stesso poster c'è come «-medium.webp» (360×540);
+-- - 0.43.3: le serie salvate prima hanno il poster originale, fino a 7,5 MB (oltre
+--   MAX_COVER): anche lì la media. Se il CDN non l'ha, `request` ripiega sull'originale.
+local ATSU_POSTER = "^(https://cdn%.atsu%.moe/static/posters/[%w_]+)"
 function Covers.fix(cover_url)
     if type(cover_url) == "string" and cover_url:find("^https://cdn%.atsu%.moe/") then
-        return (cover_url:gsub("%-w%d+%.webp$", "-medium.webp"))
+        local fixed = cover_url:gsub("%-w%d+%.webp$", "-medium.webp")
+        local base = cover_url:match(ATSU_POSTER .. "%.%a+$")
+        if base then fixed = base .. "-medium.webp" end
+        return fixed
     end
     return cover_url
 end
 
---- Percorso locale della copertina se già in cache.
-function Covers:path(cover_url)
-    if not cover_url or cover_url == "" then return nil end
-    cover_url = Covers.fix(cover_url)
-    local base = self.dir .. "/" .. hash.key(cover_url)
+local function cached(dir, url)
+    local base = dir .. "/" .. hash.key(url)
     for _, ext in ipairs(EXTS) do
         local p = base .. "." .. ext
         if fs.is_file(p) then return p end
@@ -72,12 +75,22 @@ function Covers:path(cover_url)
     return nil
 end
 
+--- Percorso locale della copertina se già in cache: quella dell'indirizzo da chiedere,
+-- altrimenti quella già scaricata con l'indirizzo salvato (nessun nuovo scaricamento).
+function Covers:path(cover_url)
+    if not cover_url or cover_url == "" then return nil end
+    local fixed = Covers.fix(cover_url)
+    return cached(self.dir, fixed) or (fixed ~= cover_url and cached(self.dir, cover_url)) or nil
+end
+
 --- Chiede la copertina: se manca la mette in coda; `on_ready(path)` quando arriva.
 function Covers:request(cover_url, referer, on_ready)
-    cover_url = Covers.fix(cover_url)
-    if not cover_url or cover_url == "" or self.failed[cover_url] then return nil end
+    if not cover_url or cover_url == "" then return nil end
     local p = self:path(cover_url)
     if p then return p end
+    local saved = cover_url
+    cover_url = Covers.fix(cover_url)
+    if self.failed[cover_url] then return nil end
     local again = self.retry_at[cover_url]
     if again and self.clock() < again then return nil end
     -- N-14: offline, no request at all (it would fail and the cover would stay
@@ -88,7 +101,9 @@ function Covers:request(cover_url, referer, on_ready)
         if on_ready then entry.callbacks[#entry.callbacks + 1] = on_ready end
         return nil
     end
-    entry = { url = cover_url, referer = referer, callbacks = { on_ready } }
+    -- the saved address, if different: asked when the CDN has no medium (404)
+    entry = { url = cover_url, fallback = saved ~= cover_url and saved or nil, referer = referer,
+        callbacks = { on_ready } }
     self.queued[cover_url] = entry
     self.queue[#self.queue + 1] = entry
     self:_pump()
@@ -142,14 +157,14 @@ function Covers:_pump()
             end
             return result, e
         end
-        if via then
-            kind, err = via:download_image(entry.url, part, { max_bytes = MAX_COVER })
-        else
-            kind, err = http:download_image(entry.url, part, {
-                headers = entry.referer and { Referer = entry.referer } or nil,
-                max_bytes = MAX_COVER,
-                retries = 1,
-            })
+        local function get(url)
+            if via then return via:download_image(url, part, { max_bytes = MAX_COVER }) end
+            return http:download_image(url, part, { headers = entry.referer and { Referer = entry.referer } or nil,
+                max_bytes = MAX_COVER, retries = 1 })
+        end
+        kind, err = get(entry.url)
+        if not kind and entry.fallback and type(err) == "table" and err.kind == "not_found" then
+            kind, err = get(entry.fallback)
         end
         if not kind then return done(nil, err) end
         local size_ok, size_err = Covers.check_size(part)
@@ -204,7 +219,10 @@ Covers.MAX_MB = 60
 -- (insieme di URL: le serie in Libreria). Restituisce quante ne ha tolte.
 function Covers:trim(max_mb, keep_urls)
     local keep = {}
-    for u in pairs(keep_urls or {}) do keep[hash.key(Covers.fix(u))] = true end
+    for u in pairs(keep_urls or {}) do
+        keep[hash.key(u)] = true
+        keep[hash.key(Covers.fix(u))] = true
+    end
     local files, total = {}, 0
     for _, name in ipairs(fs.list(self.dir)) do
         local p = self.dir .. "/" .. name

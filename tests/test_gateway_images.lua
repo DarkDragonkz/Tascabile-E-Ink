@@ -287,8 +287,12 @@ T.test("copertine Atsumaru: un «-w360.webp» già salvato in Libreria si legge 
         local stored = "https://cdn.atsu.moe/static/posters/w-w360.webp"
         local good = "https://cdn.atsu.moe/static/posters/w-medium.webp"
         T.eq(Covers.fix(stored), good)
-        T.eq(Covers.fix("https://cdn.atsu.moe/static/posters/w.jpg"), "https://cdn.atsu.moe/static/posters/w.jpg",
-            "la grande originale resta com'è")
+        -- 0.43.3: the original poster too (up to 7.5 MB, over MAX_COVER): its medium
+        T.eq(Covers.fix("https://cdn.atsu.moe/static/posters/w.jpg"), good, "l'originale diventa la media")
+        T.eq(Covers.fix("https://cdn.atsu.moe/static/posters/A_b9.png"), "https://cdn.atsu.moe/static/posters/A_b9-medium.webp")
+        T.eq(Covers.fix("https://cdn.atsu.moe/static/posters/w-large.webp"), "https://cdn.atsu.moe/static/posters/w-large.webp")
+        T.eq(Covers.fix(good), good)
+        T.eq(Covers.fix("https://cdn.atsu.moe/static/pages/w.jpg"), "https://cdn.atsu.moe/static/pages/w.jpg", "solo i poster")
         T.eq(Covers.fix("https://altro.example/x-w360.webp"), "https://altro.example/x-w360.webp", "solo il CDN di Atsumaru")
         T.eq(Covers.fix("https://cdn.atsu.moe/static/posters/w-w360.jpg"), "https://cdn.atsu.moe/static/posters/w-w360.jpg",
             "solo la WebP che il CDN non ha")
@@ -301,6 +305,77 @@ T.test("copertine Atsumaru: un «-w360.webp» già salvato in Libreria si legge 
         T.eq(#asked, 1)
         T.eq(covers:trim(0, { [stored] = true }), 0, "la pulizia la tiene per la Libreria")
         T.ok(fs.is_file(got))
+    end)
+    Async.run = run
+    if not ok then error(err, 0) end
+end)
+
+T.test("copertine Atsumaru: l'originale salvato si chiede media, con ripiego; quella già in cache resta", function()
+    -- 0.43.3: 9 Atsumaru covers out of 14 were missing on the Kindle copy: old entries keep
+    -- the original poster (some over 2 MB). The cache asks its medium; a poster without one
+    -- (404) falls back to the original; an original already in the cache is used as it is.
+    local Covers = require("tascabile/network/covers")
+    local Async = require("tascabile/network/async")
+    local fs = require("tascabile/util/fs")
+    local hash = require("tascabile/util/hash")
+    local dir = T.tmpdir("atsu-orig")
+    fs.mkdirp(dir .. "/covers")
+    local asked, missing = {}, {}
+    local http = { download_image = function(_, url, part)
+        asked[#asked + 1] = url
+        if missing[url] then return nil, { kind = "not_found", message = "404" } end
+        fs.write_atomic(part, T.JPEG)
+        return "jpg"
+    end }
+    local run = Async.run
+    Async.run = function(work, cb) cb(work()) return { cancel = function() end } end
+    local ok, err = pcall(function()
+        local covers = Covers.new({ data_dir = dir, http = http })
+        local P = "https://cdn.atsu.moe/static/posters/"
+        -- already in the cache under the original: no request, the same file
+        local cached = dir .. "/covers/" .. hash.key(P .. "old.jpg") .. ".jpg"
+        fs.write_atomic(cached, T.JPEG)
+        T.eq(covers:path(P .. "old.jpg"), cached, "quella in cache si usa")
+        T.eq(covers:request(P .. "old.jpg"), cached)
+        T.eq(#asked, 0, "nessuna richiesta")
+        -- not cached: the medium
+        local got
+        covers:request(P .. "big.jpg", nil, function(p) got = p end)
+        T.same(asked, { P .. "big-medium.webp" })
+        T.eq(got, covers:path(P .. "big.jpg"))
+        -- no medium on the CDN: the original, kept where the saved address finds it
+        missing[P .. "solo-medium.webp"] = true
+        asked, got = {}, nil
+        covers:request(P .. "solo.png", nil, function(p) got = p end)
+        T.same(asked, { P .. "solo-medium.webp", P .. "solo.png" }, "404 sulla media: l'originale")
+        T.ok(got and fs.is_file(got), "arrivata")
+        T.eq(covers:path(P .. "solo.png"), got, "e si ritrova con l'indirizzo salvato")
+        T.ok(not covers.failed[P .. "solo-medium.webp"], "non esclusa")
+        -- a passing error on the medium: no fallback to the heavy original, asked again later
+        local slow = P .. "lento-medium.webp"
+        local orig_dl = http.download_image
+        http.download_image = function(_, url, part)
+            asked[#asked + 1] = url
+            if url == slow then return nil, { kind = "timeout", message = "tempo" } end
+            return orig_dl(_, url, part)
+        end
+        asked = {}
+        covers:request(P .. "lento.jpg")
+        T.same(asked, { slow }, "tempo scaduto: niente originale")
+        T.ok(covers.retry_at[slow], "si richiede più tardi")
+        http.download_image = orig_dl
+        -- both missing: excluded as a real «not found»
+        missing[P .. "x-medium.webp"], missing[P .. "x.jpg"] = true, true
+        asked = {}
+        covers:request(P .. "x.jpg")
+        T.same(asked, { P .. "x-medium.webp", P .. "x.jpg" })
+        T.ok(covers.failed[P .. "x-medium.webp"], "mancano tutte e due: esclusa")
+        T.eq(covers:request(P .. "x.jpg"), nil)
+        T.eq(#asked, 2, "e non si richiede")
+        -- the cleanup keeps for the Library both the original and the medium
+        local medium = covers:path(P .. "big.jpg")
+        T.eq(covers:trim(0, { [P .. "old.jpg"] = true, [P .. "big.jpg"] = true, [P .. "solo.png"] = true }), 0)
+        T.ok(fs.is_file(cached) and fs.is_file(medium) and fs.is_file(got))
     end)
     Async.run = run
     if not ok then error(err, 0) end

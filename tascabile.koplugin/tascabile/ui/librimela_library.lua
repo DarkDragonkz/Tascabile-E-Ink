@@ -166,6 +166,25 @@ local function series_list(library, opts)
     return list
 end
 
+--- Copertina della serie per LibriMela: quella in cache, altrimenti la chiede (0.43.3).
+-- Prima la chiedevano solo le schermate di Tascabile: una serie mai vista lì restava
+-- senza copertina nella Libreria e nella Home di LibriMela. Quando arriva, LibriMela
+-- ridisegna. Mai una fonte tolta da Tascabile (MangaDot): solo la copertina in cache.
+local function cover_for(ctx, entry)
+    local url = entry.cover_url
+    if not url or url == "" or not ctx.covers then return nil end
+    local okR, Sources = pcall(require, "tascabile/sources/registry")
+    if okR and entry.source and Sources.gone(entry.source) then
+        local ok, p = pcall(ctx.covers.path, ctx.covers, url)
+        return ok and type(p) == "string" and p or nil
+    end
+    local def = okR and entry.source and Sources.definition(entry.source)
+    local referer = def and def.base_url and (def.base_url .. "/") or nil
+    local ok, p = pcall(ctx.covers.request, ctx.covers, url, referer, function() M.changed_soon() end)
+    return ok and type(p) == "string" and p or nil
+end
+M.cover_for = cover_for
+
 --- Voci per LibriMela: tutte le serie in libreria.
 -- Campi facoltativi per LibriMela 4 (D4.10, ignorati da chi non li conosce):
 -- `source` (nome della fonte: due serie omonime di fonti diverse restano distinte)
@@ -184,7 +203,7 @@ function M.items(ctx, opts)
     local offline = offline_keys(library)
     local items = {}
     for _, entry in ipairs(series_list(library, { device = v11 })) do
-        local cover = entry.cover_url and ctx.covers:path(entry.cover_url) or nil
+        local cover = cover_for(ctx, entry)
         local item = {
             key = entry.key,
             title = entry.title or entry.key,
@@ -512,10 +531,7 @@ function M.describe(ctx, path, opts)
         end
     end
     out.source = source_name(entry.source)
-    if entry.cover_url and ctx.covers then
-        local okC, cover = pcall(ctx.covers.path, ctx.covers, entry.cover_url)
-        if okC and type(cover) == "string" then out.cover_file = cover end
-    end
+    out.cover_file = cover_for(ctx, entry)
     return out
 end
 

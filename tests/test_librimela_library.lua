@@ -426,6 +426,57 @@ T.test("describe(): con la mappa non carica l'archivio dei capitoli e dà la cop
     T.eq(d.cover_file, cover, "copertina della serie anche per un capitolo già tolto")
 end)
 
+T.test("0.43.3: le copertine che mancano si chiedono quando LibriMela legge Libreria e Home", function()
+    -- before, only Tascabile's own screens asked for a cover: a series never shown there
+    -- (9 Atsumaru series out of 14 on the Kindle copy) stayed without one in LibriMela
+    local ctx = new_context("lm-cover-ask")
+    local at = add_series(ctx, "atsu", "Y9A0x", "Alfa", "manga", 3)
+    local wc = add_series(ctx, "weebcentral", "W1", "Beta", "manga", 3)
+    local gone = add_series(ctx, "mangadot", "M1", "Gamma", "manga", 3)
+    local none = add_series(ctx, "mangaworld", "1/x", "Delta", "manga", 3)
+    ctx.library:get(none).cover_url = nil
+    ctx.library:get(at).cover_url = "https://cdn.atsu.moe/static/posters/Y9.jpg"
+    ctx.library:get(wc).cover_url = "https://temp.compsci88.com/cover/w1.jpg"
+    ctx.library:get(gone).cover_url = "https://mangadot.example/c.jpg"
+    local asked, have, ready = {}, {}, {}
+    ctx.covers = {
+        path = function(_, url) return have[url] end,
+        request = function(_, url, referer, on_ready)
+            if have[url] then return have[url] end -- like Covers:request: cached, no download
+            asked[#asked + 1] = { url = url, referer = referer }
+            ready[url] = on_ready
+            return have[url]
+        end,
+    }
+    local Provider = require("tascabile/ui/librimela_library")
+    local changed = 0
+    local orig = Provider.changed_soon
+    Provider.changed_soon = function() changed = changed + 1 end
+    local ok, err = pcall(function()
+        local items = Provider.items(ctx, { v11 = true })
+        T.eq(#items, 4)
+        local urls = {}
+        for _, a in ipairs(asked) do urls[a.url] = a.referer or "" end
+        T.ok(urls["https://cdn.atsu.moe/static/posters/Y9.jpg"], "Atsumaru chiesta")
+        T.eq(urls["https://cdn.atsu.moe/static/posters/Y9.jpg"], "https://atsu.moe/", "col Referer della fonte")
+        T.ok(urls["https://temp.compsci88.com/cover/w1.jpg"], "anche le altre fonti")
+        T.eq(urls["https://mangadot.example/c.jpg"], nil, "mai una fonte tolta (MangaDot)")
+        T.eq(#asked, 2, "senza indirizzo niente")
+        -- the cover arrives: LibriMela is told, and the next read finds it without asking
+        have["https://cdn.atsu.moe/static/posters/Y9.jpg"] = "/c/y9.webp"
+        ready["https://cdn.atsu.moe/static/posters/Y9.jpg"]("/c/y9.webp")
+        T.eq(changed, 1, "LibriMela ridisegna")
+        asked = {}
+        local again = Provider.items(ctx, { v11 = true })
+        local cover
+        for _, it in ipairs(again) do if it.key == at then cover = it.cover_file end end
+        T.eq(cover, "/c/y9.webp")
+        for _, a in ipairs(asked) do T.ok(a.url ~= "https://cdn.atsu.moe/static/posters/Y9.jpg", "già in cache: non si chiede") end
+    end)
+    Provider.changed_soon = orig
+    assert(ok, err)
+end)
+
 T.test("Mappa della cache online: 500 voci di serie, voci non valide scartate una a una", function()
     local ctx = new_context("lm-names-valid")
     local OnlineNames = require("tascabile/storage/online_names")
