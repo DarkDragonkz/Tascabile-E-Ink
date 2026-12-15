@@ -1234,7 +1234,7 @@ T.test("T-13: «Togli i non riusciti» cancella anche le pagine già scaricate",
         fs.mkdirp(w)
         T.ok(fs.write_atomic(w .. "/0001.jpg", T.JPEG))
     end
-    ctx.queue:clear_finished()
+    T.eq(ctx.queue:clear_finished(), 1, "quanti capitoli avevano pagine parziali (l'avviso lo dice)")
     T.eq(#ctx.queue:jobs(), 1)
     T.ok(not fs.exists(failed_work), "pagine del capitolo non riuscito cancellate")
     T.ok(fs.is_file(queued_work .. "/0001.jpg"), "il capitolo ancora in coda tiene le sue pagine")

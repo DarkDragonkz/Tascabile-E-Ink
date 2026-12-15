@@ -2938,6 +2938,45 @@ T.test("UI N-08: le conferme dicono quanti capitoli e quanto spazio", function()
     a:close()
 end)
 
+T.test("0.43.3: «Svuota la coda» e «Elimina il file importato…» non fanno niente prima della conferma", function()
+    -- holes found by the review's mutations: without the confirmation both survived
+    local Bulk = require("tascabile/ui/bulk")
+    local Series = require("tascabile/ui/screens/series")
+    local fs = require("tascabile/util/fs")
+    local q = ctx.queue
+    local a = App:new({ ctx = ctx })
+    a:show()
+    local saved_jobs = q.store.data.jobs
+    q.store.data.jobs = { { key = "mangaworld:2278/berserk", chapter = "c9", state = "queued" },
+        { key = "mangaworld:2278/berserk", chapter = "c8", state = "failed" } }
+    S.shown = {}
+    Bulk.clear_queue(a)
+    local box = S.last("confirm")
+    T.ok(box, "chiede conferma")
+    T.contains(box.text, "Togliere dalla coda 2 capitoli?")
+    T.eq(#q:jobs(), 2, "prima della conferma la coda resta")
+    box.ok_callback()
+    T.eq(#q:jobs(), 0, "confermato: la coda è vuota")
+    q.store.data.jobs = saved_jobs
+    -- an imported file is the user's original: never deleted before the confirmation
+    local imported = ctx:download_dir() .. "/importato-0433.cbz"
+    T.ok(fs.write_atomic(imported, "file dell'utente"))
+    ctx.library:upsert({ key = "local:imp0433", id = "imp0433", source = "local", title = "Importato", kind = "manga" })
+    ctx.library:set_chapters("local:imp0433", { { id = "i1", label = "Capitolo 1", number = 1, order = 1 } })
+    T.ok(ctx.library:set_download("local:imp0433", "i1", { path = imported, local_file = true }))
+    local screen = setmetatable({ app = a, key = "local:imp0433" }, { __index = Series })
+    S.shown = {}
+    screen:confirm_delete_imported({ id = "i1" }, { path = imported })
+    box = S.last("confirm")
+    T.ok(box, "chiede conferma")
+    T.contains(box.text, "importato-0433.cbz")
+    T.ok(fs.is_file(imported), "prima della conferma il file resta")
+    box.ok_callback()
+    T.ok(not fs.is_file(imported), "confermato: cancellato")
+    T.eq(ctx.library:file_state("local:imp0433", "i1"), "missing")
+    a:close()
+end)
+
 T.test("UI N-09: le serie scaricate fuori dalla Libreria sono raggiungibili", function()
     local Device = require("tascabile/ui/screens/device")
     local key = ctx.library:upsert({ source = "mangaworld", id = "9/fuori", title = "Fuori dalla Libreria" }).key
@@ -3987,6 +4026,18 @@ T.test("S-03: «Dimentica il file», «Togli i non riusciti» e «Rimuovi» del 
         T.eq(asked, nil, "«Togli i non riusciti» senza conferma")
         T.eq(q:failed_count(), 0)
         T.contains(table.concat(notices, "|"), "tolto dalla coda")
+        T.ok(not table.concat(notices, "|"):find("pagine parziali"), "senza pagine parziali non le nomina")
+        -- 0.43.3: temporary pages, no confirmation; the notice says they went too
+        table.insert(q.store.data.jobs, { key = key, chapter = "c2", state = "failed" })
+        local work = require("tascabile/downloads/worker").work_path(ctx:work_dir(), key, "c2")
+        fs.mkdirp(work)
+        T.ok(fs.write_atomic(work .. "/0001.jpg", T.JPEG))
+        asked, notices = nil, {}
+        Bulk.remove_failed(a)
+        S.flush()
+        T.eq(asked, nil, "pagine temporanee: sempre senza conferma")
+        T.ok(not fs.exists(work))
+        T.contains(table.concat(notices, "|"), "1 capitolo non riuscito tolto dalla coda, con le pagine parziali")
         -- the Gateway's address and token: removed at once
         T.ok(st:save_gateway("https://gw.example.org", nil))
         local remove

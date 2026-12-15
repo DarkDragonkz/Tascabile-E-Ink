@@ -837,18 +837,25 @@ function Queue:overall()
     return { done = done, total = done + pending }
 end
 
+--- Toglie i capitoli non riusciti. Restituisce quanti avevano pagine parziali, cancellate
+-- con loro (file temporanei, non dell'utente: l'avviso lo dice, 0.43.3).
 function Queue:clear_finished()
     local jobs = self.store.data.jobs
+    local partial = 0
     for i = #jobs, 1, -1 do
         local job = jobs[i]
         if job.state == "failed" then
             table.remove(jobs, i)
             -- T-13: the pages kept to resume it go too (up to a whole chapter)
             local work = Worker.work_path(self.ctx:work_dir(), job.key, job.chapter)
-            if fs.is_dir(work) then fs.remove_tree(work, self.ctx:work_dir()) end
+            if fs.is_dir(work) then
+                fs.remove_tree(work, self.ctx:work_dir())
+                partial = partial + 1
+            end
         end
     end
     self:_notify({ type = "clear" })
+    return partial
 end
 
 --- Elimina un capitolo scaricato (i progressi di lettura restano).

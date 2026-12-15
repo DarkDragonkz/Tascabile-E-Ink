@@ -96,9 +96,11 @@ function Bulk.remove_failed(app)
     local q = app.ctx.queue
     local n = q:failed_count()
     if n == 0 then return app:notice("Nessun download non riuscito") end
-    -- S-03: at once, with a notice (they can be downloaded again from the series page)
-    q:clear_finished()
-    app:notice(plural(n, "capitolo non riuscito tolto", "capitoli non riusciti tolti") .. " dalla coda")
+    -- S-03: at once, with a notice (they can be downloaded again from the series page);
+    -- their partial pages are temporary files, not the user's: the notice names them
+    local partial = q:clear_finished()
+    app:notice(plural(n, "capitolo non riuscito tolto", "capitoli non riusciti tolti") .. " dalla coda"
+        .. ((partial or 0) > 0 and ", con le pagine parziali" or ""))
     app:refresh()
 end
 
