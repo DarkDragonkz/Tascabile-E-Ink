@@ -336,6 +336,15 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   e la scheda «Continua a leggere» mostrava «2 nuovi» tre volte (badge, barra, «Riprendi»).
   Ora `items(o)` passa `new_badge`. Il test della 0.43.3 chiamava `M.items` direttamente; quello
   nuovo passa dal provider registrato. Visto sull'emulatore finto con LibriMela 4.11.1.
+- **0.44.0 (15/12/2026): Esplora nuova (mockup «D2» scelto dall'utente: «usa bene tutto lo
+  spazio»).** Fonti in cima come schede (`explore_source` nelle impostazioni), ricerca in tutte le
+  fonti, «Le tue serie qui» (copertine con `Grid.cell`, solo il titolo) e «Cataloghi di …» a
+  riquadri (`Explore.LISTING_ICONS`; icone nuove `star`, `flame`, `plus`). `source_body` divide
+  l'altezza: copertine fino a 2:3 della cella, più basse = più strette e più colonne; sotto 80 dp
+  una riga di testo; con pochissimo spazio restano solo i cataloghi. Tolti `choose_scope`, il gruppo
+  Novità e le pagine di fonti. Visto sull'emulatore finto (serie inventate) con LibriMela 4.14.1:
+  Colorsoft da solo e dentro LibriMela, Paperwhite 1072×1448 B/N dentro e fuori; schede, scheda
+  scelta → pagina della fonte, riquadro → catalogo, «Novità ›»; 0 traceback.
 - **0.43.5 (15/12/2026): Esplora dentro LibriMela.** Con LibriMela 4.11+ il titolo grande ha la
   riga nera sotto (`largeTitle` = `screenHead`), larga quanto lo spazio del titolo: arrivava al
   nome «Download». `C.large_header` lascia 16 di spazio tra il titolo e i pulsanti (non con

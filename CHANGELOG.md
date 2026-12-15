@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.44.0] — 2026-12-15
+
+### Cambiato
+
+- **Esplora nuova:** le fonti in cima come schede: quella scelta è nera e il numero dice i
+  capitoli nuovi che arrivano da lì. Sotto: la ricerca in tutte le fonti, «Le tue serie qui»
+  con le copertine delle serie che segui in quella fonte (prima quelle con capitoli nuovi;
+  «Novità ›» apre tutte le novità) e i cataloghi della fonte a riquadri con un'icona. Lo
+  spazio sotto le schede va alle copertine e ai riquadri: niente bianco in fondo, sul
+  Colorsoft e sul Paperwhite, dentro e fuori LibriMela. Toccare la scheda già scelta apre la
+  pagina della fonte, con i suoi avvisi e la ricerca solo lì. La scelta «Cerca in» è andata:
+  dalla pagina di una fonte si cerca solo in quella.
+
 ## [0.43.5] — 2026-12-15
 
 ### Corretto

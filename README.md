@@ -18,7 +18,7 @@ smartphone o server sempre acceso.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.43.5** (15/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> **Stato: v0.44.0** (15/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Si usa dentro **LibriMela 4** (usa i componenti, i colori e le icone che la versione
 > installata offre; provata fino alla 4.10.29); da sola offre Esplora e Altro. Logica, parser e flussi sono coperti da 467 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza
@@ -75,7 +75,7 @@ Libreria di LibriMela accanto ai libri, senza patch: una voce per serie, con fon
 capitoli nuovi. Dentro LibriMela, Tascabile usa le sue barre, il suo aspetto e i suoi
 menu, e parte da Esplora: Novità, Download e Impostazioni si aprono come pagine; Libreria e
 Cronologia sono quelle di LibriMela. Senza LibriMela, o con LibriMela spento, Tascabile apre
-solo Esplora (Novità, ricerca, fonti) e Altro, con la riga «Per Libreria e Cronologia attiva
+solo Esplora (fonti, ricerca, le tue serie e cataloghi) e Altro, con la riga «Per Libreria e Cronologia attiva
 LibriMela»; i dati della libreria restano. I contratti sono nel
 repository di LibriMela (`docs/development/CONTENT_API.md` e `UI_API.md`).
 
