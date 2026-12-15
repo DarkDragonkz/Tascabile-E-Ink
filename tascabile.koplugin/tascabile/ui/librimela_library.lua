@@ -587,7 +587,10 @@ function M.register(get_ctx, open)
         -- series downloaded outside the library. The 1.0 rows (`actions`, `menu`) are gone
         -- (0.37.5): LibriMela no longer reads them.
         capabilities = M.CAPABILITIES,
-        items = function() return M.items(get_ctx(), { v11 = true }) end,
+        -- LibriMela's options pass through (Content API MINOR 4: `new_badge`)
+        items = function(o)
+            return M.items(get_ctx(), { v11 = true, new_badge = type(o) == "table" and o.new_badge == true })
+        end,
         owns = function(path) return M.owns(get_ctx(), path, { device = true }) end,
         describe = function(path) return M.describe(get_ctx(), path, { device = true }) end,
         item_actions = function(key) return M.item_actions(get_ctx(), key) end,

@@ -511,6 +511,21 @@ T.test("S-12 (0.43.3): la percentuale del capitolo resta visibile anche con capi
     LM.v19 = v19
     T.eq(first, "3 nuovi · " .. base, "LibriMela 4.11.0: novità in testa")
     T.eq(badge, base, "con new_badge mai")
+    -- through the provider LibriMela registered: its options reach items() (0.43.4: the
+    -- registered `items` dropped them, and LibriMela 4.11.1 showed «2 nuovi» three times)
+    local ext = fake_librimela()
+    with_librimela(ext, function(P)
+        P.register(function() return ctx end, function() end)
+        local reg = ext.providers.tascabile
+        local function reg_caption(o)
+            for _, it in ipairs(reg.items(o)) do if it.key == op then return it.caption end end
+        end
+        T.eq(reg_caption({ new_badge = true }), base, "new_badge da LibriMela: niente novità")
+        T.eq(reg_caption(), base .. " · 3 nuovi", "senza opzioni: come prima")
+        local any
+        for _, it in ipairs(reg.items({ new_badge = true })) do if it.key == op then any = it end end
+        T.ok(any and any.status, "sempre i campi della Content API 1.1")
+    end)
     -- never opened, with news: the count stays first-readable
     local un = add_series(ctx, "mangaworld", "2/x", "Mai aperta", "manga", 4)
     ctx.library:get(un).new_chapters = 2

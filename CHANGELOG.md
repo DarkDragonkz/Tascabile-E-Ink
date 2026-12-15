@@ -4,6 +4,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Corretto
+
+- **S-12 con LibriMela 4.11.1:** l'opzione `new_badge` di LibriMela arriva davvero alla
+  didascalia. Nella 0.43.3 l'elenco registrato la scartava, e la scheda «Continua a leggere»
+  mostrava «2 nuovi» tre volte (badge, barra e «Riprendi»); ora solo il badge di LibriMela.
+
 ## [0.43.3] — 2026-12-15
 
 Correzioni dalla revisione di Tascabile 0.43.2 con LibriMela 4.10.37.
