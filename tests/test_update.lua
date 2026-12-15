@@ -399,3 +399,60 @@ T.test("Novità: un «## [» dentro un punto non è l'intestazione di una sezion
     local file = "## [2.0.0] — 2026\n\n- Nuovo «## [1.0]» citato.\n\n## [1.0.0] — 2025\n\n- Vecchio.\n"
     T.eq(Updater.excerpt(file), "• Nuovo «## [1.0]» citato.")
 end)
+
+T.test("S-05 (0.43.3): dentro LibriMela il controllo automatico segue l'interruttore di LibriMela", function()
+    -- the review: inside LibriMela Tascabile's own switch is not shown any more (its updates
+    -- live in LibriMela's Altro › Aggiornamenti), but the automatic check kept running. With
+    -- UI API MINOR 9 `autoUpdateCheck()` LibriMela's switch decides; without it, as before.
+    local LM = require("tascabile/ui/librimela")
+    local had = _G.package.loaded[LM.MODULE]
+    local s = {}
+    local settings = { get = function(_, k) return s[k] end }
+    local answer = false
+    local api = { API_VERSION = LM.API_VERSION, MINOR = 9, active = function() return true end,
+        attach = function() end, autoUpdateCheck = function() return answer end }
+    local ok, err = pcall(function()
+        _G.package.loaded[LM.MODULE] = nil
+        T.eq(Updater.auto_enabled(settings), true, "da solo: il suo interruttore, acceso di serie")
+        s.update_check = false
+        T.eq(Updater.auto_enabled(settings), false, "da solo e spento: spento")
+        _G.package.loaded[LM.MODULE] = api
+        s.update_check = true
+        T.eq(Updater.auto_enabled(settings), false, "LibriMela spento: niente controllo")
+        answer = true
+        s.update_check = false
+        T.eq(Updater.auto_enabled(settings), true, "LibriMela acceso: decide LibriMela")
+        api.MINOR = 8
+        T.eq(Updater.auto_enabled(settings), false, "LibriMela più vecchio: come prima")
+        api.MINOR, api.autoUpdateCheck = 9, nil
+        T.eq(Updater.auto_enabled(settings), false, "senza la funzione: come prima")
+        api.autoUpdateCheck = function() error("rotta") end
+        s.update_check = nil
+        T.eq(Updater.auto_enabled(settings), true, "in errore: come prima")
+        api.autoUpdateCheck = function() return "no" end
+        s.update_check = false
+        T.eq(Updater.auto_enabled(settings), false, "un valore che non è vero o falso: come prima")
+        api.autoUpdateCheck, api.API_VERSION = function() return true end, LM.API_VERSION + 1
+        T.eq(Updater.auto_enabled(settings), false, "un'altra UI API: come prima")
+        -- auto_check does not even start with LibriMela's switch off
+        api.API_VERSION, answer = LM.API_VERSION, false
+        api.autoUpdateCheck = function() return answer end
+        s.update_check = true
+        Updater.checking, Updater.installed = false, nil
+        local started = false
+        local saved_run = require("tascabile/network/async").run
+        require("tascabile/network/async").run = function() started = true end
+        local net = _G.package.loaded["ui/network/manager"]
+        _G.package.loaded["ui/network/manager"] = { isConnected = function() return true end }
+        Updater.auto_check({ ctx = { settings = settings } })
+        T.eq(started, false, "spento in LibriMela: nessun controllo")
+        answer = true
+        Updater.auto_check({ ctx = { settings = settings } })
+        T.eq(started, true, "acceso in LibriMela: parte")
+        Updater.checking = false
+        require("tascabile/network/async").run = saved_run
+        _G.package.loaded["ui/network/manager"] = net
+    end)
+    _G.package.loaded[LM.MODULE] = had
+    assert(ok, err)
+end)

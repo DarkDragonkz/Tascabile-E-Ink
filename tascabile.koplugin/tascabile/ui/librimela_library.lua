@@ -58,7 +58,10 @@ end
 --- Didascalia sotto la copertina: il capitolo e quanto è letto *di quel capitolo*,
 -- mai una percentuale della serie; prima le novità se ce ne sono. Una serie mai aperta
 -- ma con capitoli segnati come letti dice quanti («12 di 12 letti»).
-function M.caption(entry)
+-- S-12 (0.43.3): le novità vanno in fondo («Cap. 182 · 5% · 1 nuovo»): LibriMela toglie le
+-- ultime parti che non entrano, e così resta la percentuale del capitolo. Con
+-- `opts.new_badge` LibriMela mostra da sé `new_count`: la didascalia non le ripete.
+function M.caption(entry, opts)
     local Grid = require("tascabile/ui/grid")
     local sub = Grid.from_entry(entry).subtitle
     if M.untouched(entry) then
@@ -68,8 +71,8 @@ function M.caption(entry)
         sub = total > 0 and (done .. " di " .. total .. " letti") or (done .. (done == 1 and " letto" or " letti"))
     end
     local new = tonumber(entry.new_chapters) or 0
-    if new > 0 then
-        sub = (new == 1 and "1 nuovo" or (new .. " nuovi")) .. " · " .. sub
+    if new > 0 and not (opts and opts.new_badge) then
+        sub = sub .. " · " .. (new == 1 and "1 nuovo" or (new .. " nuovi"))
     end
     return sub
 end
@@ -209,7 +212,7 @@ function M.items(ctx, opts)
             title = entry.title or entry.key,
             authors = entry.author,
             kind = kind_of(entry),
-            caption = M.caption(entry),
+            caption = M.caption(entry, opts),
             cover_file = cover,
             recent_time = entry.last_read_at,
             added_time = entry.added_at,

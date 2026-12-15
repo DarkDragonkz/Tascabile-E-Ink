@@ -123,6 +123,16 @@ function M.v13(name)
     return api
 end
 
+--- Funzione `name` della MINOR 9 (LibriMela 4.11.0, aspetto «Mela × giornale»:
+-- screenHead, sectionLabel, tabs), oppure nil: con LibriMela più vecchio resta tutto
+-- come prima.
+function M.v19(name)
+    local api = M.blocks()
+    if not api or (tonumber(api.MINOR) or 0) < 9 then return nil end
+    if name and type(api[name]) ~= "function" then return nil end
+    return api
+end
+
 --- Icone di LibriMela (`lm-<nome>.svg`) che hanno lo stesso significato di quelle di
 -- Tascabile: solo queste passano a `roundButton`, le altre restano di Tascabile.
 -- (not `back`: LibriMela's is a curved «return» arrow, Tascabile's back is the chevron)
@@ -241,6 +251,18 @@ function M.home_after_reader()
     if (tonumber(api.MINOR) or 0) < 8 or type(api.homeAfterReader) ~= "function" then return false end
     local ok, home = pcall(api.homeAfterReader)
     return ok and home == true
+end
+
+--- S-05 (0.43.3, UI API MINOR 9): l'interruttore «Controllo automatico» di LibriMela
+-- (Altro › Aggiornamenti), che vale anche per Tascabile: true o false. nil se LibriMela
+-- non lo offre (più vecchio, assente, altra UI API, errore, valore non booleano).
+function M.auto_update_check()
+    local api = package.loaded[M.MODULE]
+    if type(api) ~= "table" or api.API_VERSION ~= M.API_VERSION then return nil end
+    if (tonumber(api.MINOR) or 0) < 9 or type(api.autoUpdateCheck) ~= "function" then return nil end
+    local ok, on = pcall(api.autoUpdateCheck)
+    if ok and type(on) == "boolean" then return on end
+    return nil
 end
 
 function M.current_tab()

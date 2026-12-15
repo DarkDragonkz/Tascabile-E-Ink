@@ -477,6 +477,35 @@ T.test("0.43.3: le copertine che mancano si chiedono quando LibriMela legge Libr
     assert(ok, err)
 end)
 
+T.test("S-12 (0.43.3): la percentuale del capitolo resta visibile anche con capitoli nuovi", function()
+    -- the review: «1 nuovo · Cap. 182 · 5%» lost its percent in the card (LibriMela drops the
+    -- last parts that do not fit). The news goes last; a host that shows `new_count`
+    -- itself (`new_badge`) gets the caption without it.
+    local ctx = new_context("lm-caption-new")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 10)
+    assert(ctx.library:set_progress(op, "c3", 2, 10))
+    local Provider = require("tascabile/ui/librimela_library")
+    local entry = ctx.library:get(op)
+    entry.new_chapters = 0
+    local base = Provider.caption(entry)
+    T.ok(base:find("%d+%%$"), "la didascalia finisce con la percentuale del capitolo: " .. base)
+    entry.new_chapters = 1
+    T.eq(Provider.caption(entry), base .. " · 1 nuovo", "la novità in fondo")
+    entry.new_chapters = 3
+    T.eq(Provider.caption(entry), base .. " · 3 nuovi")
+    T.eq(Provider.caption(entry, { new_badge = true }), base, "LibriMela le mostra da sé: niente novità")
+    local function caption_of(opts)
+        for _, it in ipairs(Provider.items(ctx, opts)) do if it.key == op then return it.caption end end
+    end
+    T.eq(caption_of({ v11 = true }), base .. " · 3 nuovi")
+    T.eq(caption_of({ v11 = true, new_badge = true }), base)
+    T.eq(caption_of(nil), base .. " · 3 nuovi", "senza opzioni come prima")
+    -- never opened, with news: the count stays first-readable
+    local un = add_series(ctx, "mangaworld", "2/x", "Mai aperta", "manga", 4)
+    ctx.library:get(un).new_chapters = 2
+    T.eq(Provider.caption(ctx.library:get(un)), "Da leggere · 2 nuovi")
+end)
+
 T.test("Mappa della cache online: 500 voci di serie, voci non valide scartate una a una", function()
     local ctx = new_context("lm-names-valid")
     local OnlineNames = require("tascabile/storage/online_names")

@@ -451,12 +451,23 @@ function Updater.check_now(app, done)
     end)
 end
 
+--- Il controllo automatico è acceso? S-05 (0.43.3): dentro LibriMela, che ha gli
+-- aggiornamenti in Altro › Aggiornamenti, decide il suo interruttore (UI API MINOR 9);
+-- altrimenti quello di Tascabile, come prima.
+function Updater.auto_enabled(settings)
+    local ok, LM = pcall(require, "tascabile/ui/librimela")
+    local host
+    if ok and type(LM) == "table" and LM.auto_update_check then host = LM.auto_update_check() end
+    if host ~= nil then return host end
+    return settings:get("update_check") ~= false
+end
+
 --- Controllo automatico all'apertura: una volta al giorno, solo con la rete attiva,
 -- in silenzio se non c'è niente di nuovo o se GitHub non risponde.
 function Updater.auto_check(app)
     local ctx = app.ctx
     local s = ctx.settings
-    if s:get("update_check") == false or Updater.installed or Updater.checking then return end
+    if not Updater.auto_enabled(s) or Updater.installed or Updater.checking then return end
     local last = tonumber(s:get("update_last_check")) or 0
     local now = os.time()
     if now >= last and now - last < Updater.CHECK_INTERVAL then return end
