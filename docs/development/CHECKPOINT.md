@@ -347,6 +347,11 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   assoluti: riprodotto con la cartella dati «.» (KO_HOME=.) e serie finte con copertine in
   cache: 0.44.0 riquadri grigi, 0.44.1 copertine in Home e Libreria. Test nuovo, che fallisce
   togliendo l'una o l'altra metà della correzione.
+  E-3 (16/12) sulla copia del Kindle con LibriMela 4.14.1: aggiornamento 0.43.5 → 0.44.1 da Altro ›
+  Aggiornamenti (nota della 0.44.1 nel dialogo, installata; poi LibriMela 4.14.2 e «Riavvia»).
+  Dopo il riavvio Aggiornamenti dice 0.44.1, Home con One Piece e le copertine, 0 ERROR;
+  statistiche solo in aumento (pagine girate in Dune). Zip della release uguale byte per byte
+  alla build pulita dal tag (115 file). Copia cancellata.
 - **0.44.0 (15/12/2026): Esplora nuova (mockup «D2» scelto dall'utente: «usa bene tutto lo
   spazio»).** Fonti in cima come schede (`explore_source` nelle impostazioni), ricerca in tutte le
   fonti, «Le tue serie qui» (copertine con `Grid.cell`, solo il titolo) e «Cataloghi di …» a
