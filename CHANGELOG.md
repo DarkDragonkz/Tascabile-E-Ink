@@ -4,6 +4,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.43.5] — 2026-12-15
+
 ### Corretto
 
 - **Esplora dentro LibriMela:** la riga nera sotto «Esplora» non tocca più il nome «Download»:

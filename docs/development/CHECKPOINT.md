@@ -336,6 +336,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   e la scheda «Continua a leggere» mostrava «2 nuovi» tre volte (badge, barra, «Riprendi»).
   Ora `items(o)` passa `new_badge`. Il test della 0.43.3 chiamava `M.items` direttamente; quello
   nuovo passa dal provider registrato. Visto sull'emulatore finto con LibriMela 4.11.1.
+- **0.43.5 (15/12/2026): Esplora dentro LibriMela.** Con LibriMela 4.11+ il titolo grande ha la
+  riga nera sotto (`largeTitle` = `screenHead`), larga quanto lo spazio del titolo: arrivava al
+  nome «Download». `C.large_header` lascia 16 di spazio tra il titolo e i pulsanti (non con
+  `trailing`). Visto sull'emulatore finto con LibriMela 4.14.0.
 - **E-3 della 0.43.3 (15/12/2026), emulatore con copia del Kindle** (0.36.2 → 0.43.3 da Altro ›
   Aggiornamenti, LibriMela 4.10.22). Aperta solo la Libreria di LibriMela, nessuna scheda:
   copertine Atsumaru 4/14 → 14/14, WeebCentral 17/21 → 21/21, MangaWorld 54/61 → 60/61,
