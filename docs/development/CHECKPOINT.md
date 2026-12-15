@@ -324,6 +324,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `source_moves`), `anilist.lua` e `queue.lua` invariati, `settings.lua` con le stesse chiavi e
   `style`/`theme` intatti, nessun errore nel log. Ritagli nelle note (`copia-kindle/e3-0404/`).
   Revisione: base stabile (`correzioni/revisione-0404-tascabile.md`).
+- **E-3 della 0.43.4 (15/12/2026), emulatore con copia del Kindle.** Prima LibriMela 4.10.22 →
+  4.11.1, poi Tascabile 0.36.2 → 0.43.4, entrambi da Altro › Aggiornamenti (SHA-256 verificati).
+  Con LibriMela 4.11.1 e Tascabile 0.36.2 la riga di One Piece diceva «1 nuovo · Cap. 181 · 5% ·
+  1 nuovo»; con la 0.43.4 «Cap. 181 · 5% · 1 nuovo». L'avvio dopo i due «Riavvia» è finito nel
+  file manager di KOReader (protezione `home_boot_pending` di LibriMela; segnalato a LibriMela),
+  il successivo nella Home. Copertine Atsumaru 14/14. 124 serie, `library.lua`, `anilist*.lua` e
+  coda uguali, 0 mutation, nessuna `.old` nuova, nessun errore.
 - **0.43.4 (15/12/2026): S-12 con LibriMela 4.11.1.** Il provider registrato chiamava
   `M.items(ctx, { v11 = true })` e scartava le opzioni di LibriMela: `new_badge` non arrivava
   e la scheda «Continua a leggere» mostrava «2 nuovi» tre volte (badge, barra, «Riprendi»).
