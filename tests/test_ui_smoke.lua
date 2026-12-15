@@ -55,7 +55,7 @@ local function screen_text() return S.render(app) end
 T.test("UI: senza LibriMela si apre su Esplora, con Novità, la riga per LibriMela e la barra Esplora · Altro (0.40.0)", function()
     T.eq(app.tab, "explore")
     local txt = screen_text()
-    for _, needle in ipairs({ "Esplora", "Cerca titoli", "Novità", "Per Libreria e Cronologia attiva LibriMela",
+    for _, needle in ipairs({ "Esplora", "Cerca in tutte le fonti", "Novità", "Per Libreria e Cronologia attiva LibriMela",
         "MangaWorld", "Altro" }) do
         T.contains(txt, needle)
     end
@@ -88,17 +88,26 @@ T.test("UI: le schermate principali entrano nello schermo del Colorsoft", functi
     app:switch("explore")
 end)
 
-T.test("UI: Esplora mostra le tre fonti e l'avviso Cloudflare", function()
+T.test("UI: Esplora mostra le fonti come schede e l'avviso Cloudflare (0.44.0)", function()
     app:switch("explore")
     local txt = screen_text()
     T.contains(txt, "MangaWorld")
     T.contains(txt, "WeebCentral")
     T.contains(txt, "Read Comics Online")
-    T.contains(txt, "accesso limitato")
+    T.contains(txt, "Accesso limitato")
+    T.contains(txt, C.upper("Cataloghi di MangaWorld"), "la prima fonte è scelta")
+    -- a card not chosen: chosen, with its catalogues below
+    S.tap(app, "Read Comics Online")
+    T.eq(#app:stack(), 1, "la scheda si sceglie, non si apre")
+    T.contains(screen_text(), C.upper("Cataloghi di Read Comics Online"))
+    T.eq(ctx.settings:get("explore_source"), "readcomicsonline", "la scelta resta")
+    -- the chosen card again: the source's page
     S.tap(app, "Read Comics Online")
     T.contains(screen_text(), "Cloudflare")
     assert_fits("fonte RCO")
     app:pop()
+    S.tap(app, "MangaWorld")
+    T.eq(#app:stack(), 1)
 end)
 
 T.test("UI: catalogo MangaWorld paginato con copertine", function()
@@ -2429,7 +2438,7 @@ end)
 T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, quelli di Tascabile", function()
     local LM = require("tascabile/ui/librimela")
     local saved = package.loaded[LM.MODULE]
-    local calls, rows_seen, hub_seen = {}, nil, nil
+    local calls = {}
     local function block(name, label)
         calls[#calls + 1] = name
         return C.text(app.theme, "LM:" .. name .. ":" .. tostring(label), 16)
@@ -2445,11 +2454,7 @@ T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, que
         largeTitle = function(text) return block("largeTitle", text) end,
         groupCaption = function(label) return block("groupCaption", label) end,
         searchField = function(o) return block("searchField", o.placeholder) end,
-        group = function(o)
-            if o.rows[1].label == "Novità" then hub_seen = o.rows
-            elseif o.rows[1].label ~= "Cerca in" then rows_seen = o.rows end
-            return block("group", o.rows[1].label)
-        end,
+        group = function(o) return block("group", o.rows[1].label) end,
         segmented = function(o) return block("segmented", o.selected) end,
         roundButton = function(o) return block("roundButton", o.icon) end,
     }
@@ -2466,29 +2471,34 @@ T.test("LibriMela 1.2 (alpha.13): Esplora con i mattoni di LibriMela; senza, que
     -- navigation: LibriMela's bottom bar, no section tabs (they doubled it)
     T.eq(txt:find("LM:segmented", 1, true), nil, "niente schede Libreria · Novità · Esplora · Altro")
     T.eq(txt:find("Altro", 1, true), nil, "nessuna scheda doppia")
-    T.contains(txt, "LM:groupCaption:Tascabile", "le sezioni di Tascabile in un gruppo")
-    T.ok(hub_seen and #hub_seen == 1, "solo Novità: Libreria e Cronologia sono di LibriMela (0.40.0)")
-    hub_seen[1].callback()
+    -- 0.44.0: the sources as cards, the search in all sources, Novità from «Le tue serie qui»
+    ctx.settings:set("explore_source", "mangaworld")
+    txt = S.render(a)
+    T.contains(txt, "LM:searchField:Cerca in tutte le fonti", "campo di ricerca di LibriMela")
+    T.contains(txt, "MangaWorld")
+    T.contains(txt, "Manga · Italiano", "tipo e lingua (§22)")
+    T.contains(txt, C.upper("Le tue serie qui"))
+    T.contains(txt, C.upper("Cataloghi di MangaWorld"))
+    T.eq(txt:find("LM:roundButton:search", 1, true), nil, "niente lente doppia sopra il campo")
+    T.eq(txt:find("Per Libreria e Cronologia", 1, true), nil, "dentro LibriMela non serve")
+    S.tap(a, "Novità ›")
     T.eq(a:current().title, "Novità", "Novità si apre come pagina")
     T.eq(#a:stack(), 2, "sopra Esplora, con indietro")
     T.eq(a.tab, "explore", "Novità non cambia scheda")
     a:pop()
     T.eq(#a:stack(), 1)
-    T.contains(txt, "LM:searchField:Cerca titoli", "campo di ricerca di LibriMela")
-    T.contains(txt, "LM:groupCaption:Fonti")
-    T.ok(rows_seen and rows_seen[1].label == "MangaWorld", "una riga per fonte")
-    T.eq(rows_seen[1].value, "Manga · Italiano", "tipo e lingua (§22)")
-    T.eq(rows_seen[1].icon, "explore")
-    T.eq(txt:find("LM:roundButton:search", 1, true), nil, "niente lente doppia sopra il campo")
-    rows_seen[1].callback()
-    T.eq(a:current().source.id, "mangaworld", "la riga apre la fonte")
+    S.tap(a, "Più letti")
+    T.eq(a:current().title, "Più letti", "il riquadro apre il catalogo")
+    a:pop()
+    S.tap(a, "MangaWorld")
+    T.eq(a:current().source.id, "mangaworld", "la scheda già scelta apre la fonte")
     a:pop()
     -- a block that fails (nil): Tascabile's own widget, nothing missing
     api.searchField = function() return nil end
     api.group = function() return nil end
     txt = S.render(a)
-    T.contains(txt, "Cerca titoli", "campo di Tascabile al posto del mattone mancante")
-    T.contains(txt, "MangaWorld", "fonti con i gruppi di Tascabile")
+    T.contains(txt, "Cerca in tutte le fonti", "campo di Tascabile al posto del mattone mancante")
+    T.contains(txt, "MangaWorld")
     a:close()
     package.loaded[LM.MODULE] = saved
     C.set_style(require("tascabile/ui/style").DEFAULT)
@@ -3234,38 +3244,111 @@ T.test("§29, N-11: le sessioni di lettura restano nei dati (la Cronologia è qu
     lib.data.history = saved
 end)
 
-T.test("V-01, V-02: niente «▾» nel testo dei chip; la scelta attuale spuntata anche in «Cerca in» e nei filtri", function()
+T.test("V-01: niente «▾» nel testo dei chip", function()
+    -- (V-02 «Cerca in» spuntato: la riga è andata con la 0.44.0, la ricerca di Esplora è in tutte le fonti)
     local txt = S.render(C.chip(app.theme, "Tutti", { dropdown = true }))
     T.ok(not txt:find("▾", 1, true), "chip senza «▾»")
     local found = false
     for _, f in ipairs(S.images) do if f and f:find("/icons/down.svg", 1, true) then found = true end end
     T.ok(found, "freccia disegnata come icona")
-    app:switch("explore")
-    local explore = app:current()
-    S.shown = {}
-    explore:choose_scope()
-    local ticked = {}
-    for _, r in ipairs(S.last("buttons").buttons) do
-        if r[1].text:find("✓", 1, true) then ticked[#ticked + 1] = r[1].text end
-    end
-    T.eq(#ticked, 1, "una sola voce spuntata")
-    T.contains(ticked[1], "Tutte le fonti")
 end)
 
 T.test("§22: Esplora con tipo e lingua delle fonti, stato come icona e connessione nel titolo", function()
     local Explore = require("tascabile/ui/screens/explore")
     local NetStatus = require("tascabile/network/status")
     local mw = ctx:source("mangaworld")
-    T.eq(Explore.new and Explore.source_icon(mw) or Explore.source_icon(mw), "explore")
+    T.eq(Explore.source_icon(mw), "explore")
     local e = setmetatable({ app = app }, { __index = Explore })
     T.eq(e:source_value(mw), "Manga · Italiano")
-    T.eq(Explore.sources_caption(), "Fonti")
+    T.eq(e:card_caption(mw), "Manga · Italiano")
+    T.eq(e:card_caption(ctx:source("readcomicsonline")), "Accesso limitato")
+    T.eq(Explore.catalogs_caption(mw), "Cataloghi di MangaWorld")
     NetStatus.set(true)
-    T.eq(Explore.sources_caption(), "Fonti · sei offline")
+    T.eq(Explore.catalogs_caption(mw), "Cataloghi di MangaWorld · sei offline")
+    ctx.settings:set("explore_source", "mangaworld")
     app:switch("explore")
-    T.contains(screen_text(), C.upper("Fonti · sei offline"))
+    T.contains(screen_text(), C.upper("Cataloghi di MangaWorld · sei offline"))
     NetStatus.set(nil)
-    for _, r in ipairs(e:hub_rows()) do T.ok(r.icon, "icona per " .. r.label) end
+    -- every catalogue of every source has an icon of the plugin
+    for _, s in ipairs(ctx:enabled_sources()) do
+        for _, l in ipairs(s.listings) do
+            local name = Explore.LISTING_ICONS[l.id] or "list"
+            T.ok(io.open(T.root .. "/tascabile.koplugin/icons/" .. name .. ".svg", "rb"), s.id .. "/" .. l.id .. ": icona " .. name)
+        end
+    end
+end)
+
+T.test("0.44.0: Esplora piena (mockup D2): le tue serie della fonte, prima le nuove, poi i cataloghi", function()
+    local Explore = require("tascabile/ui/screens/explore")
+    local all = ctx:enabled_sources()
+    local three = { ctx:source("mangaworld"), ctx:source("atsu"), ctx:source("batcave") }
+    local entries = {
+        { key = "mangaworld:b", source = "mangaworld", id = "b", title = "Beta", new_chapters = 0 },
+        { key = "mangaworld:a", source = "mangaworld", id = "a", title = "Alfa", new_chapters = 2 },
+        { key = "mangaworld:g", source = "mangaworld", id = "g", title = "Gamma", new_chapters = 5, reading_status = "dropped" },
+        { key = "atsu:d", source = "atsu", id = "d", title = "Delta", new_chapters = 1 },
+    }
+    local opened = {}
+    local function fake(sources, list, settings)
+        settings = settings or {}
+        return {
+            theme = app.theme,
+            hub = function() return true end,
+            cover_path = function() return nil end,
+            open_section = function(_, id) opened[#opened + 1] = id end,
+            open_series = function(_, it) opened[#opened + 1] = it.key end,
+            push = function(_, sc) opened[#opened + 1] = sc end,
+            refresh = function() end,
+            ctx = {
+                enabled_sources = function() return sources end,
+                settings = { get = function(_, k) return settings[k] end, set = function(_, k, v) settings[k] = v end },
+                library = { list = function() return list end },
+            },
+        }
+    end
+    local w, h = S.SCREEN_W, S.SCREEN_H - C.px(200)
+    local e = setmetatable({ app = fake(three, entries), title = "Esplora" }, { __index = Explore })
+    local by, news = e:library_by_source()
+    T.eq(news.mangaworld, 2, "i capitoli nuovi delle serie abbandonate non contano")
+    T.eq(news.atsu, 1)
+    T.eq(#by.mangaworld, 2, "niente serie abbandonate")
+    T.eq(by.mangaworld[1].title, "Alfa", "prima le serie con capitoli nuovi")
+    local built = e:build(w, h)
+    local bh = built:getSize().h
+    T.ok(bh <= h, "sta nell'altezza: " .. bh .. " > " .. h)
+    T.ok(bh >= h - C.px(40), "niente bianco in fondo: " .. bh .. " su " .. h)
+    local txt = S.render(built)
+    T.ok(txt:find("Alfa", 1, true) < txt:find("Beta", 1, true), "Alfa prima di Beta")
+    T.eq(txt:find("Gamma", 1, true), nil, "Gamma è abbandonata")
+    T.contains(txt, "2 capitoli nuovi · Novità ›")
+    T.contains(txt, "+2", "il numero sulla scheda di MangaWorld")
+    T.contains(txt, "+1", "e su quella di Atsumaru")
+    for _, l in ipairs(three[1].listings) do T.contains(txt, l.title, "riquadro " .. l.title) end
+    S.tap(built, "Alfa")
+    T.eq(opened[#opened], "mangaworld:a", "la copertina apre la serie")
+    S.tap(built, "Novità ›")
+    T.eq(opened[#opened], "updates")
+    -- little height: no covers, the series in one line, the catalogues still there
+    local small = e:build(w, C.px(540))
+    local stxt = S.render(small)
+    T.contains(stxt, "Alfa +2 · Beta", "le serie in una riga")
+    T.ok(small:getSize().h <= C.px(540), "sta anche in poco spazio")
+    local tiny = e:build(w, C.px(400))
+    T.ok(tiny:getSize().h <= C.px(400), "e in pochissimo: " .. tiny:getSize().h)
+    T.contains(S.render(tiny), "Più letti", "i cataloghi restano")
+    -- nothing followed in the chosen source (BatCave)
+    local b = setmetatable({ app = fake(three, entries, { explore_source = "batcave" }) }, { __index = Explore })
+    local btxt = S.render(b:build(w, h))
+    T.contains(btxt, "Non segui ancora serie su BatCave")
+    T.contains(btxt, C.upper("Cataloghi di BatCave"))
+    -- all the sources (5): cards on two rows, the screen still within its height
+    local five = setmetatable({ app = fake(all, entries) }, { __index = Explore })
+    local fb = five:build(w, h)
+    T.ok(fb:getSize().h <= h, "5 fonti: sta nell'altezza")
+    for _, src in ipairs(all) do T.contains(S.render(fb), src.name) end
+    -- landscape: within its height as well
+    local land = e:build(S.SCREEN_H, S.SCREEN_W - C.px(200))
+    T.ok(land:getSize().h <= S.SCREEN_W - C.px(200), "in orizzontale sta nell'altezza")
 end)
 
 T.test("V-03, V-04: il foglio di una scelta ha il titolo della riga e le stesse parole del valore", function()
@@ -4937,16 +5020,6 @@ T.test("§1.2: ogni schermata sta nell'altezza che riceve (stili, Paperwhite, or
         ctx.settings:set_source_enabled(def.id, true) -- every source: the longest Esplora
     end
     -- LibriMela 4 with its building blocks at their real heights (row_h 52, margin 28)
-    -- the source rows LibriMela's groups show on screen now
-    local function shown_rows(w, out)
-        out = out or {}
-        if type(w) ~= "table" then return out end
-        if w.lm_rows and w.lm_rows[1] and w.lm_rows[1].label ~= "Cerca in" and w.lm_rows[1].label ~= "Novità" then
-            for _, r in ipairs(w.lm_rows) do out[#out + 1] = r end
-        end
-        for _, child in ipairs(w) do shown_rows(child, out) end
-        return out
-    end
     local function lm_api()
         local function box(w, h) return C.box(w, h, app.theme.text) end
         return {
@@ -5025,23 +5098,16 @@ T.test("§1.2: ogni schermata sta nell'altezza che riceve (stili, Paperwhite, or
             local all = ctx:enabled_sources()
             local last = all[#all]
             a:switch("explore")
-            local e = a:current()
-            local lm_rows = shown_rows(a[1])
-            if (e.pages or 1) > 1 then
-                T.ok(#lm_rows > 0 and lm_rows[#lm_rows].label ~= last.name, "la prima pagina non arriva all'ultima fonte")
-                T.ok(#S.find_taps(a, "next.svg") > 0, "barra delle pagine con «avanti»")
-                S.tap(a, "next.svg")
-                T.eq(e.page, 2)
-                lm_rows = shown_rows(a[1])
-                check(a, "LibriMela Esplora pagina 2")
-            end
-            -- 0.40.0: only Novità above the sources, so they may all fit on one page;
-            -- either way the last one is shown whole, not under LibriMela's bar
-            T.eq(lm_rows[#lm_rows].label, last.name, "l'ultima fonte nell'ultima pagina")
-            lm_rows[#lm_rows].callback()
+            -- 0.44.0: every source is a card above the search, the last one too
+            local txt = S.render(a)
+            for _, s in ipairs(all) do T.contains(txt, s.name, "scheda di " .. s.name) end
+            S.tap(a, last.name)
+            T.eq(#a:stack(), 1, "l'ultima fonte si sceglie")
+            check(a, "LibriMela Esplora con l'ultima fonte scelta")
+            S.tap(a, last.name)
             T.eq(a:current().source.id, last.id, "e si apre")
             a:pop()
-            e.page = 1
+            ctx.settings:set("explore_source", nil)
         end
         screens(a, size[1] .. " LibriMela")
         a:close()
@@ -5573,8 +5639,9 @@ T.test("0.38.2: solo il vero cambio pagina è un «page»; schede, aprire e indi
     end
     p:close()
     T.same(bad, {}, "un cambio pagina che non chiede «page»")
-    -- 19 since 0.40.0 (Home, Libreria, Cronologia and the non-Mela Download gone)
-    T.ok(seen >= 19, "visti tutti i paginatori: " .. seen)
+    -- 19 since 0.40.0 (Home, Libreria, Cronologia and the non-Mela Download gone); 18 since
+    -- 0.44.0 (Esplora fills its height, no pages of sources)
+    T.ok(seen >= 18, "visti tutti i paginatori: " .. seen)
 end)
 
 T.test("0.38.3: «page» solo se la pagina cambia; conta per il refresh completo", function()

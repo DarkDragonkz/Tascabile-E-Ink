@@ -19,6 +19,7 @@ Settings.DEFAULTS = {
     library_columns = 3,          -- 2 | 3 | 4: colonne delle griglie dei cataloghi (Altro › Aspetto)
     library_sort = "last_read",   -- title | last_read | updated | added | unread | source
     library_filter = "all",
+    explore_source = nil,         -- la fonte scelta in Esplora (0.44.0); nil = la prima attiva
     chapter_order = "desc",       -- asc | desc
     download_dir = nil,           -- nil = <home>/Tascabile (calcolato all'avvio)
     online_cache_mb = 300,        -- capitoli letti online conservati temporaneamente

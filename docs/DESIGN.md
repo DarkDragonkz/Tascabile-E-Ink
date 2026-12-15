@@ -13,8 +13,16 @@ sottile. Dalla 0.40.0 (decisione dell'utente del 13/12/2026) non ci sono più gl
 Scaffale e Indice (0.8.0–0.39), né Home, Libreria e Cronologia proprie: sono quelle di
 LibriMela. Uno stile o un tema salvati prima restano nelle impostazioni e si leggono come Mela.
 
-Senza LibriMela attivo Tascabile si apre su Esplora (Novità, ricerca, fonti) e Altro, con la
-barra in basso a due voci e la riga «Per Libreria e Cronologia attiva LibriMela».
+Senza LibriMela attivo Tascabile si apre su Esplora e Altro, con la barra in basso a due voci
+e la riga «Per Libreria e Cronologia attiva LibriMela».
+
+Esplora (0.44.0, mockup «D2»): in cima le fonti come schede (quella scelta è nera, «+N» i
+capitoli nuovi che arrivano da lì; toccando la scheda già scelta si apre la pagina della fonte),
+la ricerca in tutte le fonti, «Le tue serie qui» (copertine delle serie che segui in quella
+fonte, prima quelle con capitoli nuovi; «Novità ›» a destra) e «Cataloghi di …» a riquadri.
+Niente bianco in fondo: l'altezza che avanza va alle copertine (2:3; più basse diventano anche
+più strette, e ne stanno di più) e poi ai riquadri. Con 4 o più fonti le schede sono su due
+righe, basse, con l'iniziale accanto al nome.
 
 *Altro → Aspetto → Colori*: **A colori** o **Bianco e nero**. In bianco e nero tutti
 i colori dell'interfaccia diventano grigi e anche le copertine vengono convertite in
