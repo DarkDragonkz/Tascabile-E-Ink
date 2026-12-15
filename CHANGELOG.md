@@ -4,6 +4,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.43.4] — 2026-12-15
+
 ### Corretto
 
 - **S-12 con LibriMela 4.11.1:** l'opzione `new_badge` di LibriMela arriva davvero alla
