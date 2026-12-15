@@ -4,6 +4,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.44.1] — 2026-12-15
+
+### Corretto
+
+- **Copertine dei manga nella Home e nella Libreria di LibriMela sul Kindle:** si vedeva solo
+  il riquadro grigio con il titolo. Sul Kindle KOReader dà la cartella delle impostazioni come
+  percorso relativo («./settings») e LibriMela usa solo copertine con un percorso completo
+  dentro la cartella del fornitore. Ora Tascabile usa il percorso completo della sua cartella
+  dati e la dichiara a LibriMela. Le copertine già scaricate si vedono subito, senza
+  riscaricarle.
+
 ## [0.44.0] — 2026-12-15
 
 ### Cambiato

@@ -336,6 +336,17 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   e la scheda «Continua a leggere» mostrava «2 nuovi» tre volte (badge, barra, «Riprendi»).
   Ora `items(o)` passa `new_badge`. Il test della 0.43.3 chiamava `M.items` direttamente; quello
   nuovo passa dal provider registrato. Visto sull'emulatore finto con LibriMela 4.11.1.
+- **0.44.1 (15/12/2026): copertine nella Home e nella Libreria di LibriMela sul Kindle.**
+  L'utente: «non vedo le copertine dei manga in home e in libreria». Dal Kindle (solo lettura):
+  log «Tascabile: dati in ./settings/tascabile»; `DataStorage:getSettingsDir()` è relativa, quindi
+  `cover_file` = `./settings/tascabile/covers/…` e `registry.coverOk` di LibriMela (4.10.29+:
+  assoluto, dentro `cover_dir` o `<impostazioni>/tascabile`, anch'essa relativa) le scarta tutte.
+  `Context.absolute` (realpath, poi cartella corrente) dopo `mkdirp`; il fornitore dichiara
+  `cover_dir = ctx.data_dir`. Vale anche per `online_dir`: `owns` confrontava il percorso
+  assoluto dei capitoli letti online con quello relativo. L'emulatore usava sempre percorsi
+  assoluti: riprodotto con la cartella dati «.» (KO_HOME=.) e serie finte con copertine in
+  cache: 0.44.0 riquadri grigi, 0.44.1 copertine in Home e Libreria. Test nuovo, che fallisce
+  togliendo l'una o l'altra metà della correzione.
 - **0.44.0 (15/12/2026): Esplora nuova (mockup «D2» scelto dall'utente: «usa bene tutto lo
   spazio»).** Fonti in cima come schede (`explore_source` nelle impostazioni), ricerca in tutte le
   fonti, «Le tue serie qui» (copertine con `Grid.cell`, solo il titolo) e «Cataloghi di …» a
