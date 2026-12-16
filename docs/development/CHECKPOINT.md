@@ -336,6 +336,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   e la scheda «Continua a leggere» mostrava «2 nuovi» tre volte (badge, barra, «Riprendi»).
   Ora `items(o)` passa `new_badge`. Il test della 0.43.3 chiamava `M.items` direttamente; quello
   nuovo passa dal provider registrato. Visto sull'emulatore finto con LibriMela 4.11.1.
+- **0.44.5 (16/12/2026): revisione della 0.44.3** (`correzioni/revisione-41406-0443-codice.md`).
+  `C.lm_back_head` passa a `screenHead` testo grigio e pulsanti insieme (un `hgroup`) quando ci
+  sono sia `trailing` sia `actions`; resta il limite del 40% (oltre, testata di Tascabile).
+  Esplora: `Explore.NAME_MIN_W` (90 dp): sotto, la scheda bassa mette il nome su tutta la riga
+  senza iniziale, il numero accanto alla didascalia, e il nome scende fino a 11 pt per restare
+  intero; «via gateway» da solo quando la didascalia intera non ci sta. Test con le larghezze
+  vere (`max_width`), non più solo `S.render`. Mutazioni uccise: TA-f (limite del 40%), testo
+  grigio tolto, schede strette, nome che si stringe, «via gateway» corto.
 - **0.44.4 (16/12/2026): «Riavvia» in Aggiornamenti.** `Updater.status` dopo un'installazione
   dà lo stato `restart` (prima `available`, e LibriMela proponeva di nuovo «Aggiorna»); la nota
   «Installata la X: riavvia KOReader» resta per le LibriMela prima della 4.14.7. Test in

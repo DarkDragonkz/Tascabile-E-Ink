@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.44.5] — 2026-12-16
+
+### Corretto
+
+- **Dentro LibriMela, pagine con «‹ titolo» e pulsanti:** torna il testo grigio accanto ai
+  pulsanti. In Download si legge di nuovo «3 elementi», nella ricerca dentro una fonte il nome
+  della fonte.
+- **Esplora in orizzontale:** nelle schede strette delle fonti il nome ha tutta la riga (senza
+  l'iniziale) e un nome lungo come «Read Comics Online» si stringe un po' invece di essere tagliato.
+  Il numero dei capitoli nuovi va accanto alla riga sotto.
+- **Fonti attraverso il Network Gateway:** quando «Inglese · via gateway» non ci sta, la scheda
+  scrive solo «via gateway», intero.
+
 ## [0.44.4] — 2026-12-16
 
 ### Corretto
