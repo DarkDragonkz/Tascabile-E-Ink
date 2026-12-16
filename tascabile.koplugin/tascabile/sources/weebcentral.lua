@@ -32,6 +32,7 @@ local WeebCentral = Base.extend({
     lang = "en",
     kind = model.KIND_MANGA,
     base_url = BASE,
+    icon_url = BASE .. "/static/images/apple-touch-icon.png", -- 0.45.0: Explore's card
     hosts = { "weebcentral.com", "www.weebcentral.com" },
     image_hosts = nil, -- any public https host (scan CDNs rotate)
     reading_direction = "rtl",

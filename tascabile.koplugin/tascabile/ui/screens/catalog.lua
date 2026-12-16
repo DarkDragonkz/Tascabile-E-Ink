@@ -7,6 +7,7 @@ aperta, così tornare indietro non rifà le richieste.
 
 local C = require("tascabile/ui/components")
 local Grid = require("tascabile/ui/grid")
+local text = require("tascabile/util/text")
 
 local Catalog = {}
 Catalog.__index = Catalog
@@ -147,26 +148,75 @@ function Catalog:on_page(delta)
     self.app:refresh("page")
 end
 
+--- Valore scelto di un filtro, a parole («Qualsiasi» se nessuno).
+function Catalog:filter_value(def)
+    local current = self.filters[def.id]
+    for _, opt in ipairs(def.options) do
+        if opt[1] == current then return opt[2], true end
+    end
+    return "Qualsiasi", false
+end
+
+--- Scelta del valore di un filtro (dal menu dei filtri o dalla sua capsula).
+function Catalog:filter_menu(def)
+    local current = self.filters[def.id]
+    -- V-02: the current value ticked
+    local choices = { { text = (current == nil and "✓ " or "") .. "Qualsiasi", callback = function() self.filters[def.id] = nil self:reset() end } }
+    for _, opt in ipairs(def.options) do
+        choices[#choices + 1] = { text = (opt[1] == current and "✓ " or "") .. opt[2], callback = function() self.filters[def.id] = opt[1] self:reset() end }
+    end
+    self.app:menu(def.title, choices)
+end
+
 function Catalog:edit_filters()
     local app = self.app
     local items = {}
     for _, def in ipairs(self.source.filters) do
-        local current = self.filters[def.id]
-        local current_label = "Qualsiasi"
-        for _, opt in ipairs(def.options) do
-            if opt[1] == current then current_label = opt[2] end
-        end
-        items[#items + 1] = { text = def.title .. ": " .. current_label, callback = function()
-            -- V-02: the current value ticked
-            local choices = { { text = (current == nil and "✓ " or "") .. "Qualsiasi", callback = function() self.filters[def.id] = nil self:reset() end } }
-            for _, opt in ipairs(def.options) do
-                choices[#choices + 1] = { text = (opt[1] == current and "✓ " or "") .. opt[2], callback = function() self.filters[def.id] = opt[1] self:reset() end }
-            end
-            app:menu(def.title, choices)
-        end }
+        items[#items + 1] = { text = def.title .. ": " .. self:filter_value(def), callback = function() self:filter_menu(def) end }
     end
     items[#items + 1] = { text = "Azzera filtri", callback = function() self.filters = {} self:reset() end }
     app:menu("Filtri · " .. self.source.name, items)
+end
+
+--- 0.45.0 («Mela × giornale»): sopra la griglia l'etichetta con la fonte e quanti
+-- titoli sono arrivati; se la fonte ha filtri, le capsule dei filtri (tocco: la scelta
+-- del valore, come dal menu ⚲), nera quella con un valore, e «Azzera». Le capsule che
+-- non entrano restano nel menu dei filtri in alto.
+function Catalog:head(w)
+    local theme = self.app.theme
+    local pad = C.page_pad(C.px(16))
+    local inner = w - pad * 2
+    local n = #self.items
+    local count = text.thousands(n) .. (self.has_more and "+" or "") .. (n == 1 and " titolo" or " titoli")
+    local rows = { C.vspace(C.px(6)), C.hgroup({ C.hspace(pad), C.section_label(theme, inner, self.source.name .. " · " .. count) }) }
+    local defs = self.source.filters or {}
+    if #defs > 0 then
+        local chip_h = C.px(44) -- S-11: touch areas of at least 44
+        local gap = C.px(8)
+        local line, used, any = {}, 0, false
+        for _, def in ipairs(defs) do any = any or select(2, self:filter_value(def)) end
+        -- with a filter chosen «Azzera» always has its room, at the end of the row
+        local reset = any and C.chip(theme, "Azzera", {}) or nil
+        local room = inner - (reset and reset:getSize().w + gap or 0)
+        local function add(chip, cb, limit)
+            local cw = chip:getSize().w
+            if used + (used > 0 and gap or 0) + cw > limit then return false end
+            if used > 0 then line[#line + 1] = C.hspace(gap) used = used + gap end
+            line[#line + 1] = C.tap(C.center(cw, chip_h, chip), cb, nil, cw, chip_h)
+            used = used + cw
+            return true
+        end
+        for _, def in ipairs(defs) do
+            local value, set = self:filter_value(def)
+            local chip = C.chip(theme, def.title .. ": " .. value, { active = set, dropdown = true })
+            if not add(chip, function() self:filter_menu(def) end, room) then break end
+        end
+        if reset then add(reset, function() self.filters = {} self:reset() end, inner) end
+        rows[#rows + 1] = C.vspace(C.px(4))
+        rows[#rows + 1] = C.hgroup({ C.hspace(pad), C.hgroup(line, "center") })
+    end
+    rows[#rows + 1] = C.vspace(C.px(10))
+    return C.vgroup(rows, "left")
 end
 
 function Catalog:build(w, h)
@@ -205,13 +255,15 @@ function Catalog:build(w, h)
             self.query and "Prova con un altro titolo o con meno filtri." or "Questa lista è vuota.")
     end
     return (C.paged(theme, w, h, function(body_h)
-        self.layout_per_page = Grid.layout(w, body_h, cols).per_page
+        local head = self:head(w)
+        local grid_h = body_h - head:getSize().h
+        self.layout_per_page = Grid.layout(w, grid_h, cols).per_page
         local items = self.items
         if self.query then items = Grid.mark_library(app.ctx, items, self.source and self.source.id) end
-        local grid = Grid.build(app, self, items, self.page, w, body_h, cols, {
+        local grid = Grid.build(app, self, items, self.page, w, grid_h, cols, {
             on_tap = function(item) app:open_series(item) end,
         })
-        return grid, self:page_count()
+        return C.vgroup({ head, grid }, "left"), self:page_count()
     end, function() return self.page end, function(p) self:on_page(p - self.page) end))
 end
 

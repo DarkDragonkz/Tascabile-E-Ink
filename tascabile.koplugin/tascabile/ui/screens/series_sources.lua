@@ -250,7 +250,7 @@ function SeriesSources:build(w, h)
         local primary = i == 1
         local trailing
         if primary then
-            trailing = C.text(theme, "Principale", 15, { bold = true })
+            trailing = C.tag(theme, "Principale") -- 0.45.0: a black tag
         else
             local bw = C.px(170)
             local unlink = C.button(theme, "Scollega", C.px(44), function() self:unlink(k) end,

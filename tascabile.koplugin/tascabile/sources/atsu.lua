@@ -37,6 +37,7 @@ local Atsu = Base.extend({
     lang = "en",
     kind = model.KIND_MANGA,
     base_url = BASE,
+    icon_url = BASE .. "/favicon/apple-touch-icon.png", -- 0.45.0: Explore's card
     hosts = { "atsu.moe" },
     image_hosts = { "cdn.atsu.moe" },
     reading_direction = "rtl",

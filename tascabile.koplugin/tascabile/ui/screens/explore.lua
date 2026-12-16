@@ -158,7 +158,10 @@ function Explore:source_card(source, w, h, chosen, count)
     local sq = C.px(big and 34 or 32)
     local letter = C.title_text(theme, (source.name or "?"):sub(1, 1):upper(), 18,
         { color = chosen and theme.text or theme.bg })
-    local initial = frame(sq, sq, chosen and theme.bg or theme.text, C.px(9), C.center(sq, sq, letter))
+    -- 0.45.0: the source's own logo when it arrived (downloaded once, then from the
+    -- cache; never for a source taken out of Tascabile), else its initial
+    local logo = self:logo(source, sq)
+    local initial = logo or frame(sq, sq, chosen and theme.bg or theme.text, C.px(9), C.center(sq, sq, letter))
     local badge, bw, bh = nil, 0, C.px(big and 22 or 20)
     if (count or 0) > 0 then
         local t = C.text(theme, "+" .. count, big and 12 or 11, { bold = true, color = chosen and theme.text or theme.bg })
@@ -218,6 +221,14 @@ function Explore:source_card(source, w, h, chosen, count)
     return C.tap(card, function() self:tap_source(source, chosen) end, nil, w, h)
 end
 
+--- Logo della fonte (`source.icon_url`), nil finché non c'è: la scheda mostra l'iniziale
+-- e si ridisegna quando arriva.
+function Explore:logo(source, size)
+    if not source.icon_url then return nil end
+    local path = self.app:cover_path(self, source.icon_url, (source.base_url or "") .. "/", source.id)
+    return C.logo(self.app.theme, path, size)
+end
+
 --- Colonne e righe delle schede: fino a 3 per riga (4 fonti: 2 per riga). 0.44.3
 -- (revisione della 0.44.1, 2): meno colonne quando una scheda sarebbe più stretta di
 -- CARD_MIN_W (in orizzontale la colonna di sinistra è stretta: nomi di 10-29 px).
@@ -259,22 +270,7 @@ end
 --- Etichetta di sezione: quadratino d'accento, maiuscoletto, riga nera sotto; a destra
 -- un collegamento facoltativo.
 function Explore:label(w, text, right, right_cb)
-    local theme = self.app.theme
-    local h = C.px(30)
-    local sq = C.px(9)
-    local mark = C.tint(theme, C.box(sq, sq, theme.text))
-    local rw = 0
-    local link
-    if right then
-        local r = C.text(theme, right, 13, { bold = true, color = theme.text, max_width = math.floor(w * 0.55) })
-        rw = r:getSize().w + C.px(4)
-        link = C.right(rw, h, r)
-        if right_cb then link = C.tap(link, right_cb, nil, rw, h) end
-    end
-    local l = C.label_text(theme, C.upper(text), 13, { color = theme.text, max_width = w - rw - sq - C.px(12) })
-    local line = { C.left(w - rw, h, C.hgroup({ mark, C.hspace(C.px(8)), l }, "center")) }
-    if link then line[#line + 1] = link end
-    return C.vgroup({ C.hgroup(line, "center"), C.box(w, math.max(1, C.px(1.5)), theme.text) }, "left")
+    return C.section_label(self.app.theme, w, text, right, right_cb)
 end
 
 --- Riquadro di un catalogo: icona in un cerchio bianco, nome.

@@ -27,6 +27,8 @@ local MangaWorld = Base.extend({
     lang = "it",
     kind = model.KIND_MANGA,
     base_url = BASE,
+    -- 0.45.0: the icon the site publishes for phones (Explore's card)
+    icon_url = BASE .. "/public/assets/seo/apple-icon-180x180.png",
     hosts = { "www.mangaworld.me", "mangaworld.me" },
     image_hosts = { "cdn.mangaworld.me", "*.mangaworld.me" },
     reading_direction = "rtl",

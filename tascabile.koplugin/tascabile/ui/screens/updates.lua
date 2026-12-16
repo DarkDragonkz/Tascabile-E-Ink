@@ -7,6 +7,7 @@ in background che consumerebbero batteria e Wi-Fi).
 local logger = require("logger")
 local C = require("tascabile/ui/components")
 local Grid = require("tascabile/ui/grid")
+local text = require("tascabile/util/text")
 
 local Updates = {}
 Updates.__index = Updates
@@ -135,15 +136,22 @@ function Updates:build(w, h)
     elseif self.running then status = string.format("Controllo in corso: %d di %d serie", self.done, self.total)
     elseif self.total > 0 then status = string.format("Controllate %d serie", self.done) .. (#self.errors > 0 and (" · " .. #self.errors .. " errori") or "")
     else status = "Tocca l'icona di aggiornamento in alto per cercare nuovi capitoli nelle serie della libreria." end
-    -- the state as grey text under the header, like LibriMela's subtitles
-    items[#items + 1] = C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(C.px(20)),
-        C.text(theme, status, 15, { color = theme.text2, max_width = w - C.px(40) }) }), C.vspace(C.px(12)) })
-    local err_rows = self:error_rows(w)
-    if err_rows then items[#items + 1] = err_rows end
     local list = {}
     for _, entry in ipairs(app.ctx.library:list("all", "updated")) do
         if (entry.new_chapters or 0) > 0 then list[#list + 1] = entry end
     end
+    local pad = C.page_pad(C.px(20))
+    local stats = #list > 0 and not self.running and not self.offline and self:stats(w - pad * 2)
+    if stats then
+        -- 0.45.0 («Mela × giornale»): with news, the numbers instead of the grey line
+        items[#items + 1] = C.vgroup({ C.vspace(C.px(12)), C.hgroup({ C.hspace(pad), stats }), C.vspace(C.px(14)) })
+    else
+        -- the state as grey text under the header, like LibriMela's subtitles
+        items[#items + 1] = C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(pad),
+            C.text(theme, status, 15, { color = theme.text2, max_width = w - pad * 2 }) }), C.vspace(C.px(12)) })
+    end
+    local err_rows = self:error_rows(w)
+    if err_rows then items[#items + 1] = err_rows end
     if #list == 0 then
         items[#items + 1] = C.empty_state(theme, w, C.px(260), "Nessun nuovo capitolo", self.total > 0 and "La libreria è aggiornata." or nil)
         return C.vgroup(items)
@@ -157,8 +165,29 @@ function Updates:build(w, h)
     return C.vgroup(items)
 end
 
-local function new_label(n)
-    return n == 1 and "1 nuovo" or (n .. " nuovi")
+--- Numeri grandi in cima (0.45.0): capitoli nuovi (nel colore di richiamo), serie, e
+-- quante serie ha guardato l'ultimo controllo. nil se non entrano in `max_w`.
+function Updates:stats(max_w)
+    local theme = self.app.theme
+    local chapters, series = 0, 0
+    for _, entry in ipairs(self.app.ctx.library:list("all", "updated")) do
+        local n = tonumber(entry.new_chapters) or 0
+        if n > 0 then chapters, series = chapters + n, series + 1 end
+    end
+    local parts = { C.stat(theme, text.thousands(chapters), chapters == 1 and "Capitolo nuovo" or "Capitoli nuovi", { highlight = true }),
+        C.hspace(C.px(34)), C.stat(theme, text.thousands(series), "Serie") }
+    if self.total > 0 then
+        parts[#parts + 1] = C.hspace(C.px(34))
+        parts[#parts + 1] = C.stat(theme, text.thousands(self.done), "Controllate")
+    end
+    local row = C.hgroup(parts, "top")
+    if row:getSize().w > max_w then return nil end
+    return row
+end
+
+--- «+3 / NUOVI» a destra della riga di una serie.
+local function new_stat(theme, n)
+    return C.stat(theme, "+" .. n, n == 1 and "Nuovo" or "Nuovi", { highlight = true, size = 28, align = "right" })
 end
 
 --- Elenco delle serie con capitoli nuovi: copertina piccola, titolo, fonte e
@@ -180,7 +209,7 @@ function Updates:rows(list, w, body_h)
         out[#out + 1] = C.row(theme, row_w, {
             title = e.title or e.key,
             subtitle = src and src.name or nil,
-            right = new_label(e.new_chapters),
+            trailing = new_stat(theme, e.new_chapters),
             height = row_h,
             leading = C.cover(theme, path, thumb_w, thumb_h, ""),
             leading_w = thumb_w + C.px(14),

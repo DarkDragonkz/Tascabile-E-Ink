@@ -220,6 +220,85 @@ function Search:_mela_groups(w, inner, row_h, thumb_w, thumb_h, per_of, compact)
     return C.vgroup(items)
 end
 
+--- 0.45.0 («Mela × giornale»): per ogni fonte l'etichetta col numero dei risultati e
+-- «Mostra tutti ›», sotto una fila di copertine (come «Le tue serie qui» di Esplora):
+-- più risultati a colpo d'occhio dell'elenco. Ricerca in corso, errori (con «Riprova») e
+-- «Nessun risultato» restano una riga di testo. nil se le copertine verrebbero troppo
+-- basse: allora resta l'elenco (build_mela).
+Search.STRIP_MIN = 90 -- dp
+Search.STRIP_CELL = 96 -- dp: larghezza minima di una copertina
+
+function Search:build_strips(w, h)
+    local app, theme = self.app, self.app.theme
+    local pad = C.page_pad(C.px(16))
+    local inner = w - pad * 2
+    local label_h = C.section_label_h()
+    local after_label, block_gap, line_h = C.px(8), C.px(14), C.px(52)
+    local caption_h = C.px(6) + C.text(theme, "Ag", 15, { bold = true }):getSize().h
+        + C.text(theme, "Ag", 13):getSize().h
+    local with, fixed = 0, C.px(6)
+    for _, group in ipairs(self.groups) do
+        fixed = fixed + label_h + after_label + block_gap
+        if group.result and #group.result.items > 0 and not group.loading and not group.error then
+            with = with + 1
+        else
+            fixed = fixed + line_h
+        end
+    end
+    if with == 0 then return nil end
+    local sgap = C.px(12)
+    local cols = math.max(3, math.min(6, math.floor((inner + sgap) / (C.px(Search.STRIP_CELL) + sgap))))
+    local cell_w = math.floor((inner - sgap * (cols - 1)) / cols)
+    local cover_h = math.min(math.floor(cell_w * 1.5), math.floor((h - fixed) / with) - caption_h)
+    if cover_h < C.px(Search.STRIP_MIN) then return nil end
+    if cover_h < math.floor(cell_w * 1.5) then
+        -- lower covers are narrower too (2:3): more of them in the row
+        cols = math.max(cols, math.min(8, math.floor((inner + sgap) / (math.floor(cover_h / 1.5) + sgap))))
+        cell_w = math.min(math.floor((inner - sgap * (cols - 1)) / cols), math.floor(cover_h / 1.5))
+    end
+    local spacing = cols > 1 and math.floor((inner - cell_w * cols) / (cols - 1)) or 0
+    local L = { cell_w = cell_w, cover_h = cover_h, cell_h = cover_h + caption_h }
+    local items = { C.vspace(C.px(6)) }
+    local function line(widget) return C.hgroup({ C.hspace(pad), C.left(inner, line_h, widget) }) end
+    for _, group in ipairs(self.groups) do
+        local source = group.source
+        local count = group.result and #group.result.items or 0
+        local label = source.name
+        if count > 0 then
+            label = label .. " · " .. count .. ((group.result.has_more and "+") or "") .. (count == 1 and " risultato" or " risultati")
+        end
+        local more = count > 0 and (count > cols or group.result.has_more)
+        local function show_all()
+            local Catalog = require("tascabile/ui/screens/catalog")
+            app:push(Catalog.new(app, { source = source, query = self.query }))
+        end
+        items[#items + 1] = C.hgroup({ C.hspace(pad), C.section_label(theme, inner, label,
+            more and "Mostra tutti ›" or nil, more and show_all or nil) })
+        items[#items + 1] = C.vspace(after_label)
+        if group.loading then
+            items[#items + 1] = line(C.text(theme, "Ricerca in corso…", 16, { color = theme.text2 }))
+        elseif group.error then
+            local msg = C.error_title(group.error, "Ricerca non riuscita") .. ": " .. (group.error.message or "Errore")
+            local t = C.textbox(theme, msg .. " · Riprova", inner, 14, { height = line_h })
+            items[#items + 1] = C.tap(line(t), function() self:retry(group) end, nil, w, line_h)
+        elseif count == 0 then
+            items[#items + 1] = line(C.text(theme, "Nessun risultato", 16, { color = theme.text2 }))
+        else
+            local marked = Grid.mark_library(app.ctx, group.result.items, source.id)
+            local cells = { C.hspace(pad) }
+            for i = 1, math.min(cols, count) do
+                if i > 1 then cells[#cells + 1] = C.hspace(spacing) end
+                cells[#cells + 1] = Grid.cell(app, self, marked[i], L, { on_tap = function(it) app:open_series(it) end })
+            end
+            items[#items + 1] = C.hgroup(cells, "top")
+        end
+        items[#items + 1] = C.vspace(block_gap)
+    end
+    local built = C.vgroup(items, "left")
+    if built:getSize().h > h then return nil end
+    return built
+end
+
 function Search:build(w, h)
     local app, theme = self.app, self.app.theme
     local offline = self:common_offline_error()
@@ -232,7 +311,7 @@ function Search:build(w, h)
     if #self.groups == 0 then
         return C.empty_state(theme, w, h, "Nessuna fonte attiva", "Attiva una fonte in " .. app:settings_path("Fonti") .. ".")
     end
-    return self:build_mela(w, h)
+    return self:build_strips(w, h) or self:build_mela(w, h)
 end
 
 return Search

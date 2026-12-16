@@ -263,10 +263,14 @@ function Downloads:status_card(w, rows)
     end
     if waiting > 0 then others[#others + 1] = text.thousands(waiting) .. " in attesa" end
     if failed > 0 then others[#others + 1] = failed .. (failed == 1 and " non riuscito" or " non riusciti") end
-    local lines = {
-        C.vspace(C.px(14)),
-        C.hgroup({ C.hspace(pad), C.text(theme, state, 20, { bold = true, max_width = text_w }) }),
-    }
+    -- 0.45.0 («Mela × giornale»): with a chapter under way the state is a small-caps
+    -- label over the chapter (serif) and its big percentage, like «Continua a leggere»
+    local lines = { C.vspace(C.px(14)) }
+    if focus_row then
+        lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.label_text(theme, C.upper(state), 12, { max_width = text_w }) })
+    else
+        lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.text(theme, state, 20, { bold = true, max_width = text_w }) })
+    end
     local function minutes(at)
         local mins = math.max(1, math.ceil(((at or 0) - os.time()) / 60))
         return mins .. (mins == 1 and " minuto" or " minuti")
@@ -291,9 +295,9 @@ function Downloads:status_card(w, rows)
     end
     if focus_row then
         local pct = p and p.total and p.total > 0 and math.floor(p.done * 100 / p.total) or nil
-        local pw = pct and C.highlight_text(theme, pct .. "%", 17) or nil
+        local pw = pct and C.tint(theme, C.title_text(theme, pct .. "%", 34)) or nil
         local tw = text_w - (pw and pw:getSize().w + C.px(10) or 0)
-        local t = C.text(theme, focus_row.full_title, 16, { max_width = tw })
+        local t = C.title_text(theme, focus_row.full_title, 20, { max_width = tw })
         lines[#lines + 1] = C.vspace(C.px(6))
         lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.left(tw, math.max(t:getSize().h, pw and pw:getSize().h or 0), t),
             pw and C.right(text_w - tw, pw:getSize().h, pw) or C.hspace(0) })
@@ -328,7 +332,7 @@ function Downloads:status_card(w, rows)
             end, { primary = true, height = C.px(42) })
             or C.button(theme, "Riprova i non riusciti", bw, function() Bulk.retry_failed(app) end, { primary = true, height = C.px(42) }),
             C.hspace(C.px(12)),
-            C.tap(C.center(bw, C.px(42), C.text(theme, "Gestisci coda", 17, { bold = true })), function() self:queue_menu() end, nil, bw, C.px(42)),
+            C.button(theme, "Gestisci coda", bw, function() self:queue_menu() end, { outline = true, height = C.px(42) }),
         })
     end
     lines[#lines + 1] = C.vspace(C.px(14))

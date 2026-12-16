@@ -64,25 +64,75 @@ function Details:facts()
     return out
 end
 
---- Riga dei dati: etichetta grigia sopra, valore sotto (anche su più righe).
+--- 0.45.0 («Mela × giornale»): etichetta in maiuscoletto grigio sopra, valore con le
+-- grazie sotto; i dati brevi stanno a due a due sulla stessa riga.
+Details.VALUE_SIZE = 17
+
+--- Valore di un dato nel carattere dei titoli, largo `width`.
+function Details:value_box(s, width)
+    return C.textbox(self.app.theme, s, width, Details.VALUE_SIZE, { font = C.style.title_font })
+end
+
+--- Una colonna di dato: etichetta sopra, valore sotto (anche su più righe).
 -- `value` può essere un widget già misurato (un pezzo di un valore lungo).
-function Details:fact_row(w, label, value)
+function Details:fact_cell(label, value, width)
     local theme = self.app.theme
-    local pad = C.px(16)
-    if type(value) == "string" then value = C.textbox(theme, value, C.group_inner_w(w) - pad * 2, 17) end
+    if type(value) == "string" then value = self:value_box(value, width) end
     return C.vgroup({
-        C.vspace(C.px(10)),
-        C.hgroup({ C.hspace(pad), C.text(theme, label, 14, { color = theme.text2 }) }),
-        C.vspace(C.px(2)),
-        C.hgroup({ C.hspace(pad), value }),
-        C.vspace(C.px(10)),
-    })
+        C.label_text(theme, C.upper(label), 12, { color = theme.text2, max_width = width }),
+        C.vspace(C.px(3)),
+        value,
+    }, "left")
+end
+
+--- Riga dei dati: uno o due dati (`pair`: il secondo, su metà riga ciascuno).
+function Details:fact_row(w, label, value, pair)
+    local pad = C.px(16)
+    local inner = C.group_inner_w(w) - pad * 2
+    local body
+    if pair then
+        local gap = C.px(20)
+        local half = math.floor((inner - gap) / 2)
+        local a = self:fact_cell(label, value, half)
+        local b = self:fact_cell(pair.label, pair.value, inner - gap - half)
+        local hh = math.max(a:getSize().h, b:getSize().h)
+        -- the left column is half wide whatever its text, so the right one lines up
+        body = C.hgroup({ C.top(half, hh, a), C.hspace(gap), b }, "top")
+    else
+        body = self:fact_cell(label, value, inner)
+    end
+    return C.vgroup({ C.vspace(C.px(10)), C.hgroup({ C.hspace(pad), body }), C.vspace(C.px(10)) })
+end
+
+--- Dati brevi a due a due: un dato è breve se il valore entra in mezza riga
+-- (Generi e Altri titoli mai: sono elenchi).
+function Details:pairs(facts, w)
+    local theme = self.app.theme
+    local inner = C.group_inner_w(w) - C.px(32)
+    local half = math.floor((inner - C.px(20)) / 2)
+    local function short(f)
+        if not f or f.label == "Generi" or f.label == "Altri titoli" then return false end
+        return C.title_text(theme, f.value, Details.VALUE_SIZE):getSize().w <= half
+            and C.label_text(theme, C.upper(f.label), 12):getSize().w <= half
+    end
+    local out, i = {}, 1
+    while i <= #facts do
+        local f = facts[i]
+        if short(f) and short(facts[i + 1]) then
+            out[#out + 1] = { label = f.label, value = f.value, pair = facts[i + 1] }
+            i = i + 2
+        else
+            out[#out + 1] = f
+            i = i + 1
+        end
+    end
+    return out
 end
 
 --- Parole della trama che entrano in `h` a partire dalla parola `first`
 -- (ricerca binaria sull'altezza del testo). Restituisce il widget e l'indice seguente.
-local function fit_words(theme, words, first, width, h, size)
-    local function box(last) return C.textbox(theme, table.concat(words, " ", first, last), width, size) end
+local function fit_words(theme, words, first, width, h, size, font)
+    local function box(last) return C.textbox(theme, table.concat(words, " ", first, last), width, size, { font = font }) end
     if box(#words):getSize().h <= h then return box(#words), #words + 1 end
     local lo, hi = first, #words
     while lo < hi do
@@ -130,7 +180,7 @@ function Details:paginate(w, h)
     end
     -- the details: whole rows while they fit; a value taller than the space left
     -- (some sources list long alternative titles) goes on word by word, «(segue)»
-    local facts = self:facts()
+    local facts = self:pairs(self:facts(), w)
     local caption = C.group_header(theme, w, "Dettagli")
     local cap_h = caption:getSize().h
     local value_w = C.group_inner_w(w) - C.px(32)
@@ -142,7 +192,7 @@ function Details:paginate(w, h)
     end
     while i <= #facts do
         local f = facts[i]
-        local row = self:fact_row(w, f.label, f.value)
+        local row = self:fact_row(w, f.label, f.value, f.pair)
         taken[#taken + 1] = row
         local try = C.group(theme, w, taken)
         if used + cap_h + try:getSize().h <= h then
@@ -154,12 +204,15 @@ function Details:paginate(w, h)
             local probe = {}
             for k, r in ipairs(taken) do probe[k] = r end
             probe[#probe + 1] = self:fact_row(w, f.label, "x")
-            local base = C.group(theme, w, probe):getSize().h - C.textbox(theme, "x", value_w, 17):getSize().h
+            local base = C.group(theme, w, probe):getSize().h - self:value_box("x", value_w):getSize().h
             local room = h - used - cap_h - base
             local value_words = {}
             for word in f.value:gmatch("%S+") do value_words[#value_words + 1] = word end
             local box, nxt
-            if room > C.px(60) then box, nxt = fit_words(theme, value_words, 1, value_w, room, 17) end
+            -- a pair of short facts never splits: it goes to the next page whole
+            if room > C.px(60) and not f.pair then
+                box, nxt = fit_words(theme, value_words, 1, value_w, room, Details.VALUE_SIZE, C.style.title_font)
+            end
             if box and nxt > 1 then
                 taken[#taken + 1] = self:fact_row(w, f.label, box)
                 group = C.group(theme, w, taken)

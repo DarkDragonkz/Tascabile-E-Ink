@@ -363,6 +363,30 @@ function C.cover(theme, path, w, h, title)
     })
 end
 
+--- 0.45.0: logo di una fonte (l'icona che il sito pubblica per i telefoni), adattato
+-- a un quadrato `size` su fondo chiaro; in grigio senza colori. nil senza `path`.
+function C.logo(theme, path, size)
+    if type(path) ~= "string" then return nil end
+    C.images_drawn = true
+    local gray = not theme.color
+    local bb = cached_cover(path, size, size, gray)
+    local inner
+    if bb then
+        inner = ImageWidget:new({ image = bb, image_disposable = false,
+            width = bb:getWidth(), height = bb:getHeight(), scale_factor = 1 })
+    else
+        local g = gray and gray_image(path)
+        inner = ImageWidget:new({ file = (not g) and path or nil, image = g or nil,
+            image_disposable = g and true or nil, width = size, height = size,
+            scale_factor = 0, file_do_cache = false })
+    end
+    return FrameContainer:new({
+        bordersize = 0, padding = 0, margin = 0, radius = C.px(9),
+        background = theme.bg, width = size, height = size,
+        C.center(size, size, inner),
+    })
+end
+
 --- Badge rotondo nero con un numero (capitoli nuovi), stile Mela.
 function C.round_badge(theme, label, size)
     local t = C.text(theme, label, size or 14, { bold = true, color = theme.bg })
@@ -528,9 +552,10 @@ function C.button(theme, label, w, callback, opts)
     opts = opts or {}
     local h = opts.height or C.px(44)
     -- black primary, light grey secondary, no outline
-    local bg = opts.primary and theme.text or theme.surface
+    local bg = opts.primary and theme.text or (opts.outline and theme.bg) or theme.surface
     local fg = opts.primary and theme.bg or theme.text
-    local border = 0
+    -- `outline`: white with a grey ring, for a button on a grey card (Download, 0.45.0)
+    local border = (opts.outline and not opts.primary) and math.max(1, C.px(1.5)) or 0
     local label_w = w - C.px(16) - ((opts.dropdown and not opts.primary) and C.px((opts.size or 17) + 4) or 0)
     local t
     if opts.icon and not opts.primary then
@@ -541,7 +566,7 @@ function C.button(theme, label, w, callback, opts)
     end
     local content = C.center(w - border * 2, h - border * 2, with_dropdown(theme, t, { dropdown = opts.dropdown, active = opts.primary }, opts.size or 17))
     local frame = FrameContainer:new({
-        bordersize = border, color = theme.text,
+        bordersize = border, color = opts.outline and (theme.border or theme.separator) or theme.text,
         padding = 0, margin = 0, radius = C.radius_for(h),
         background = bg, width = w, height = h,
         content,
@@ -669,6 +694,66 @@ function C.row(theme, w, opts)
         return C.tap(row, opts.callback, opts.hold, w, h)
     end
     return row
+end
+
+--- Etichetta di sezione «Mela × giornale» (Esplora D2, 0.45.0 su tutte le schermate):
+-- quadratino nel colore di richiamo, maiuscoletto, riga nera sotto; a destra un
+-- collegamento facoltativo (`right` testo con `right_cb`, oppure un widget già fatto).
+-- `h`: altezza della riga (30; 44 quando a destra ci sono aree da toccare).
+C.LABEL_H = 30
+function C.section_label(theme, w, label, right, right_cb, h)
+    h = h or C.px(C.LABEL_H)
+    local sq = C.px(9)
+    local mark = C.tint(theme, C.box(sq, sq, theme.text))
+    local rw = 0
+    local link
+    if type(right) == "string" then
+        local r = C.text(theme, right, 13, { bold = true, color = theme.text, max_width = math.floor(w * 0.55) })
+        rw = r:getSize().w + C.px(4)
+        link = C.right(rw, h, r)
+        if right_cb then link = C.tap(link, right_cb, nil, rw, h) end
+    elseif right then
+        rw = right:getSize().w
+        link = C.right(rw, h, right)
+    end
+    local l = C.label_text(theme, C.upper(label), 13, { color = theme.text, max_width = math.max(C.px(40), w - rw - sq - C.px(12)) })
+    local line = { C.left(w - rw, h, C.hgroup({ mark, C.hspace(C.px(8)), l }, "center")) }
+    if link then line[#line + 1] = link end
+    return C.vgroup({ C.hgroup(line, "center"), C.box(w, math.max(1, C.px(1.5)), theme.text) }, "left")
+end
+
+--- Altezza di C.section_label (riga compresa).
+function C.section_label_h(h)
+    return (h or C.px(C.LABEL_H)) + math.max(1, C.px(1.5))
+end
+
+--- Numero grande con le grazie e la sua etichetta in maiuscoletto sotto (scheda della
+-- serie, Novità): `opts.highlight` nel colore di richiamo, `opts.small` un seguito più
+-- piccolo («/42»), `opts.size` (30), `opts.align` "left" | "right".
+function C.stat(theme, value, label, opts)
+    opts = opts or {}
+    local size = opts.size or 30
+    local num = C.title_text(theme, tostring(value), size)
+    if opts.small then
+        local tail = C.title_text(theme, opts.small, math.floor(size * 0.6))
+        num = C.hgroup({ num, tail }, "bottom")
+    end
+    if opts.highlight then num = C.tint(theme, num) end
+    local lab = C.label_text(theme, C.upper(label or ""), 11, { color = theme.text })
+    local w = math.max(num:getSize().w, lab:getSize().w)
+    local place = opts.align == "right" and C.right or C.left
+    return C.vgroup({ place(w, num:getSize().h, num), C.vspace(C.px(2)), place(w, lab:getSize().h, lab) }, opts.align or "left")
+end
+
+--- Bollino nero con il testo in maiuscoletto bianco («PRINCIPALE»).
+function C.tag(theme, label, size)
+    local t = C.label_text(theme, C.upper(label), size or 12, { color = theme.bg })
+    local pw, ph = C.px(8), C.px(5)
+    local w, h = t:getSize().w + pw * 2, t:getSize().h + ph * 2
+    return FrameContainer:new({
+        bordersize = 0, padding = 0, margin = 0, background = theme.text, width = w, height = h,
+        C.center(w, h, t),
+    })
 end
 
 --- Titolo di sezione con collegamento facoltativo a destra.
