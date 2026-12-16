@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.45.1] — 2026-12-16
+
+### Corretto
+
+- **Scheda della serie:** niente più spazio bianco in alto. Il titolo sta nella riga di «‹» e
+  «…» (prima quella riga restava vuota sopra un titolo a parte); sotto resta il filo nero.
+  La prima pagina mostra una riga di capitoli in più.
+
 ## [0.45.0] — 2026-12-16
 
 ### Cambiato

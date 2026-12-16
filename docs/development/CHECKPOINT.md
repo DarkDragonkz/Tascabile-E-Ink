@@ -336,6 +336,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   e la scheda «Continua a leggere» mostrava «2 nuovi» tre volte (badge, barra, «Riprendi»).
   Ora `items(o)` passa `new_badge`. Il test della 0.43.3 chiamava `M.items` direttamente; quello
   nuovo passa dal provider registrato. Visto sull'emulatore finto con LibriMela 4.11.1.
+- **0.45.1 (16/12/2026): titolo nella barra.** Segnalato dall'utente: molto bianco in cima
+  alla scheda. La barra (`keep_height`, 68 dp) restava vuota a pagina 1 sopra `big_title`;
+  ora `top_bar` dà il titolo (`Series.TITLE_SIZE` 30) su ogni pagina e `big_title` è solo il
+  filo. Emulatore: pagina 1 con 3 righe di riquadri (prima 2).
 - **0.45.0 (16/12/2026): stile «Mela × giornale» su tutte le schermate** (tavola D e tavole
   E, 1-6 del mockup «Tascabile: le altre schermate»). Scheda serie: `header_mela` con
   `big_title`/`stats_row`, capitoli in riquadri (`chapter_tile`, `tile_rows`, `legend`,
