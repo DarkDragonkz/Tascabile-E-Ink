@@ -1113,4 +1113,21 @@ T.test("0.44.1: sul Kindle (cartella impostazioni relativa) le copertine arrivan
         T.ok(type(cf) == "string" and cf:sub(1, 1) == "/" and cf:sub(1, #dir + 1) == dir .. "/",
             "copertina accettata da LibriMela: " .. tostring(cf))
     end)
+    -- 0.44.3 (review of 0.44.1, 5): the context fails at the first registration (LibriMela
+    -- registers once): the covers folder is declared at the first items(), when it is there
+    local reg2 = fake_librimela()
+    with_librimela(reg2, function(Provider)
+        local ready = false
+        T.ok(Provider.register(function()
+            if not ready then error("contesto non pronto") end
+            return ctx
+        end, function() end))
+        local p = reg2.providers.tascabile
+        T.eq(p.cover_dir, nil, "nessuna cartella alla prima registrazione")
+        ready = true
+        local item = p.items()[1]
+        T.eq(p.cover_dir, ctx.data_dir, "cartella dichiarata alla prima lettura delle voci")
+        T.ok(type(item.cover_file) == "string" and item.cover_file:sub(1, #ctx.data_dir + 1) == ctx.data_dir .. "/",
+            "copertina accettata: " .. tostring(item.cover_file))
+    end)
 end)

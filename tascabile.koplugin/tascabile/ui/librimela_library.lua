@@ -582,10 +582,14 @@ function M.register(get_ctx, open)
     -- 0.44.1: the covers folder, absolute. Without it LibriMela takes
     -- <KOReader settings>/tascabile, which on the Kindle is relative («./settings»), and
     -- drops every cover of Tascabile in Home and Libreria.
+    local function abs_dir(c)
+        return type(c) == "table" and type(c.data_dir) == "string" and c.data_dir:sub(1, 1) == "/"
+            and c.data_dir or nil
+    end
     local okc, c = pcall(get_ctx)
-    local cover_dir = okc and type(c) == "table" and type(c.data_dir) == "string"
-        and c.data_dir:sub(1, 1) == "/" and c.data_dir or nil
-    local provider = {
+    local cover_dir = okc and abs_dir(c) or nil
+    local provider
+    provider = {
         id = M.PROVIDER_ID,
         label = "Tascabile",
         cover_dir = cover_dir,
@@ -596,7 +600,12 @@ function M.register(get_ctx, open)
         capabilities = M.CAPABILITIES,
         -- LibriMela's options pass through (Content API MINOR 4: `new_badge`)
         items = function(o)
-            return M.items(get_ctx(), { v11 = true, new_badge = type(o) == "table" and o.new_badge == true })
+            local ctx = get_ctx()
+            -- 0.44.3 (review of 0.44.1, 5): the context was not there at the first
+            -- registration (and LibriMela registers once): the folder now, as soon as it is.
+            -- LibriMela reads `cover_dir` from this table at each cover.
+            if provider.cover_dir == nil then provider.cover_dir = abs_dir(ctx) end
+            return M.items(ctx, { v11 = true, new_badge = type(o) == "table" and o.new_badge == true })
         end,
         owns = function(path) return M.owns(get_ctx(), path, { device = true }) end,
         describe = function(path) return M.describe(get_ctx(), path, { device = true }) end,

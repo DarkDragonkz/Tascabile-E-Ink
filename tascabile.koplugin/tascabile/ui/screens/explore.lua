@@ -14,6 +14,7 @@ avvisi, ricerca solo lì).
 local C = require("tascabile/ui/components")
 local Grid = require("tascabile/ui/grid")
 local FrameContainer = require("ui/widget/container/framecontainer")
+local logger = require("logger")
 
 local Explore = {}
 Explore.__index = Explore
@@ -78,9 +79,13 @@ function Explore.source_icon(source)
     return "explore"
 end
 
---- Riga sotto il nome di una scheda: tipo e lingua, o l'accesso limitato.
+--- Riga sotto il nome di una scheda: tipo e lingua, o l'accesso limitato. 0.44.3
+-- (revisione della 0.44.1, 7): «via gateway» di nuovo, come nella riga della 0.43.5.
 function Explore:card_caption(source)
-    if Explore.source_icon(source) == "warning" then return "Accesso limitato" end
+    local icon = Explore.source_icon(source)
+    if icon == "warning" then return "Accesso limitato" end
+    -- the language and the gateway (kind · language · via gateway did not fit a card)
+    if icon == "wifi" then return (source.lang == "it" and "Italiano" or "Inglese") .. " · via gateway" end
     return self:source_value(source)
 end
 
@@ -177,7 +182,7 @@ function Explore:source_card(source, w, h, chosen, count)
     if big then
         local top = { C.hspace(pad), initial }
         if badge then
-            top[#top + 1] = C.hspace(w - pad * 2 - sq - bw)
+            top[#top + 1] = C.hspace(math.max(0, w - pad * 2 - sq - bw))
             top[#top + 1] = badge
         end
         local fill = h - pad * 2 - sq - name:getSize().h - sub:getSize().h
@@ -193,10 +198,24 @@ function Explore:source_card(source, w, h, chosen, count)
     return C.tap(card, function() self:tap_source(source, chosen) end, nil, w, h)
 end
 
---- Le schede delle fonti: fino a 3 per riga (4 fonti: 2 per riga), larghe quanto la riga.
+--- Colonne e righe delle schede: fino a 3 per riga (4 fonti: 2 per riga). 0.44.3
+-- (revisione della 0.44.1, 2): meno colonne quando una scheda sarebbe più stretta di
+-- CARD_MIN_W (in orizzontale la colonna di sinistra è stretta: nomi di 10-29 px).
+Explore.CARD_MIN_W = 120   -- dp
+function Explore.card_layout(w, n)
+    local gap = C.px(10)
+    local cols = n == 4 and 2 or math.min(3, n)
+    while cols > 1 and math.floor((w - gap * (cols - 1)) / cols) < C.px(Explore.CARD_MIN_W) do
+        cols = cols - 1
+    end
+    cols = math.max(1, cols)
+    return cols, math.ceil(n / cols)
+end
+
+--- Le schede delle fonti, larghe quanto la riga.
 function Explore:source_cards(w, sources, chosen, news, card_h)
     local n = #sources
-    local cols = n == 4 and 2 or math.min(3, n)
+    local cols = Explore.card_layout(w, n)
     local gap = C.px(10)
     local rows = {}
     for first = 1, n, cols do
@@ -370,9 +389,9 @@ function Explore:source_body(w, avail, source, series, news)
         if not avail or need <= avail then
             items[#items + 1] = t
             used = used + t:getSize().h
-        elseif need - t:getSize().h > avail then
-            items, used = {}, -gap
         end
+        -- very little height: only the line goes, the label (and its «Novità ›») stays
+        -- (0.44.3, revisione della 0.44.1, 3)
     end
     items[#items + 1] = C.vspace(gap)
     used = used + gap
@@ -390,7 +409,8 @@ end
 --- In cima: le schede delle fonti e la ricerca in tutte le fonti.
 function Explore:head(w, sources, chosen, news)
     local app, theme = self.app, self.app.theme
-    local card_h = C.px(#sources > 3 and Explore.CARD_H2 or Explore.CARD_H)
+    local _, card_rows = Explore.card_layout(w, #sources)
+    local card_h = C.px(card_rows > 1 and Explore.CARD_H2 or Explore.CARD_H)
     return C.vgroup({
         C.vspace(C.px(14)),
         self:source_cards(w, sources, chosen, news, card_h),
@@ -409,6 +429,35 @@ function Explore:no_library(w)
             { color = theme.text2 }) }, "center"), C.vspace(C.px(16)) }, "left")
 end
 
+--- 0.44.3 (revisione della 0.44.1, 4): la parte della fonte scelta con un ripiego suo.
+-- Un errore nelle copertine o nei riquadri non fa più di tutta Esplora una schermata
+-- d'errore: prima solo l'etichetta dei cataloghi e i riquadri, poi l'elenco delle fonti.
+function Explore:safe_body(w, avail, chosen, series, news, sources)
+    local ok, body = pcall(self.source_body, self, w, avail, chosen, series, news)
+    if ok and body then return body end
+    logger.warn("Tascabile: Esplora, parte della fonte semplificata:", body)
+    local ok2, plain = pcall(function()
+        return C.vgroup({ self:label(w, Explore.catalogs_caption(chosen)), C.vspace(C.px(10)),
+            self:tiles(chosen, w, C.px(Explore.TILE_H)) }, "left")
+    end)
+    if ok2 and plain then return plain end
+    logger.warn("Tascabile: Esplora, solo l'elenco delle fonti:", plain)
+    local app, theme = self.app, self.app.theme
+    local rows = {}
+    for _, s in ipairs(sources or { chosen }) do
+        rows[#rows + 1] = C.row(theme, w, { title = s.name, subtitle = self:source_value(s),
+            callback = function() Explore.open_source(app, s) end })
+    end
+    return C.vgroup(rows, "left")
+end
+
+--- Senza fonti attive: «Novità ›» resta (le serie seguite e le loro novità ci sono
+-- ancora). 0.44.3, revisione della 0.44.1, 3.
+function Explore:news_link(w)
+    local app = self.app
+    return self:label(w, "Le tue serie", "Novità ›", function() app:open_section("updates") end)
+end
+
 function Explore:build(w, h)
     local app, theme = self.app, self.app.theme
     -- inside LibriMela: its page margin, so everything lines up with its title
@@ -419,6 +468,8 @@ function Explore:build(w, h)
         return C.vgroup({
             C.vspace(C.px(14)),
             inset(C.search_field(theme, w - pad * 2, "Cerca in tutte le fonti", function() Explore.global_search(app, "all") end)),
+            C.vspace(C.px(18)),
+            inset(self:news_link(w - pad * 2)),
             C.empty_state(theme, w, C.px(300), "Nessuna fonte attiva",
                 "Attiva almeno una fonte in " .. app:settings_path("Fonti") .. ".", "Gestisci fonti",
                 function() app:push(require("tascabile/ui/screens/sources").new(app)) end),
@@ -434,13 +485,13 @@ function Explore:build(w, h)
         if not (app.hub and app:hub()) then left = C.vgroup({ left, self:no_library(lw - pad * 2) }, "left") end
         local rw = w - lw - pad
         return C.hgroup({ C.hspace(pad), C.top(lw - pad, h, left),
-            C.top(rw, h, C.vgroup({ C.vspace(C.px(14)), self:source_body(rw - pad, h - C.px(14), chosen, series, news) }, "left")) }, "top")
+            C.top(rw, h, C.vgroup({ C.vspace(C.px(14)), self:safe_body(rw - pad, h - C.px(14), chosen, series, news, sources) }, "left")) }, "top")
     end
     local cw = w - pad * 2
     local head = self:head(cw, sources, chosen, news)
     if not (app.hub and app:hub()) then head = C.vgroup({ head, self:no_library(cw) }, "left") end
     local avail = h and (h - head:getSize().h - C.px(8)) or nil
-    return C.vgroup({ inset(head), inset(self:source_body(cw, avail, chosen, series, news)) }, "left")
+    return C.vgroup({ inset(head), inset(self:safe_body(cw, avail, chosen, series, news, sources)) }, "left")
 end
 
 return Explore

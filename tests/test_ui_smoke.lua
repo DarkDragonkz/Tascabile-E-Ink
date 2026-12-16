@@ -3351,6 +3351,69 @@ T.test("0.44.0: Esplora piena (mockup D2): le tue serie della fonte, prima le nu
     T.ok(land:getSize().h <= S.SCREEN_W - C.px(200), "in orizzontale sta nell'altezza")
 end)
 
+T.test("0.44.3: Esplora (revisione della 0.44.1): schede larghe, Novità senza fonti, gateway, ripiego", function()
+    local Explore = require("tascabile/ui/screens/explore")
+    local all = ctx:enabled_sources()
+    local entries = { { key = "mangaworld:a", source = "mangaworld", id = "a", title = "Alfa", new_chapters = 2 } }
+    local opened = {}
+    local function fake(sources, settings)
+        settings = settings or {}
+        return {
+            theme = app.theme, hub = function() return true end, cover_path = function() return nil end,
+            open_section = function(_, id) opened[#opened + 1] = id end,
+            open_series = function(_, it) opened[#opened + 1] = it.key end,
+            push = function(_, sc) opened[#opened + 1] = sc end, refresh = function() end,
+            settings_path = function(_, x) return x end,
+            ctx = {
+                enabled_sources = function() return sources end,
+                settings = { get = function(_, k) return settings[k] end, set = function(_, k, v) settings[k] = v end },
+                library = { list = function() return entries end },
+            },
+        }
+    end
+    local W, H = S.SCREEN_W, S.SCREEN_H - C.px(200)
+    -- TA3: 4 sources on 2 columns (2 rows), 3 and 5 on 3 columns
+    local c4, r4 = Explore.card_layout(W, 4)
+    T.eq(c4, 2, "4 fonti: 2 per riga"); T.eq(r4, 2)
+    T.eq(Explore.card_layout(W, 3), 3)
+    T.eq(Explore.card_layout(W, 5), 3)
+    -- 2: in landscape the left column is narrow: no card under CARD_MIN_W
+    local e = setmetatable({ app = fake(all) }, { __index = Explore })
+    local pad = app.theme.margin or C.px(18)
+    local lw = math.floor(S.SCREEN_H * 0.42) - pad * 2
+    for n = 1, 5 do
+        local cols = Explore.card_layout(lw, n)
+        local cw = math.floor((lw - C.px(10) * (cols - 1)) / cols)
+        T.ok(cw >= C.px(Explore.CARD_MIN_W) or cols == 1, n .. " fonti in orizzontale: schede di " .. cw .. " px")
+    end
+    local land = e:build(S.SCREEN_H, S.SCREEN_W - C.px(200))
+    T.ok(land:getSize().h <= S.SCREEN_W - C.px(200), "in orizzontale sta nell'altezza")
+    for _, src in ipairs(all) do T.contains(S.render(land), src.name, "nome intero: " .. src.name) end
+    -- 3: no source on: «Novità ›» is still there
+    local none = setmetatable({ app = fake({}) }, { __index = Explore })
+    local nb = none:build(W, H)
+    T.contains(S.render(nb), "Novità ›", "senza fonti c'è ancora Novità")
+    S.tap(nb, "Novità ›")
+    T.eq(opened[#opened], "updates")
+    -- 3: very little height: the label with «Novità ›» stays
+    local tiny = e:source_body(W - pad * 2, C.px(120), all[1], {}, {})
+    T.contains(S.render(tiny), "Novità ›", "in pochissima altezza resta l'etichetta")
+    -- 7: a source through the gateway says so on its card
+    local gw = { name = "Prova", kind = "manga", lang = "it", gateway = {}, gateway_id = "x" }
+    T.contains(e:card_caption(gw), "via gateway")
+    T.eq(e:card_caption({ name = "Diretta", kind = "manga", lang = "it" }):find("gateway", 1, true), nil)
+    -- 4: an error in the chosen source's part: Esplora stays, simpler
+    local broken = setmetatable({ app = fake(all) }, { __index = Explore })
+    broken.source_body = function() error("rotto") end
+    local ok, bb = pcall(broken.build, broken, W, H)
+    T.ok(ok, "Esplora si apre: " .. tostring(bb))
+    T.contains(S.render(bb), C.upper("Cataloghi di"), "restano i cataloghi")
+    broken.tiles = function() error("rotto anche questo") end
+    local ok2, bb2 = pcall(broken.build, broken, W, H)
+    T.ok(ok2, "e anche senza riquadri: " .. tostring(bb2))
+    for _, src in ipairs(all) do T.contains(S.render(bb2), src.name) end
+end)
+
 T.test("V-03, V-04: il foglio di una scelta ha il titolo della riga e le stesse parole del valore", function()
     local More = require("tascabile/ui/screens/more")
     for _, case in ipairs({
