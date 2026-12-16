@@ -3092,7 +3092,9 @@ T.test("S-08, S-15, S-17, S-18: scheda più compatta, ⬇ sui capitoli da scaric
     T.contains(txt, "CAPITOLI · 403")
     -- D (0.45.0, replaces S-18): big serif title with its rule, cover at 15%, tiles 52 high
     T.eq(Series.COVER_SHARE, 0.15, "copertina al 15% della larghezza")
-    T.eq(Series.TITLE_SIZE, 32, "titolo grande 32")
+    T.eq(Series.TITLE_SIZE, 30, "titolo grande 30, nella barra in alto")
+    -- 0.45.0: no empty bar over the title: the title is in the bar on page 1 too
+    T.eq(screen:top_bar().title, screen.entry.title, "il titolo nella barra anche a pagina 1")
     T.ok(C.px(Series.TILE_H) >= C.px(44), "i riquadri restano sopra le 44 unità")
     assert_fits("scheda D")
     -- S-11: every touch area of the sheet is at least 44 high (capsules were 36 and 38)

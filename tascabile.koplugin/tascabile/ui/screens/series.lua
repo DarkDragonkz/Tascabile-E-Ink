@@ -131,10 +131,11 @@ function Series:top_bar()
             },
         }
     end
-    -- one secondary entry point ("…"); the title is in the header on page 1
+    -- one secondary entry point ("…"). 0.45.0: the series title in the bar on every
+    -- page, large (page 1 had an empty bar over a title of its own: white space)
     -- keep_height: the bar is as tall on page 1 as on the others, so the rows per
     -- page never depend on the page (N-01/N-02)
-    return { title = self.page == 1 and "" or self.entry.title, keep_height = true,
+    return { title = self.entry.title, title_size = Series.TITLE_SIZE, keep_height = true,
              actions = { { icon = "more", callback = function() self:more_menu() end } } }
 end
 
@@ -697,7 +698,7 @@ end
 -- · stato, i numeri grandi (letti, nuovi, scaricati) e «Riprendi» nero; sotto le tre
 -- capsule. Prima (S-18): copertina al 13%, titolo 24 accanto alla copertina.
 Series.COVER_SHARE = 0.15
-Series.TITLE_SIZE = 32
+Series.TITLE_SIZE = 30 -- in the top bar (68 high on every page)
 
 --- Numeri della serie: letti sul totale, nuovi (nel colore di richiamo), scaricati.
 -- nil finché non c'è nessun capitolo.
@@ -727,14 +728,10 @@ function Series:stats_row(theme, max_w)
     return row
 end
 
---- Titolo grande con la riga nera sotto, largo `inner` (su due righe se è lungo).
+--- La riga nera sotto il titolo, che è nella barra in alto (top_bar) su ogni pagina e
+-- anche in orizzontale (la barra è larga tutto lo schermo).
 function Series:big_title(theme, inner)
-    local t = self.entry.title or ""
-    local title = C.title_text(theme, t, Series.TITLE_SIZE)
-    if title:getSize().w > inner then
-        title = C.textbox(theme, t, inner, 26, { font = C.style.title_font, height = C.px(72) })
-    end
-    return C.vgroup({ title, C.vspace(C.px(8)), C.box(inner, math.max(2, C.px(3)), theme.text) }, "left")
+    return C.box(inner, math.max(2, C.px(3)), theme.text)
 end
 
 function Series:header_mela(w)
