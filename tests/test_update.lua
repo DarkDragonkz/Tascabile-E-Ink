@@ -351,7 +351,7 @@ T.test("aggiornamenti: stato per LibriMela (librimelaUpdateStatus, UI API 1.4)",
     Updater.installed = "0.16.0"
     s = Updater.status(ctx)
     Updater.installed = nil
-    T.eq(s.state, "available")
+    T.eq(s.state, "restart", "0.44.4: installata, da riavviare (non più «available»)")
     T.contains(s.note, "riavvia")
 end)
 

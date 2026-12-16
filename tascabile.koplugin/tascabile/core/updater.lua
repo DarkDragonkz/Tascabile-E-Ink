@@ -391,7 +391,9 @@ function Updater.status(ctx, offline)
     local out = { installed = installed, latest = saved.latest,
         checked = tonumber(saved.checked) or tonumber(ctx.settings:get("update_last_check")) }
     if Updater.installed then
-        out.latest, out.state = Updater.installed, "available"
+        -- 0.44.4: «restart» (LibriMela 4.14.7+ offers «Riavvia», not «Aggiorna» again; an
+        -- older LibriMela shows the note and «Controlla», which says «riavvia KOReader»)
+        out.latest, out.state = Updater.installed, "restart"
         out.note = "Installata la " .. Updater.installed .. ": riavvia KOReader"
     elseif saved.error then
         out.state, out.error = "error", saved.error
