@@ -340,6 +340,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   dà lo stato `restart` (prima `available`, e LibriMela proponeva di nuovo «Aggiorna»); la nota
   «Installata la X: riavvia KOReader» resta per le LibriMela prima della 4.14.7. Test in
   `test_update.lua`.
+  E-3 (16/12) su una copia nuova del Kindle, con LibriMela 4.14.7 e una sola Tascabile caricata:
+  Aggiornamenti › Tascabile «Controlla» → 0.44.4 con le note, «Installa» (SHA-256), «Annulla» sul
+  riavvio: la riga dice «Riavvia»; il tocco riavvia KOReader. Dopo: 0.44.4 su disco e in
+  Aggiornamenti, Esplora con «via gateway», 0 ERROR, statistiche invariate. Pacchetto rifatto
+  dal tag: stesso contenuto della release (115 file). Nota: nell'emulatore in modo Kindle lo script
+  collega anche `plugins/tascabile.koplugin` e Tascabile si carica due volte; se l'aggiornamento
+  parte da quel percorso sostituisce il collegamento invece della copia (solo emulatore).
 - **0.44.3 (16/12/2026): revisione della 0.44.1** (`correzioni/revisione-41403-0441-codice.md`).
   Problema 2: `Explore.card_layout` toglie colonne finché una scheda è sotto `CARD_MIN_W` (120
   dp); altezza bassa se le righe sono più di una; `math.max(0, …)` sullo spazio del numero.
