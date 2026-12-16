@@ -4,6 +4,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.44.2] — 2026-12-16
+
+### Cambiato
+
+- **Dentro LibriMela, le schermate di Tascabile come le sue:** le impostazioni, Aspetto,
+  Download e archiviazione, Backup, AniList e Tracking hanno elenchi piatti (riga nera sopra,
+  filo grigio tra le righe, etichette di sezione maiuscole con il quadratino arancione) al
+  posto dei riquadri arrotondati. Le pagine con «‹ titolo» usano l'intestazione di LibriMela,
+  con il titolo intero e i pulsanti tondi a destra.
+- **Stesso margine di LibriMela:** la pagina della serie (capitoli, capsule, fonti), le griglie
+  dei cataloghi, la pagina della fonte, Trama e dettagli, i download, le note e i pulsanti di
+  Tracking partono dal margine della pagina di LibriMela, allineati al titolo. Fuori da
+  LibriMela non cambia niente.
+
 ## [0.44.1] — 2026-12-15
 
 ### Corretto

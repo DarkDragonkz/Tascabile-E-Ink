@@ -336,6 +336,16 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   e la scheda «Continua a leggere» mostrava «2 nuovi» tre volte (badge, barra, «Riprendi»).
   Ora `items(o)` passa `new_badge`. Il test della 0.43.3 chiamava `M.items` direttamente; quello
   nuovo passa dal provider registrato. Visto sull'emulatore finto con LibriMela 4.11.1.
+- **0.44.2 (16/12/2026): dentro LibriMela, schermate nello stile «Mela × giornale».**
+  Dal giro di tutte le schermate sulla copia del Kindle (con LibriMela 4.14.4). `C.flat_groups`
+  (solo con lo stile librimela e `groupCaption` della UI API v19): `C.group` piatto (riga nera
+  `2*border` sopra, separatori da 1 px, niente cornice; `no_top` per la riga dei loghi di
+  AniList/Tracking), `C.group_header` con `groupCaption` al margine. `C.page_pad(default)`
+  (margine di LibriMela o il default) per le pagine: serie (testata, link, capitoli, righe
+  rientrate con `Series.row_inset`), griglia, fonte, dettagli, download, `C.note`, pulsanti di
+  Tracking. `C.lm_back_head` usa `screenHead` di LibriMela per le pagine «‹ titolo»
+  (`large_header`). Provato nell'emulatore: impostazioni, Aspetto, Download, Backup, AniList,
+  serie One Piece, Fonti, Tracking, cataloghi; fuori da LibriMela nessun cambiamento (test).
 - **0.44.1 (15/12/2026): copertine nella Home e nella Libreria di LibriMela sul Kindle.**
   L'utente: «non vedo le copertine dei manga in home e in libreria». Dal Kindle (solo lettura):
   log «Tascabile: dati in ./settings/tascabile»; `DataStorage:getSettingsDir()` è relativa, quindi
