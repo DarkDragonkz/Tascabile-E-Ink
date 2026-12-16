@@ -336,6 +336,15 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   e la scheda «Continua a leggere» mostrava «2 nuovi» tre volte (badge, barra, «Riprendi»).
   Ora `items(o)` passa `new_badge`. Il test della 0.43.3 chiamava `M.items` direttamente; quello
   nuovo passa dal provider registrato. Visto sull'emulatore finto con LibriMela 4.11.1.
+- **0.44.3 (16/12/2026): revisione della 0.44.1** (`correzioni/revisione-41403-0441-codice.md`).
+  Problema 2: `Explore.card_layout` toglie colonne finché una scheda è sotto `CARD_MIN_W` (120
+  dp); altezza bassa se le righe sono più di una; `math.max(0, …)` sullo spazio del numero.
+  Problema 3: con 0 fonti `Explore:news_link` («Le tue serie», «Novità ›»); in pochissima altezza
+  resta l'etichetta, va via solo la riga. Problema 4: `Explore:safe_body` (pcall su
+  `source_body`, poi etichetta e riquadri, poi l'elenco delle fonti). Problema 5: `items()`
+  dichiara `cover_dir` se alla prima registrazione mancava (LibriMela lo rilegge dalla tabella
+  del fornitore). Problema 7: «Italiano/Inglese · via gateway» sulla scheda (tipo · lingua · via
+  gateway non ci stava). TA3 e le altre: ogni test nuovo ucciso dalla sua mutazione.
 - **0.44.2 (16/12/2026): dentro LibriMela, schermate nello stile «Mela × giornale».**
   Dal giro di tutte le schermate sulla copia del Kindle (con LibriMela 4.14.4). `C.flat_groups`
   (solo con lo stile librimela e `groupCaption` della UI API v19): `C.group` piatto (riga nera

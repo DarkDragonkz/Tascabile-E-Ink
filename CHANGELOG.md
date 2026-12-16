@@ -4,6 +4,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.44.3] — 2026-12-16
+
+### Corretto
+
+- **Esplora in orizzontale con 4 o 5 fonti:** le schede delle fonti non sono più così strette da
+  ridurre il nome a «…» o a una lettera. Quando non c'è spazio, vanno su più righe.
+- **Esplora senza fonti attive:** c'è di nuovo «Novità ›», per le serie che segui. Con
+  pochissima altezza l'etichetta «Le tue serie qui» e il suo «Novità ›» restano.
+- **Fonti attraverso il Network Gateway:** la scheda dice di nuovo «via gateway».
+- **Esplora non diventa più una schermata d'errore** se una sua parte non si costruisce: restano
+  i cataloghi, o almeno l'elenco delle fonti.
+- **Copertine in Home e Libreria di LibriMela:** se Tascabile non era pronto al primo avvio, la
+  cartella delle copertine viene dichiarata appena c'è, invece di mancare fino al riavvio.
+
 ## [0.44.2] — 2026-12-16
 
 ### Cambiato
