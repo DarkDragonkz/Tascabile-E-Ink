@@ -4,6 +4,30 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.45.0] — 2026-12-16
+
+### Cambiato
+
+- **Scheda della serie, nuovo aspetto:** titolo grande con un filo nero, sotto la copertina i
+  numeri dei capitoli letti, nuovi e scaricati, il pulsante «Riprendi» e tre pulsanti a contorno
+  (In Libreria, Scarica…, Trama e dettagli). I capitoli sono riquadri col numero: neri i nuovi,
+  bordo arancione quelli iniziati, grigi i letti; una piccola legenda spiega i colori. Il tocco
+  apre il capitolo, la pressione lunga le sue azioni (Scarica, Segna come letto…). Le righe di
+  riquadri riempiono la pagina: molti più capitoli per pagina di prima.
+- **Esplora:** le schede di MangaWorld, Atsumaru e WeebCentral mostrano il logo del sito. Il logo
+  si scarica una volta dal sito della fonte e resta in memoria; finché non c'è (o senza rete)
+  resta l'iniziale. BatCave e Read Comics Online non lo permettono: per loro l'iniziale.
+- **Ricerca in tutte le fonti:** per ogni fonte una fila di copertine col numero dei risultati
+  e «Mostra tutti ›»; su uno schermo basso resta l'elenco di prima.
+- **Catalogo di una fonte:** in alto «Fonte · N titoli» e una capsula per filtro (il tocco
+  sceglie il valore); nera quella in uso, e «Azzera» per toglierli tutti.
+- **Novità:** in alto i capitoli nuovi e le serie in numeri grandi; su ogni riga «+3 nuovi».
+- **Trama e dettagli:** etichette in maiuscoletto e valori con le grazie; i dati brevi
+  (Autore e Disegni, Stato e Tipo…) stanno a due a due sulla stessa riga.
+- **Download:** nella scheda in alto lo stato in piccolo, il capitolo con le grazie e la
+  percentuale grande; «Gestisci coda» è un pulsante a contorno.
+- **Fonti della serie:** la fonte principale ha un bollino nero «PRINCIPALE».
+
 ## [0.44.5] — 2026-12-16
 
 ### Corretto

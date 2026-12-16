@@ -336,6 +336,22 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   e la scheda «Continua a leggere» mostrava «2 nuovi» tre volte (badge, barra, «Riprendi»).
   Ora `items(o)` passa `new_badge`. Il test della 0.43.3 chiamava `M.items` direttamente; quello
   nuovo passa dal provider registrato. Visto sull'emulatore finto con LibriMela 4.11.1.
+- **0.45.0 (16/12/2026): stile «Mela × giornale» su tutte le schermate** (tavola D e tavole
+  E, 1-6 del mockup «Tascabile: le altre schermate»). Scheda serie: `header_mela` con
+  `big_title`/`stats_row`, capitoli in riquadri (`chapter_tile`, `tile_rows`, `legend`,
+  `chapters_head`); `fit_rows` sceglie righe e altezza (44-64 dp) per riempire ogni pagina;
+  `measure` conta i capitoli a righe intere. Componenti nuovi: `C.section_label`, `C.stat`,
+  `C.tag`, `C.logo`, `C.button{outline}`. Esplora: `source.icon_url` (MangaWorld
+  `apple-icon-180x180.png`, Atsumaru e WeebCentral `apple-touch-icon.png`, tutti PNG verificati;
+  BatCave e Read Comics Online rispondono 403) scaricato da `covers:request`. Ricerca:
+  `build_strips` (nil se le copertine sarebbero sotto 90 dp: resta `build_mela`). Catalogo:
+  `head` con capsule dei filtri e posto riservato ad «Azzera». Novità: `stats`. Dettagli:
+  `pairs`/`fact_cell`. Mutazioni uccise: file di copertine, intestazione del catalogo, logo,
+  coppie di dati, «+N» in Novità, bollino, altezza dei riquadri. Emulatore (copia del Kindle,
+  LibriMela 4.14.8): visti Esplora con i loghi, scheda a riquadri (pagine 1, 2 e «In lettura»),
+  Trama, Ricerca, Catalogo con filtro e «Azzera», Novità, Download in corso, Fonti; corretti
+  lì «NUOVO» invisibile sul riquadro nero, spazi dei «·», una riga vuota a pagina 1, «Azzera»
+  che non entrava, «1 scaricati».
 - **0.44.5 (16/12/2026): revisione della 0.44.3** (`correzioni/revisione-41406-0443-codice.md`).
   `C.lm_back_head` passa a `screenHead` testo grigio e pulsanti insieme (un `hgroup`) quando ci
   sono sia `trailing` sia `actions`; resta il limite del 40% (oltre, testata di Tascabile).
