@@ -345,6 +345,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   dichiara `cover_dir` se alla prima registrazione mancava (LibriMela lo rilegge dalla tabella
   del fornitore). Problema 7: «Italiano/Inglese · via gateway» sulla scheda (tipo · lingua · via
   gateway non ci stava). TA3 e le altre: ogni test nuovo ucciso dalla sua mutazione.
+  E-3 (16/12) su una copia nuova del Kindle con LibriMela 4.14.5: all'avvio Tascabile propone la
+  0.44.3 con le note, installata (SHA-256); poi LibriMela 4.14.6 e «Riavvia». Dopo il riavvio
+  Aggiornamenti dice 0.44.3, Esplora con «Inglese · via gateway» su BatCave, 0 ERROR,
+  statistiche invariate. Pacchetto rifatto dal tag: stesso contenuto della release (115 file).
 - **0.44.2 (16/12/2026): dentro LibriMela, schermate nello stile «Mela × giornale».**
   Dal giro di tutte le schermate sulla copia del Kindle (con LibriMela 4.14.4). `C.flat_groups`
   (solo con lo stile librimela e `groupCaption` della UI API v19): `C.group` piatto (riga nera
