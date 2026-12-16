@@ -344,6 +344,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   intero; «via gateway» da solo quando la didascalia intera non ci sta. Test con le larghezze
   vere (`max_width`), non più solo `S.render`. Mutazioni uccise: TA-f (limite del 40%), testo
   grigio tolto, schede strette, nome che si stringe, «via gateway» corto.
+  E-3 (16/12) su una copia nuova del Kindle, con LibriMela 4.14.8: Aggiornamenti › Tascabile
+  «Controlla» → 0.44.5 con le note, «Installa» (SHA-256), «Annulla» sul riavvio: la riga dice
+  «Da riavviare» e «Riavvia»; il tocco riavvia KOReader. Dopo: 0.44.5 su disco, Esplora con
+  «via gateway», 0 ERROR, statistiche invariate. Pacchetto rifatto dal tag: 115/115 file uguali.
 - **0.44.4 (16/12/2026): «Riavvia» in Aggiornamenti.** `Updater.status` dopo un'installazione
   dà lo stato `restart` (prima `available`, e LibriMela proponeva di nuovo «Aggiorna»); la nota
   «Installata la X: riavvia KOReader» resta per le LibriMela prima della 4.14.7. Test in
