@@ -336,6 +336,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   e la scheda «Continua a leggere» mostrava «2 nuovi» tre volte (badge, barra, «Riprendi»).
   Ora `items(o)` passa `new_badge`. Il test della 0.43.3 chiamava `M.items` direttamente; quello
   nuovo passa dal provider registrato. Visto sull'emulatore finto con LibriMela 4.11.1.
+- **0.44.4 (16/12/2026): «Riavvia» in Aggiornamenti.** `Updater.status` dopo un'installazione
+  dà lo stato `restart` (prima `available`, e LibriMela proponeva di nuovo «Aggiorna»); la nota
+  «Installata la X: riavvia KOReader» resta per le LibriMela prima della 4.14.7. Test in
+  `test_update.lua`.
 - **0.44.3 (16/12/2026): revisione della 0.44.1** (`correzioni/revisione-41403-0441-codice.md`).
   Problema 2: `Explore.card_layout` toglie colonne finché una scheda è sotto `CARD_MIN_W` (120
   dp); altezza bassa se le righe sono più di una; `math.max(0, …)` sullo spazio del numero.

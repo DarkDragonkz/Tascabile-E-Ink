@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.44.4] — 2026-12-16
+
+### Corretto
+
+- **LibriMela › Altro › Aggiornamenti:** dopo aver installato un aggiornamento di Tascabile, finché
+  KOReader non riparte la riga non propone più «Aggiorna» (che lo avrebbe scaricato di nuovo).
+  Con LibriMela 4.14.7 dice «Riavvia» e riavvia KOReader.
+
 ## [0.44.3] — 2026-12-16
 
 ### Corretto
