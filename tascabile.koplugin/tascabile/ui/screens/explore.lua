@@ -175,11 +175,31 @@ function Explore:source_card(source, w, h, chosen, count)
         })
     end
     local text_w = big and (w - pad * 2) or (w - pad * 2 - C.px(10) - mark:getSize().w)
-    local name = C.title_text(theme, source.name or "", big and 19 or 15, { color = fg, max_width = text_w })
-    local sub = C.text(theme, self:card_caption(source), 12,
-        { color = chosen and theme.bg or theme.text2, max_width = text_w })
+    -- 0.44.5 (revisione della 0.44.3, 3): a low and narrow card (landscape) leaves the
+    -- name the whole row: no initial, the count goes beside the line under the name
+    local compact = not big and text_w < C.px(Explore.NAME_MIN_W)
+    if compact then text_w = w - pad * 2 end
+    local name_size = big and 19 or 15
+    if compact then
+        -- a long name («Read Comics Online») shrinks down to 11 pt to stay whole
+        while name_size > 11 and C.title_text(theme, source.name or "", name_size):getSize().w > text_w do
+            name_size = name_size - 1
+        end
+    end
+    local name = C.title_text(theme, source.name or "", name_size, { color = fg, max_width = text_w })
+    local sub_w = (compact and badge) and (text_w - bw - C.px(8)) or text_w
+    -- (revisione della 0.44.3, 4): when «Inglese · via gateway» does not fit, only
+    -- «via gateway», the part that says how the source is reached
+    local caption = self:card_caption(source)
+    if Explore.source_icon(source) == "wifi" and C.text(theme, caption, 12):getSize().w > sub_w then
+        caption = "via gateway"
+    end
+    local sub = C.text(theme, caption, 12, { color = chosen and theme.bg or theme.text2, max_width = sub_w })
     local body
-    if big then
+    if compact then
+        local second = badge and C.hgroup({ badge, C.hspace(C.px(8)), sub }, "center") or sub
+        body = C.left(w, h, C.hgroup({ C.hspace(pad), C.vgroup({ name, C.vspace(C.px(4)), second }, "left") }, "center"))
+    elseif big then
         local top = { C.hspace(pad), initial }
         if badge then
             top[#top + 1] = C.hspace(math.max(0, w - pad * 2 - sq - bw))
@@ -202,6 +222,8 @@ end
 -- (revisione della 0.44.1, 2): meno colonne quando una scheda sarebbe più stretta di
 -- CARD_MIN_W (in orizzontale la colonna di sinistra è stretta: nomi di 10-29 px).
 Explore.CARD_MIN_W = 120   -- dp
+--- 0.44.5: under this room for the name a low card drops its initial (see source_card)
+Explore.NAME_MIN_W = 90    -- dp
 function Explore.card_layout(w, n)
     local gap = C.px(10)
     local cols = n == 4 and 2 or math.min(3, n)

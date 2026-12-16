@@ -1047,7 +1047,13 @@ function C.lm_back_head(theme, w, opts)
         if #actions > 0 then actions[#actions + 1] = C.hspace(C.px(10)) end
         actions[#actions + 1] = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
     end
-    if #actions > 0 then
+    -- 0.44.5: grey text and buttons together, as in the Tascabile header
+    -- (Download «3 elementi», the source name in a catalog search)
+    if #actions > 0 and opts.trailing then
+        local parts = { C.text(theme, opts.trailing, 15, { color = theme.text2 }), C.hspace(C.px(14)) }
+        for _, a in ipairs(actions) do parts[#parts + 1] = a end
+        right = C.hgroup(parts)
+    elseif #actions > 0 then
         right = C.hgroup(actions)
     elseif opts.trailing then
         right = opts.trailing

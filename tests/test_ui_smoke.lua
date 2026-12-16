@@ -3389,6 +3389,37 @@ T.test("0.44.3: Esplora (revisione della 0.44.1): schede larghe, Novità senza f
     local land = e:build(S.SCREEN_H, S.SCREEN_W - C.px(200))
     T.ok(land:getSize().h <= S.SCREEN_W - C.px(200), "in orizzontale sta nell'altezza")
     for _, src in ipairs(all) do T.contains(S.render(land), src.name, "nome intero: " .. src.name) end
+    -- 0.44.5 (revisione della 0.44.3, 3): S.render ignores max_width; here the widths
+    local function texts(wd, out)
+        out = out or {}
+        if type(wd) ~= "table" then return out end
+        if wd.text and wd.face then out[#out + 1] = wd end
+        for _, c in ipairs(wd) do texts(c, out) end
+        return out
+    end
+    local function full_w(t) return math.floor(#(t.text:gsub("[\128-\191]", "")) * t.face.size * 0.55) end
+    local function fits(tree, label)
+        for _, t in ipairs(texts(tree)) do
+            if t.text == label then return not t.max_width or full_w(t) <= t.max_width end
+        end
+        return false
+    end
+    for _, src in ipairs(all) do
+        T.ok(fits(land, src.name), "in orizzontale il nome non è tagliato: " .. src.name)
+    end
+    for n = 3, 5 do
+        local cols = Explore.card_layout(lw, n)
+        local cw = math.floor((lw - C.px(10) * (cols - 1)) / cols)
+        local card = e:source_card(all[1], cw, C.px(Explore.CARD_H2), false, 12)
+        T.ok(fits(card, all[1].name), n .. " fonti in orizzontale, con il numero: nome intero")
+        T.contains(S.render(card), "+12", "il numero dei capitoli nuovi resta")
+    end
+    -- (revisione della 0.44.3, 4): a low card says at least «via gateway», whole
+    local gws = { name = "Prova", kind = "manga", lang = "en", gateway = {}, gateway_id = "x" }
+    local narrow = e:source_card(gws, math.floor((lw - C.px(10)) / 2), C.px(Explore.CARD_H2), false, 0)
+    T.ok(fits(narrow, "via gateway"), "scheda bassa e stretta: «via gateway» intero")
+    local wide = e:source_card(gws, W, C.px(Explore.CARD_H), false, 0)
+    T.ok(fits(wide, "Inglese · via gateway"), "scheda larga: lingua e gateway")
     -- 3: no source on: «Novità ›» is still there
     local none = setmetatable({ app = fake({}) }, { __index = Explore })
     local nb = none:build(W, H)
@@ -5985,6 +6016,21 @@ T.test("0.44.2: dentro LibriMela 4.11+ gruppi piatti e testata «‹ titolo» co
         T.eq(heads[1].o.back, back, "il titolo fa da indietro")
         T.eq(C.large_header(theme, 1264, { title = "", back = back, keep_height = true }) ~= nil, true)
         T.eq(#heads, 1, "la pagina di una serie tiene la sua testata")
+        -- 0.44.5: testo grigio e pulsanti insieme (Download «3 elementi»)
+        local act = { { icon = "search", callback = function() end } }
+        C.large_header(theme, 1264, { title = "Download", back = back, trailing = "3 elementi", actions = act })
+        T.eq(#heads, 2)
+        local right = heads[2].o.right
+        T.ok(right ~= nil and type(right) ~= "string", "a destra un gruppo")
+        T.contains(right and S.render(right) or "", "3 elementi", "il testo grigio resta accanto ai pulsanti")
+        C.large_header(theme, 1264, { title = "Download", back = back, trailing = "3 elementi" })
+        T.eq(heads[3].o.right, "3 elementi", "solo testo: lo disegna LibriMela")
+        -- il limite del 40%: una parte destra più larga torna alla testata di Tascabile
+        local wide = string.rep("risultati di MangaWorld ", 6)
+        local h = C.large_header(theme, 1264, { title = "Cerca", back = back, trailing = wide, actions = act })
+        T.eq(#heads, 3, "parte destra oltre il 40%: niente testata di LibriMela")
+        T.ok(h ~= nil, "resta la testata di Tascabile")
+        T.contains(h and S.render(h) or "", "Cerca")
         LMod.v19 = function() return nil end
         g = C.group(theme, 1264, { C.text(theme, "Lettura", 17) })
         T.eq(g[1].width, C.px(16), "LibriMela più vecchio: le schede di prima")
