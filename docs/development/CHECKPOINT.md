@@ -340,6 +340,11 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   alla scheda. La barra (`keep_height`, 68 dp) restava vuota a pagina 1 sopra `big_title`;
   ora `top_bar` dà il titolo (`Series.TITLE_SIZE` 30) su ogni pagina e `big_title` è solo il
   filo. Emulatore: pagina 1 con 3 righe di riquadri (prima 2).
+  E-3 (16/12) su copie nuove del Kindle con LibriMela 4.14.8, due volte: 0.44.5 → 0.45.0 e
+  0.45.0 → 0.45.1 da Aggiornamenti › Tascabile («Installa», SHA-256, «Riavvia»). Dopo: la
+  versione nuova su disco, Esplora con i loghi, scheda della serie col titolo nella barra,
+  0 ERROR, statistiche invariate; `anilist_sync.lua` cambia solo `_backup_day`, nessuna
+  scrittura verso AniList. Pacchetti rifatti dai tag: 115/115 file uguali (0.45.0 e 0.45.1).
 - **0.45.0 (16/12/2026): stile «Mela × giornale» su tutte le schermate** (tavola D e tavole
   E, 1-6 del mockup «Tascabile: le altre schermate»). Scheda serie: `header_mela` con
   `big_title`/`stats_row`, capitoli in riquadri (`chapter_tile`, `tile_rows`, `legend`,
