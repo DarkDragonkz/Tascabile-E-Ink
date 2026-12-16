@@ -369,7 +369,10 @@ end
 function Downloads:build_mela(w, h, rows, downloaded)
     local app, theme = self.app, self.app.theme
     local q = app.ctx.queue
-    local margin = C.px(16)
+    -- 0.44.2: inside LibriMela the status card keeps to the page's margin, as the title
+    -- and the lists (it stuck out of both)
+    local flat = C.flat_groups()
+    local margin = flat and flat.margin or C.px(16)
     local inner = C.group_inner_w(w)
     self.live = C.live(w - margin * 2, function() return self:status_card(w - margin * 2, self:rows()) end)
     if q.current then self:schedule_tick() end

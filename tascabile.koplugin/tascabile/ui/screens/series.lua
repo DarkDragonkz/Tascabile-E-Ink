@@ -703,7 +703,7 @@ function Series:header_mela(w)
     local theme = self.app.theme
     local d = self:header_data()
     local entry = d.entry
-    local pad = C.px(18)
+    local pad = C.page_pad(C.px(18))
     local inner = w - pad * 2
     -- side by side (landscape): a column of its own, larger cover, capsules stacked
     local column = self.in_column
@@ -865,7 +865,7 @@ end
 -- capitolo (o «+ Tracking»). Solo manga online.
 function Series:links_block(w)
     if not Works.linkable(self.entry) or self._links_inline then return nil end
-    local pad = C.px(18)
+    local pad = C.page_pad(C.px(18))
     local row = self:links_row(w - pad * 2)
     return C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(pad), row }), C.vspace(C.px(2)) })
 end
@@ -1079,7 +1079,7 @@ end
 -- anche dalla seconda pagina e le righe per pagina non cambiano (N-01/N-02).
 function Series:chapters_head(w, list)
     local theme = self.app.theme
-    local pad = C.px(18)
+    local pad = C.page_pad(C.px(18))
     local inner = w - pad * 2
     local comic = self.entry.kind == "comic"
     local total = self._total or #list
@@ -1135,8 +1135,15 @@ end
 -- righe di LibriMela.
 function Series:rule(w)
     local theme = self.app.theme
-    local left = C.px(18) + C.px(16) + C.px(32)
-    return C.hgroup({ C.hspace(left), C.separator(theme, w - left - C.px(18)) })
+    local inset = Series.row_inset()
+    local left = (inset > 0 and inset + C.px(16) or C.px(18)) + C.px(16) + C.px(32)
+    return C.hgroup({ C.hspace(left), C.separator(theme, w - left - (inset > 0 and inset + C.px(16) or C.px(18))) })
+end
+
+--- 0.44.2: rientro delle righe dei capitoli dentro LibriMela (il margine della pagina
+-- meno il margine interno di C.row); 0 altrove.
+function Series.row_inset()
+    return math.max(0, C.page_pad(C.px(16)) - C.px(16))
 end
 
 --- Intestazione della pagina 1: dati, pulsante principale, trama in due righe con
@@ -1270,8 +1277,12 @@ function Series:build_list(w, h, list, data, first_top, side)
     local items = {}
     if self.page == 1 and first_top then items[#items + 1] = first_top end
     items[#items + 1] = self:access_bar(w, list)
+    -- 0.44.2: inside LibriMela the rows keep to its page margin (their own padding
+    -- included), as the head and the capsules above
+    local inset = Series.row_inset()
     for i = s, e do
-        items[#items + 1] = self:chapter_row(list[i], data, w)
+        local row = self:chapter_row(list[i], data, w - inset * 2)
+        items[#items + 1] = inset > 0 and C.hgroup({ C.hspace(inset), row }) or row
         items[#items + 1] = self:rule(w)
     end
     if pages <= 1 then return C.top(w, h, C.vgroup(items)) end

@@ -31,7 +31,7 @@ function SourceScreen:build(w, h)
     local app, theme, source = self.app, self.app.theme, self.source
     local lang = source.lang == "it" and "Italiano" or "Inglese"
     local kind = source.kind == "comic" and "Comics occidentali" or "Manga, manhwa, manhua"
-    local pad = C.px(20)
+    local pad = C.page_pad(C.px(20))
     local items = {
         C.vspace(C.px(10)),
         C.hgroup({ C.hspace(pad), C.text(theme, lang .. " · " .. kind .. " · " .. source.base_url:gsub("^https://", ""), 15,

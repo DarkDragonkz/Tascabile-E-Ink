@@ -191,7 +191,7 @@ function Tracking:build(w, h)
     blocks[#blocks + 1] = C.vgroup({ C.vspace(C.px(8)), C.group(theme, w, { C.row(theme, inner, {
         title = e.title or "", subtitle = via, bold = true, chevron = false,
         leading = Logos.widget(theme, t and "anilist" or e.source, 30), leading_w = C.px(44), height = C.px(64),
-    }) }) })
+    }) }, { no_top = true }) })
 
     if not tracker:logged_in() then
         blocks[#blocks + 1] = C.group(theme, w, { C.row(theme, inner, {
@@ -220,8 +220,10 @@ function Tracking:build(w, h)
         if tracker.last_error then parts[#parts + 1] = tracker.last_error end
         blocks[#blocks + 1] = C.note(theme, w, table.concat(parts, " · ") ..
             ". Avanzare non chiede conferma; tornare indietro sì, sempre.")
-        local bw = math.floor((w - C.px(48)) / 2)
-        blocks[#blocks + 1] = C.vgroup({ C.hgroup({ C.hspace(C.px(16)),
+        -- 0.44.2: inside LibriMela from its page margin, as the lists above
+        local pad = C.page_pad(C.px(16))
+        local bw = math.floor((w - pad * 2 - C.px(16)) / 2)
+        blocks[#blocks + 1] = C.vgroup({ C.hgroup({ C.hspace(pad),
             C.button(theme, "Sincronizza ora", bw, function()
                 if not tracker:logged_in() then return self:open_account() end
                 app:online(function() tracker:pull({ force = true }) app:notice("Sincronizzazione avviata") end)

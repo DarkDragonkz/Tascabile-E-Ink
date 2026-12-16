@@ -92,7 +92,7 @@ function Account:build(w, h)
     blocks[#blocks + 1] = C.vgroup({ C.vspace(C.px(8)), C.group(theme, w, { C.row(theme, inner, {
         title = "AniList", subtitle = head_sub, bold = true, chevron = false,
         leading = Logos.widget(theme, "anilist", 34), leading_w = C.px(48), height = C.px(68),
-    }) }) })
+    }) }, { no_top = true }) })
 
     if not logged then
         local rows = {

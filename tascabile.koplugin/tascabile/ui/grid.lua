@@ -35,7 +35,8 @@ function Grid.columns(w, wanted, h)
         local ratio = math.max(sw, sh) / math.max(1, math.min(sw, sh))
         wanted = math.ceil(wanted * ratio - 0.05)
     end
-    local gap, side = C.px(14), C.px(16)
+    -- 0.44.2: inside LibriMela the grid keeps to its page margin, as the title above
+    local gap, side = C.px(14), C.page_pad(C.px(16))
     local fit = math.floor((w - side * 2 + gap) / (C.px(Grid.MIN_CELL) + gap))
     return math.max(1, math.min(wanted, fit))
 end
@@ -68,7 +69,7 @@ end
 function Grid.layout(w, h, cols, opts)
     opts = opts or {}
     local gap = C.px(14)
-    local side = C.px(16)
+    local side = C.page_pad(C.px(16))
     local caption_h = C.px(opts.subtitle == false and 30 or 50) + (opts.progress and C.px(10) or 0)
     local max_cell_w = math.floor((w - side * 2 - gap * (cols - 1)) / cols)
     local full_h = math.floor(max_cell_w * 1.5) + C.px(8) + caption_h

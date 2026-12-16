@@ -5896,3 +5896,38 @@ T.test("T-06: progressi non salvati leggendo da fuori (LibriMela, cronologia): u
     store.read_only = nil
     assert(ok, err)
 end)
+
+T.test("0.44.2: dentro LibriMela 4.11+ gruppi piatti e testata «‹ titolo» come le sue schermate", function()
+    local LMod = require("tascabile/ui/librimela")
+    local previous, v19 = C.style.id, LMod.v19
+    local theme = app.theme
+    local heads = {}
+    local api = {
+        tokens = function() return { lengths = { margin = 60 } } end,
+        groupCaption = function(label, w) return C.text(theme, "CAPTION " .. label, 13, { max_width = w }) end,
+        screenHead = function(text, w, o) heads[#heads + 1] = { text = text, w = w, o = o }; return C.text(theme, "HEAD " .. text, 20) end,
+    }
+    LMod.v19 = function(name) if name and not api[name] then return nil end return api end
+    C.set_style("librimela")
+    local ok, err = pcall(function()
+        T.eq(C.group_inner_w(1264), 1264 - 120, "righe larghe quanto la pagina meno il margine di LibriMela")
+        local g = C.group(theme, 1264, { C.text(theme, "Lettura", 17) })
+        T.eq(g[1].width, 60, "il gruppo parte dal margine di LibriMela")
+        T.eq(g[2].radius, nil, "niente scheda arrotondata")
+        T.contains(S.render(g), "Lettura")
+        T.contains(S.render(C.group_header(theme, 1264, "Preferenze")), "CAPTION Preferenze", "didascalia di LibriMela")
+        local back = function() end
+        T.contains(S.render(C.large_header(theme, 1264, { title = "Aspetto", back = back })), "HEAD Aspetto")
+        T.eq(#heads, 1)
+        T.eq(heads[1].o.back, back, "il titolo fa da indietro")
+        T.eq(C.large_header(theme, 1264, { title = "", back = back, keep_height = true }) ~= nil, true)
+        T.eq(#heads, 1, "la pagina di una serie tiene la sua testata")
+        LMod.v19 = function() return nil end
+        g = C.group(theme, 1264, { C.text(theme, "Lettura", 17) })
+        T.eq(g[1].width, C.px(16), "LibriMela più vecchio: le schede di prima")
+        T.ok(g[2].radius ~= nil, "LibriMela più vecchio: scheda arrotondata")
+    end)
+    LMod.v19 = v19
+    C.set_style(previous)
+    assert(ok, err)
+end)

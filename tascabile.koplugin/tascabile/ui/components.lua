@@ -790,9 +790,44 @@ function C.upper(s)
     return ((s or ""):upper():gsub("\195[\160-\191]", function(ch) return ACCENT_UPPER[ch] end))
 end
 
+--- 0.44.2 (giro delle schermate sulla copia del Kindle, 16/12/2026): dentro LibriMela
+-- 4.11+ (UI API MINOR 9, aspetto «Mela × giornale») i gruppi di righe sono le liste di
+-- LibriMela, come in «Altro»: niente scheda arrotondata, riga nera sopra, filo grigio
+-- sotto ogni riga, margine della pagina di LibriMela, didascalia di LibriMela.
+-- nil fuori da LibriMela o con LibriMela più vecchio: restano le schede.
+function C.flat_groups()
+    if C.style.id ~= "librimela" then return nil end
+    local api = require("tascabile/ui/librimela").v19("groupCaption")
+    if not api then return nil end
+    local ok, t = pcall(api.tokens)
+    local m = ok and type(t) == "table" and type(t.lengths) == "table" and tonumber(t.lengths.margin)
+    return { api = api, margin = m or C.px(28), rule = C.px(2) }
+end
+
+--- Margine del testo della pagina: quello di LibriMela con i gruppi piatti (allineato al
+-- titolo e alle liste), altrimenti `default` (0.44.2).
+function C.page_pad(default)
+    local flat = C.flat_groups()
+    return flat and flat.margin or default
+end
+
 --- Intestazione di un gruppo di impostazioni: maiuscolo piccolo e grigio, come iOS.
 -- `right`: testo facoltativo allineato a destra (es. «Spazio occupato: 1,2 GB»).
 function C.group_header(theme, w, label, right)
+    local flat = C.flat_groups()
+    if flat then
+        local m = flat.margin
+        local r = right and right ~= "" and C.text(theme, right, 13, { color = theme.text2, max_width = math.floor((w - m * 2) * 0.55) })
+        local rw = r and (r:getSize().w + C.px(8)) or 0
+        local cap = flat.api.groupCaption(label or "", w - m * 2 - rw)
+        if cap then
+            local row = { C.hspace(m), cap }
+            if r then
+                row[#row + 1] = C.right(w - m * 2 - cap:getSize().w, cap:getSize().h, r)
+            end
+            return C.vgroup({ C.vspace(C.px(14)), C.hgroup(row, "top") })
+        end
+    end
     local pad = C.px(20)
     local line
     if right and right ~= "" then
@@ -839,6 +874,21 @@ end
 -- separate da un filo rientrato (UI.group). `rows` sono widget larghi `w - 2*margin`.
 function C.group(theme, w, rows, opts)
     opts = opts or {}
+    local flat = C.flat_groups()
+    if flat then
+        -- the same height as the card: its 2 borders = the black rule, its inset rules
+        -- between rows + 1 = the grey rule under each row (pages count the rows so)
+        local margin = opts.margin or flat.margin
+        local inner_w = w - margin * 2
+        local border = math.max(1, C.px(1))
+        -- `no_top`: right under the page's title, whose black rule is enough
+        local items = { opts.no_top and C.vspace(2 * border) or C.box(inner_w, 2 * border, theme.text) }
+        for _, r in ipairs(rows) do
+            items[#items + 1] = r
+            items[#items + 1] = C.box(inner_w, 1, theme.separator)
+        end
+        return C.hgroup({ C.hspace(margin), C.vgroup(items) })
+    end
     local margin = opts.margin or C.px(16)
     local inner_w = w - margin * 2
     local items = {}
@@ -858,6 +908,8 @@ end
 
 --- Larghezza interna di una riga dentro `C.group`.
 function C.group_inner_w(w, margin)
+    local flat = C.flat_groups()
+    if flat then return w - (margin or flat.margin) * 2 end
     return w - (margin or C.px(16)) * 2 - 2 * math.max(1, C.px(1))
 end
 
@@ -894,9 +946,11 @@ end
 -- tondi a destra; sotto, facoltativi, un controllo segmentato (`segments`) e una
 -- riga di testo grigio (`subtitle`). Come «Libreria» e «Home» di LibriMela.
 function C.large_header(theme, w, opts)
+    local head = C.lm_back_head(theme, w, opts)
+    if head then return head end
     -- root screen inside LibriMela (Esplora): its page margin (`lengths.margin`), like
     -- its own titles (§1.2); pages with a back button keep Tascabile's, as their content
-    local pad = (not opts.back and theme.margin) or C.px(18)
+    local pad = (not opts.back and theme.margin) or C.page_pad(C.px(18))
     -- no title (a series page: its title is in the page): just the round buttons
     -- `keep_height`: the same height with and without a title (series page: the
     -- title appears from page 2, and a different height changed the rows per page,
@@ -972,6 +1026,43 @@ function C.large_header(theme, w, opts)
         lines[#lines + 1] = C.vspace(C.px(10))
     else
         lines[#lines + 1] = C.vspace(C.px(6))
+    end
+    return C.vgroup(lines)
+end
+
+--- 0.44.2 (giro delle schermate, 16/12/2026): dentro LibriMela 4.11+ una pagina con
+-- «indietro» e un titolo ha la testata delle schermate di LibriMela («‹ Statistiche»):
+-- titolo con le grazie che fa da indietro, riga nera spessa, i pulsanti tondi a destra.
+-- nil (testata di Tascabile) fuori da LibriMela, senza titolo o per la pagina di una
+-- serie (`keep_height`: la sua altezza non deve cambiare tra le pagine).
+function C.lm_back_head(theme, w, opts)
+    if not opts.back or (opts.title or "") == "" or opts.keep_height then return nil end
+    local api = C.style.id == "librimela" and require("tascabile/ui/librimela").v19("screenHead")
+    if not api then return nil end
+    local m = theme.margin or C.px(28)
+    local inner = w - m * 2
+    local right
+    local actions = {}
+    for _, a in ipairs(opts.actions or {}) do
+        if #actions > 0 then actions[#actions + 1] = C.hspace(C.px(10)) end
+        actions[#actions + 1] = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
+    end
+    if #actions > 0 then
+        right = C.hgroup(actions)
+    elseif opts.trailing then
+        right = opts.trailing
+    end
+    if right and type(right) ~= "string" and right:getSize().w > math.floor(inner * 0.4) then return nil end
+    local ok, head = pcall(api.screenHead, opts.title, inner, { back = opts.back, right = right })
+    if not ok or not head then return nil end
+    local lines = { C.hgroup({ C.hspace(m), head }) }
+    if opts.subtitle then
+        lines[#lines + 1] = C.hgroup({ C.hspace(m), C.text(theme, opts.subtitle, 15, { color = theme.text2, max_width = inner }) })
+        lines[#lines + 1] = C.vspace(C.px(6))
+    end
+    if opts.segments then
+        lines[#lines + 1] = C.hgroup({ C.hspace(m), C.segmented(theme, inner, opts.segments, opts.active, opts.on_tab) })
+        lines[#lines + 1] = C.vspace(C.px(10))
     end
     return C.vgroup(lines)
 end
@@ -1129,8 +1220,9 @@ end
 
 --- Nota in grigio a tutta larghezza (spiegazioni sotto una sezione).
 function C.note(theme, w, s)
-    return C.vgroup({ C.vspace(C.px(10)), C.hgroup({ C.hspace(C.px(20)),
-        C.textbox(theme, s, w - C.px(40), 14, { color = theme.text2 }) }), C.vspace(C.px(6)) })
+    local pad = C.page_pad(C.px(20))
+    return C.vgroup({ C.vspace(C.px(10)), C.hgroup({ C.hspace(pad),
+        C.textbox(theme, s, w - pad * 2, 14, { color = theme.text2 }) }), C.vspace(C.px(6)) })
 end
 
 --- Messaggio centrato per stati vuoti o di errore, con azione facoltativa.

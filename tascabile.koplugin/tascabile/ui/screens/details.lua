@@ -99,7 +99,7 @@ end
 -- (ogni pagina ha il suo gruppo con l'intestazione «Dettagli»).
 function Details:paginate(w, h)
     local theme = self.app.theme
-    local pad = C.px(20)
+    local pad = C.page_pad(C.px(20))
     local width = w - pad * 2
     local size = 18
     local words = {}
