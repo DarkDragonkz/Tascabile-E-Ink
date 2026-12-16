@@ -346,6 +346,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   Tracking. `C.lm_back_head` usa `screenHead` di LibriMela per le pagine «‹ titolo»
   (`large_header`). Provato nell'emulatore: impostazioni, Aspetto, Download, Backup, AniList,
   serie One Piece, Fonti, Tracking, cataloghi; fuori da LibriMela nessun cambiamento (test).
+  E-3 (16/12) su una copia nuova del Kindle con LibriMela 4.14.3: Altro › Aggiornamenti, 0.44.1 →
+  0.44.2 (nota nel dialogo, SHA-256 verificato), poi LibriMela 4.14.4 e «Riavvia». Dopo il riavvio
+  Aggiornamenti dice 0.44.2, 0 ERROR, statistiche solo in aumento (626 → 628 righe). Pacchetto
+  rifatto dal tag: stesso contenuto della release (115 file; cambiano solo le date nello zip).
 - **0.44.1 (15/12/2026): copertine nella Home e nella Libreria di LibriMela sul Kindle.**
   L'utente: «non vedo le copertine dei manga in home e in libreria». Dal Kindle (solo lettura):
   log «Tascabile: dati in ./settings/tascabile»; `DataStorage:getSettingsDir()` è relativa, quindi
