@@ -355,6 +355,12 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   della serie, quella sopra «DETTAGLI» e il primo catalogo della fonte con copertine
   minuscole (ora una fila grande come le tue serie); 0 ERROR, 0 mutation. Controprova: i due
   difetti tolti a mano fanno fallire il test nuovo. 493 test.
+  E-3 (17/12) in tre tempi su una copia nuova del Kindle (LibriMela 4.14.8 + 0.45.1): prima
+  LibriMela 4.15.0, poi lo stato intermedio 4.15.0 + 0.45.1 (lettore, Raccolte, Esplora; la
+  0.45.1 propone da sola la 0.46.0), infine 0.45.1 → 0.46.0 da Aggiornamenti › Tascabile
+  (SHA-256, «Riavvia»). Dopo: Esplora con la riga a tutta larghezza, scheda con una riga sola,
+  0 ERROR, 0 mutation; `anilist_sync.lua` cambia solo `_backup_day` e `pulled_at`. Pacchetto
+  rifatto dal tag: 116/116 file uguali.
 - **0.45.0 (16/12/2026): stile «Mela × giornale» su tutte le schermate** (tavola D e tavole
   E, 1-6 del mockup «Tascabile: le altre schermate»). Scheda serie: `header_mela` con
   `big_title`/`stats_row`, capitoli in riquadri (`chapter_tile`, `tile_rows`, `legend`,
