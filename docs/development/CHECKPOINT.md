@@ -370,6 +370,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   più trattenuta. Test nuovi per U3, U4, U5, G5, C6 e per ogni correzione; controprova: le 10
   mutazioni (U3, U4, U5, G5, C6, P1, P2, P3, P5, P8) fanno fallire un test. 501 test.
   Non fatti (molto bassi): 6 (fornitore registrato solo nel FileManager), 9 (raccolta «Preferiti»).
+  E-3 (17/12) del percorso del problema 1 su una copia nuova del Kindle (LibriMela 4.15.0 +
+  0.46.0): la 4.15.0 propone da sola la 4.15.1 sulla Home dopo il controllo in sottofondo,
+  «Aggiorna», «Riavvia» (codice 85). Poi Esplora → la 0.46.0 propone la 0.46.1 → «Installa»,
+  subito Home › Dune «Riprendi»: la conferma arriva sopra il libro aperto → «Riavvia». Registro:
+  «closing reader», `onCloseDocument`, sidecar di Dune scritto, uscita 85, KOReader riparte con
+  la 0.46.1; scheda della serie aperta. 0 ERROR, nessun errore Lua, 0 mutation;
+  `anilist_sync.lua` cambia solo `_backup_day` e `pulled_at`; statistiche +1 riga e 15 s, la
+  lettura di Dune salvata alla chiusura. Pacchetto rifatto dal tag: 116/116 file uguali.
 - **0.45.0 (16/12/2026): stile «Mela × giornale» su tutte le schermate** (tavola D e tavole
   E, 1-6 del mockup «Tascabile: le altre schermate»). Scheda serie: `header_mela` con
   `big_title`/`stats_row`, capitoli in riquadri (`chapter_tile`, `tile_rows`, `legend`,
