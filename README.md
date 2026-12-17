@@ -18,7 +18,7 @@ smartphone o server sempre acceso.
 - **Download** in CBZ verificati, coda con pausa e ripresa, lettura online con cache. Senza
   rete la coda aspetta; una fonte o un gateway irraggiungibili fermano solo i loro capitoli.
 
-> **Stato: v0.46.0** (17/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
+> **Stato: v0.46.1** (17/12/2026), con il design «Mela» in stile LibriMela 4 / Apple Books.
 > Si usa dentro **LibriMela 4** (usa i componenti, i colori e le icone che la versione
 > installata offre; provata fino alla 4.10.29); da sola offre Esplora e Altro. Logica, parser e flussi sono coperti da 467 test automatici; luacheck in CI
 > senza avvisi. Le release 0.23.0–0.28.0 sono di finalizzazione: coda più robusta, sicurezza

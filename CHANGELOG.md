@@ -4,6 +4,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.46.1] — 2026-12-17
+
+Dalla revisione del codice della 0.46.0.
+
+### Corretto
+
+- **«Riavvia» dopo un aggiornamento:** prima di sostituire la cartella Tascabile carica tutti i
+  suoi moduli, come LibriMela. Il codice di chiusura che gira prima del riavvio (libro aperto,
+  file manager) usa così la versione di partenza e non file della nuova. Se Tascabile non riesce
+  a leggere i propri file, l'aggiornamento si ferma prima del download.
+- **«Annulla» dopo «Segna tutto come letto»:** i capitoli segnati come nuovi negli 8 secondi
+  dell'avviso (controllo di Novità in corso) restano nuovi.
+- **Due «Segna tutto» di fila:** «Annulla» del secondo invia subito ad AniList il primo, se
+  non era ancora partito (prima aspettava la prossima occasione).
+- **Pagina della fonte offline:** il tocco su «Riprova» del primo catalogo chiede di accendere
+  il Wi-Fi; l'apertura della pagina resta senza domanda.
+- **«Riprova» su un capitolo online di una serie tolta nel frattempo:** dice che il file non è
+  più sul dispositivo (prima non succedeva niente).
+
+### Test
+
+- AniList riceve quando l'avviso con «Annulla» si chiude da solo; «Annulla» toglie il
+  collegamento nato con quella lettura; trattenere dalla fonte secondaria trattiene l'opera;
+  `minor_api` confronta la MINOR; rinominare una raccolta avvisa LibriMela.
+
 ## [0.46.0] — 2026-12-17
 
 Dall'analisi dell'interfaccia della 0.45.1 e dalla revisione del codice della 0.45.1.

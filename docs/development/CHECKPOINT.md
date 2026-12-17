@@ -361,6 +361,15 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (SHA-256, «Riavvia»). Dopo: Esplora con la riga a tutta larghezza, scheda con una riga sola,
   0 ERROR, 0 mutation; `anilist_sync.lua` cambia solo `_backup_day` e `pulled_at`. Pacchetto
   rifatto dal tag: 116/116 file uguali.
+- **0.46.1 (17/12/2026): revisione della 0.46.0** (`correzioni/revisione-41500-0460-codice.md`).
+  Problema 1: `Updater.module_names`/`preload` caricano tutti i moduli di `tascabile/` prima di
+  `install_flow` (lista parziale → niente aggiornamento). Problema 2: `restore_reads` tiene le
+  chiavi di `new` arrivate dopo l'istantanea. Problema 3: «Riprova» della pagina della fonte con
+  `quiet = false` solo per quel tocco. Problema 5: «Riprova» mostra l'errore di `Bridge.read`.
+  Problema 8: `Tracker:restore` chiama `flush_soon` se la coda rimessa ha voci e l'opera non è
+  più trattenuta. Test nuovi per U3, U4, U5, G5, C6 e per ogni correzione; controprova: le 10
+  mutazioni (U3, U4, U5, G5, C6, P1, P2, P3, P5, P8) fanno fallire un test. 501 test.
+  Non fatti (molto bassi): 6 (fornitore registrato solo nel FileManager), 9 (raccolta «Preferiti»).
 - **0.45.0 (16/12/2026): stile «Mela × giornale» su tutte le schermate** (tavola D e tavole
   E, 1-6 del mockup «Tascabile: le altre schermate»). Scheda serie: `header_mela` con
   `big_title`/`stats_row`, capitoli in riquadri (`chapter_tile`, `tile_rows`, `legend`,
