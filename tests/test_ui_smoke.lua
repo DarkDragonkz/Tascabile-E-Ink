@@ -6620,6 +6620,65 @@ T.test("0.46.0 G-5: Esplora dentro LibriMela 4.15 (UI MINOR 11) usa la screenHea
     T.ok(not Explore.new(app):top_bar().grow, "da solo: niente")
 end)
 
+T.test("0.47.0 L-1: testata più bassa di LibriMela 4.16 (UI MINOR 12): pulsanti piccoli, nomi accanto", function()
+    local theme, W = app.theme, S.SCREEN_W
+    local LMod = require("tascabile/ui/librimela")
+    local minor_api, v19 = LMod.minor_api, LMod.v19
+    local calls = {}
+    local api = { MINOR = 11, LENGTHS = { head_button = 30, head_row = 32, rule_heavy = 3 } }
+    api.screenHead = function(text, w, o)
+        calls[#calls + 1] = { text = text, w = w, o = o }
+        return C.text(theme, "HEAD " .. text, 20)
+    end
+    LMod.minor_api = function(minor, name)
+        if api.MINOR < minor or (name and not api[name]) then return nil end
+        return api
+    end
+    LMod.v19 = function(name) return LMod.minor_api(9, name) end
+    local acts = { { icon = "download", label = "Download", callback = function() end },
+        { icon = "settings", label = "Impostazioni", callback = function() end } }
+    local ok, err = pcall(function()
+        -- LibriMela 4.15 (MINOR 11): as before, the names under the buttons
+        T.eq(C.lm_head_button(), nil, "MINOR 11: nessuna misura")
+        C.large_header(theme, W, { title = "Esplora", grow = true, actions = acts })
+        local old_h = calls[#calls].o.right:getSize().h
+        T.ok(old_h > C.px(C.ROUND), "MINOR 11: nomi sotto i pulsanti")
+        -- LibriMela 4.16 (MINOR 12): buttons 30 across, the names beside them, as low as the row
+        api.MINOR = 12
+        T.eq(C.lm_head_button(), 30)
+        C.large_header(theme, W, { title = "Esplora", grow = true, actions = acts })
+        local right = calls[#calls].o.right
+        T.ok(right:getSize().h <= C.px(30), "MINOR 12: alta quanto un pulsante della testata")
+        T.ok(right:getSize().h < old_h)
+        local r = S.render(right)
+        T.contains(r, "Download")
+        T.contains(r, "Impostazioni")
+        -- a page with «indietro» (inside LibriMela): its round buttons 30 across
+        local style_id = C.style.id
+        C.style.id = "librimela"
+        local okb, errb = pcall(C.large_header, theme, W, { title = "Download", back = function() end,
+            actions = { { icon = "search", callback = function() end } } })
+        C.style.id = style_id
+        assert(okb, errb)
+        T.eq(calls[#calls].text, "Download")
+        T.ok(calls[#calls].o.right:getSize().h <= C.px(30), "pulsante tondo della testata: 30")
+        -- head_action without a size: action_button; a round button of a given size
+        T.eq(C.head_action(theme, acts[1], nil):getSize().h, C.action_button(theme, acts[1]):getSize().h)
+        T.eq(C.round_button(theme, "star", nil, { diameter = 30 }):getSize().w, C.px(30))
+        T.eq(C.round_button(theme, "star", nil, {}):getSize().w, C.px(C.ROUND))
+        -- no head_button in LENGTHS: as before
+        api.LENGTHS = {}
+        T.eq(C.lm_head_button(), nil)
+    end)
+    LMod.minor_api, LMod.v19 = minor_api, v19
+    assert(ok, err)
+    -- the series title: down to 3/4 of LibriMela's (26 -> 19), never below 30 with 42
+    local f = assert(io.open(T.root .. "/tascabile.koplugin/tascabile/ui/components.lua"))
+    local src = f:read("*a")
+    f:close()
+    T.ok(src:find("local min = math.min(C.SERIES_TITLE_MIN, math.floor(L * 0.75))", 1, true) ~= nil)
+end)
+
 T.test("0.46.1 (revisione, problema 5): «Riprova» su una serie tolta dice perché", function()
     local Bridge = require("tascabile/reader/bridge")
     local ctx2 = {

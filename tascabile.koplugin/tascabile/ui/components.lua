@@ -809,10 +809,10 @@ function C.round_button(theme, icon, callback, opts)
     -- UI API 1.5 (request 11): LibriMela's badge can sit outside the icon
     local lm = callback and not (opts.active or opts.hold or opts.size)
         and (not counted or LMod.v15()) and LMod.has_icon(icon) and C.lm_blocks()
-    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = C.ROUND,
+    local own = lm and lm.roundButton({ icon = icon, on_tap = callback, size = opts.diameter or C.ROUND,
         count = counted and math.floor(tonumber(opts.count)) or nil, badge_outside = counted or nil })
     if own then return own end
-    local d = opts.size or C.px(C.ROUND)
+    local d = opts.size or C.px(opts.diameter or C.ROUND)
     local face = C.icon(theme, opts.active and (icon .. ".active") or icon, opts.icon_size or math.floor(d * 0.52))
     local rb = math.max(1, C.px(1))
     local ring = FrameContainer:new({
@@ -1034,6 +1034,28 @@ end
 -- tondi a destra; sotto, facoltativi, un controllo segmentato (`segments`) e una
 -- riga di testo grigio (`subtitle`). Come «Libreria» e «Home» di LibriMela.
 --- Pulsante tondo di una testata; con `a.label` il nome sotto, parte del pulsante (S-14).
+--- 0.47.0 (L-1, LibriMela 4.16, UI API MINOR 12): LibriMela's head is lower; its
+-- round buttons are `lengths.head_button` across (30) and fit the title row. nil with
+-- an older LibriMela: the buttons of a head stay C.ROUND, the names under them.
+function C.lm_head_button()
+    local api = require("tascabile/ui/librimela").minor_api(12)
+    local lengths = api and type(api.LENGTHS) == "table" and api.LENGTHS or {}
+    local d = tonumber(lengths.head_button)
+    return d and d > 0 and d or nil
+end
+
+--- A button of a LibriMela head: with `diameter` (C.lm_head_button) the round button
+-- that size and its name beside it, tappable too, on the row; without, action_button.
+function C.head_action(theme, a, diameter)
+    if not diameter then return C.action_button(theme, a) end
+    local b = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold, diameter = diameter })
+    if not a.label then return b end
+    local name = C.text(theme, a.label, 14, { color = theme.text2 })
+    local bh = b:getSize().h
+    local nw = name:getSize().w + C.px(6)
+    return C.hgroup({ C.tap(C.right(nw, bh, name), a.callback, a.hold, nw, bh), C.hspace(C.px(2)), b }, "center")
+end
+
 function C.action_button(theme, a)
     local b = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
     if a.label then
@@ -1161,9 +1183,10 @@ function C.lm_back_head(theme, w, opts)
     -- without room, the round button alone (`named = false`)
     local named = opts.named ~= false
     local any_label = false
+    local hd = C.lm_head_button() -- 0.47.0 (L-1): smaller, in a lower head
     for _, a in ipairs(opts.actions or {}) do
         if #actions > 0 then actions[#actions + 1] = C.hspace(C.px(10)) end
-        local round = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
+        local round = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold, diameter = hd })
         if named and a.label then
             any_label = true
             local name = C.text(theme, a.label, 15, { bold = true, color = theme.text })
@@ -1220,9 +1243,10 @@ function C.lm_grow_head(theme, w, opts)
     if not api then return nil end
     local m = theme.margin or C.px(28)
     local parts = {}
+    local hd = C.lm_head_button() -- 0.47.0 (L-1): names beside the buttons, on the title row
     for _, a in ipairs(opts.actions or {}) do
-        if #parts > 0 then parts[#parts + 1] = C.hspace(C.px(10)) end
-        parts[#parts + 1] = C.action_button(theme, a)
+        if #parts > 0 then parts[#parts + 1] = C.hspace(C.px(hd and 18 or 10)) end
+        parts[#parts + 1] = C.head_action(theme, a, hd)
     end
     local right = #parts > 0 and C.hgroup(parts, "bottom") or nil
     local ok, head = pcall(api.screenHead, opts.title, w - m * 2, { right = right, grow = true })
@@ -1250,11 +1274,13 @@ function C.lm_series_head(theme, w, opts, api)
     if probe.free then probe:free() end
     local labelled = false
     local actions = {}
+    local hd = C.lm_head_button() -- 0.47.0 (L-1): smaller, names beside them
     for _, a in ipairs(opts.actions or {}) do
-        if #actions > 0 then actions[#actions + 1] = C.hspace(C.px(10)) end
-        actions[#actions + 1] = a.label and C.action_button(theme, a)
-            or C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
-        labelled = labelled or a.label ~= nil
+        if #actions > 0 then actions[#actions + 1] = C.hspace(C.px(hd and 14 or 10)) end
+        actions[#actions + 1] = a.label and C.head_action(theme, a, hd)
+            or C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold, diameter = hd })
+        -- names beside the buttons keep the row as low as the title (not «labelled»)
+        labelled = labelled or (a.label ~= nil and not hd)
     end
     local right = #actions > 0 and C.hgroup(actions, "bottom") or nil
     local right_w = right and right:getSize().w or 0
@@ -1268,16 +1294,20 @@ function C.lm_series_head(theme, w, opts, api)
         local ok, head = pcall(api.screenHead, opts.title, inner, { back = opts.back, right = right })
         if ok and head then return C.hgroup({ C.hspace(m), head }) end
     end
-    -- the title from 42 down to 30 (then cut with «…»), chevron as large as LibriMela's
+    -- the title from 42 down to 30 (then cut with «…»), chevron as large as LibriMela's;
+    -- 0.47.0 (L-1): from LibriMela's smaller title (26) down to 3/4 of it
     local size = L
-    while size > C.SERIES_TITLE_MIN and C.title_text(theme, opts.title, size):getSize().w > room do
-        size = math.max(C.SERIES_TITLE_MIN, size - 2)
+    local min = math.min(C.SERIES_TITLE_MIN, math.floor(L * 0.75))
+    while size > min and C.title_text(theme, opts.title, size):getSize().w > room do
+        size = math.max(min, size - 2)
     end
     local title = C.title_text(theme, opts.title, size, { max_width = math.max(C.px(80), room) })
     local lengths = type(api.LENGTHS) == "table" and api.LENGTHS or {}
     local rule_h = math.max(1, C.px(tonumber(lengths.rule_heavy) or 3))
-    local below = (wide or labelled) and 0 or C.px(8)
-    local row_h = math.max(C.px(30), H - rule_h - below - C.px(11))
+    -- 0.47.0 (L-1): with LibriMela's lower head its row (`head_row`) and gap (6)
+    local head_row = tonumber(lengths.head_row)
+    local below = (wide or labelled) and 0 or C.px(head_row and 6 or 8)
+    local row_h = head_row and C.px(head_row) or math.max(C.px(30), H - rule_h - below - C.px(11))
     if wide or labelled then row_h = H - rule_h - C.px(2) end
     local lead = C.hgroup({ chev, C.hspace(gap), title }, "bottom")
     local lead_w = lead:getSize().w
