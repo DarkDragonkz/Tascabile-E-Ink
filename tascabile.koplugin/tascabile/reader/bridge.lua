@@ -196,8 +196,6 @@ function Bridge.read(ctx, key, chapter_id, opts)
     if not entry or entry.source == "local" then
         return nil, "Il file di questo " .. unit(ctx, key) .. " non è più sul dispositivo."
     end
-    local UIManager = require("ui/uimanager")
-    local InfoMessage = require("ui/widget/infomessage")
     local message
     local cancelled = false
     local word = unit(ctx, key)
@@ -222,7 +220,9 @@ function Bridge.read(ctx, key, chapter_id, opts)
             if ok then return end
             error_message = open_err
         end
-        UIManager:show(InfoMessage:new({ text = "Impossibile aprire il " .. word .. ".\n\n" .. error_message }))
+        -- A-2: the same ways out as a file that does not open (Riprova, the series page)
+        Bridge.read_failed(ctx, key, chapter_id, "Impossibile aprire il " .. word .. "."
+            .. (error_message ~= "" and ("\n\n" .. error_message) or ""), opts)
     end
     local function cancel()
         cancelled = true
@@ -236,9 +236,14 @@ function Bridge.read(ctx, key, chapter_id, opts)
             queue:drop_interactive(key, chapter_id)
         end
     end
+    -- A-3: start() has run (the network was there), or KOReader is still asked for it
+    local started, asked_network = false, false
     -- S-11: how far it is (the pages of this chapter, or what it waits for)
     local function wait_text()
         local line
+        if not started and asked_network then
+            return "In attesa della rete…\nLe pagine vengono scaricate e poi aperte nel lettore."
+        end
         local current = queue.current and queue.current.job
         if current and current.key == key and current.chapter == chapter_id and queue.progress then
             local p = queue:progress()
@@ -255,6 +260,7 @@ function Bridge.read(ctx, key, chapter_id, opts)
         return (line or "Avvio del download…") .. "\nLe pagine vengono scaricate e poi aperte nel lettore."
     end
     local function start()
+        started = true
         if not active() then
             if not cancelled then close_message() end
             return
@@ -279,12 +285,83 @@ function Bridge.read(ctx, key, chapter_id, opts)
             local ok, NetworkMgr = pcall(require, "ui/network/manager")
             if ok and NetworkMgr and NetworkMgr.runWhenOnline then
                 NetworkMgr:runWhenOnline(start)
+                if not started and active() then
+                    asked_network = true
+                    if message and message.poll then message:poll() end
+                    -- A-3: «No» to KOReader's Wi-Fi question closes the wait and says why
+                    Bridge.on_wifi_refused(function()
+                        if started or not active() then return end
+                        cancelled = true
+                        close_message()
+                        Bridge.read_failed(ctx, key, chapter_id, "Senza rete il " .. word
+                            .. " non si scarica: non è sul dispositivo.\nAccendi il Wi-Fi e tocca «Riprova».",
+                            opts, "Wi-Fi spento")
+                    end)
+                end
             else
                 start()
             end
         end,
     })
     return true
+end
+
+--- A-3: KOReader's «Do you want to turn on Wi-Fi?» (`NetworkMgr:promptWifiOn`, a
+-- ConfirmBox shown at once by `runWhenOnline`) has no hook for its «Cancel»: right after
+-- `runWhenOnline` it is the topmost window, found by its text with the public
+-- `getTopmostVisibleWidget` (as the reader-engine message in main.lua, T-23), and its
+-- `cancel_callback` (also a tap outside it) tells Tascabile too. Not found (Wi-Fi set to
+-- turn on by itself, another KOReader): nothing changes, the wait says it waits.
+function Bridge.on_wifi_refused(fn)
+    local ok = pcall(function()
+        local UIManager = require("ui/uimanager")
+        if type(UIManager.getTopmostVisibleWidget) ~= "function" then return end
+        local _ = require("gettext")
+        local w = UIManager:getTopmostVisibleWidget()
+        if not (w and w.text == _("Do you want to turn on Wi-Fi?")) then return end
+        local original = w.cancel_callback
+        w.cancel_callback = function(...)
+            if type(original) == "function" then original(...) end
+            fn()
+        end
+    end)
+    return ok
+end
+
+--- A-2/A-3: a chapter to read online did not arrive (the source, the network): what
+-- happened, «Riprova» and the series page, like a file that does not open (file_problem).
+function Bridge.read_failed(ctx, key, chapter_id, message, opts, title)
+    opts = opts or {}
+    local lib = ctx.library
+    local ch = lib.find_chapter and lib:find_chapter(key, chapter_id)
+    local Sheet = require("tascabile/ui/sheet")
+    local buttons = {
+        { text = "Riprova", bold = true, callback = function() Bridge.read(ctx, key, chapter_id, opts) end },
+        { text = "Scheda della serie", callback = function() Bridge.show_series(ctx, key, opts) end },
+    }
+    return Sheet.choice(title or (ch and ch.label) or tostring(chapter_id), message, buttons,
+        { app = opts.app, settings = ctx.settings })
+end
+
+--- La scheda della serie `key`: nella finestra di Tascabile ancora aperta; dal lettore
+-- con l'evento TascabileOpenSeries (il capitolo si chiude, come «Torna a Esplora»);
+-- altrimenti con `Bridge.open_series`, che main.lua imposta (Tascabile si apre sulla serie).
+function Bridge.show_series(ctx, key, opts)
+    opts = opts or {}
+    local app = opts.app
+    local entry = ctx.library:get(key)
+    if not entry then return end
+    if app and not app.closed then
+        local top = app.current and app:current()
+        if not (top and top.key == key and top.more_menu) then app:open_series(entry) end
+        return
+    end
+    local reader = opts.reader_ui
+    if reader and reader.handleEvent and reader_is_current(reader, reader.document) then
+        reader:handleEvent(require("ui/event"):new("TascabileOpenSeries"))
+        return
+    end
+    if Bridge.open_series then Bridge.open_series(key, Bridge.state.origin) end
 end
 
 local function refresh(opts)

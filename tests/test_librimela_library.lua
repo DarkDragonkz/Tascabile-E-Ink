@@ -331,8 +331,17 @@ T.test("S-07: describe() e le azioni dicono «Numero» per i fumetti, anche con 
     T.eq(by.download and by.download.text, "Scarica numeri…")
     T.eq(by.x_delete and by.x_delete.text, "Elimina numeri scaricati (1)…")
     T.contains(by.x_delete.confirm.text, "1 numero scaricato")
+    local S = require("stubs/koreader")
+    S.shown = {}
     local r = Provider.run(ctx, function() end, bc, "mark_read")
-    T.eq(r.message, "Tutti i numeri segnati come letti")
+    -- A-8: Tascabile's notice with «Annulla» says it, not LibriMela's short message
+    T.eq(r.ok, true)
+    T.eq(r.message, nil)
+    S.flush(1)
+    local undo = S.shown[#S.shown]
+    T.eq(undo and undo.kind, "undo")
+    T.eq(undo and undo.text, "Tutti i numeri segnati come letti")
+    S.flush()
     -- the reader of a comic says «numero» too
     local Bridge = require("tascabile/reader/bridge")
     local _, why = Bridge.read_adjacent(ctx, bc, "c3", 1)
@@ -1129,5 +1138,68 @@ T.test("0.44.1: sul Kindle (cartella impostazioni relativa) le copertine arrivan
         T.eq(p.cover_dir, ctx.data_dir, "cartella dichiarata alla prima lettura delle voci")
         T.ok(type(item.cover_file) == "string" and item.cover_file:sub(1, #ctx.data_dir + 1) == ctx.data_dir .. "/",
             "copertina accettata: " .. tostring(item.cover_file))
+    end)
+end)
+
+T.test("0.46.0: `collections` nelle voci (Content API MINOR 5), ignorato da LibriMela con la MINOR 4", function()
+    local S = require("stubs/koreader")
+    local ctx = new_context("lm-collections")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 5)
+    local bz = add_series(ctx, "weebcentral", "01ABC", "Berserk", "manga", 5)
+    ctx.library:create_collection("Shōnen")
+    ctx.library:create_collection("azione")
+    ctx.library:create_collection("Classici")
+    ctx.library:set_in_collection(op, "Shōnen", true)
+    ctx.library:set_in_collection(op, "azione", true)
+    ctx.library:set_in_collection(op, "Classici", true)
+    for _, minor in ipairs({ 4, 5 }) do
+        local reg = fake_librimela()
+        reg.MINOR = minor
+        with_librimela(reg, function(Provider)
+            T.ok(Provider.register(function() return ctx end, function() end), "MINOR " .. minor .. ": si registra")
+            local items = reg.providers.tascabile.items()
+            local by = {}
+            for _, it in ipairs(items) do by[it.key] = it end
+            T.eq(type(by[op].collections), "table", "sempre data")
+            T.eq(table.concat(by[op].collections, "|"), "azione|Classici|Shōnen", "in ordine, senza badare alle maiuscole")
+            for _, name in ipairs(by[op].collections) do T.eq(type(name), "string") end
+            T.eq(#by[bz].collections, 0, "nessuna raccolta: lista vuota")
+            -- a collection changes: LibriMela is told (once, on the next tick)
+            local before = reg.changes
+            ctx.library:set_in_collection(bz, "Classici", true)
+            S.flush()
+            T.ok(reg.changes > before, "MINOR " .. minor .. ": changed() dopo il cambio di raccolta")
+            T.eq(table.concat(Provider.collections(ctx.library:get(bz)), "|"), "Classici")
+            ctx.library:set_in_collection(bz, "Classici", false)
+            S.flush()
+        end)
+    end
+end)
+
+T.test("0.46.0: «Segna come letti» da LibriMela si può annullare (A-8), le letture tornano com'erano", function()
+    local S = require("stubs/koreader")
+    local ctx = new_context("lm-undo")
+    local key = add_series(ctx, "mangaworld", "2/undo", "Annullabile", "manga", 6)
+    ctx.library:set_read(key, "c1", true)
+    local reg = fake_librimela()
+    reg.MINOR = 7
+    with_librimela(reg, function(Provider)
+        T.ok(Provider.register(function() return ctx end, function() end))
+        S.shown = {}
+        local r = Provider.run(ctx, function() end, key, "mark_read")
+        T.ok(r and r.ok, "fatto")
+        local read = 0
+        for _ in pairs(ctx.library:chapter_data(key).read) do read = read + 1 end
+        T.eq(read, 6, "tutti letti")
+        S.flush(1)
+        local notice = S.shown[#S.shown]
+        T.eq(notice and notice.kind, "undo", "avviso con «Annulla»")
+        local changes = reg.changes
+        notice.undo_callback()
+        S.flush()
+        read = 0
+        for _ in pairs(ctx.library:chapter_data(key).read) do read = read + 1 end
+        T.eq(read, 1, "come prima: solo il capitolo 1")
+        T.ok(reg.changes > changes, "LibriMela ridisegna")
     end)
 end)

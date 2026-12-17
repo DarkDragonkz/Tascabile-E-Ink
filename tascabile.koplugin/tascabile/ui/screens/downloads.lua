@@ -56,7 +56,8 @@ function Downloads:top_bar()
     return {
         title = "Download",
         trailing = n > 0 and (text.thousands(n) .. (n == 1 and " elemento" or " elementi")) or nil,
-        actions = { { icon = "delete", callback = function() self:delete_read() end } },
+        -- B-4 (0.46.0): the trash says what it does
+        actions = { { icon = "delete", label = "Libera spazio", callback = function() self:delete_read() end } },
     }
 end
 
@@ -325,14 +326,14 @@ function Downloads:status_card(w, rows)
             can_run and q.waiting and not q.current and not q.paused and C.button(theme, "Riprova ora", bw, function()
                 q:network_back()
                 app:refresh()
-            end, { primary = true, height = C.px(42) })
+            end, { primary = true, height = C.px(44) })
             or can_run and C.button(theme, q.paused and "Riprendi coda" or "Metti in pausa", bw, function()
                 if q.paused then q:resume() else q:pause() end
                 app:refresh()
-            end, { primary = true, height = C.px(42) })
-            or C.button(theme, "Riprova i non riusciti", bw, function() Bulk.retry_failed(app) end, { primary = true, height = C.px(42) }),
+            end, { primary = true, height = C.px(44) })
+            or C.button(theme, "Riprova i non riusciti", bw, function() Bulk.retry_failed(app) end, { primary = true, height = C.px(44) }),
             C.hspace(C.px(12)),
-            C.button(theme, "Gestisci coda", bw, function() self:queue_menu() end, { outline = true, height = C.px(42) }),
+            C.button(theme, "Gestisci coda", bw, function() self:queue_menu() end, { outline = true, height = C.px(44) }),
         })
     end
     lines[#lines + 1] = C.vspace(C.px(14))

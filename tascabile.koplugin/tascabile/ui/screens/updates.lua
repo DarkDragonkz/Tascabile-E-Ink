@@ -44,6 +44,11 @@ function Updates:start(only)
         local entry = table.remove(queue, 1)
         if not entry or app.closed then
             self.running = false
+            -- B-1 (0.46.0): when the last check ended, said at the top of the page
+            if not app.closed then
+                app.ctx.settings:set("updates_checked_at", os.time())
+                pcall(app.ctx.settings.save, app.ctx.settings)
+            end
             app:save_data(lib)
             -- a quiet moment for the cover cache: within its limit, Library covers kept
             pcall(app.ctx.trim_covers, app.ctx)
@@ -135,21 +140,27 @@ function Updates:build(w, h)
     if self.offline then status = "Controllo non avviato: il dispositivo è offline."
     elseif self.running then status = string.format("Controllo in corso: %d di %d serie", self.done, self.total)
     elseif self.total > 0 then status = string.format("Controllate %d serie", self.done) .. (#self.errors > 0 and (" · " .. #self.errors .. " errori") or "")
+    elseif Updates.checked_label(app.ctx.settings) then status = Updates.checked_label(app.ctx.settings)
     else status = "Tocca l'icona di aggiornamento in alto per cercare nuovi capitoli nelle serie della libreria." end
     local list = {}
     for _, entry in ipairs(app.ctx.library:list("all", "updated")) do
         if (entry.new_chapters or 0) > 0 then list[#list + 1] = entry end
     end
     local pad = C.page_pad(C.px(20))
-    local stats = #list > 0 and not self.running and not self.offline and self:stats(w - pad * 2)
+    local stats = #list > 0 and not self.running and not self.offline
+        and select(2, pcall(self.stats, self, w - pad * 2)) -- an error: the grey line instead
+    if type(stats) ~= "table" then stats = nil end
     if stats then
         -- 0.45.0 («Mela × giornale»): with news, the numbers instead of the grey line
-        items[#items + 1] = C.vgroup({ C.vspace(C.px(12)), C.hgroup({ C.hspace(pad), stats }), C.vspace(C.px(14)) })
+        items[#items + 1] = C.vgroup({ C.vspace(C.px(12)), C.hgroup({ C.hspace(pad), stats }), C.vspace(C.px(10)) })
     else
         -- the state as grey text under the header, like LibriMela's subtitles
         items[#items + 1] = C.vgroup({ C.vspace(C.px(8)), C.hgroup({ C.hspace(pad),
             C.text(theme, status, 15, { color = theme.text2, max_width = w - pad * 2 }) }), C.vspace(C.px(12)) })
     end
+    -- B-1 (0.46.0): when the last check was, and «Segna tutte come viste»
+    local bar = #list > 0 and not self.running and self:seen_bar(w - pad * 2, list, stats and true or false) or nil
+    if bar then items[#items + 1] = C.vgroup({ C.hgroup({ C.hspace(pad), bar }), C.vspace(C.px(12)) }) end
     local err_rows = self:error_rows(w)
     if err_rows then items[#items + 1] = err_rows end
     if #list == 0 then
@@ -163,6 +174,57 @@ function Updates:build(w, h)
         return rows, pages
     end, function() return self.page end, function(p) self:on_page(p - self.page) end)
     return C.vgroup(items)
+end
+
+--- «Ultimo controllo: oggi alle 14:32» (ieri, o il giorno), nil se mai controllato.
+function Updates.checked_label(settings, now)
+    local at = tonumber(settings and settings:get("updates_checked_at"))
+    if not at then return nil end
+    now = now or os.time()
+    local day = os.date("%Y-%m-%d", at)
+    local when
+    if day == os.date("%Y-%m-%d", now) then when = "oggi"
+    elseif day == os.date("%Y-%m-%d", now - 86400) then when = "ieri"
+    else when = "il " .. os.date("%d/%m", at) end
+    return "Ultimo controllo: " .. when .. " alle " .. os.date("%H:%M", at)
+end
+
+--- Riga sotto i numeri: quando è stato l'ultimo controllo e la capsula «Segna tutte
+-- come viste» (B-1, 0.46.0). nil se non entra.
+function Updates:seen_bar(inner, list, with_time)
+    local theme = self.app.theme
+    local label = "Segna tutte come viste"
+    local bw = C.text(theme, label, 15, { bold = true }):getSize().w + C.px(36)
+    local h = C.px(44) -- S-11
+    local button = C.button(theme, label, bw, function() self:mark_all_seen(list) end,
+        { outline = true, height = h, size = 15 })
+    -- the time only under the numbers (without them the grey line above says the state)
+    local checked = with_time and Updates.checked_label(self.app.ctx.settings) or nil
+    local left_w = inner - bw - C.px(12)
+    if left_w < C.px(60) then return C.hgroup({ button }) end
+    local left = checked and C.text(theme, checked, 14, { color = theme.text2, max_width = left_w }) or C.hspace(1)
+    return C.hgroup({ C.left(left_w, h, left), C.hspace(C.px(12)), button }, "center")
+end
+
+--- Tutte le novità diventano viste (i capitoli restano non letti); «Annulla» le rimette.
+function Updates:mark_all_seen(list)
+    local app = self.app
+    local lib = app.ctx.library
+    local snaps = {}
+    for _, e in ipairs(list) do
+        snaps[#snaps + 1] = lib:reads_snapshot(e.key)
+        lib:mark_new_seen(e.key)
+    end
+    if not app:save_data(lib) then return end
+    self.page = 1
+    app:refresh()
+    local n = #list
+    require("tascabile/ui/sheet").undo(n == 1 and "Novità di 1 serie segnate come viste"
+        or ("Novità di " .. n .. " serie segnate come viste"), function()
+        for _, s in ipairs(snaps) do lib:restore_reads(s) end
+        app:save_data(lib)
+        app:refresh_if_current(self)
+    end, { app = app, settings = app.ctx.settings })
 end
 
 --- Numeri grandi in cima (0.45.0): capitoli nuovi (nel colore di richiamo), serie, e

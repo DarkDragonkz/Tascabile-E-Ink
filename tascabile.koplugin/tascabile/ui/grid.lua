@@ -125,6 +125,34 @@ function Grid.cell(app, screen, item, L, opts)
         opts.on_hold and function() opts.on_hold(item) end or nil, L.cell_w, L.cell_h)
 end
 
+--- B-9 (0.46.0): tocco lungo su una copertina di un catalogo o di una ricerca: aggiungere
+-- alla Libreria con uno stato (o cambiarlo) senza aprire la scheda, che carica dalla rete.
+function Grid.hold_menu(app, item)
+    local lib = app.ctx.library
+    local Library = require("tascabile/storage/library")
+    local key = item.key or (item.source and item.id and require("tascabile/core/model").series_key(item.source, item.id))
+    if not key then return end
+    local entry = lib:get(key)
+    local inside = entry and lib:get(lib:primary_key(key)).in_library
+    local items = { { text = "Apri la scheda della serie", callback = function() app:open_series(item) end } }
+    for _, status in ipairs(Library.STATUSES) do
+        local current = inside and lib:get(lib:primary_key(key)).reading_status == status
+        items[#items + 1] = { text = (current and "✓ " or "") .. Library.STATUS_LABELS[status], callback = function()
+            if not lib:get(key) then
+                lib:upsert({ key = key, source = item.source, id = item.id, title = item.title,
+                    cover_url = item.cover_url, kind = item.kind, lang = item.lang, adult = item.adult })
+            end
+            local adding = not lib:get(lib:primary_key(key)).in_library
+            lib:set_status(key, status)
+            if app:save_data(lib) then
+                app:notice((adding and "Aggiunta alla Libreria · " or "Stato di lettura · ") .. Library.STATUS_LABELS[status])
+            end
+            app:refresh()
+        end }
+    end
+    app:menu(inside and "Stato di lettura" or "Aggiungi alla Libreria come…", items)
+end
+
 --- Pagina di griglia. `page` parte da 1.
 function Grid.build(app, screen, items, page, w, h, cols, opts)
     opts = opts or {}

@@ -108,6 +108,14 @@ function Tascabile:init()
         -- the reader refused the file (N-06): the window comes back as it was, with
         -- the reason and the ways out, instead of leaving the user in the file manager
         Bridge.on_open_failed = function(request) self:reopen_after_failure(request) end
+        -- A-2/A-3: «Scheda della serie» of a chapter that did not arrive, with the
+        -- window closed (read from LibriMela's Home): Tascabile opens on the series
+        Bridge.open_series = function(key, origin)
+            local opts = {}
+            for k, v in pairs(origin or {}) do opts[k] = v end
+            opts.direct = nil
+            self:open(key, nil, opts)
+        end
         if failed and failed.key then
             state.reopen, state.reopen_series, state.open_failed = true, failed.key, failed
         end
@@ -202,6 +210,7 @@ function Tascabile:onDispatcherRegisterActions()
     Dispatcher:registerAction("tascabile_open", { category = "none", event = "TascabileOpen", title = "Tascabile: apri", general = true })
     Dispatcher:registerAction("tascabile_next_chapter", { category = "none", event = "TascabileNextChapter", title = "Tascabile: capitolo successivo", reader = true })
     Dispatcher:registerAction("tascabile_prev_chapter", { category = "none", event = "TascabilePrevChapter", title = "Tascabile: capitolo precedente", reader = true })
+    Dispatcher:registerAction("tascabile_open_series", { category = "none", event = "TascabileOpenSeries", title = "Tascabile: scheda della serie", reader = true })
 end
 
 --- Apre l'interfaccia di Tascabile (facoltativamente sulla scheda di una serie
@@ -392,7 +401,70 @@ function Tascabile:onReaderReady()
         end
         self:install_chapter_end()
         self:hide_footer()
+        -- A-7: a chapter opened without Tascabile's window (LibriMela's Home, S-01) reads
+        -- AniList too, as the window does at its opening: the same pull, at most every
+        -- PULL_EVERY, only with the network already on; read only (`read_only`: the
+        -- queue is not sent from here). Questions wait for the window (tracker.ui).
+        local ctx = context()
+        if ctx.tracker then
+            local ok, err = pcall(ctx.tracker.pull, ctx.tracker, { read_only = true })
+            if not ok then logger.warn("Tascabile: lettura di AniList non riuscita:", err) end
+        end
     end
+end
+
+--- Il capitolo aperto nel lettore, per LibriMela (la barra del suo lettore) e per chi
+-- lo chiede con `ui.tascabile:current_chapter()`: `{ series = titolo della serie,
+-- chapter = etichetta breve («Cap. 181», «Numero 12» per i fumetti), key = chiave della
+-- serie, chapter_id = id del capitolo }`, oppure nil se il documento aperto non è un
+-- capitolo di Tascabile (o nel file manager). Solo dati locali, mai la rete.
+-- Per aprire la scheda della serie di quel capitolo: l'evento TascabileOpenSeries.
+function Tascabile:current_chapter()
+    local ok, out = pcall(function()
+        local t = self.ui and self.ui.document and self:tracking()
+        if not t then return nil end
+        local lib = context().library
+        local entry = lib:get(t.key)
+        if not entry then return nil end
+        local ch = lib:find_chapter(t.key, t.chapter)
+        local label = ch and ch.label
+        if not label and entry.last_chapter and entry.last_chapter.id == t.chapter then label = entry.last_chapter.label end
+        local Resume = require("tascabile/ui/resume")
+        return { series = entry.title or t.key, chapter = Resume.short_label(label or tostring(t.chapter)),
+                 key = t.key, chapter_id = t.chapter }
+    end)
+    if ok then return out end
+    logger.warn("Tascabile: capitolo corrente non disponibile:", out)
+    return nil
+end
+
+--- Chiude il capitolo e torna alla scheda della sua serie, come «Torna a Esplora» a
+-- fine capitolo (con l'origine della lettura: dentro LibriMela, la sua scheda accesa).
+-- false se il documento aperto non è un capitolo di Tascabile.
+function Tascabile:open_series_page()
+    local t = self:tracking()
+    if not t then return false end
+    local state = bridge().state
+    state.reopen = true -- even with "Torna a Esplora dopo la lettura" off
+    state.reopen_series = t.key
+    UIManager:nextTick(function()
+        if self.ui.status and self.ui.document then self.ui.status:openFileBrowser() end
+    end)
+    return true
+end
+
+--- Evento TascabileOpenSeries (LibriMela 4.15+: il tocco sul nome del capitolo nel suo
+-- lettore; anche un gesto di KOReader, «Tascabile: scheda della serie»): apre la scheda
+-- della serie del capitolo aperto. Fuori da un capitolo di Tascabile non fa niente e
+-- lascia passare l'evento (false).
+function Tascabile:onTascabileOpenSeries()
+    if not (self.ui and self.ui.document) then return false end
+    local ok, handled = pcall(self.open_series_page, self)
+    if not ok then
+        logger.warn("Tascabile: scheda della serie non aperta:", handled)
+        return false
+    end
+    return handled
 end
 
 --- Barra di stato nei capitoli di Tascabile: nascosta (scelta dell'utente, 30/11/2026)

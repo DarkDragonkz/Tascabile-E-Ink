@@ -121,13 +121,16 @@ end
 
 function Series:top_bar()
     if self.selecting then
+        -- A-9: the name under each button (S-14), and «Non letti» for a group too
         return {
             title = self:selected_count() .. " selezionati",
+            keep_height = true,
             actions = {
-                { icon = "download", callback = function() self:download_selected() end },
-                { icon = "delete", callback = function() self:delete_selected() end },
-                { icon = "check", callback = function() self:mark_selected(true) end },
-                { icon = "close", callback = function() self.selecting = false self.selected = {} self.app:refresh() end },
+                { icon = "download", label = "Scarica", callback = function() self:download_selected() end },
+                { icon = "delete", label = "Elimina", callback = function() self:delete_selected() end },
+                { icon = "check", label = "Letti", callback = function() self:mark_selected(true) end },
+                { icon = "book", label = "Non letti", callback = function() self:mark_selected(false) end },
+                { icon = "close", label = "Fine", callback = function() self.selecting = false self.selected = {} self.app:refresh() end },
             },
         }
     end
@@ -135,7 +138,9 @@ function Series:top_bar()
     -- page, large (page 1 had an empty bar over a title of its own: white space)
     -- keep_height: the bar is as tall on page 1 as on the others, so the rows per
     -- page never depend on the page (N-01/N-02)
-    return { title = self.entry.title, title_size = Series.TITLE_SIZE, keep_height = true,
+    -- G-2 (0.46.0): inside LibriMela the head of its other pages (components.lm_series_head:
+    -- title 42 down to 30, then «…»); outside, 30 down to 24, then «…»
+    return { title = self.entry.title, title_size = Series.TITLE_SIZE, min_title_size = 24, keep_height = true,
              actions = { { icon = "more", callback = function() self:more_menu() end } } }
 end
 
@@ -420,12 +425,33 @@ function Series:download_selected()
     self:enqueue(ids)
 end
 
+--- A-8: un cambio di letture in blocco, subito (S-03) e con «Annulla» nell'avviso
+-- (ui/undo.lua): Libreria e coda AniList tornano come prima.
+function Series:mark_reads(change, message)
+    local app, lib = self.app, self.app.ctx.library
+    require("tascabile/ui/undo").reads(app.ctx, self.key, change, message, {
+        app = app, save = function() return app:save_data(lib) end,
+        on_change = function() app:refresh() end,
+    })
+    app:refresh()
+end
+
+function Series:mark_all(value)
+    local lib = self.app.ctx.library
+    self:mark_reads(function() lib:set_read_upto(self.key, nil, value) end,
+        "Tutti i " .. self:unit() .. " segnati come " .. (value and "letti" or "non letti"))
+end
+
 function Series:mark_selected(value)
     local lib = self.app.ctx.library
-    for id in pairs(self.selected) do lib:set_read(self.key, id, value) end
-    self.app:save_data(lib)
+    local ids = {}
+    for id in pairs(self.selected) do ids[#ids + 1] = id end
     self.selecting, self.selected = false, {}
-    self.app:refresh()
+    if #ids == 0 then return self.app:refresh() end
+    self:mark_reads(function()
+        for _, id in ipairs(ids) do lib:set_read(self.key, id, value) end
+    end, #ids .. " " .. self:unit(#ids) .. " segnat" .. (#ids == 1 and "o" or "i") .. " come "
+        .. (value and "lett" or "non lett") .. (#ids == 1 and "o" or "i"))
 end
 
 --- Stato di lettura; per una serie fuori dalla Libreria è anche il modo di
@@ -501,10 +527,9 @@ function Series:more_menu()
         app:refresh()
     end)
     add("Raccolte…", function() self:collections_menu() end)
-    add("Segna tutto come letto", function() lib:set_read_upto(self.key, nil, true) app:save_data(lib) app:refresh() end,
-        total > 0 and done < total)
-    add("Segna tutto come non letto", function() lib:set_read_upto(self.key, nil, false) app:save_data(lib) app:refresh() end,
-        done > 0)
+    -- A-8: at once (S-03), with «Annulla» in the notice
+    add("Segna tutto come letto", function() self:mark_all(true) end, total > 0 and done < total)
+    add("Segna tutto come non letto", function() self:mark_all(false) end, done > 0)
     add("Elimina " .. self:unit() .. " scaricati…", function() self:delete_menu() end, self.source ~= nil)
     add("Seleziona " .. self:unit() .. "…", function() self.selecting = true app:refresh() end)
     add("Riferimento alla fonte (QR)", function()
@@ -529,7 +554,10 @@ function Series:chapter_menu(ch)
         { text = read and "Segna come non letto" or "Segna come letto", callback = function()
             lib:set_read(self.key, ch.id, not read) app:save_data(lib) app:refresh()
         end },
-        { text = "Segna letti fino a qui", callback = function() lib:set_read_upto(self.key, ch.order, true) app:save_data(lib) app:refresh() end },
+        { text = "Segna letti fino a qui", callback = function()
+            self:mark_reads(function() lib:set_read_upto(self.key, ch.order, true) end,
+                "Segnati come letti fino a «" .. text.chapter_label(ch.label or tostring(ch.id)) .. "»")
+        end },
     }
     local function add(label, cb) items[#items + 1] = { text = label, callback = cb } end
     if state == "running" or state == "queued" or state == "paused" then
@@ -579,6 +607,8 @@ function Series:chapter_menu(ch)
         gone = self.gone ~= nil })
     -- D: the tiles show only the number, the menu says the chapter's title and date
     local name = text.chapter_label(ch.label)
+    -- 0.46.0: the volume too (the row «Vol. N · titolo · data» of 0.44 is gone with the tiles)
+    if tonumber(ch.volume) then name = name .. " · Vol. " .. text.number_label(tonumber(ch.volume)) end
     if ch.title and ch.title ~= "" and ch.title ~= ch.label then name = name .. " · " .. ch.title end
     if ch.date then name = name .. " · " .. os.date("%d/%m/%Y", ch.date) end
     app:menu(name .. (label and (" · " .. label) or ""), items, { split = true })
@@ -731,6 +761,8 @@ end
 --- La riga nera sotto il titolo, che è nella barra in alto (top_bar) su ogni pagina e
 -- anche in orizzontale (la barra è larga tutto lo schermo).
 function Series:big_title(theme, inner)
+    -- 0.46.0: LibriMela's head (G-2) has its rule already: no second one under it
+    if C.lm_series_ruled() then return C.vspace(0) end
     return C.box(inner, math.max(2, C.px(3)), theme.text)
 end
 
@@ -760,7 +792,7 @@ function Series:header_mela(w)
     else
         info[#info + 1] = C.text(theme, table.concat(facts, " · "), 15, { color = theme.text2, max_width = info_w })
     end
-    local stats = self:stats_row(theme, info_w)
+    local stats = self:part("stats", nil, self.stats_row, self, theme, info_w)
     if stats then
         info[#info + 1] = C.vspace(C.px(10))
         info[#info + 1] = stats
@@ -1126,12 +1158,49 @@ function Series:chapter_tile(ch, data, tw, th)
     return tile
 end
 
+--- Una parte della scheda che va in errore ricade sul suo ripiego (0.46.0, revisione
+-- della 0.45.1 §4): solo quella parte, il dettaglio nel registro; il resto della scheda
+-- si disegna (prima l'errore di una parte faceva cadere tutta la schermata).
+-- `fallback`: valore, o funzione che lo dà.
+function Series:part(name, fallback, fn, ...)
+    local ok, a, b = pcall(fn, ...)
+    if ok then return a, b end
+    require("logger").warn("Tascabile: scheda della serie, parte non disegnata:", name, a)
+    if type(fallback) == "function" then return fallback() end
+    return fallback
+end
+
+--- Ripiego di un riquadro: il numero, bordo nero, e il tocco (leggi o scegli).
+function Series:plain_tile(ch, tw, th)
+    local theme = self.app.theme
+    local label = Series.tile_label(ch)
+    local FrameContainer = require("ui/widget/container/framecontainer")
+    local border = math.max(1, C.px(1.5))
+    local frame = FrameContainer:new({
+        bordersize = border, color = theme.text, padding = 0, margin = 0, radius = C.px(8),
+        background = theme.bg, width = tw, height = th,
+        C.center(tw - border * 2, th - border * 2, C.text(theme, tostring(label or "?"), 16, { max_width = tw - C.px(10) })),
+    })
+    local tile = C.tap(frame, function()
+        if self.selecting then
+            self.selected[ch.id] = not self.selected[ch.id] or nil
+            self.app:refresh()
+        else
+            self:read(ch)
+        end
+    end, function() self:chapter_menu(ch) end, tw, th)
+    tile.chapter_tile = ch.id
+    return tile
+end
+
 --- Righe di riquadri per i capitoli `s`..`e` di `list`.
 function Series:tile_rows(list, data, s, e, L)
     local out, row = {}, {}
     for i = s, e do
         if #row > 0 then row[#row + 1] = C.hspace(L.gap) end
-        row[#row + 1] = self:chapter_tile(list[i], data, L.tw, L.th)
+        local ch = list[i]
+        row[#row + 1] = self:part("tile", function() return self:plain_tile(ch, L.tw, L.th) end,
+            self.chapter_tile, self, ch, data, L.tw, L.th)
         if (i - s + 1) % L.cols == 0 or i == e then
             -- the gap between rows only: none after the last (measure counts it so)
             if #out > 0 then out[#out + 1] = C.vspace(L.gap) end
@@ -1166,12 +1235,12 @@ function Series:access_bar(w, list)
     return self:chapters_head(w, list)
 end
 
---- Quadratino della legenda.
+--- Quadratino della legenda (o l'icona d'angolo di uno stato del file).
 function Series:swatch(kind)
     local theme = self.app.theme
     local d = C.px(14)
     local FrameContainer = require("ui/widget/container/framecontainer")
-    if kind == "downloaded" then return C.icon(theme, ChapterStatus.ICONS.downloaded, d) end
+    if ChapterStatus.ICONS[kind] then return C.icon(theme, ChapterStatus.ICONS[kind], d) end
     local border = (kind == "started" and math.max(2, C.px(2.5))) or (kind == "unread" and math.max(1, C.px(1.5))) or 0
     return FrameContainer:new({
         bordersize = border, color = kind == "started" and (theme.highlight or theme.text) or theme.text,
@@ -1181,20 +1250,72 @@ function Series:swatch(kind)
     })
 end
 
---- Legenda dei riquadri, larga al massimo `max_w` (nil se non entra).
+--- A-10: il gesto che la legenda dei colori non dice (scaricare un solo capitolo sta
+-- nel tocco lungo, scelta «D» del 16/12/2026).
+Series.HOLD_HINT = "tocco lungo: scarica, segna…"
+
+--- B-7: le icone d'angolo che i riquadri di questa serie possono avere adesso, dalla
+-- più utile da spiegare (errore, coda, cache, solo online) a «scaricato». Dai conteggi
+-- della serie e dalla coda, senza guardare i file.
+function Series:corner_keys()
+    local e = self.entry
+    local keys = {}
+    local queued, paused, failed = false, false, false
+    local queue = self.app.ctx.queue
+    for _, job in ipairs(queue and queue.jobs and queue:jobs() or {}) do
+        if job.key == self.key then
+            if job.state == "failed" then failed = true
+            elseif queue.paused and not job.interactive and job.state ~= "running" then paused = true
+            else queued = true end
+        end
+    end
+    if failed or (tonumber(e.missing_count) or 0) > 0 then keys[#keys + 1] = { "failed", "errore" } end
+    if queued then keys[#keys + 1] = { "queued", "in coda" } end
+    if paused then keys[#keys + 1] = { "paused", "in pausa" } end
+    if (tonumber(e.cached_count) or 0) > 0 then keys[#keys + 1] = { "cached", "in cache" } end
+    if self.source and NetStatus.offline() then keys[#keys + 1] = { "online", "solo online" } end
+    keys[#keys + 1] = { "downloaded", "scaricato" }
+    return keys
+end
+
+--- Legenda dei riquadri, larga al massimo `max_w` (nil se non entra), sempre su una
+-- riga alta 30 (chapters_head): i colori, le icone d'angolo presenti (B-7) e il tocco
+-- lungo (A-10). Quello che non entra si toglie, dal meno utile; la riga non cresce
+-- mai, così le righe di riquadri per pagina restano quelle (fit_rows).
 function Series:legend(max_w)
     local theme = self.app.theme
-    local keys = { { "new", "nuovo" }, { "started", "in lettura" }, { "unread", "da leggere" }, { "read", "letto" },
-        { "downloaded", "scaricato" } }
-    for _, size in ipairs({ 13, 11 }) do
+    local base = { { "new", "nuovo" }, { "started", "in lettura" }, { "unread", "da leggere" }, { "read", "letto" } }
+    local corners = self:corner_keys()
+    local function build(size, n_corners, hint)
+        local keys = {}
+        for _, k in ipairs(base) do keys[#keys + 1] = k end
+        for i = 1, n_corners do keys[#keys + 1] = corners[i] end
+        local gap = C.px(size == 13 and 16 or 10)
         local parts = {}
         for i, k in ipairs(keys) do
-            if i > 1 then parts[#parts + 1] = C.hspace(C.px(size == 13 and 16 or 10)) end
+            if i > 1 then parts[#parts + 1] = C.hspace(gap) end
             parts[#parts + 1] = self:swatch(k[1])
             parts[#parts + 1] = C.hspace(C.px(6))
             parts[#parts + 1] = C.text(theme, k[2], size, { color = theme.text2 })
         end
-        local row = C.hgroup(parts, "center")
+        if hint then
+            parts[#parts + 1] = C.hspace(gap)
+            parts[#parts + 1] = C.text(theme, "·", size, { color = theme.text2 })
+            parts[#parts + 1] = C.hspace(gap)
+            parts[#parts + 1] = C.text(theme, Series.HOLD_HINT, size, { color = theme.text2 })
+        end
+        return C.hgroup(parts, "center")
+    end
+    local tries = {}
+    for _, size in ipairs({ 13, 11 }) do
+        for n = #corners, 1, -1 do tries[#tries + 1] = { size, n, true } end
+    end
+    tries[#tries + 1] = { 11, 0, true }
+    for _, size in ipairs({ 13, 11 }) do
+        for n = #corners, 0, -1 do tries[#tries + 1] = { size, n, false } end
+    end
+    for _, t in ipairs(tries) do
+        local row = build(t[1], t[2], t[3])
         if row:getSize().w <= max_w then return row end
     end
     return nil
@@ -1248,7 +1369,7 @@ function Series:chapters_head(w, list)
         status = C.tap(C.left(inner, status_h, C.text(theme, C.error_title(self.error) .. " · Riprova", 14,
             { bold = true, max_width = inner })), function() self:fetch() end, nil, inner, status_h)
     else
-        status = self:legend(inner) or C.hspace(1)
+        status = self:part("legend", nil, self.legend, self, inner) or C.hspace(1)
     end
     return C.vgroup({ C.vspace(C.px(6)), C.hgroup({ C.hspace(pad), head }),
         C.hgroup({ C.hspace(pad), C.left(inner, status_h, status) }), C.vspace(C.px(6)) })
@@ -1258,7 +1379,7 @@ end
 -- "Mostra trama" esplicito.
 function Series:first_page_top(w)
     local top = { C.vspace(C.px(4)), (self:header(w)) }
-    local links = self:links_block(w)
+    local links = self:part("links", nil, self.links_block, self, w)
     if links then top[#top + 1] = links end
     -- the plot is in «Trama e dettagli» (Mela header)
     return C.vgroup(top)
@@ -1322,7 +1443,7 @@ function Series:build(w, h)
         self.in_column = nil
         if not ok then error(header, 0) end
         local column = { C.vspace(C.px(4)), header }
-        local links = self:links_block(lw)
+        local links = self:part("links", nil, self.links_block, self, lw)
         if links then column[#column + 1] = links end
         local left = C.top(lw, h, C.vgroup(column))
         local right = self:build_list(rw, h, list, data, nil, true)

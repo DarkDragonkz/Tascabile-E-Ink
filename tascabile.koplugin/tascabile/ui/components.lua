@@ -701,7 +701,9 @@ end
 -- collegamento facoltativo (`right` testo con `right_cb`, oppure un widget già fatto).
 -- `h`: altezza della riga (30; 44 quando a destra ci sono aree da toccare).
 C.LABEL_H = 30
-function C.section_label(theme, w, label, right, right_cb, h)
+-- `opts.no_rule` (0.46.0): no line under it, for a label right above a group that draws
+-- its own top line (Trama e dettagli › Dettagli: two lines one under the other).
+function C.section_label(theme, w, label, right, right_cb, h, opts)
     h = h or C.px(C.LABEL_H)
     local sq = C.px(9)
     local mark = C.tint(theme, C.box(sq, sq, theme.text))
@@ -717,8 +719,9 @@ function C.section_label(theme, w, label, right, right_cb, h)
         link = C.right(rw, h, right)
     end
     local l = C.label_text(theme, C.upper(label), 13, { color = theme.text, max_width = math.max(C.px(40), w - rw - sq - C.px(12)) })
-    local line = { C.left(w - rw, h, C.hgroup({ mark, C.hspace(C.px(8)), l }, "center")) }
+    local line = { C.left(math.max(0, w - rw), h, C.hgroup({ mark, C.hspace(C.px(8)), l }, "center")) }
     if link then line[#line + 1] = link end
+    if opts and opts.no_rule then return C.hgroup(line, "center") end
     return C.vgroup({ C.hgroup(line, "center"), C.box(w, math.max(1, C.px(1.5)), theme.text) }, "left")
 end
 
@@ -1030,8 +1033,22 @@ end
 --- Intestazione grande delle schermate «Mela»: titolo serif a sinistra, pulsanti
 -- tondi a destra; sotto, facoltativi, un controllo segmentato (`segments`) e una
 -- riga di testo grigio (`subtitle`). Come «Libreria» e «Home» di LibriMela.
+--- Pulsante tondo di una testata; con `a.label` il nome sotto, parte del pulsante (S-14).
+function C.action_button(theme, a)
+    local b = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
+    if a.label then
+        -- S-14: the name under the button («Download», «Impostazioni»), part of it
+        local name = C.text(theme, a.label, 13, { color = theme.text2 })
+        local cw = math.max(b:getSize().w, name:getSize().w)
+        local nh = name:getSize().h
+        b = C.vgroup({ C.center(cw, b:getSize().h, b),
+            C.tap(C.center(cw, nh, name), a.callback, a.hold, cw, nh) })
+    end
+    return b
+end
+
 function C.large_header(theme, w, opts)
-    local head = C.lm_back_head(theme, w, opts)
+    local head = C.lm_back_head(theme, w, opts) or C.lm_grow_head(theme, w, opts)
     if head then return head end
     -- root screen inside LibriMela (Esplora): its page margin (`lengths.margin`), like
     -- its own titles (§1.2); pages with a back button keep Tascabile's, as their content
@@ -1056,15 +1073,7 @@ function C.large_header(theme, w, opts)
     if opts.close and not opts.back then list[#list + 1] = { icon = "close", callback = opts.close } end
     local actions = {}
     for _, a in ipairs(list) do
-        local b = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
-        if a.label then
-            -- S-14: the name under the button («Download», «Impostazioni»), part of it
-            local name = C.text(theme, a.label, 13, { color = theme.text2 })
-            local cw = math.max(b:getSize().w, name:getSize().w)
-            local nh = name:getSize().h
-            b = C.vgroup({ C.center(cw, b:getSize().h, b),
-                C.tap(C.center(cw, nh, name), a.callback, a.hold, cw, nh) })
-        end
+        local b = C.action_button(theme, a)
         actions[#actions + 1] = b
         rw = rw + b:getSize().w + gap
         h = math.max(h, b:getSize().h)
@@ -1075,6 +1084,12 @@ function C.large_header(theme, w, opts)
     local apart = (#actions > 0 and not opts.trailing) and C.px(16) or 0
     local title_w = math.max(C.px(80), w - pad * 2 - rw - lead_w - apart)
     local size = opts.title_size or (opts.back and 26 or 34)
+    -- a long title gets smaller down to `min_title_size`, then ends with «…» (series page)
+    if opts.min_title_size and not opts.trailing then
+        while size > opts.min_title_size and C.title_text(theme, opts.title or "", size):getSize().w > title_w do
+            size = math.max(opts.min_title_size, size - 2)
+        end
+    end
     -- root screens inside LibriMela 1.2: its own large title (same font and size as
     -- «Altro» and «Cerca»); pages with a back button keep the smaller title
     local lm = not opts.back and (opts.title or "") ~= "" and C.lm_blocks()
@@ -1120,18 +1135,48 @@ end
 -- titolo con le grazie che fa da indietro, riga nera spessa, i pulsanti tondi a destra.
 -- nil (testata di Tascabile) fuori da LibriMela, senza titolo o per la pagina di una
 -- serie (`keep_height`: la sua altezza non deve cambiare tra le pagine).
+--- 0.46.0: true when the series page has LibriMela's head (lm_series_head), whose heavy
+-- rule is already under the title: the page then draws no second rule of its own.
+function C.lm_series_ruled()
+    if C.style.id ~= "librimela" then return false end
+    local api = require("tascabile/ui/librimela").v19("screenHead")
+    if not api then return false end
+    local ok, probe = pcall(api.screenHead, "", C.px(200), {})
+    if not (ok and probe) then return false end
+    if probe.free then probe:free() end
+    return true
+end
+
 function C.lm_back_head(theme, w, opts)
-    if not opts.back or (opts.title or "") == "" or opts.keep_height then return nil end
+    if not opts.back or (opts.title or "") == "" then return nil end
     local api = C.style.id == "librimela" and require("tascabile/ui/librimela").v19("screenHead")
     if not api then return nil end
+    if opts.keep_height then return C.lm_series_head(theme, w, opts, api) end
     local m = theme.margin or C.px(28)
     local inner = w - m * 2
     local right
     local actions = {}
+    -- B-4 (0.46.0): a button with a name (Download: «Libera spazio») has it beside the
+    -- icon, tappable too (under it the head would be taller than LibriMela's row of 50);
+    -- without room, the round button alone (`named = false`)
+    local named = opts.named ~= false
+    local any_label = false
     for _, a in ipairs(opts.actions or {}) do
         if #actions > 0 then actions[#actions + 1] = C.hspace(C.px(10)) end
-        actions[#actions + 1] = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
+        local round = C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
+        if named and a.label then
+            any_label = true
+            local name = C.text(theme, a.label, 15, { bold = true, color = theme.text })
+            local nh = round:getSize().h
+            actions[#actions + 1] = C.hgroup({ C.tap(C.right(name:getSize().w + C.px(8), nh, name), a.callback, nil,
+                name:getSize().w + C.px(8), nh), C.hspace(C.px(4)), round }, "center")
+        else
+            actions[#actions + 1] = round
+        end
     end
+    local plain = {}
+    for k, v in pairs(opts) do plain[k] = v end
+    plain.named = false
     -- 0.44.5: grey text and buttons together, as in the Tascabile header
     -- (Download «3 elementi», the source name in a catalog search)
     if #actions > 0 and opts.trailing then
@@ -1143,9 +1188,15 @@ function C.lm_back_head(theme, w, opts)
     elseif opts.trailing then
         right = opts.trailing
     end
-    if right and type(right) ~= "string" and right:getSize().w > math.floor(inner * 0.4) then return nil end
+    if right and type(right) ~= "string" and right:getSize().w > math.floor(inner * 0.4) then
+        if any_label then return C.lm_back_head(theme, w, plain) end
+        return nil
+    end
     local ok, head = pcall(api.screenHead, opts.title, inner, { back = opts.back, right = right })
-    if not ok or not head then return nil end
+    if not ok or not head then
+        if any_label then return C.lm_back_head(theme, w, plain) end
+        return nil
+    end
     local lines = { C.hgroup({ C.hspace(m), head }) }
     if opts.subtitle then
         lines[#lines + 1] = C.hgroup({ C.hspace(m), C.text(theme, opts.subtitle, 15, { color = theme.text2, max_width = inner }) })
@@ -1156,6 +1207,89 @@ function C.lm_back_head(theme, w, opts)
         lines[#lines + 1] = C.vspace(C.px(10))
     end
     return C.vgroup(lines)
+end
+
+--- G-5 (0.46.0): la testata di Esplora dentro LibriMela 4.15+ (UI API MINOR 11): la
+-- screenHead di LibriMela con `grow`, la riga nera sotto titolo e pulsanti insieme (prima
+-- si fermava prima di Download e Impostazioni). `opts.grow`: chi la chiede (Esplora);
+-- solo una pagina senza «indietro». nil con un LibriMela più vecchio o se la screenHead
+-- non riesce: allora la testata di prima.
+function C.lm_grow_head(theme, w, opts)
+    if not opts.grow or opts.back or (opts.title or "") == "" then return nil end
+    local api = require("tascabile/ui/librimela").minor_api(11, "screenHead")
+    if not api then return nil end
+    local m = theme.margin or C.px(28)
+    local parts = {}
+    for _, a in ipairs(opts.actions or {}) do
+        if #parts > 0 then parts[#parts + 1] = C.hspace(C.px(10)) end
+        parts[#parts + 1] = C.action_button(theme, a)
+    end
+    local right = #parts > 0 and C.hgroup(parts, "bottom") or nil
+    local ok, head = pcall(api.screenHead, opts.title, w - m * 2, { right = right, grow = true })
+    if not (ok and head) then return nil end
+    return C.hgroup({ C.hspace(m), head })
+end
+
+--- G-2 (0.46.0): la scheda della serie dentro LibriMela 4.11+ ha la testata delle altre
+-- pagine di Tascabile: «‹» attaccato al titolo grande con le grazie (title_large, 42) e
+-- la riga nera spessa. Alta sempre quanto una screenHead (`keep_height`: le righe di
+-- riquadri non cambiano tra le pagine né in selezione, N-01/N-02):
+-- - il titolo entra: la screenHead di LibriMela;
+-- - non entra: la stessa forma costruita qui, col titolo che scende fino a 30 e poi si
+--   tronca (la screenHead lo troncherebbe a 42);
+-- - parte destra larga (la selezione, coi nomi sotto i pulsanti): la stessa forma, senza
+--   lo spazio sopra la riga nera.
+-- nil se LibriMela non dà una screenHead.
+C.SERIES_TITLE_MIN = 30
+function C.lm_series_head(theme, w, opts, api)
+    local m = theme.margin or C.px(28)
+    local inner = w - m * 2
+    local probe_ok, probe = pcall(api.screenHead, "", inner, { back = opts.back })
+    if not (probe_ok and probe) then return nil end
+    local H = probe:getSize().h
+    if probe.free then probe:free() end
+    local labelled = false
+    local actions = {}
+    for _, a in ipairs(opts.actions or {}) do
+        if #actions > 0 then actions[#actions + 1] = C.hspace(C.px(10)) end
+        actions[#actions + 1] = a.label and C.action_button(theme, a)
+            or C.round_button(theme, a.icon, a.callback, { count = a.count, hold = a.hold })
+        labelled = labelled or a.label ~= nil
+    end
+    local right = #actions > 0 and C.hgroup(actions, "bottom") or nil
+    local right_w = right and right:getSize().w or 0
+    local sizes = type(api.FONT_SIZES) == "table" and api.FONT_SIZES or {}
+    local L = tonumber(sizes.title_large) or 42
+    local chev = C.title_text(theme, "‹", L, { color = theme.text2 })
+    local gap = C.px(10)
+    local room = inner - chev:getSize().w - gap - (right and (right_w + C.px(16)) or 0)
+    local wide = right_w > math.floor(inner * 0.4)
+    if not wide and not labelled and C.title_text(theme, opts.title, L):getSize().w <= room - C.px(4) then
+        local ok, head = pcall(api.screenHead, opts.title, inner, { back = opts.back, right = right })
+        if ok and head then return C.hgroup({ C.hspace(m), head }) end
+    end
+    -- the title from 42 down to 30 (then cut with «…»), chevron as large as LibriMela's
+    local size = L
+    while size > C.SERIES_TITLE_MIN and C.title_text(theme, opts.title, size):getSize().w > room do
+        size = math.max(C.SERIES_TITLE_MIN, size - 2)
+    end
+    local title = C.title_text(theme, opts.title, size, { max_width = math.max(C.px(80), room) })
+    local lengths = type(api.LENGTHS) == "table" and api.LENGTHS or {}
+    local rule_h = math.max(1, C.px(tonumber(lengths.rule_heavy) or 3))
+    local below = (wide or labelled) and 0 or C.px(8)
+    local row_h = math.max(C.px(30), H - rule_h - below - C.px(11))
+    if wide or labelled then row_h = H - rule_h - C.px(2) end
+    local lead = C.hgroup({ chev, C.hspace(gap), title }, "bottom")
+    local lead_w = lead:getSize().w
+    local cells = { C.tap(C.left(lead_w, row_h, C.vgroup({ C.vspace(math.max(0, row_h - lead:getSize().h)), lead })),
+        opts.back, nil, lead_w, row_h) }
+    if right then
+        cells[#cells + 1] = C.hspace(math.max(0, inner - lead_w - right_w))
+        cells[#cells + 1] = C.vgroup({ C.vspace(math.max(0, row_h - right:getSize().h - C.px(2))), right })
+    end
+    local head = C.vgroup({ C.top(inner, row_h, C.hgroup(cells, "top")), C.vspace(below),
+        C.box(inner, rule_h, theme.text) })
+    return C.top(w, H, C.hgroup({ C.hspace(m), head }, "top"))
 end
 
 --- Barra superiore: indietro (se serve), titolo, azioni.
@@ -1216,7 +1350,10 @@ function C.pager(theme, w, page, pages, on_change)
         return C.tap(C.center(side, h, face), function() on_change(target) end,
             hold_target and function() on_change(hold_target) end or nil, side, h)
     end
-    local mid = w - side * (full and 4 or 2)
+    -- G-4 (0.46.0): inside LibriMela the content is indented by its margin (page_pad): the
+    -- last round button ends on the content's edge (it stuck out by ~16 px), not the screen's
+    local trail = math.max(0, C.page_pad(0) - math.floor((side - C.px(40)) / 2))
+    local mid = w - side * (full and 4 or 2) - trail
     -- in words as in the mockup
     local label_text = string.format("Pagina %d di %d", page, math.max(1, pages))
     local label = C.tap(C.center(mid, h, C.text(theme, label_text, 16,
@@ -1231,9 +1368,10 @@ function C.pager(theme, w, page, pages, on_change)
     end, nil, mid, h)
     if full then
         return C.hgroup({ label, arrow("first", page > 1, 1), arrow("back", page > 1, page - 1),
-            arrow("next", page < pages, page + 1), arrow("last", page < pages, pages) })
+            arrow("next", page < pages, page + 1), arrow("last", page < pages, pages), C.hspace(trail) })
     end
-    return C.hgroup({ label, arrow("back", page > 1, page - 1, 1), arrow("next", page < pages, page + 1, pages) })
+    return C.hgroup({ label, arrow("back", page > 1, page - 1, 1), arrow("next", page < pages, page + 1, pages),
+        C.hspace(trail) })
 end
 
 --- Corpo paginato: la barra delle pagine c'è solo con più di una pagina; con una

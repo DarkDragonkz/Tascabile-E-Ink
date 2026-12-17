@@ -276,13 +276,31 @@ function Updater.excerpt(notes)
     return text
 end
 
-local function restart()
+--- Riavvia KOReader dopo l'aggiornamento. 0.46.0 (come LibriMela 4.15.0): dove il
+-- dispositivo sa riavviarsi si manda l'evento «Restart» (DeviceListener:onRestart →
+-- menu:exitOrRestart), che chiude il libro aperto salvandone posizione e statistiche;
+-- il riavvio nudo resta come ripiego dopo 3 s se nessuno gestisce l'evento. Altrimenti
+-- il percorso di prima (UIManager:restartKOReader, poi quit).
+Updater.RESTART_FALLBACK = 3 -- seconds
+
+function Updater.restart()
     local UIManager = require("ui/uimanager")
-    if type(UIManager.restartKOReader) == "function" then
-        UIManager:restartKOReader()
-    elseif type(UIManager.quit) == "function" then
-        UIManager:quit()
+    local function bare()
+        if type(UIManager.restartKOReader) == "function" then
+            UIManager:restartKOReader()
+        elseif type(UIManager.quit) == "function" then
+            UIManager:quit()
+        end
     end
+    local ok_dev, Device = pcall(require, "device")
+    local can = ok_dev and Device and type(Device.canRestart) == "function" and Device:canRestart()
+    if can and type(UIManager.broadcastEvent) == "function" then
+        local Event = require("ui/event")
+        UIManager:broadcastEvent(Event:new("Restart"))
+        UIManager:scheduleIn(Updater.RESTART_FALLBACK, bare)
+        return
+    end
+    bare()
 end
 
 --- A32: avanzamento dell'installazione in corso, letto dalla dimensione del file
@@ -348,7 +366,7 @@ function Updater.install_flow(app, rel)
         -- La coda riparte con i moduli della nuova installazione dopo il riavvio.
         Updater.installed = version
         app:confirm("Tascabile aggiornato alla versione " .. version
-            .. " (SHA-256 verificato).\n\nRiavvia KOReader per usarla e riprendere i download.", "Riavvia", restart,
+            .. " (SHA-256 verificato).\n\nRiavvia KOReader per usarla e riprendere i download.", "Riavvia", function() Updater.restart() end,
             { title = "Aggiornamento installato" })
     end)
 end

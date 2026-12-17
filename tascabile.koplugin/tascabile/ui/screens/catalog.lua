@@ -13,6 +13,8 @@ local Catalog = {}
 Catalog.__index = Catalog
 
 --- @param opts { source, listing = {id,title} | nil, query = string | nil, filters = {} }
+-- G-1: `owner` (a screen showing this catalog inside it, the page of a source) is
+-- redrawn instead; `quiet` offline asks nothing (no Wi-Fi question), it just stops.
 function Catalog.new(app, opts)
     local self = setmetatable({
         app = app,
@@ -20,6 +22,7 @@ function Catalog.new(app, opts)
         listing = opts.listing,
         query = opts.query,
         filters = opts.filters or {},
+        owner = opts.owner, quiet = opts.quiet,
         items = {},
         seen = {},
         site_page = 0,
@@ -116,12 +119,12 @@ function Catalog:load_more()
                     self.stalled = true
                 end
             end
-            app:refresh_if_current(self)
+            app:refresh_if_current(self.owner or self)
         end)
     end, function(err)
         self.loading, self.error = false, err
-    end)
-    app:refresh_if_current(self)
+    end, self.quiet and { quiet = true } or nil)
+    app:refresh_if_current(self.owner or self)
 end
 
 function Catalog:page_count()
@@ -255,13 +258,18 @@ function Catalog:build(w, h)
             self.query and "Prova con un altro titolo o con meno filtri." or "Questa lista è vuota.")
     end
     return (C.paged(theme, w, h, function(body_h)
-        local head = self:head(w)
+        local ok_head, head = pcall(self.head, self, w)
+        -- an error in the filters row: the grid still shows, under the plain label
+        if not ok_head then head = C.vgroup({ C.vspace(C.px(6)), C.hgroup({ C.hspace(C.page_pad(C.px(16))),
+            C.section_label(theme, w - C.page_pad(C.px(16)) * 2, self.source.name) }), C.vspace(C.px(10)) }, "left") end
         local grid_h = body_h - head:getSize().h
         self.layout_per_page = Grid.layout(w, grid_h, cols).per_page
         local items = self.items
         if self.query then items = Grid.mark_library(app.ctx, items, self.source and self.source.id) end
         local grid = Grid.build(app, self, items, self.page, w, grid_h, cols, {
             on_tap = function(item) app:open_series(item) end,
+            -- B-9: long press, add to the Library without opening the page
+            on_hold = function(item) Grid.hold_menu(app, item) end,
         })
         return C.vgroup({ head, grid }, "left"), self:page_count()
     end, function() return self.page end, function(p) self:on_page(p - self.page) end))

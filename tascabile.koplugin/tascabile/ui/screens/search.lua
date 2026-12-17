@@ -209,7 +209,7 @@ function Search:_mela_groups(w, inner, row_h, thumb_w, thumb_h, per_of, compact)
                 local path = app:cover_path(self, item.cover_url, Grid.referer_for(item.source or source.id), item.source or source.id)
                 rows[#rows + 1] = C.row(theme, inner, { title = item.title, subtitle = item.subtitle,
                     right = self:library_mark(item, source), height = row_h, leading = C.cover(theme, path, thumb_w, thumb_h, ""), leading_w = thumb_w + C.px(12),
-                    callback = function() app:open_series(item) end })
+                    callback = function() app:open_series(item) end, hold = function() Grid.hold_menu(app, item) end })
             end
             if more and not compact then
                 rows[#rows + 1] = C.row(theme, inner, { title = "Mostra tutti", height = C.px(52), callback = show_all })
@@ -288,7 +288,8 @@ function Search:build_strips(w, h)
             local cells = { C.hspace(pad) }
             for i = 1, math.min(cols, count) do
                 if i > 1 then cells[#cells + 1] = C.hspace(spacing) end
-                cells[#cells + 1] = Grid.cell(app, self, marked[i], L, { on_tap = function(it) app:open_series(it) end })
+                cells[#cells + 1] = Grid.cell(app, self, marked[i], L, { on_tap = function(it) app:open_series(it) end,
+                    on_hold = function(it) Grid.hold_menu(app, it) end })
             end
             items[#items + 1] = C.hgroup(cells, "top")
         end

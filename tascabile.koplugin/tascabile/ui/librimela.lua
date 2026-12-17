@@ -133,6 +133,15 @@ function M.v19(name)
     return api
 end
 
+--- La UI API se ha almeno la MINOR `minor` (e la funzione `name`, se data), oppure nil.
+-- Come le altre: attraverso l'involucro `safe` (un errore di LibriMela dà nil).
+function M.minor_api(minor, name)
+    local api = M.blocks()
+    if not api or (tonumber(api.MINOR) or 0) < minor then return nil end
+    if name and type(api[name]) ~= "function" then return nil end
+    return api
+end
+
 --- Icone di LibriMela (`lm-<nome>.svg`) che hanno lo stesso significato di quelle di
 -- Tascabile: solo queste passano a `roundButton`, le altre restano di Tascabile.
 -- (not `back`: LibriMela's is a curved «return» arrow, Tascabile's back is the chevron)

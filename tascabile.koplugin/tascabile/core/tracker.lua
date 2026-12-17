@@ -178,7 +178,7 @@ end
 -- ---------------------------------------------------- cambi sul Kindle --
 
 function Tracker:on_library_event(kind, key, info)
-    if self.applying then return end
+    if self.applying or not (kind == "read" or kind == "status" or kind == "chapters") then return end
     local e, p = self:entry(key)
     if not (e and Works.linkable(e)) then return end
     if kind == "read" then
@@ -354,12 +354,71 @@ function Tracker.push(client, user, ops)
     return out
 end
 
+-- ------------------------------------------------------------ annulla --
+
+--- A-8: un cambio di letture in blocco che si può ancora annullare. Finché non arriva
+-- `release` l'invio per quest'opera resta in coda (e le domande aspettano); `restore`
+-- rimette coda, collegamento e domande di quest'opera come prima: AniList non ha
+-- ricevuto niente, come se nulla fosse successo.
+function Tracker:hold(key)
+    local copy = require("tascabile/util/serialize").copy
+    local e, p = self:entry(key)
+    local snap = { key = p, held = true, tracking = e and copy(e.tracking), ops = {}, pending = {} }
+    for id, op in pairs(self.data.queue) do
+        if op.key == p then snap.ops[id] = copy(op) end
+    end
+    for _, item in ipairs(self.data.pending) do
+        if item.key == p then snap.pending[#snap.pending + 1] = copy(item) end
+    end
+    self.held = self.held or {}
+    self.held[p] = (self.held[p] or 0) + 1
+    return snap
+end
+
+--- Fine dell'attesa: gli invii trattenuti partono (`quiet`: senza farli partire).
+function Tracker:release(snap, quiet)
+    if not (snap and snap.held) then return end
+    snap.held = false
+    local n = (self.held and self.held[snap.key] or 1) - 1
+    self.held[snap.key] = n > 0 and n or nil
+    if quiet then return end
+    if next(self.held) == nil then self:_show_pending() end
+    self:flush_soon()
+end
+
+function Tracker:restore(snap)
+    if not snap then return end
+    local copy = require("tascabile/util/serialize").copy
+    self:release(snap, true)
+    local e = self.library:get(snap.key)
+    if e then
+        e.tracking = copy(snap.tracking)
+        self.library.store:mark_dirty()
+    end
+    for id, op in pairs(self.data.queue) do
+        if op.key == snap.key then self.data.queue[id] = nil end
+    end
+    for id, op in pairs(snap.ops) do self.data.queue[id] = copy(op) end
+    local pending = {}
+    for _, item in ipairs(self.data.pending) do
+        if item.key ~= snap.key then pending[#pending + 1] = item end
+    end
+    for _, item in ipairs(snap.pending) do pending[#pending + 1] = copy(item) end
+    self.data.pending = pending
+    self.store:mark_dirty()
+    self:_save_queue()
+    self:_changed()
+    if not self.held or next(self.held) == nil then self:_show_pending() end
+end
+
 function Tracker:flush(on_done)
     local now = self.clock()
     local ops = {}
+    local held = self.held or {}
     for _, op in pairs(self.data.queue) do
         -- revisione della 0.35.0: after an error AniList is asked again only later
-        if not (tonumber(op.retry_at) and op.retry_at > now) then
+        -- A-8: a change that can still be undone waits
+        if not (tonumber(op.retry_at) and op.retry_at > now) and not held[op.key or ""] then
             local copy = {}
             for k, v in pairs(op) do copy[k] = v end
             ops[#ops + 1] = copy
@@ -566,6 +625,8 @@ end
 
 --- Lettura della lista all'apertura di Tascabile (al massimo ogni 10 minuti, solo
 -- se c'è già rete). Poi gli invii in coda. `opts.force`: subito («Sincronizza ora»).
+-- `opts.read_only` (A-7, apertura di un capitolo dal lettore): solo la lettura, la
+-- coda resta per la prossima occasione (fine capitolo, rete che torna, finestra).
 function Tracker:pull(opts)
     opts = opts or {}
     local function done(...)
@@ -584,7 +645,7 @@ function Tracker:pull(opts)
     if not self:_online() then return done(nil, { kind = "offline" }) end
     local now = self.clock()
     if not opts.force and self.data.pulled_at and now - self.data.pulled_at < Tracker.PULL_EVERY then
-        self:flush()
+        if not opts.read_only then self:flush() end
         return done(nil)
     end
     self.pulling = true
@@ -622,7 +683,7 @@ function Tracker:pull(opts)
         end
         self.store:mark_dirty()
         self:save()
-        self:flush()
+        if not opts.read_only then self:flush() end
         self:_changed()
         self:_show_pending()
         done(result.collection)
@@ -709,6 +770,8 @@ end
 
 function Tracker:_show_pending()
     if self.asking or not self.ui then return end
+    -- A-8: no question over an «Annulla» still on screen
+    if self.held and next(self.held) ~= nil then return end
     local item = self.data.pending[1]
     if not item then return end
     local q = self:question(item)

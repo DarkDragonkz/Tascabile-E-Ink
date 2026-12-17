@@ -384,6 +384,7 @@ function Sheet.choice(title, text, buttons, opts)
     list[#list + 1] = { text = "Annulla", bold = true, callback = opts.on_cancel }
     local alert = mela_alert(theme_for(opts), title, text, list, { on_cancel = opts.on_cancel })
     alert.kind, alert.text, alert.buttons_list = "choice", text, list
+    alert.title = alert.title or title
     return require("tascabile/ui/present").show(alert)
 end
 
@@ -451,6 +452,27 @@ function Sheet.message(text, timeout, opts)
     local InfoMessage = require("ui/widget/infomessage")
     return require("tascabile/ui/present").show(InfoMessage:new({
         text = opts.title and (opts.title .. "\n\n" .. text) or text, timeout = timeout }))
+end
+
+--- A-8: avviso dopo un'azione fatta subito (S-03: nessuna conferma prima) con
+-- «Annulla», che la disfa, e «OK». Si chiude da solo dopo `opts.timeout` secondi
+-- (Sheet.UNDO_SECONDS); `opts.on_close` arriva sempre, una volta, a finestra chiusa
+-- (dopo `on_undo` se è stato toccato «Annulla»). Sempre il foglio Mela: l'avviso
+-- breve di LibriMela (toast) non ha pulsanti. opts: { theme, app, settings, timeout, on_close }.
+Sheet.UNDO_SECONDS = 8
+function Sheet.undo(text, on_undo, opts)
+    opts = opts or {}
+    local alert = mela_alert(theme_for(opts), nil, text, {
+        { text = "Annulla", callback = on_undo },
+        { text = "OK", bold = true },
+    }, {})
+    alert.kind, alert.text, alert.undo_callback = "undo", text, on_undo
+    alert.on_close = opts.on_close
+    -- the seconds count from the moment it is on screen
+    require("tascabile/ui/present").show(alert, function()
+        UIManager:scheduleIn(opts.timeout or Sheet.UNDO_SECONDS, function() alert:dismiss() end)
+    end)
+    return alert
 end
 
 --- Attesa con un solo pulsante «Annulla» (S-11): il tocco fuori dalla scheda non

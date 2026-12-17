@@ -68,6 +68,15 @@ end
 -- grazie sotto; i dati brevi stanno a due a due sulla stessa riga.
 Details.VALUE_SIZE = 17
 
+--- Etichetta di sezione (G-3, 0.46.0): quadratino, maiuscoletto e riga, come Esplora.
+-- `no_rule`: above a group, which has its own top line (no double line).
+function Details:caption(w, label, no_rule)
+    local pad = C.page_pad(C.px(20))
+    return C.vgroup({ C.vspace(C.px(12)), C.hgroup({ C.hspace(pad), C.section_label(self.app.theme, w - pad * 2, label,
+        nil, nil, nil, { no_rule = no_rule }) }),
+        C.vspace(C.px(6)) }, "left")
+end
+
 --- Valore di un dato nel carattere dei titoli, largo `width`.
 function Details:value_box(s, width)
     return C.textbox(self.app.theme, s, width, Details.VALUE_SIZE, { font = C.style.title_font })
@@ -145,6 +154,26 @@ local function fit_words(theme, words, first, width, h, size, font)
     return box(lo), lo + 1
 end
 
+--- G-9 (0.46.0): la riga `i` non entra nello spazio che resta (`room`): una riga dopo
+-- che ci entra prende il suo posto, e lei va alla pagina dopo. Prima la pagina 1 restava
+-- con Autore e Stato e poi spazio vuoto, con il resto a pagina 2. Restituisce true se
+-- ne ha spostata una.
+function Details:pull_fitting(facts, i, w, taken, room)
+    local theme = self.app.theme
+    for j = i + 1, #facts do
+        local f = facts[j]
+        local probe = {}
+        for k, r in ipairs(taken) do probe[k] = r end
+        probe[#probe + 1] = self:fact_row(w, f.label, f.value, f.pair)
+        if C.group(theme, w, probe):getSize().h <= room then
+            table.remove(facts, j)
+            table.insert(facts, i, f)
+            return true
+        end
+    end
+    return false
+end
+
 --- Pagine: la trama a pezzi, poi i dati, divisi tra le pagine riga per riga
 -- (ogni pagina ha il suo gruppo con l'intestazione «Dettagli»).
 function Details:paginate(w, h)
@@ -165,7 +194,8 @@ function Details:paginate(w, h)
         page, used = {}, 0
     end
     if #words > 0 then
-        local caption = C.group_header(theme, w, "Trama")
+        -- G-3 (0.46.0): the labels of the other pages (accent square, rule)
+        local caption = self:caption(w, "Trama")
         local i = 1
         while i <= #words do
             if #page == 0 then push(caption) end
@@ -180,8 +210,10 @@ function Details:paginate(w, h)
     end
     -- the details: whole rows while they fit; a value taller than the space left
     -- (some sources list long alternative titles) goes on word by word, «(segue)»
-    local facts = self:pairs(self:facts(), w)
-    local caption = C.group_header(theme, w, "Dettagli")
+    local raw = self:facts()
+    local ok_pairs, facts = pcall(self.pairs, self, raw, w)
+    if not ok_pairs then facts = raw end -- an error: one fact per row, as before the pairs
+    local caption = self:caption(w, "Dettagli", true)
     local cap_h = caption:getSize().h
     local value_w = C.group_inner_w(w) - C.px(32)
     local i = 1
@@ -222,8 +254,11 @@ function Details:paginate(w, h)
                 if nxt > #value_words then i = i + 1 end
                 new_page()
             elseif #page > 0 or group then
-                close_group()
-                new_page()
+                -- G-9 (0.46.0): a later row that fits takes this place; this one waits
+                if not self:pull_fitting(facts, i, w, taken, h - used - cap_h) then
+                    close_group()
+                    new_page()
+                end
             else
                 -- nothing fits even on an empty page (never seen): the row alone
                 taken[#taken + 1] = row

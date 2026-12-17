@@ -25,7 +25,7 @@ local HISTORY_MAX = 200
 
 Library.STATUSES = { "reading", "plan", "paused", "completed", "dropped" }
 Library.STATUS_LABELS = {
-    reading = "In lettura", plan = "Da leggere", paused = "In pausa", completed = "Completata", dropped = "Abbandonata",
+    reading = "In lettura", plan = "Da leggere", paused = "In pausa", completed = "Finito", dropped = "Abbandonato",
 }
 
 local MIGRATIONS = {
@@ -184,6 +184,7 @@ function Library:delete_collection(name)
                 if entry.collections then entry.collections[name] = nil end
             end
             self.store:mark_dirty()
+            self:_emit("collections", nil, { name = name })
             return true
         end
     end
@@ -210,6 +211,7 @@ function Library:rename_collection(old, new)
         end
     end
     self.store:mark_dirty()
+    self:_emit("collections", nil, { name = new, old = old })
     return true
 end
 
@@ -222,6 +224,8 @@ function Library:set_in_collection(key, name, value)
     if value and not entry.in_library then self:add(key) end
     self.store:mark_dirty()
     self:_mirror(key)
+    -- LibriMela (Content API MINOR 5) reads the collections of the series again
+    self:_emit("collections", key, { name = name, value = value and true or false })
     return true
 end
 
@@ -609,6 +613,39 @@ function Library:set_read_upto(key, upto_order, value)
     if #changed > 0 then
         self:_propagate(key, changed, value and true or false)
         self:_emit("read", key, { value = value and true or false, ids = changed })
+    end
+end
+
+--- A-8: copia di ciò che un cambio di letture in blocco tocca, su tutte le fonti
+-- dell'opera: capitoli letti, avanzamento, novità e l'ultimo capitolo aperto.
+-- `restore_reads` la rimette com'era, senza eventi (AniList: `Tracker:restore`).
+function Library:reads_snapshot(key)
+    local copy = require("tascabile/util/serialize").copy
+    local snap = { key = key, series = {} }
+    for _, k in ipairs(self:members(key)) do
+        local entry = self.data.series[k]
+        if entry then
+            local data = self:chapter_data(k)
+            snap.series[k] = { read = copy(data.read), progress = copy(data.progress), new = copy(data.new),
+                last_chapter = copy(entry.last_chapter) }
+        end
+    end
+    return snap
+end
+
+function Library:restore_reads(snap)
+    local copy = require("tascabile/util/serialize").copy
+    for k, saved in pairs(snap and snap.series or {}) do
+        local entry = self.data.series[k]
+        if entry then
+            local data, store = self:chapter_data(k)
+            data.read, data.progress, data.new = copy(saved.read) or {}, copy(saved.progress) or {}, copy(saved.new) or {}
+            entry.last_chapter = copy(saved.last_chapter)
+            local n = count(data.new)
+            entry.new_chapters = n > 0 and n or nil
+            store:mark_dirty()
+            self:_refresh_counts(k)
+        end
     end
 end
 

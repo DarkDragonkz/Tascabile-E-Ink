@@ -591,3 +591,54 @@ T.test("T-20a: una lettura chiesta mentre ne gira già una riceve il suo risulta
     T.ok(got and got[30002], "con la lista")
     T.eq(got_err, nil)
 end)
+
+T.test("0.46.0 (A-8): «Annulla» dopo «Segna tutto come letto»: AniList non riceve niente", function()
+    local env = setup("tracker-undo")
+    env.lib:set_progress(env.mw, "mw5", 10, 10)
+    drain(env)
+    T.eq(env.server.list[30002].progress, 5, "punto di partenza")
+    local before = env.lib:reads_snapshot(env.mw)
+    local read_before = 0
+    for _ in pairs(env.lib:chapter_data(env.mw).read) do read_before = read_before + 1 end
+    -- held: the change stays in the queue while the notice is open
+    local snap = env.tracker:hold(env.mw)
+    env.lib:set_read_upto(env.mw, nil, true)
+    env.tracker:flush()
+    drain(env)
+    T.eq(env.server.list[30002].progress, 5, "trattenuto finché c'è l'avviso")
+    -- «Annulla»: library and queue as before, nothing sent afterwards
+    env.lib:restore_reads(before)
+    env.tracker:restore(snap)
+    T.eq(env.tracker:queue_size(), 0, "coda come prima")
+    env.tracker:flush()
+    drain(env)
+    T.eq(env.server.list[30002].progress, 5, "AniList non ha ricevuto niente")
+    T.eq(env.lib:get(env.mw).tracking.synced, 5)
+    local read = 0
+    for _ in pairs(env.lib:chapter_data(env.mw).read) do read = read + 1 end
+    T.eq(read, read_before, "letture come prima")
+    -- the notice closes without «Annulla»: the send goes as usual
+    snap = env.tracker:hold(env.mw)
+    env.lib:set_read_upto(env.mw, nil, true)
+    drain(env)
+    T.eq(env.server.list[30002].progress, 5)
+    env.tracker:release(snap)
+    drain(env)
+    T.eq(env.server.list[30002].progress, 20, "inviato alla chiusura dell'avviso")
+end)
+
+T.test("0.46.0 (A-7): il controllo di AniList aprendo un capitolo da fuori è in sola lettura", function()
+    local env = setup("tracker-pull-ro")
+    env.lib:set_progress(env.mw, "mw5", 10, 10)
+    drain(env)
+    local flushed = 0
+    local real = env.tracker.flush
+    env.tracker.flush = function(self, ...) flushed = flushed + 1 return real(self, ...) end
+    env.tracker:pull({ read_only = true })
+    T.eq(flushed, 0, "sola lettura: niente invii")
+    env.tracker:pull({ read_only = true })
+    T.eq(flushed, 0, "anche quando il controllo è troppo vicino al precedente")
+    env.tracker:pull()
+    T.ok(flushed > 0, "il controllo normale invia la coda")
+    env.tracker.flush = nil
+end)

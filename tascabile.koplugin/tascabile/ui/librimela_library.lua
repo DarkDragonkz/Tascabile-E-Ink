@@ -191,6 +191,23 @@ local function cover_for(ctx, entry)
 end
 M.cover_for = cover_for
 
+--- Nomi delle raccolte di Tascabile a cui appartiene la serie (`entry.collections` è un
+-- insieme nome → true), in ordine alfabetico; lista vuota se nessuna.
+function M.collections(entry)
+    local out = {}
+    if type(entry.collections) == "table" then
+        for name, inside in pairs(entry.collections) do
+            if inside and type(name) == "string" and name ~= "" then out[#out + 1] = name end
+        end
+    end
+    table.sort(out, function(a, b)
+        local ka, kb = text.sort_key(a), text.sort_key(b)
+        if ka ~= kb then return ka < kb end
+        return a < b
+    end)
+    return out
+end
+
 --- Voci per LibriMela: tutte le serie in libreria.
 -- Campi facoltativi per LibriMela 4 (D4.10, ignorati da chi non li conosce):
 -- `source` (nome della fonte: due serie omonime di fonti diverse restano distinte)
@@ -209,6 +226,10 @@ function M.items(ctx, opts)
     if not listening and ctx.queue and ctx.queue.on_change then
         listening = true
         ctx.queue:on_change(function() M.changed_soon() end)
+        -- the collections of a series changed (Content API MINOR 5: `collections`)
+        if library.on_event then
+            library:on_event(function(kind) if kind == "collections" then M.changed_soon() end end)
+        end
     end
     local offline = offline_keys(library)
     local items = {}
@@ -229,6 +250,10 @@ function M.items(ctx, opts)
             new_count = tonumber(entry.new_chapters) or 0,
             search_text = (type(entry.alt_titles) == "table" and table.concat(entry.alt_titles, " ")
                 or tostring(entry.alt_titles or "")) .. " " .. tostring(entry.source or ""),
+            -- Content API MINOR 5 (LibriMela 4.15): Tascabile's collections of the series
+            -- (⋯ › Raccolte…), for LibriMela's «Raccolta» filter. Always given: older
+            -- LibriMela ignore an unknown field
+            collections = M.collections(entry),
         }
         if v11 then
             item.status = M.status(entry)
@@ -391,10 +416,21 @@ function M.run(tctx, open, key, id, sctx, done)
     elseif id == "library_remove" then
         return saved(require("tascabile/ui/bulk").remove(library, key))
     elseif id == "mark_read" or id == "mark_unread" then
-        library:set_read_upto(key, nil, id == "mark_read")
+        -- A-8: at once (S-03), and Tascabile's notice with «Annulla» says it (LibriMela's
+        -- short message has no button): so no `message` for LibriMela
         local units = text.units(entry.kind, 2)
-        return saved(id == "mark_read" and ("Tutti i " .. units .. " segnati come letti")
-            or ("Tutti i " .. units .. " segnati come non letti"))
+        local result
+        local ok, err = require("tascabile/ui/undo").reads(tctx, key,
+            function() library:set_read_upto(key, nil, id == "mark_read") end,
+            id == "mark_read" and ("Tutti i " .. units .. " segnati come letti")
+                or ("Tutti i " .. units .. " segnati come non letti"),
+            { save = function()
+                result = saved(nil)
+                return result.ok, result.error
+              end,
+              on_change = function() M.changed() end })
+        if not ok then return result or { ok = false, changed = true, error = tostring(err) } end
+        return { ok = true, changed = true }
     elseif id == "x_delete" then
         if not tctx.queue then return { ok = false, error = "Download non disponibili." } end
         local removed, err = tctx.queue:delete_downloads(key, nil)

@@ -55,7 +55,8 @@ function Explore:top_bar()
         -- inside LibriMela: Download and Tascabile's settings as round buttons (its
         -- bottom bar has no room for them), with their names below (S-14)
         local pending = app.ctx.queue:pending_count()
-        return { title = "Esplora", actions = {
+        -- G-5: with LibriMela 4.15+ its screenHead with `grow` (components.lm_grow_head)
+        return { title = "Esplora", grow = true, actions = {
             { icon = "download", label = "Download", count = pending, callback = function()
                 app:push(require("tascabile/ui/screens/downloads").new(app)) end },
             { icon = "settings", label = "Impostazioni", callback = function() app:open_section("more") end },

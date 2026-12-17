@@ -456,3 +456,42 @@ T.test("S-05 (0.43.3): dentro LibriMela il controllo automatico segue l'interrut
     _G.package.loaded[LM.MODULE] = had
     assert(ok, err)
 end)
+
+T.test("0.46.0: «Riavvia» manda l'evento Restart (salva il libro) con il riavvio nudo come ripiego", function()
+    -- fake KOReader modules (this file runs before test_ui_smoke installs its stubs)
+    local names = { "ui/uimanager", "device", "ui/event" }
+    local before = {}
+    for i, n in ipairs(names) do before[i] = _G.package.loaded[n] end
+    local UIManager, Device = {}, {}
+    _G.package.loaded["ui/uimanager"], _G.package.loaded["device"] = UIManager, Device
+    _G.package.loaded["ui/event"] = { new = function(_, name) return { name = name } end }
+    local log = {}
+    local later = {}
+    UIManager.broadcastEvent = function(_, ev) log[#log + 1] = "event:" .. tostring(ev and ev.name) end
+    UIManager.restartKOReader = function() log[#log + 1] = "bare" end
+    UIManager.quit = function() log[#log + 1] = "quit" end
+    UIManager.scheduleIn = function(_, secs, fn) later[#later + 1] = { secs = secs, fn = fn } end
+    local ok, err = pcall(function()
+        -- the device can restart: the event first, the bare restart only scheduled
+        Device.canRestart = function() return true end
+        Updater.restart()
+        T.eq(table.concat(log, ","), "event:Restart", "solo l'evento, subito")
+        T.eq(#later, 1, "ripiego programmato")
+        T.eq(later[1].secs, Updater.RESTART_FALLBACK)
+        later[1].fn()
+        T.eq(table.concat(log, ","), "event:Restart,bare", "il ripiego è il riavvio di prima")
+        -- it cannot: today's path, no event
+        log, later = {}, {}
+        Device.canRestart = function() return false end
+        Updater.restart()
+        T.eq(table.concat(log, ","), "bare", "riavvio diretto")
+        T.eq(#later, 0)
+        -- no restartKOReader: quit
+        log = {}
+        UIManager.restartKOReader = nil
+        Updater.restart()
+        T.eq(table.concat(log, ","), "quit")
+    end)
+    for i, n in ipairs(names) do _G.package.loaded[n] = before[i] end
+    if not ok then error(err, 0) end
+end)
