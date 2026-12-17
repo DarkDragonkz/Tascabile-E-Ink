@@ -6400,6 +6400,26 @@ T.test("0.46.0 A-9: la barra della selezione ha i nomi e «Non letti»; A-8: «A
     app:pop()
 end)
 
+T.test("0.46.2 (revisione 0.46.1, U-A): il foglio vero chiama on_close quando l'avviso con «Annulla» si chiude", function()
+    local Sheet = require("tascabile/ui/sheet")
+    -- closes by itself: on_close once, «Annulla» not run
+    local closed, undone = 0, 0
+    S.shown = {}
+    Sheet.undo("Fatto", function() undone = undone + 1 end,
+        { app = app, on_close = function() closed = closed + 1 end })
+    S.flush(1)
+    local notice = S.shown[#S.shown]
+    T.eq(notice and notice.kind, "undo")
+    T.eq(closed, 0, "aperto: on_close non ancora")
+    S.flush()
+    T.eq(closed, 1, "chiuso da solo: on_close una volta")
+    T.eq(undone, 0)
+    -- a second dismiss (tap after the timeout) does not call it again
+    notice:dismiss()
+    T.eq(closed, 1)
+    S.shown = {}
+end)
+
 T.test("0.46.0 (revisione 0.45.1 §4): mutazioni della scheda — riquadri, «Tutti ⌄», «Letti», nuovi neri, legenda", function()
     local Series = require("tascabile/ui/screens/series")
     local key = series_046(30)
@@ -6622,6 +6642,40 @@ T.test("0.46.1 (revisione, problema 5): «Riprova» su una serie tolta dice perc
     T.ok(info and info.text:find("non è più sul dispositivo", 1, true), "dice che il file non c'è più")
 end)
 
+T.test("0.46.2 (revisione 0.46.1, problema 3): ogni modulo vero si carica (il precaricamento non ferma un aggiornamento normale)", function()
+    local Updater = require("tascabile/core/updater")
+    local before = {}
+    for k, v in pairs(_G.package.loaded) do
+        -- a require that failed in an earlier test (a source opened without socket.http)
+        -- leaves LuaJIT's marker, not a module: load again
+        local module = type(v) == "table" or type(v) == "function" or v == true
+        if type(k) == "string" and k:find("^tascabile/") and not module then
+            _G.package.loaded[k] = nil
+        else
+            before[k] = true
+        end
+    end
+    -- the network libraries KOReader ships (absent from the test runner)
+    local libs = { ["socket.http"] = {}, ["ssl.https"] = {}, socketutil = {} }
+    local stubbed = {}
+    for name, lib in pairs(libs) do
+        local v = _G.package.loaded[name]
+        if v ~= nil and type(v) ~= "table" then _G.package.loaded[name] = nil end
+        if not _G.package.loaded[name] and not _G.package.preload[name] then
+            _G.package.preload[name] = function() return lib end
+            stubbed[#stubbed + 1] = name
+        end
+    end
+    local done, failed = Updater.preload("tascabile.koplugin")
+    for _, name in ipairs(stubbed) do _G.package.preload[name], _G.package.loaded[name] = nil, nil end
+    -- the modules loaded only for this check are unloaded again (later tests stub some)
+    for k in pairs(_G.package.loaded) do
+        if not before[k] then _G.package.loaded[k] = nil end
+    end
+    T.eq(table.concat(failed, ","), "", "nessun modulo che non si carica")
+    T.eq(done, true)
+end)
+
 T.test("0.46.1 (revisione G5): minor_api confronta la MINOR di LibriMela", function()
     local LMod = require("tascabile/ui/librimela")
     local blocks = LMod.blocks
@@ -6686,6 +6740,16 @@ T.test("0.46.0 G-1: la pagina di una fonte è piena come Esplora (tue serie, cat
         S.tap(app, "Riprova")
         T.eq(asked, 1, "il tocco chiede il Wi-Fi")
         T.eq(app:current()._preview.quiet, true, "l'apertura resta senza domanda")
+        -- 0.46.2 (revisione 0.46.1, punto 8): an error in the load leaves it quiet too
+        NetworkMgr.runWhenOnline = function() error("guasto di prova") end
+        S.flush()
+        if not screen_text():find("Riprova", 1, true) then
+            local p = app:current()._preview
+            p.error, p.loading = "offline", false
+            app:refresh()
+        end
+        T.eq(pcall(S.tap, app, "Riprova"), false, "l'errore arriva")
+        T.eq(app:current()._preview.quiet, true, "dopo un errore, ancora senza domanda")
         app:pop()
     end)
     NetworkMgr.runWhenOnline, NetworkMgr.isConnected = orig_run, orig_conn

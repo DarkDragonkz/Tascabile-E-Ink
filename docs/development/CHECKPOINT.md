@@ -361,6 +361,19 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (SHA-256, «Riavvia»). Dopo: Esplora con la riga a tutta larghezza, scheda con una riga sola,
   0 ERROR, 0 mutation; `anilist_sync.lua` cambia solo `_backup_day` e `pulled_at`. Pacchetto
   rifatto dal tag: 116/116 file uguali.
+- **In `main`, non ancora pubblicato (per la 0.46.2): revisione della 0.46.1**
+  (`correzioni/revisione-41501-0461-codice.md`). Nessuna release apposta: entra nella prossima.
+  Problema 3: `Updater.preload` controlla ogni `require`; un modulo che non si carica va nel
+  registro («modulo non caricato prima dell'aggiornamento») e ferma l'aggiornamento prima del
+  download, come una cartella illeggibile; i nomi che iniziano con `.` (macOS `._x.lua`) non sono
+  moduli. Punto 8: «Riprova» della pagina della fonte rimette `quiet` anche dopo un errore. Test
+  nuovi: due livelli di cartelle (P-A), elenco parziale con un modulo leggibile accanto (P-B),
+  modulo rovinato, file nascosti, cartella vera del plugin (`ui/screens/series`), ogni modulo vero
+  si carica (con le librerie di rete di KOReader finte), `Sheet.undo` vero con `on_close` (U-A),
+  «Riprova» con un errore. Controprova: P-A, P-B, U-A, il controllo stretto, i nascosti, il
+  `require` e `quiet` fanno fallire un test. 503 test. Da fare nella release: CHANGELOG, versione,
+  e l'E-3 dalla 0.46.1 (primo precaricamento su KOReader vero: controllare nel registro la
+  sequenza completa, nessun «modulo non caricato»).
 - **0.46.1 (17/12/2026): revisione della 0.46.0** (`correzioni/revisione-41500-0460-codice.md`).
   Problema 1: `Updater.module_names`/`preload` caricano tutti i moduli di `tascabile/` prima di
   `install_flow` (lista parziale → niente aggiornamento). Problema 2: `restore_reads` tiene le

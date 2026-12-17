@@ -354,8 +354,10 @@ function Updater.module_names(plugin_dir, lfs)
         end
         for _, name in ipairs(list) do
             local p = dir .. "/" .. name
-            if is_dir(p) then walk(p, prefix .. name .. "/")
-            elseif name:match("%.lua$") then
+            -- 0.46.2: hidden names (macOS «._x.lua») are not modules
+            local hidden = name:sub(1, 1) == "."
+            if not hidden and is_dir(p) then walk(p, prefix .. name .. "/")
+            elseif not hidden and name:match("%.lua$") then
                 out[#out + 1] = "tascabile/" .. prefix .. (name:gsub("%.lua$", ""))
             end
         end
@@ -365,12 +367,22 @@ function Updater.module_names(plugin_dir, lfs)
     return out, incomplete
 end
 
---- Loads the modules listed by module_names; false when the list is empty or partial.
+--- Loads the modules listed by module_names; false when the list is empty or partial,
+-- or (0.46.2, revisione 0.46.1 problema 3) when a module does not load: a damaged file
+-- would otherwise come from the new version at the restart, mixed with the old ones.
+-- Second result: the names that did not load (written to the log).
 function Updater.preload(plugin_dir, lfs)
     local names, incomplete = Updater.module_names(plugin_dir, lfs)
-    if #names == 0 or incomplete then return false end
-    for _, m in ipairs(names) do pcall(require, m) end
-    return true
+    if #names == 0 or incomplete then return false, {} end
+    local failed = {}
+    for _, m in ipairs(names) do
+        local ok, err = pcall(require, m)
+        if not ok then
+            failed[#failed + 1] = m
+            require("tascabile/util/log").warn("modulo non caricato prima dell'aggiornamento:", m, tostring(err))
+        end
+    end
+    return #failed == 0, failed
 end
 
 function Updater.install_flow(app, rel)

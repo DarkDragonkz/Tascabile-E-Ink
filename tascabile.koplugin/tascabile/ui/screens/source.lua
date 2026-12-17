@@ -158,8 +158,9 @@ function SourceScreen:preview_block(w, inner, pad, room, max_h)
                 -- load at the opening stays quiet
                 local quiet = p.quiet
                 p.quiet = false
-                p:load_more()
-                p.quiet = quiet
+                local ok, err = pcall(p.load_more, p)
+                p.quiet = quiet -- 0.46.2: back to quiet even after an error
+                if not ok then error(err, 0) end
             end, nil, w, C.px(44))
         end
     end

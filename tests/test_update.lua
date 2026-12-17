@@ -263,15 +263,47 @@ T.test("0.46.1 (revisione 0.46.0, problema 1): i moduli sono caricati prima di c
         T.eq(Updater.preload("/p", lfs), true)
         T.eq(table.concat(loaded, ","), "tascabile/top,tascabile/x/probe", "tutti caricati")
         -- a subfolder that cannot be listed: partial list, nothing installed
+        -- (0.46.2, revisione P-B: a readable module stays next to it, the list is not empty)
         tree["/p/tascabile/x"] = nil
-        tree["/p/tascabile"] = { "x" }
+        tree["/p/tascabile"] = { "x", "top.lua" }
         lfs.attributes = function(p) return (p == "/p/tascabile/x") and "directory" or "file" end
-        local _, partial = Updater.module_names("/p", lfs)
+        local part, partial = Updater.module_names("/p", lfs)
+        T.eq(table.concat(part, ","), "tascabile/top", "un elenco a metà")
         T.eq(partial, true)
+        loaded = {}
         T.eq(Updater.preload("/p", lfs), false)
+        T.eq(#loaded, 0, "niente caricato da un elenco a metà")
     end)
     for _, m in ipairs(names) do _G.package.preload[m], _G.package.loaded[m] = nil, nil end
     assert(ok, err)
+    -- 0.46.2 (revisione P-A): two levels keep the whole path; hidden names are no modules;
+    -- a module that does not load stops the install
+    tree = {
+        ["/q/tascabile"] = { "ui", "._top.lua", ".hidden" },
+        ["/q/tascabile/ui"] = { "screens", "kit.lua" },
+        ["/q/tascabile/ui/screens"] = { "deep.lua", "._deep.lua" },
+        ["/q/tascabile/.hidden"] = { "secret.lua" },
+    }
+    lfs.attributes = function(p) return tree[p] and "directory" or "file" end
+    local deep = Updater.module_names("/q", lfs)
+    T.eq(table.concat(deep, ","), "tascabile/ui/kit,tascabile/ui/screens/deep", "percorso intero, niente nascosti")
+    local ok3, err3 = pcall(function()
+        for _, m in ipairs(deep) do _G.package.loaded[m] = nil end
+        _G.package.preload["tascabile/ui/kit"] = function() return {} end
+        _G.package.preload["tascabile/ui/screens/deep"] = function() error("file rovinato") end
+        local done, failed = Updater.preload("/q", lfs)
+        T.eq(done, false, "un modulo che non si carica ferma l'aggiornamento")
+        T.eq(table.concat(failed, ","), "tascabile/ui/screens/deep")
+    end)
+    for _, m in ipairs(deep) do _G.package.preload[m], _G.package.loaded[m] = nil, nil end
+    assert(ok3, err3)
+    -- the real plugin folder: the screens two levels down are there
+    local real = Updater.module_names("tascabile.koplugin")
+    local set = {}
+    for _, m in ipairs(real) do set[m] = true end
+    T.ok(set["tascabile/ui/screens/series"], "tascabile/ui/screens/series nella cartella vera")
+    T.ok(set["tascabile/core/updater"], "e i moduli del primo livello")
+    T.ok(#real >= 70, "tutti i moduli: " .. #real)
     -- install_flow: the plugin's files cannot be read → a message, no download
     local Async = require("tascabile/network/async")
     local dir = T.tmpdir("upd-preload")
