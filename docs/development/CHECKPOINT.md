@@ -361,8 +361,14 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (SHA-256, «Riavvia»). Dopo: Esplora con la riga a tutta larghezza, scheda con una riga sola,
   0 ERROR, 0 mutation; `anilist_sync.lua` cambia solo `_backup_day` e `pulled_at`. Pacchetto
   rifatto dal tag: 116/116 file uguali.
-- **In `main`, non ancora pubblicato (per la 0.46.2): revisione della 0.46.1**
-  (`correzioni/revisione-41501-0461-codice.md`). Nessuna release apposta: entra nella prossima.
+- **0.47.0 (18/12/2026): intervista UX (L-1, L-5) con LibriMela 4.16.0, e revisione della 0.46.1.**
+  L-1: con la UI API MINOR 12 (`LENGTHS.head_row`, `head_button`) le testate di Tascabile dentro
+  LibriMela sono basse: `C.lm_head_button()`, `C.head_action` (nome accanto al pulsante tondo),
+  `lm_back_head` / `lm_grow_head` / `lm_series_head` con `hd`; senza MINOR 12 come prima. L-5:
+  `More.other_settings()` (`minor_api(12, "openSettings")`) e `More.links_line`, ultima riga di
+  Impostazioni Tascabile «Altre impostazioni: LibriMela › · KOReader ›». 505 test, luacheck 0.
+  Provato nell'emulatore: testate di Esplora, scheda, Download, Impostazioni; rimandi nei tre sensi.
+  Dentro anche la revisione della 0.46.1 (`correzioni/revisione-41501-0461-codice.md`):
   Problema 3: `Updater.preload` controlla ogni `require`; un modulo che non si carica va nel
   registro («modulo non caricato prima dell'aggiornamento») e ferma l'aggiornamento prima del
   download, come una cartella illeggibile; i nomi che iniziano con `.` (macOS `._x.lua`) non sono
@@ -371,9 +377,8 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   modulo rovinato, file nascosti, cartella vera del plugin (`ui/screens/series`), ogni modulo vero
   si carica (con le librerie di rete di KOReader finte), `Sheet.undo` vero con `on_close` (U-A),
   «Riprova» con un errore. Controprova: P-A, P-B, U-A, il controllo stretto, i nascosti, il
-  `require` e `quiet` fanno fallire un test. 503 test. Da fare nella release: CHANGELOG, versione,
-  e l'E-3 dalla 0.46.1 (primo precaricamento su KOReader vero: controllare nel registro la
-  sequenza completa, nessun «modulo non caricato»).
+  `require` e `quiet` fanno fallire un test. E-3 dalla 0.46.1: vedi sotto (primo precaricamento
+  su KOReader vero: controllare nel registro la sequenza completa, nessun «modulo non caricato»).
 - **0.46.1 (17/12/2026): revisione della 0.46.0** (`correzioni/revisione-41500-0460-codice.md`).
   Problema 1: `Updater.module_names`/`preload` caricano tutti i moduli di `tascabile/` prima di
   `install_flow` (lista parziale → niente aggiornamento). Problema 2: `restore_reads` tiene le

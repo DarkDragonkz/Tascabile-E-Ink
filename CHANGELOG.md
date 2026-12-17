@@ -4,6 +4,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.47.0] — 2026-12-18
+
+Dall'intervista sull'interfaccia (con LibriMela 4.16.0) e dalla revisione del codice della 0.46.1.
+
+### Cambiato
+
+- **Testata più bassa** dentro LibriMela 4.16: le pagine di Tascabile con il titolo grande
+  (Esplora, scheda della serie, Impostazioni, Download, pagina della fonte) usano la testata
+  bassa di LibriMela, con i pulsanti tondi più piccoli e il nome accanto. Con un LibriMela più
+  vecchio resta tutto come prima.
+
+### Aggiunto
+
+- **Altre impostazioni:** in fondo a Impostazioni Tascabile, dentro LibriMela 4.16,
+  «Altre impostazioni: LibriMela › · KOReader ›» porta alle altre due impostazioni.
+
+### Corretto
+
+- **Aggiornamento:** se un file di Tascabile non si carica, l'aggiornamento si ferma prima del
+  download e lo scrive nel registro.
+- **Pagina della fonte:** «Riprova» dopo un errore si comporta come all'apertura della pagina.
+
 ## [0.46.1] — 2026-12-17
 
 Dalla revisione del codice della 0.46.0.
