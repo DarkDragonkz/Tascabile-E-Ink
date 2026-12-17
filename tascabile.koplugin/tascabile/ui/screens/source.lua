@@ -154,7 +154,12 @@ function SourceScreen:preview_block(w, inner, pad, room, max_h)
         if p.error and not p.loading then
             body = C.tap(body, function()
                 p.has_more, p.error = true, nil
+                -- 0.46.1 (revisione, problema 3): a tap asks for the Wi-Fi, the automatic
+                -- load at the opening stays quiet
+                local quiet = p.quiet
+                p.quiet = false
                 p:load_more()
+                p.quiet = quiet
             end, nil, w, C.px(44))
         end
     end

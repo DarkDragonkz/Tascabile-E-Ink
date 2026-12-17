@@ -336,7 +336,13 @@ function Bridge.read_failed(ctx, key, chapter_id, message, opts, title)
     local ch = lib.find_chapter and lib:find_chapter(key, chapter_id)
     local Sheet = require("tascabile/ui/sheet")
     local buttons = {
-        { text = "Riprova", bold = true, callback = function() Bridge.read(ctx, key, chapter_id, opts) end },
+        { text = "Riprova", bold = true, callback = function()
+            -- 0.46.1 (revisione, problema 5): the series gone meanwhile says so
+            local ok, err = Bridge.read(ctx, key, chapter_id, opts)
+            if not ok and err then
+                require("tascabile/ui/sheet").message(err, nil, { app = opts.app, settings = ctx.settings })
+            end
+        end },
         { text = "Scheda della serie", callback = function() Bridge.show_series(ctx, key, opts) end },
     }
     return Sheet.choice(title or (ch and ch.label) or tostring(chapter_id), message, buttons,

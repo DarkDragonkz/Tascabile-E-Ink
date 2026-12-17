@@ -6600,6 +6600,48 @@ T.test("0.46.0 G-5: Esplora dentro LibriMela 4.15 (UI MINOR 11) usa la screenHea
     T.ok(not Explore.new(app):top_bar().grow, "da solo: niente")
 end)
 
+T.test("0.46.1 (revisione, problema 5): «Riprova» su una serie tolta dice perché", function()
+    local Bridge = require("tascabile/reader/bridge")
+    local ctx2 = {
+        settings = ctx.settings,
+        library = {
+            file_state = function() return "online" end,
+            get = function() return nil end,
+            find_chapter = function() return nil end,
+        },
+    }
+    S.shown = {}
+    Bridge.read_failed(ctx2, "mangaworld:tolta", "7", "Impossibile aprire il capitolo.", {})
+    local sheet = S.last("choice")
+    T.ok(sheet, "il foglio con «Riprova»")
+    for _, b in ipairs(sheet.buttons_list) do
+        if b.text == "Riprova" then b.callback() end
+    end
+    S.flush()
+    local info = S.last("info")
+    T.ok(info and info.text:find("non è più sul dispositivo", 1, true), "dice che il file non c'è più")
+end)
+
+T.test("0.46.1 (revisione G5): minor_api confronta la MINOR di LibriMela", function()
+    local LMod = require("tascabile/ui/librimela")
+    local blocks = LMod.blocks
+    local api = { MINOR = 10, screenHead = function() end }
+    LMod.blocks = function() return api end
+    local ok, err = pcall(function()
+        T.eq(LMod.minor_api(11, "screenHead"), nil, "LibriMela 4.14.8 (MINOR 10): niente grow")
+        T.eq(LMod.minor_api(10, "screenHead"), api)
+        api.MINOR = 11
+        T.eq(LMod.minor_api(11, "screenHead"), api, "LibriMela 4.15 (MINOR 11)")
+        T.eq(LMod.minor_api(11, "nonEsiste"), nil, "funzione mancante")
+        api.MINOR = "11"
+        T.eq(LMod.minor_api(11), api, "MINOR scritta come testo")
+        LMod.blocks = function() return nil end
+        T.eq(LMod.minor_api(1), nil, "senza LibriMela")
+    end)
+    LMod.blocks = blocks
+    assert(ok, err)
+end)
+
 T.test("0.46.0 G-1: la pagina di una fonte è piena come Esplora (tue serie, cataloghi, primo catalogo)", function()
     local SourceScreen = require("tascabile/ui/screens/source")
     local source = ctx:source("mangaworld")
@@ -6640,6 +6682,10 @@ T.test("0.46.0 G-1: la pagina di una fonte è piena come Esplora (tue serie, cat
         T.contains(t, C.upper("Cataloghi"))
         T.contains(t, "Riprova", "il primo catalogo dice perché manca")
         assert_fits("pagina della fonte offline")
+        -- 0.46.1 (revisione, problema 3): the tap on «Riprova» asks for the Wi-Fi
+        S.tap(app, "Riprova")
+        T.eq(asked, 1, "il tocco chiede il Wi-Fi")
+        T.eq(app:current()._preview.quiet, true, "l'apertura resta senza domanda")
         app:pop()
     end)
     NetworkMgr.runWhenOnline, NetworkMgr.isConnected = orig_run, orig_conn

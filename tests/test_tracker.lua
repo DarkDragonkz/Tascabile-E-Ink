@@ -627,6 +627,113 @@ T.test("0.46.0 (A-8): «Annulla» dopo «Segna tutto come letto»: AniList non r
     T.eq(env.server.list[30002].progress, 20, "inviato alla chiusura dell'avviso")
 end)
 
+--- Undo.reads con un foglio finto: restituisce le opzioni passate a Sheet.undo
+-- (on_close) e la funzione di «Annulla».
+local function undo_with_fake_sheet(env, change)
+    local Undo = require("tascabile/ui/undo")
+    local real = package.loaded["tascabile/ui/sheet"]
+    local got = {}
+    package.loaded["tascabile/ui/sheet"] = {
+        undo = function(_, on_undo, opts) got.on_undo, got.opts = on_undo, opts end,
+        message = function() end,
+    }
+    local ok, err = pcall(Undo.reads, { library = env.lib, tracker = env.tracker }, env.mw, change, "Fatto")
+    package.loaded["tascabile/ui/sheet"] = real
+    assert(ok, err)
+    return got
+end
+
+T.test("0.46.1 (revisione U3): chiuso l'avviso senza «Annulla», AniList riceve", function()
+    local env = setup("tracker-undo-close")
+    env.lib:set_progress(env.mw, "mw5", 10, 10)
+    drain(env)
+    local got = undo_with_fake_sheet(env, function() env.lib:set_read_upto(env.mw, nil, true) end)
+    drain(env)
+    T.eq(env.server.list[30002].progress, 5, "trattenuto mentre l'avviso è aperto")
+    T.ok(got.opts and type(got.opts.on_close) == "function", "l'avviso sa che si chiude")
+    -- the notice goes away by itself (8 s) or with a tap outside: on_close
+    got.opts.on_close()
+    drain(env)
+    T.eq(env.server.list[30002].progress, 20, "inviato alla chiusura dell'avviso")
+    T.eq(env.tracker.held and env.tracker.held[env.mw], nil, "niente più trattenuto")
+    -- «Annulla» then the close: nothing sent
+    got = undo_with_fake_sheet(env, function() env.lib:set_read_upto(env.mw, 10, false) end)
+    got.on_undo()
+    got.opts.on_close()
+    drain(env)
+    T.eq(env.server.list[30002].progress, 20, "annullato: AniList come prima")
+end)
+
+T.test("0.46.1 (revisione, problema 2): «Annulla» tiene i capitoli nuovi arrivati negli 8 secondi", function()
+    local env = setup("tracker-undo-new")
+    local data = env.lib:chapter_data(env.mw)
+    data.new = { mw19 = true }
+    local before = env.lib:reads_snapshot(env.mw)
+    env.lib:set_read_upto(env.mw, nil, true)
+    -- the Novità check marks a chapter new meanwhile
+    env.lib:chapter_data(env.mw).new.mw20 = true
+    env.lib:restore_reads(before)
+    local now = env.lib:chapter_data(env.mw).new
+    T.ok(now.mw19, "il segno di prima torna")
+    T.ok(now.mw20, "il segno arrivato dopo resta")
+    T.eq(env.lib:get(env.mw).new_chapters, 2)
+end)
+
+T.test("0.46.1 (revisione U4): «Annulla» toglie il collegamento nato con quella lettura", function()
+    local env = setup("tracker-undo-link")
+    T.eq(env.lib:get(env.mw).tracking, nil, "serie non collegata, id AniList noto dalla fonte")
+    local before = env.lib:reads_snapshot(env.mw)
+    local snap = env.tracker:hold(env.mw)
+    env.lib:set_read_upto(env.mw, nil, true)
+    T.ok(env.lib:get(env.mw).tracking, "la lettura la collega da sola")
+    env.lib:restore_reads(before)
+    env.tracker:restore(snap)
+    T.eq(env.lib:get(env.mw).tracking, nil, "dopo «Annulla» non è collegata")
+    env.tracker:flush()
+    drain(env)
+    T.eq(env.server.list[30002], nil, "AniList non ha ricevuto niente")
+end)
+
+T.test("0.46.1 (revisione U5): trattenere dalla chiave di una fonte secondaria trattiene l'opera", function()
+    local env = setup("tracker-undo-secondary")
+    env.lib:set_progress(env.mw, "mw5", 10, 10)
+    drain(env)
+    local wc = env.lib:upsert({ source = "weebcentral", id = "berserk", title = "Berserk", lang = "en", kind = "manga" }).key
+    env.lib:set_chapters(wc, chapters("wc", 1, 20))
+    T.ok(env.lib:link(env.mw, wc))
+    T.eq(env.lib:primary_key(wc), env.mw)
+    local snap = env.tracker:hold(wc)
+    env.lib:set_read_upto(env.mw, nil, true)
+    env.tracker:flush()
+    drain(env)
+    T.eq(env.server.list[30002].progress, 5, "trattenuto anche se chiesto dalla fonte secondaria")
+    env.tracker:release(snap)
+    drain(env)
+    T.eq(env.server.list[30002].progress, 20)
+end)
+
+T.test("0.46.1 (revisione problema 8): «Annulla» del secondo «Segna tutto» invia il primo", function()
+    local env = setup("tracker-undo-twice")
+    env.lib:set_progress(env.mw, "mw5", 10, 10)
+    drain(env)
+    -- first: offline, the notice closes, the send waits in the queue
+    env.net.online = false
+    local first = env.tracker:hold(env.mw)
+    env.lib:set_read_upto(env.mw, 10, true)
+    env.tracker:release(first)
+    drain(env)
+    T.eq(env.server.list[30002].progress, 5, "offline: in coda")
+    -- second, then «Annulla»: the queue is the first change again, and it goes
+    local before = env.lib:reads_snapshot(env.mw)
+    local second = env.tracker:hold(env.mw)
+    env.lib:set_read_upto(env.mw, nil, true)
+    env.net.online = true
+    env.lib:restore_reads(before)
+    env.tracker:restore(second)
+    drain(env)
+    T.eq(env.server.list[30002].progress, 10, "il primo cambio parte subito, non alla prossima occasione")
+end)
+
 T.test("0.46.0 (A-7): il controllo di AniList aprendo un capitolo da fuori è in sola lettura", function()
     local env = setup("tracker-pull-ro")
     env.lib:set_progress(env.mw, "mw5", 10, 10)

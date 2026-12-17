@@ -1172,6 +1172,18 @@ T.test("0.46.0: `collections` nelle voci (Content API MINOR 5), ignorato da Libr
             T.eq(table.concat(Provider.collections(ctx.library:get(bz)), "|"), "Classici")
             ctx.library:set_in_collection(bz, "Classici", false)
             S.flush()
+            -- 0.46.1 (revisione C6): a renamed collection reaches LibriMela too
+            before = reg.changes
+            T.ok(ctx.library:rename_collection("Classici", "Grandi classici"))
+            S.flush()
+            T.ok(reg.changes > before, "MINOR " .. minor .. ": changed() dopo il nome nuovo")
+            local renamed
+            for _, it in ipairs(reg.providers.tascabile.items()) do
+                if it.key == op then renamed = table.concat(it.collections, "|") end
+            end
+            T.eq(renamed, "azione|Grandi classici|Shōnen")
+            T.ok(ctx.library:rename_collection("Grandi classici", "Classici"))
+            S.flush()
         end)
     end
 end)

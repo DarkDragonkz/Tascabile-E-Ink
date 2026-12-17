@@ -321,6 +321,58 @@ function Updater.format_size(bytes)
     return (string.format("%.1f MB", bytes / (1000 * 1000)):gsub("%.", ","))
 end
 
+--- 0.46.1 (revisione 0.46.0, problema 1): every module of `plugin_dir/tascabile` is
+-- loaded before the folder is swapped, as LibriMela does (main.lua installUpdate): the
+-- closing code that runs before «Riavvia» restarts (ReaderUI:onClose, FileManager:onClose,
+-- Tascabile's handlers) then never `require`s a file of the new version. Returns the
+-- module names and true when a folder could not be listed (a partial list would mix two
+-- versions: the install stops). `lfs` is fs.lfs, passed for the tests.
+function Updater.module_names(plugin_dir, lfs)
+    lfs = lfs or fs.lfs
+    local out, incomplete = {}, false
+    local root = plugin_dir .. "/tascabile"
+    -- the names in `dir`, or nil when it cannot be listed (without lfs, in the tests: fs.list)
+    local function names_in(dir)
+        if not lfs then return fs.is_dir(dir) and fs.list(dir) or nil end
+        local ok, iter, obj = pcall(lfs.dir, dir)
+        if not ok or not iter then return nil end
+        local list = {}
+        for name in iter, obj do
+            if name ~= "." and name ~= ".." then list[#list + 1] = name end
+        end
+        return list
+    end
+    local function is_dir(p)
+        if lfs then return lfs.attributes(p, "mode") == "directory" end
+        return fs.is_dir(p)
+    end
+    local function walk(dir, prefix)
+        local list = names_in(dir)
+        if not list then
+            incomplete = true
+            return
+        end
+        for _, name in ipairs(list) do
+            local p = dir .. "/" .. name
+            if is_dir(p) then walk(p, prefix .. name .. "/")
+            elseif name:match("%.lua$") then
+                out[#out + 1] = "tascabile/" .. prefix .. (name:gsub("%.lua$", ""))
+            end
+        end
+    end
+    walk(root, "")
+    table.sort(out)
+    return out, incomplete
+end
+
+--- Loads the modules listed by module_names; false when the list is empty or partial.
+function Updater.preload(plugin_dir, lfs)
+    local names, incomplete = Updater.module_names(plugin_dir, lfs)
+    if #names == 0 or incomplete then return false end
+    for _, m in ipairs(names) do pcall(require, m) end
+    return true
+end
+
 function Updater.install_flow(app, rel)
     if app.closed then return end
     local ctx = app.ctx
@@ -328,6 +380,11 @@ function Updater.install_flow(app, rel)
     if Updater.busy then return end
     if Updater.installed then return app:alert("Aggiornamento installato: riavvia KOReader.") end
     if ctx.queue.current then return app:alert("Attendi la fine del download in corso prima di installare l'aggiornamento.") end
+    -- 0.46.1: this session keeps running the version it started with until the restart
+    if not Updater.preload(ctx.plugin_dir) then
+        return app:alert("Tascabile non riesce a leggere i propri file: riavvia KOReader e riprova.",
+            "Aggiornamento non installato")
+    end
     Updater.busy = true
     ctx.update_installing = true
     app:notice("Scarico e verifico Tascabile " .. rel.version .. "…", 3)

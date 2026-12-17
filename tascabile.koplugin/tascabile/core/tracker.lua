@@ -409,6 +409,9 @@ function Tracker:restore(snap)
     self:_save_queue()
     self:_changed()
     if not self.held or next(self.held) == nil then self:_show_pending() end
+    -- 0.46.1 (revisione, problema 8): the queue as it was may hold a change released
+    -- before this hold (a first «Segna tutto» not sent yet): it goes now, not at the next chance
+    if next(snap.ops) ~= nil and not (self.held and self.held[snap.key]) then self:flush_soon() end
 end
 
 function Tracker:flush(on_done)

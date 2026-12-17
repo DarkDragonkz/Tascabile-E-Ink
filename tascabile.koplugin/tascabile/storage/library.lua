@@ -639,7 +639,14 @@ function Library:restore_reads(snap)
         local entry = self.data.series[k]
         if entry then
             local data, store = self:chapter_data(k)
+            -- 0.46.1 (revisione, problema 2): a chapter marked new after the snapshot (the
+            -- Novità check during the 8 s of the notice) keeps its mark
+            local arrived = {}
+            for id, v in pairs(data.new or {}) do
+                if not (saved.new and saved.new[id] ~= nil) then arrived[id] = v end
+            end
             data.read, data.progress, data.new = copy(saved.read) or {}, copy(saved.progress) or {}, copy(saved.new) or {}
+            for id, v in pairs(arrived) do data.new[id] = v end
             entry.last_chapter = copy(saved.last_chapter)
             local n = count(data.new)
             entry.new_chapters = n > 0 and n or nil

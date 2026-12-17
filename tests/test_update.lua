@@ -71,6 +71,7 @@ end
 local function plugin(dir)
     local p = dir .. "/plugins/tascabile.koplugin"
     fs.mkdirp(p .. "/tascabile/core")
+    fs.write_atomic(p .. "/tascabile/core/context.lua", "-- context old")
     fs.write_atomic(p .. "/main.lua", "-- main old")
     fs.write_atomic(p .. "/old-only.lua", "x")
     return p
@@ -229,6 +230,65 @@ T.test("aggiornamenti: installazione e download della coda si escludono", functi
     Async.run = run
     Updater.busy, Updater.installed = false, nil
     T.ok(ok, err)
+end)
+
+T.test("0.46.1 (revisione 0.46.0, problema 1): i moduli sono caricati prima di cambiare cartella", function()
+    -- a folder tree seen through a fake lfs: tascabile/x/probe.lua and tascabile/top.lua
+    local tree = {
+        ["/p/tascabile"] = { "x", "top.lua", "notes.txt" },
+        ["/p/tascabile/x"] = { "probe.lua" },
+    }
+    local lfs = {
+        dir = function(d)
+            local list = tree[d]
+            if not list then error("cannot open " .. d) end
+            local i = 0
+            return function() i = i + 1 return list[i] end
+        end,
+        attributes = function(p, what)
+            assert(what == "mode")
+            return tree[p] and "directory" or "file"
+        end,
+    }
+    local names, incomplete = Updater.module_names("/p", lfs)
+    T.eq(table.concat(names, ","), "tascabile/top,tascabile/x/probe")
+    T.eq(incomplete, false)
+    -- preload requires every one of them (_G.package.preload stands for the files)
+    local loaded = {}
+    for _, m in ipairs(names) do
+        _G.package.loaded[m] = nil
+        _G.package.preload[m] = function() loaded[#loaded + 1] = m return {} end
+    end
+    local ok, err = pcall(function()
+        T.eq(Updater.preload("/p", lfs), true)
+        T.eq(table.concat(loaded, ","), "tascabile/top,tascabile/x/probe", "tutti caricati")
+        -- a subfolder that cannot be listed: partial list, nothing installed
+        tree["/p/tascabile/x"] = nil
+        tree["/p/tascabile"] = { "x" }
+        lfs.attributes = function(p) return (p == "/p/tascabile/x") and "directory" or "file" end
+        local _, partial = Updater.module_names("/p", lfs)
+        T.eq(partial, true)
+        T.eq(Updater.preload("/p", lfs), false)
+    end)
+    for _, m in ipairs(names) do _G.package.preload[m], _G.package.loaded[m] = nil, nil end
+    assert(ok, err)
+    -- install_flow: the plugin's files cannot be read → a message, no download
+    local Async = require("tascabile/network/async")
+    local dir = T.tmpdir("upd-preload")
+    local ctx = { plugin_dir = dir .. "/nessuna-cartella", data_dir = dir, queue = {} }
+    local alert
+    local app = { ctx = ctx, notice = function() end, alert = function(_, m) alert = m end }
+    local run, started = Async.run, false
+    Async.run = function() started = true end
+    local ok2, err2 = pcall(function()
+        Updater.install_flow(app, { version = "9.1.0" })
+        T.contains(alert or "", "non riesce a leggere i propri file")
+        T.eq(started, false, "niente download")
+        T.ok(not Updater.busy)
+    end)
+    Async.run = run
+    Updater.busy, Updater.installed = false, nil
+    assert(ok2, err2)
 end)
 
 T.test("S-09: la release già trovata si ricostruisce senza rete (URL di GitHub, SHA-256 al download)", function()
