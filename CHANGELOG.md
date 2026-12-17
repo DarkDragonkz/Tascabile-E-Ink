@@ -4,6 +4,82 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.46.0] — 2026-12-17
+
+Dall'analisi dell'interfaccia della 0.45.1 e dalla revisione del codice della 0.45.1.
+
+### Aggiunto
+
+- **Capitolo online che non si apre (A-2):** al posto del messaggio un foglio con «Riprova» e
+  «Scheda della serie», come per un file che non si apre.
+- **Wi-Fi spento (A-3):** se alla domanda di KOReader sul Wi-Fi si risponde «No», l'attesa
+  «Avvio del download…» si chiude e un avviso dice che senza rete il capitolo non si scarica
+  (con «Riprova»). Con il Wi-Fi che si accende da solo l'attesa dice «In attesa della rete…».
+- **AniList aprendo un capitolo da fuori (A-7):** anche aprendo un capitolo dalla Home di
+  LibriMela Tascabile legge AniList (stesso limite di frequenza di prima), in sola lettura:
+  da lì non invia niente di nuovo.
+- **«Annulla» dopo le azioni in blocco (A-8):** «Segna tutto come letto/non letto», «Segna letti
+  fino a qui», «Letti»/«Non letti» sulla selezione e le stesse azioni dalla Libreria di
+  LibriMela restano immediate (nessuna conferma, S-03) e poi mostrano per 8 secondi un avviso
+  con «Annulla», che rimette letture, avanzamento, novità e ultimo capitolo come prima. Finché
+  l'avviso è aperto l'invio ad AniList di quella serie resta in coda: con «Annulla» AniList non
+  riceve niente; chiuso l'avviso, l'invio parte come sempre. Se KOReader si chiude in quegli
+  8 secondi la modifica resta e viene inviata al prossimo avvio.
+- **Barra della selezione (A-9):** i nomi sotto i pulsanti (Scarica, Elimina, Letti, Non
+  letti, Fine) e il nuovo «Non letti».
+- **Legenda della scheda (A-10, B-7):** dice anche «tocco lungo: scarica, segna…» e le icone
+  d'angolo presenti nella serie (errore, in coda, in pausa, in cache, solo online,
+  scaricato), sempre su una riga: nessuna fila di riquadri in meno. Dalla 0.45.0 un singolo
+  capitolo si scarica con il **tocco lungo** sul suo riquadro (o con «Scarica…» in alto),
+  non più con un tocco su ⬇.
+- **Volume del capitolo:** di nuovo visibile, nel titolo del foglio del tocco lungo
+  («Capitolo 1200 · Vol. 98 · 30/11/2026»).
+- **Pagina di una fonte piena come Esplora (G-1):** «Le tue serie qui» in copertina, i
+  cataloghi come capsule, poi il primo catalogo («Ultimi capitoli») in una fila di copertine
+  grandi come quelle delle tue serie, con «Tutti ›». Offline la pagina non chiede il Wi-Fi: il primo catalogo dice perché manca.
+- **Novità:** «Segna tutte come viste» (con «Annulla») e l'ora dell'ultimo controllo
+  («Ultimo controllo: oggi alle 14:32»).
+- **Tocco lungo su una copertina** nei cataloghi e nei risultati di ricerca: «Aggiungi alla
+  Libreria come…» con gli stati di lettura, senza aprire la scheda.
+- **Per LibriMela 4.15 (Content API MINOR 5):** ogni voce della Libreria ha `collections`, la
+  lista ordinata dei nomi delle raccolte di Tascabile (vuota se nessuna); LibriMela è avvisato
+  (`changed()`) quando cambiano. Un LibriMela più vecchio (MINOR 4) ignora il campo.
+- **Evento `TascabileOpenSeries`:** gestito dal plugin nel lettore (`Tascabile:onTascabileOpenSeries()`,
+  anche come gesto «Tascabile: scheda della serie»): chiude il capitolo e apre la scheda della
+  sua serie; fuori da un capitolo di Tascabile non fa niente. Nuovo metodo
+  `ui.tascabile:current_chapter()` → `{ series, chapter = "Cap. 181", key, chapter_id }` oppure nil.
+- **Esplora dentro LibriMela 4.15 (UI API MINOR 11, G-5):** la testata di LibriMela con
+  `grow`, la riga nera sotto titolo, Download e Impostazioni insieme; con un LibriMela più
+  vecchio o un errore, la testata di prima.
+
+### Cambiato
+
+- **Testata della scheda della serie (G-2):** dentro LibriMela come le altre sue pagine
+  («‹» attaccato al titolo a 42); un titolo lungo scende fino a 30 e poi finisce con «…», mai
+  fuori dallo schermo; l'altezza resta la stessa (anche in selezione). Fuori da LibriMela il
+  titolo scende da 30 a 24, poi «…».
+- **Etichette (G-3):** «TRAMA», «DETTAGLI» e «CATALOGHI» hanno il quadratino e la riga come le
+  altre etichette di sezione.
+- **Frecce delle pagine (G-4):** finiscono sul margine del contenuto, non sul bordo dello schermo.
+- **Trama e dettagli (G-9):** se un dato lungo non entra nello spazio che resta, i dati brevi
+  che seguono prendono il suo posto e lui va alla pagina dopo (prima pagina 1 restava con
+  Autore e Stato e poi spazio vuoto).
+- **Nomi degli stati** come LibriMela: «Finito», «In pausa», «Abbandonato».
+- **Download:** il cestino in alto si chiama «Libera spazio»; i pulsanti della scheda di
+  stato sono alti 44 (S-11).
+- **Riavvio dopo un aggiornamento:** dove il dispositivo sa riavviarsi Tascabile manda
+  l'evento «Restart» di KOReader, che chiude il libro aperto salvandone posizione e
+  statistiche; il riavvio diretto resta come ripiego dopo 3 secondi.
+
+### Corretto
+
+- **Scheda della serie:** se una sua parte (numeri, riquadri, legenda, fila delle fonti) va in
+  errore, solo quella parte ricade su una forma semplice; prima cadeva tutta la schermata.
+  Ripieghi anche per i filtri del Catalogo, i numeri di Novità e le coppie di Trama e dettagli.
+- **Righe doppie:** dentro LibriMela la scheda della serie non aggiunge una seconda riga nera
+  sotto quella della testata; in Trama e dettagli l'etichetta «DETTAGLI» non ha più la sua
+  riga sopra quella del riquadro.
+
 ## [0.45.1] — 2026-12-16
 
 ### Corretto

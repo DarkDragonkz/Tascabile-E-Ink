@@ -345,6 +345,16 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   versione nuova su disco, Esplora con i loghi, scheda della serie col titolo nella barra,
   0 ERROR, statistiche invariate; `anilist_sync.lua` cambia solo `_backup_day`, nessuna
   scrittura verso AniList. Pacchetti rifatti dai tag: 115/115 file uguali (0.45.0 e 0.45.1).
+- **0.46.0 (17/12/2026): accorgimenti dell'analisi della 0.45.1.** A-2/A-3 (foglio «Riprova»,
+  «No» al Wi-Fi: la ConfirmBox di `promptWifiOn` trovata con `getTopmostVisibleWidget`, il suo
+  `cancel_callback` avvisa), A-7 (pull AniList in sola lettura in `onReaderReady`), A-8
+  (`ui/undo.lua`: 8 s con «Annulla», AniList trattenuto con `Tracker:hold`/`release`), A-9,
+  A-10, G-1…G-9; Content API MINOR 5 (`collections`), UI API MINOR 11 (`grow`), evento
+  `TascabileOpenSeries`, `current_chapter()`. Giro nell'emulatore con LibriMela 4.15.0 di
+  lavoro (copia della copia del Kindle): visti e corretti la riga doppia sotto la testata
+  della serie, quella sopra «DETTAGLI» e il primo catalogo della fonte con copertine
+  minuscole (ora una fila grande come le tue serie); 0 ERROR, 0 mutation. Controprova: i due
+  difetti tolti a mano fanno fallire il test nuovo. 493 test.
 - **0.45.0 (16/12/2026): stile «Mela × giornale» su tutte le schermate** (tavola D e tavole
   E, 1-6 del mockup «Tascabile: le altre schermate»). Scheda serie: `header_mela` con
   `big_title`/`stats_row`, capitoli in riquadri (`chapter_tile`, `tile_rows`, `legend`,
