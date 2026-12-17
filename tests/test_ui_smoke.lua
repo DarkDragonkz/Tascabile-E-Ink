@@ -6679,6 +6679,53 @@ T.test("0.47.0 L-1: testata più bassa di LibriMela 4.16 (UI MINOR 12): pulsanti
     T.ok(src:find("local min = math.min(C.SERIES_TITLE_MIN, math.floor(L * 0.75))", 1, true) ~= nil)
 end)
 
+T.test("0.47.0 L-5: in fondo alle impostazioni «Altre impostazioni: LibriMela › · KOReader ›» (UI MINOR 12)", function()
+    local More = require("tascabile/ui/screens/more")
+    local LMod = require("tascabile/ui/librimela")
+    local minor_api = LMod.minor_api
+    local opened = {}
+    local api = { MINOR = 11, openSettings = function(which) opened[#opened + 1] = which return true end }
+    LMod.minor_api = function(minor, name)
+        if api.MINOR < minor or (name and not api[name]) then return nil end
+        return api
+    end
+    local a = App:new({ ctx = ctx })
+    local ok, err = pcall(function()
+        a:show()
+        a:switch("more")
+        local root = a:current()
+        local function last_links() local rows = root:rows() return rows[#rows].links and rows[#rows] end
+        -- outside LibriMela, or LibriMela 4.15 (MINOR 11): no row
+        a.hub = function() return false end
+        T.eq(last_links(), nil, "fuori da LibriMela: niente")
+        a.hub = function() return true end
+        T.eq(More.other_settings(), nil, "MINOR 11: niente")
+        T.eq(last_links(), nil)
+        api.MINOR = 12
+        local r = last_links()
+        T.ok(r, "MINOR 12: la riga in fondo")
+        T.eq(r.label, "Altre impostazioni:")
+        T.eq(r.links[1].text .. "|" .. r.links[2].text, "LibriMela ›|KOReader ›")
+        r.links[1].callback()
+        r.links[2].callback()
+        T.eq(table.concat(opened, ","), "librimela,koreader")
+        -- drawn on one line, outside the groups, with the page's margin
+        local line = More.links_line(a.theme, S.SCREEN_W, r)
+        local txt = S.render(line)
+        T.contains(txt, "Altre impostazioni:")
+        T.contains(txt, "LibriMela ›")
+        T.contains(txt, "KOReader ›")
+        T.ok(line:getSize().h >= C.px(44), "alta almeno 44")
+        T.contains(S.render(root:build(S.SCREEN_W, S.SCREEN_H * 3)), "KOReader ›")
+        -- an older LibriMela without openSettings
+        api.openSettings = nil
+        T.eq(More.other_settings(), nil)
+    end)
+    LMod.minor_api = minor_api
+    a:close()
+    assert(ok, err)
+end)
+
 T.test("0.46.1 (revisione, problema 5): «Riprova» su una serie tolta dice perché", function()
     local Bridge = require("tascabile/reader/bridge")
     local ctx2 = {

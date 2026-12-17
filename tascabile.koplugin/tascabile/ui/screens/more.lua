@@ -272,7 +272,38 @@ function More:root_rows()
     -- S-05: inside LibriMela updates are in its Altro › Aggiornamenti (Tascabile's row there)
     if not hub then self:category_row(row, "aggiornamenti", "Versione installata " .. ctx.VERSION) end
     self:category_row(row, "info", "Plugin, integrazione e licenze")
+    -- 0.47.0 (L-5, intervista UX del 18/12/2026): in fondo, le altre impostazioni (LibriMela
+    -- 4.16, UI API MINOR 12: openSettings); l'utente non sapeva in quale delle tre stava una voce
+    local links = hub and More.other_settings()
+    if links then rows[#rows + 1] = { links = links, label = "Altre impostazioni:" } end
     return rows
+end
+
+--- L-5: «LibriMela ›» e «KOReader ›» per la riga in fondo alle impostazioni, oppure nil
+-- (LibriMela più vecchio della 4.16: niente riga).
+function More.other_settings()
+    local api = require("tascabile/ui/librimela").minor_api(12, "openSettings")
+    if not api then return nil end
+    return {
+        { text = "LibriMela ›", callback = function() api.openSettings("librimela") end },
+        { text = "KOReader ›", callback = function() api.openSettings("koreader") end },
+    }
+end
+
+--- L-5: una riga sola, «Altre impostazioni: LibriMela › · KOReader ›», ogni nome toccabile
+-- (alto almeno 44 come le altre righe), fuori dai gruppi.
+function More.links_line(theme, w, r)
+    local h = C.px(48)
+    -- the margin of the groups' headings and rows
+    local pad = math.floor((w - C.group_inner_w(w)) / 2) + C.px(4)
+    local parts = { C.hspace(pad), C.text(theme, r.label, 15, { color = theme.text2 }), C.hspace(C.px(10)) }
+    for i, l in ipairs(r.links) do
+        if i > 1 then parts[#parts + 1] = C.text(theme, " · ", 15, { color = theme.text2 }) end
+        local t = C.text(theme, l.text, 15, { bold = true, color = theme.text })
+        local tw = t:getSize().w + C.px(12)
+        parts[#parts + 1] = C.tap(C.center(tw, h, t), l.callback, nil, tw, h)
+    end
+    return C.left(w, h, C.hgroup(parts, "center"))
 end
 
 --- Righe della pagina: la prima pagina o quella della categoria.
@@ -551,7 +582,10 @@ function More:build_mela(w, h)
     local widgets, heights, sections = {}, {}, {}
     local border = 2 * math.max(1, C.px(1))
     for i, r in ipairs(rows) do
-        if r.section then
+        if r.links then
+            widgets[i] = More.links_line(theme, w, r)
+            heights[i] = widgets[i]:getSize().h
+        elseif r.section then
             widgets[i] = C.group_header(theme, w, r.section)
             -- the card's border travels with its heading
             heights[i] = widgets[i]:getSize().h + border
@@ -590,7 +624,7 @@ function More:build_mela(w, h)
     local cont = pages[self.page].continued
     if cont then items[#items + 1] = C.group_header(theme, w, rows[cont].section) end
     for _, idx in ipairs(pages[self.page]) do
-        if sections[idx] then
+        if sections[idx] or rows[idx].links then
             close_run()
             items[#items + 1] = widgets[idx]
         else
