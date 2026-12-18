@@ -368,6 +368,12 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   `More.other_settings()` (`minor_api(12, "openSettings")`) e `More.links_line`, ultima riga di
   Impostazioni Tascabile «Altre impostazioni: LibriMela › · KOReader ›». 505 test, luacheck 0.
   Provato nell'emulatore: testate di Esplora, scheda, Download, Impostazioni; rimandi nei tre sensi.
+  Pacchetto rifatto dal tag: 116/116 file uguali. E-3 (18/12) su una copia nuova del Kindle con
+  LibriMela 4.15.1 + Tascabile 0.46.1: prima LibriMela → 4.16.0 dalla Home, poi Esplora → la 0.46.1
+  propone la 0.47.0 → «Installa» (SHA-256 verificato), «Riavvia», Home e Esplora basse, «Altre
+  impostazioni» sulla seconda pagina delle Impostazioni. Primo precaricamento su KOReader vero:
+  nessun «modulo non caricato» nel registro e l'aggiornamento non si ferma, quindi tutti i moduli
+  si caricano. 0 ERROR, statistiche e sidecar non toccati.
   Dentro anche la revisione della 0.46.1 (`correzioni/revisione-41501-0461-codice.md`):
   Problema 3: `Updater.preload` controlla ogni `require`; un modulo che non si carica va nel
   registro («modulo non caricato prima dell'aggiornamento») e ferma l'aggiornamento prima del
