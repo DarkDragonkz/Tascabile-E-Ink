@@ -87,11 +87,20 @@ function Tracking:entry()
     return self.app.ctx.tracker:entry(self.key)
 end
 
+--- X-2: «Annulla» sulla ricerca.
+function Tracking:cancel_search()
+    self.app:cancel_tasks(self)
+    self.search_token = nil
+    self.searching, self.results, self.error = false, {}, "Ricerca annullata"
+    self.app:refresh_if_current(self)
+end
+
 function Tracking:search(query)
     local app = self.app
     local e = self:entry()
     query = query or self.query or (e and e.title) or ""
     self.query, self.searching, self.results, self.error = query, true, nil, nil
+    self.wait_since = os.time()
     local client = tracker_of(app):client()
     local token = {}
     self.search_token = token
@@ -246,7 +255,8 @@ function Tracking:build(w, h)
     -- choose the right title
     local found = {}
     if self.searching then
-        found[#found + 1] = C.note(theme, w, "Cerco «" .. (self.query or "") .. "» su AniList…")
+        found[#found + 1] = C.wait_state(theme, w, C.px(150), { title = "Cerco «" .. (self.query or "") .. "»", text = "AniList",
+            since = self.wait_since, on_cancel = function() self:cancel_search() end })
     elseif self.results then
         local rows = {}
         for _, m in ipairs(self.results) do

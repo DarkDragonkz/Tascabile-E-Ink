@@ -312,7 +312,24 @@ function Search:build(w, h)
     if #self.groups == 0 then
         return C.empty_state(theme, w, h, "Nessuna fonte attiva", "Attiva una fonte in " .. app:settings_path("Fonti") .. ".")
     end
-    return self:build_strips(w, h) or self:build_mela(w, h)
+    -- X-2: how many sources have answered, and «Annulla», until the last one has
+    local waiting = 0
+    for _, group in ipairs(self.groups) do if group.loading then waiting = waiting + 1 end end
+    if waiting == 0 then return self:build_strips(w, h) or self:build_mela(w, h) end
+    local n = #self.groups
+    local head = C.wait_line(theme, w, { text = "Cerco · " .. (n - waiting) .. " di " .. n .. (n == 1 and " fonte" or " fonti"),
+        fraction = (n - waiting) / n, on_cancel = function() self:cancel_search() end })
+    local rest = h - head:getSize().h
+    return C.vgroup({ head, self:build_strips(w, rest) or self:build_mela(w, rest) }, "left")
+end
+
+--- X-2: «Annulla»: i risultati arrivati restano, le altre fonti offrono «Riprova».
+function Search:cancel_search()
+    self.app:cancel_tasks(self)
+    for _, group in ipairs(self.groups) do
+        if group.loading then group.loading, group.error = false, C.cancelled("Ricerca fermata.") end
+    end
+    self.app:refresh_if_current(self)
 end
 
 return Search

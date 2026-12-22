@@ -165,7 +165,8 @@ function Atsu.parse_search(body)
     local params = type(val(data.request_params)) == "table" and data.request_params or {}
     local per_page = tonumber(val(params.per_page)) or LIST_PAGE
     local page, found = tonumber(val(data.page)) or 1, tonumber(val(data.found)) or 0
-    return { items = items, has_more = page * per_page < found }
+    -- pages: X-2, «pagina 2 di 5» while the next one loads
+    return { items = items, has_more = page * per_page < found, pages = math.ceil(found / per_page) }
 end
 
 --- Un elenco (`home2`): { items, has_more } oppure nil. Il sito non dice se ci sono

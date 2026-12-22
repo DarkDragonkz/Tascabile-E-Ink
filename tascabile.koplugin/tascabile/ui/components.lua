@@ -1505,6 +1505,108 @@ function C.note(theme, w, s)
         C.textbox(theme, s, w - pad * 2, 14, { color = theme.text2 }) }), C.vspace(C.px(6)) })
 end
 
+-- ------------------------------------------------------------ attese (X-2) --
+-- 0.48.0 (intervista UX): un'attesa di rete dice che cosa si carica, quanto manca quando
+-- si sa (una barra) o da quanto si aspetta, e ha sempre «Annulla».
+
+--- «da 12 s», «da 1 min 5 s»; vuoto nei primi secondi (puro).
+C.WAIT_SHOWN_AFTER = 5
+function C.elapsed_label(seconds)
+    seconds = math.floor(tonumber(seconds) or 0)
+    if seconds < C.WAIT_SHOWN_AFTER then return "" end
+    if seconds < 60 then return "da " .. seconds .. " s" end
+    local rest = seconds % 60
+    return "da " .. math.floor(seconds / 60) .. " min" .. (rest > 0 and (" " .. rest .. " s") or "")
+end
+
+-- The line «In attesa della rete… da 12 s»: its text is read again at every paint, so
+-- App:tick_wait refreshes this small area only, without building the screen again.
+local WaitText = WidgetContainer:extend({})
+function WaitText:label()
+    local e = C.elapsed_label(os.time() - (self.since or os.time()))
+    return self.text .. (e ~= "" and (" " .. e) or "")
+end
+function WaitText:make()
+    local label = self:label()
+    if self[1] and self.shown == label then return end
+    if self[1] and self[1].free then self[1]:free() end
+    self.shown = label
+    self[1] = C.text(self.theme, label, 14, { color = self.theme.text2, max_width = self.width })
+end
+function WaitText:getSize() return Geom:new({ w = self.width, h = self.height }) end
+function WaitText:paintTo(bb, x, y)
+    self:make()
+    self.dimen = Geom:new({ x = x, y = y, w = self.width, h = self.height })
+    self[1]:paintTo(bb, x, y + math.floor((self.height - self[1]:getSize().h) / 2))
+end
+
+--- Testo d'attesa: `since` = quando è partita (os.time). L'ultimo costruito è quello che
+-- App:tick_wait aggiorna (C.wait_live, azzerato a ogni App:rebuild).
+function C.wait_text(theme, w, h, text, since)
+    local t = WaitText:new({ theme = theme, width = w, height = h, text = text, since = since })
+    t:make()
+    C.wait_live = t
+    return t
+end
+
+--- Pulsante «Annulla» di un'attesa: capsula bianca col bordo nero, tocco alto 44.
+function C.cancel_pill(theme, on_cancel)
+    local t = C.text(theme, "Annulla", 15, { bold = true })
+    local line, ph, h = math.max(1, C.px(1)), C.px(36), C.px(44)
+    local w = t:getSize().w + C.px(32)
+    return C.tap(C.center(w, h, FrameContainer:new({ bordersize = line, color = theme.text, padding = 0, margin = 0,
+        radius = math.floor(ph / 2), background = theme.bg, width = w, height = ph,
+        C.center(w - line * 2, ph - line * 2, t) })), on_cancel, nil, w, h)
+end
+
+--- Scheda d'attesa al centro di w x h (tavola «Attesa»): o = { title, text, fraction
+-- (0..1, solo se il totale è noto), since, on_cancel }.
+function C.wait_state(theme, w, h, o)
+    local card_w = math.min(w - C.px(40), C.px(400))
+    local border, pad = math.max(2, C.px(2)), C.px(18)
+    local inner = card_w - 2 * (border + pad)
+    local rows = { C.title_text(theme, o.title, 20, { max_width = inner }) }
+    if o.text and o.text ~= "" then
+        rows[#rows + 1] = C.vspace(C.px(4))
+        rows[#rows + 1] = C.text(theme, o.text, 14, { color = theme.text2, max_width = inner })
+    end
+    if o.fraction then
+        rows[#rows + 1] = C.vspace(C.px(12))
+        rows[#rows + 1] = C.progress(theme, inner, C.px(10), o.fraction)
+    end
+    rows[#rows + 1] = C.vspace(C.px(10))
+    local pill = C.cancel_pill(theme, o.on_cancel)
+    local pw, ph = pill:getSize().w, pill:getSize().h
+    local lw = math.max(C.px(40), inner - pw - C.px(8))
+    local state = o.fraction
+        and C.left(lw, ph, C.text(theme, "circa " .. math.floor(o.fraction * 100 + 0.5) .. "%", 14, { color = theme.text2, max_width = lw }))
+        or C.wait_text(theme, lw, ph, "In attesa della rete…", o.since)
+    rows[#rows + 1] = C.hgroup({ state, C.hspace(math.max(0, inner - lw - pw)), pill }, "center")
+    return C.center(w, h, FrameContainer:new({ bordersize = border, color = theme.text, padding = pad, margin = 0,
+        radius = C.px(12), background = theme.bg, C.vgroup(rows, "left") }))
+end
+
+--- Attesa su una riga, sopra un contenuto che arriva a pezzi («Cerco… 2 di 5 fonti»):
+-- testo, «Annulla» e sotto la barra. o come C.wait_state, con `text` solo.
+function C.wait_line(theme, w, o)
+    local pad = C.page_pad(C.px(16))
+    local inner = w - pad * 2
+    local pill = C.cancel_pill(theme, o.on_cancel)
+    local pw, ph = pill:getSize().w, pill:getSize().h
+    local lw = inner - pw - C.px(8)
+    local rows = { C.hgroup({ C.hspace(pad), C.left(lw, ph, C.text(theme, o.text, 15, { bold = true, max_width = lw })),
+        C.hspace(C.px(8)), pill }, "center") }
+    if o.fraction then
+        rows[#rows + 1] = C.vspace(C.px(4))
+        rows[#rows + 1] = C.hgroup({ C.hspace(pad), C.progress(theme, inner, C.px(theme.highlight and 8 or 6), o.fraction) })
+    end
+    rows[#rows + 1] = C.vspace(C.px(6))
+    return C.vgroup(rows, "left")
+end
+
+--- L'errore di un'attesa fermata con «Annulla» (C.error_state ne fa «Riprova»).
+function C.cancelled(message) return { kind = "cancelled", message = message or "Tocca «Riprova» per caricare di nuovo." } end
+
 --- Messaggio centrato per stati vuoti o di errore, con azione facoltativa.
 -- `opts`: icon (nome in icons/), secondary_label/secondary_cb (seconda azione,
 -- come pulsante semplice sotto la principale).
@@ -1557,6 +1659,7 @@ local ERROR_TITLES = {
     local_io = "Spazio non disponibile",
     parse = "Pagina della fonte cambiata",
     crash = "Errore interno",
+    cancelled = "Caricamento annullato", -- X-2: «Annulla» during a wait
 }
 
 --- Titolo breve di un errore (`{ kind, message }` o testo).

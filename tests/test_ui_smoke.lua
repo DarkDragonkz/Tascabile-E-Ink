@@ -1760,6 +1760,7 @@ T.test("S-11: l'attesa di un capitolo dice la pagina e si annulla solo con «Ann
         progress = { done = 3, total = 24 }
         w:poll()
         T.contains(w.text, "Pagina 3 di 24", "la pagina")
+        T.eq(select(2, w.text_of()), 3 / 24, "X-2: quanto è fatto, per la barra")
         -- another chapter in the queue: not its pages
         test_ctx.queue.current = { job = { key = "batcave:y", chapter = "i9" } }
         progress = { done = 7, total = 30 }
@@ -1784,6 +1785,96 @@ T.test("S-11: l'attesa di un capitolo dice la pagina e si annulla solo con «Ann
     end)
     NetworkMgr.runWhenOnline = original_online
     S.shown = {}
+    assert(ok, err)
+end)
+
+T.test("X-2: le attese dicono che cosa si carica, da quanto o quanto manca, e «Annulla» le ferma", function()
+    T.eq(C.elapsed_label(3), "", "nei primi secondi niente")
+    T.eq(C.elapsed_label(12), "da 12 s")
+    T.eq(C.elapsed_label(60), "da 1 min")
+    T.eq(C.elapsed_label(65), "da 1 min 5 s")
+    local original = app.task
+    local pending, stopped = {}, 0
+    app.task = function(self, owner, fn, on_done)
+        local h = { cancel = function(x) x.cancelled = true stopped = stopped + 1 end }
+        self.tasks[owner] = self.tasks[owner] or {}
+        table.insert(self.tasks[owner], h)
+        pending[#pending + 1] = function(...) if not h.cancelled then on_done(...) end end
+        return h
+    end
+    local depth = #app:stack()
+    local ok, err = pcall(function()
+        -- a catalogue: title, source, page; stopped, it offers «Riprova»
+        local Catalog = require("tascabile/ui/screens/catalog")
+        local source = ctx:source("mangaworld")
+        local cat = Catalog.new(app, { source = source, listing = source.listings[1] })
+        app:push(cat)
+        local txt = screen_text()
+        T.contains(txt, "Carico «" .. source.listings[1].title .. "»")
+        T.contains(txt, source.name .. " · pagina 1")
+        T.contains(txt, "In attesa della rete…")
+        assert_fits("attesa del catalogo")
+        T.ok(app.wait_widget, "la riga dei secondi è quella da aggiornare")
+        app.wait_widget.since = os.time() - 12
+        T.contains(app.wait_widget:label(), "da 12 s")
+        S.tap(app, "Annulla")
+        T.eq(stopped, 1, "la richiesta si ferma")
+        T.ok(not cat.loading)
+        T.contains(screen_text(), "Caricamento annullato")
+        T.contains(screen_text(), "Riprova")
+        T.eq(app.wait_widget, nil, "niente più secondi da contare")
+        S.tap(app, "Riprova")
+        T.eq(cat.loading, true, "«Riprova» ricarica")
+        -- titles arrived, the next page (the source says how many): «pagina 2 di 5»
+        local items = {}
+        for i = 1, 200 do items[i] = { source = "mangaworld", id = "w/" .. i, key = "mangaworld:w/" .. i, title = "T" .. i } end
+        pending[#pending]({ items = items, has_more = true, pages = 5 })
+        T.eq(cat:wait_info().text, source.name .. " · pagina 2 di 5")
+        local per = cat:per_page()
+        cat.page = math.ceil(200 / per)
+        cat:on_page(1)
+        T.contains(screen_text(), "pagina 2 di 5")
+        S.tap(app, "Annulla")
+        T.eq(cat.page, math.ceil(200 / per), "annullata: torna all'ultima pagina arrivata")
+        T.eq(cat.error, nil)
+        app:pop()
+        -- the search: 1 of 2 sources; stopped, the results stay
+        local Search = require("tascabile/ui/screens/search")
+        local s = Search.new(app, "prova")
+        s.groups = { { source = ctx:source("mangaworld"), result = { items = {} } }, { source = ctx:source("atsu") } }
+        s.on_enter = function(x) x:run(x.groups[2]) end
+        app:push(s)
+        T.contains(screen_text(), "Cerco · 1 di 2 fonti")
+        S.tap(app, "Annulla")
+        T.eq(s.groups[2].loading, false)
+        T.contains(screen_text(), "Caricamento annullato")
+        T.ok(s.groups[1].result, "quello che è arrivato resta")
+        app:pop()
+        -- Novità: «Controllo in corso: 0 di N serie», then «fermato»
+        local up = require("tascabile/ui/screens/updates").new(app)
+        app:push(up)
+        up:start()
+        if up.running then
+            T.contains(screen_text(), "Controllo in corso: 0 di " .. up.total .. " serie")
+            S.tap(app, "Annulla")
+            T.eq(up.running, false)
+            T.contains(screen_text(), "Controllo fermato: 0 di")
+        end
+        app:pop()
+        -- a series refreshing: the saved chapters stay
+        local key = "mangaworld:2278/berserk"
+        app:open_series(ctx.library:get(key))
+        local sc = app:current()
+        if not sc.loading then sc:fetch() end
+        app:refresh()
+        T.contains(screen_text(), "Annulla")
+        sc:cancel_fetch()
+        T.eq(sc.loading, false)
+        T.eq(sc.error, nil, "con i capitoli salvati nessun errore")
+        app:pop()
+    end)
+    app.task = original
+    while #app:stack() > depth do app:pop() end
     assert(ok, err)
 end)
 
@@ -3792,7 +3883,8 @@ T.test("0.45.0: Ricerca a file di copertine, Catalogo con etichetta e capsule de
     T.contains(txt, "Nessun risultato", "Atsumaru senza risultati: una riga")
     T.contains(txt, "Ricerca in corso…")
     T.ok(strips:getSize().h <= 1500, "entro l'altezza")
-    T.eq(S.render(s:build(1264, 1500)), txt, "la schermata usa le file di copertine")
+    -- X-2: over them how many sources answered, until the last one has
+    T.eq(S.render(s:build(1264, 1500)), "Cerco · 2 di 3 fonti\nAnnulla\n" .. txt, "la schermata usa le file di copertine")
     -- too low for covers: the list as before
     T.eq(s:build_strips(1264, 300), nil, "troppo bassa: l'elenco")
     T.ok(s:build(1264, 300) ~= nil)

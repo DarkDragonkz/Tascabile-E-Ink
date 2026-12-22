@@ -30,7 +30,7 @@ end
 function Sources:check_status(source)
     local check = self.checks[source.id]
     if not check then return nil, "Una richiesta alla prima pagina del catalogo" end
-    if check.running then return "In corso…", "Una richiesta alla prima pagina del catalogo" end
+    if check.running then return "Annulla", "Una richiesta alla prima pagina del catalogo" end
     if check.ok then return "Raggiungibile", check.count .. " titoli nella prima pagina" .. Sources.images_note(source) end
     return "Non raggiungibile", (check.err and check.err.message) or "Errore"
 end
@@ -61,7 +61,10 @@ function Sources:build_mela(w, h)
         local right, detail = self:check_status(source)
         local running = self.checks[source.id] and self.checks[source.id].running
         rows[#rows + 1] = C.row(theme, inner, { title = "Verifica connessione", subtitle = detail, subtitle_lines = 3, right = right,
-            callback = not running and function() self:check(source) end or nil, chevron = not running })
+            callback = function()
+                if running then return self:cancel_check(source) end -- X-2
+                self:check(source)
+            end, chevron = not running })
         blocks[#blocks + 1] = C.vgroup({ C.group_header(theme, w, source.name), C.group(theme, w, rows) })
     end
     local note = C.vgroup({ C.vspace(C.px(14)), C.hgroup({ C.hspace(C.px(20)), C.textbox(theme,
@@ -113,7 +116,8 @@ function Sources:check(source)
             app:refresh_if_current(self)
         end
         local gateway = source.gateway
-        app:task(self, function()
+        self.handles = self.handles or {}
+        self.handles[source.id] = app:task(self, function()
             local listing = source.listings[1]
             -- with the gateway: its image route for this source, read again every time
             local gateway_status = source.gateway and source.gateway_id and (source.gateway:status())
@@ -133,6 +137,15 @@ function Sources:check(source)
         self.checks[source.id] = { ok = false, err = err }
         app:refresh_if_current(self) -- TS-UI-03: not «in corso» while the Wi-Fi is off
     end)
+end
+
+--- X-2: «Annulla» sulla verifica di una fonte (le altre in corso continuano).
+function Sources:cancel_check(source)
+    local handle = self.handles and self.handles[source.id]
+    if handle then handle:cancel() end
+    self.check_tokens[source.id] = nil
+    self.checks[source.id] = nil
+    self.app:refresh_if_current(self)
 end
 
 function Sources:build(w, h)

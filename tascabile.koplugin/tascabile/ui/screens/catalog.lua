@@ -64,7 +64,35 @@ function Catalog:reset()
     self.items, self.seen = {}, {}
     self.site_page, self.has_more, self.page, self.error, self.loading = 0, true, 1, nil, false
     self.empty_run, self.stalled = 0, false
+    self.site_pages = nil
     self:load_more()
+end
+
+--- X-2: «Annulla» sull'attesa. Con dei titoli già arrivati si torna all'ultima pagina
+-- piena; senza, lo dice con «Riprova».
+function Catalog:cancel_load()
+    self.app:cancel_tasks(self)
+    self.net_gen = (self.net_gen or 0) + 1
+    self.loading = false
+    if #self.items > 0 then
+        -- the page he came from (while waiting the layout has no grid to count with)
+        self.page = self.page_before or self.page
+    else
+        self.error = C.cancelled()
+    end
+    self.app:refresh_if_current(self.owner or self)
+end
+
+--- Che cosa si sta caricando, per C.wait_state: il catalogo o la ricerca, la fonte e la
+-- pagina del sito («pagina 2 di 5» quando la fonte dice quante sono).
+function Catalog:wait_info()
+    local n = self.site_page + 1
+    return {
+        title = self.query and ("Cerco «" .. self.query .. "»") or ("Carico «" .. (self.title or self.source.name) .. "»"),
+        text = self.source.name .. " · pagina " .. text.thousands(n)
+            .. ((self.site_pages or 0) >= n and (" di " .. text.thousands(self.site_pages)) or ""),
+        since = self.wait_since, on_cancel = function() self:cancel_load() end,
+    }
 end
 
 function Catalog:per_page()
@@ -80,6 +108,7 @@ function Catalog:load_more()
     if self.loading or not self.has_more then return end
     self.loading = true
     self.error = nil
+    self.wait_since = os.time()
     local app = self.app
     local source, listing, query, filters = self.source, self.listing, self.query, self.filters
     local site_page = self.site_page + 1
@@ -98,6 +127,7 @@ function Catalog:load_more()
                 self.error = err or { message = "Errore sconosciuto." }
             else
                 self.site_page = site_page
+                self.site_pages = tonumber(result.pages)
                 -- a page whose titles were all filtered out or already shown (site_count) is not the end of the list
                 self.has_more = result.has_more and (#result.items > 0 or (result.site_count or 0) > 0)
                 local added = 0
@@ -141,6 +171,8 @@ function Catalog:on_page(delta)
     if (target - 1) * per >= #self.items then
         -- 0.38.3: past the end of a finished list the page does not change: no redraw
         if not self.has_more then return end
+        -- «Annulla» goes back here; a second «avanti» on the wait does not move it
+        if (self.page - 1) * per < #self.items then self.page_before = self.page end
         self.page = target
         self:load_more()
         return self.app:refresh("page")
@@ -252,7 +284,7 @@ function Catalog:build(w, h)
                 end)
         end
         if self.loading or self.has_more then
-            return C.empty_state(theme, w, h, "Caricamento…", self.source.name)
+            return C.wait_state(theme, w, h, self:wait_info())
         end
         return C.empty_state(theme, w, h, "Nessun risultato",
             self.query and "Prova con un altro titolo o con meno filtri." or "Questa lista è vuota.")

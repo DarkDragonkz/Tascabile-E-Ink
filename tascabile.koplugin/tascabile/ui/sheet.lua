@@ -477,24 +477,26 @@ end
 
 --- Attesa con un solo pulsante «Annulla» (S-11): il tocco fuori dalla scheda non
 -- annulla (prima bastava toccare lo schermo); il tasto Indietro sì. `text_of()` dà il
--- testo, riletto ogni `opts.every` secondi (2): cambiato, si ridisegna solo la scheda.
+-- testo, riletto ogni `opts.every` secondi (2): cambiato, si ridisegna solo la scheda;
+-- un secondo valore (0..1) è quanto è fatto: una barra sotto il testo (X-2).
 -- opts: { on_cancel, after (dopo l'apertura), every, theme, app, settings }.
 -- Restituisce la finestra: `poll()` rilegge il testo, `cancel()` è «Annulla».
 function Sheet.wait(title, text_of, opts)
     opts = opts or {}
     local theme = theme_for(opts)
-    local function build(text)
+    local function build(text, fraction)
         return mela_alert(theme, title, text, { { text = "Annulla", bold = true, callback = opts.on_cancel } },
-            { on_cancel = opts.on_cancel, dismissable = false })
+            { on_cancel = opts.on_cancel, dismissable = false,
+              widget = fraction and C.progress(theme, C.px(300), C.px(10), fraction) or nil })
     end
-    local first = text_of()
-    local alert = build(first)
-    alert.kind, alert.title, alert.text = "wait", title, first
+    local first, done = text_of()
+    local alert = build(first, done)
+    alert.kind, alert.title, alert.text, alert.text_of = "wait", title, first, text_of
     function alert:poll()
         if self.closed then return end
-        local text = text_of()
+        local text, fraction = text_of()
         if text == self.text then return end
-        local fresh = build(text)
+        local fresh = build(text, fraction)
         -- the new card's «Annulla» acts on this window, the one on screen
         fresh.dismiss = function(_, run) return self:dismiss(run) end
         local before = self.card:getSize()

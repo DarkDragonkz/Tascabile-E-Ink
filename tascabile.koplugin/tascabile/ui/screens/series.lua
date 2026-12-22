@@ -90,6 +90,7 @@ function Series:fetch(opts)
     local app, source, id = self.app, self.source, self.entry.id
     self.loading = true
     self.error = nil
+    self.wait_since = os.time()
     local gen = (self.net_gen or 0) + 1
     self.net_gen = gen
     app:online(function()
@@ -120,6 +121,17 @@ function Series:fetch(opts)
         -- offline: the library's data stays on screen, with a way to retry
         self.loading, self.error = false, err
     end, opts)
+end
+
+--- X-2: «Annulla» sull'aggiornamento: resta l'elenco salvato; senza capitoli lo dice,
+-- con «Riprova».
+function Series:cancel_fetch()
+    self.app:cancel_tasks(self)
+    self.net_gen = (self.net_gen or 0) + 1
+    self.loading = false
+    if #self.app.ctx.library:chapter_data(self.key).chapters == 0 then self.error = C.cancelled() end
+    self.header_cache = nil
+    self.app:refresh_if_current(self)
 end
 
 function Series:top_bar()
@@ -1328,7 +1340,10 @@ function Series:chapters_head(w, list)
     local mw = math.max(0, inner - lw - gw - C.px(10))
     local words, action = self:summary(), nil
     if self.loading then
-        words = "Aggiornamento dalla fonte…"
+        -- X-2: what goes on, and a way to stop it; the short form where the room is small
+        words, action = "Aggiornamento… · Annulla", function() self:cancel_fetch() end
+        local long = "Aggiornamento dalla fonte… · Annulla"
+        if C.text(theme, long, 13, { bold = true }):getSize().w <= mw then words = long end
     elseif self.error then
         words, action = C.error_title(self.error) .. " · Riprova", function() self:fetch() end
     elseif words and self.source then
@@ -1339,7 +1354,7 @@ function Series:chapters_head(w, list)
     end
     local middle = C.hspace(mw)
     if words then
-        local t = C.text(theme, words, 13, { bold = action ~= nil, color = self.loading and theme.text2 or theme.text })
+        local t = C.text(theme, words, 13, { bold = action ~= nil, color = theme.text })
         if t:getSize().w > mw then t = C.text(theme, words, 12, { bold = action ~= nil, max_width = mw }) end
         middle = C.center(mw, h, t)
         if action then middle = C.tap(middle, action, nil, mw, h) end
@@ -1436,9 +1451,12 @@ function Series:build_list(w, h, list, data, first_top, side)
                 retry = function() self:fetch() end,
                 downloaded = function() self.app:push(require("tascabile/ui/screens/downloads").new(self.app)) end,
             })
+        elseif self.loading then
+            empty = C.wait_state(theme, w, C.px(200), { title = "Carico i " .. self:unit(),
+                text = self.source and self.source.name or nil, since = self.wait_since,
+                on_cancel = function() self:cancel_fetch() end })
         else
-            empty = C.center(w, C.px(120), C.text(theme,
-                self.loading and ("Caricamento dei " .. self:unit() .. "…") or ("Nessun " .. self:unit(1) .. " disponibile"), 17, { color = theme.text2 }))
+            empty = C.center(w, C.px(120), C.text(theme, "Nessun " .. self:unit(1) .. " disponibile", 17, { color = theme.text2 }))
         end
         local parts = {}
         if first_top then parts[#parts + 1] = first_top end

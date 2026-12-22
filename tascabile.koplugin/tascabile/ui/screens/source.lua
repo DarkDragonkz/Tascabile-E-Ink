@@ -146,12 +146,14 @@ function SourceScreen:preview_block(w, inner, pad, room, max_h)
         if not row then return nil end
         body = C.hgroup({ C.hspace(pad), row })
     else
-        local msg = p.loading and "Caricamento…"
+        local msg = p.loading and "Caricamento… · Annulla"
             or (p.error and (C.error_title(p.error, "Catalogo non caricato") .. " · Riprova"))
             or "Questa lista è vuota."
         local t = C.text(theme, msg, 15, { color = theme.text2, max_width = inner })
         body = C.hgroup({ C.hspace(pad), C.left(inner, C.px(44), t) })
-        if p.error and not p.loading then
+        if p.loading then
+            body = C.tap(body, function() p:cancel_load() end, nil, w, C.px(44)) -- X-2
+        elseif p.error then
             body = C.tap(body, function()
                 p.has_more, p.error = true, nil
                 -- 0.46.1 (revisione, problema 3): a tap asks for the Wi-Fi, the automatic

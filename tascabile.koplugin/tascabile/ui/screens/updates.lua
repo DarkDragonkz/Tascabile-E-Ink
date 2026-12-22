@@ -39,6 +39,7 @@ function Updates:start(only)
         end
     end
     self.running, self.done, self.total, self.errors, self.offline = true, 0, #queue, {}, nil
+    self.stopped = nil
     if not only then self.gone = gone end
     local function next_one()
         local entry = table.remove(queue, 1)
@@ -90,6 +91,15 @@ function Updates:start(only)
     app:refresh()
 end
 
+--- X-2: «Annulla» sul controllo: le serie già controllate restano aggiornate.
+function Updates:cancel_check()
+    if not self.running then return end
+    self.app:cancel_tasks(self)
+    self.running, self.stopped = false, true
+    self.app:save_data(self.app.ctx.library)
+    self.app:refresh_if_current(self)
+end
+
 --- Di nuovo, solo le serie non riuscite nell'ultimo controllo.
 function Updates:retry_failed()
     local only = {}
@@ -139,6 +149,7 @@ function Updates:build(w, h)
     local status
     if self.offline then status = "Controllo non avviato: il dispositivo è offline."
     elseif self.running then status = string.format("Controllo in corso: %d di %d serie", self.done, self.total)
+    elseif self.stopped then status = string.format("Controllo fermato: %d di %d serie", self.done, self.total)
     elseif self.total > 0 then status = string.format("Controllate %d serie", self.done) .. (#self.errors > 0 and (" · " .. #self.errors .. " errori") or "")
     elseif Updates.checked_label(app.ctx.settings) then status = Updates.checked_label(app.ctx.settings)
     else status = "Tocca l'icona di aggiornamento in alto per cercare nuovi capitoli nelle serie della libreria." end
@@ -150,7 +161,11 @@ function Updates:build(w, h)
     local stats = #list > 0 and not self.running and not self.offline
         and select(2, pcall(self.stats, self, w - pad * 2)) -- an error: the grey line instead
     if type(stats) ~= "table" then stats = nil end
-    if stats then
+    if self.running and not self.offline then
+        items[#items + 1] = C.vgroup({ C.vspace(C.px(6)), C.wait_line(theme, w, { text = status,
+            fraction = self.total > 0 and self.done / self.total or nil, on_cancel = function() self:cancel_check() end }),
+            C.vspace(C.px(6)) })
+    elseif stats then
         -- 0.45.0 («Mela × giornale»): with news, the numbers instead of the grey line
         items[#items + 1] = C.vgroup({ C.vspace(C.px(12)), C.hgroup({ C.hspace(pad), stats }), C.vspace(C.px(10)) })
     else

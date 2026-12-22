@@ -340,6 +340,7 @@ function App:rebuild()
     local LM = require("tascabile/ui/librimela")
     local level = LM.color_level()
     C.covers_begin(self.cover_cache, { level = level, saturate = LM.saturate })
+    C.wait_live = nil
     local ok, content = xpcall(screen.build, debug.traceback, screen, w, content_h)
     if ok and screen.top_bar then
         -- build() may change the screen's state (a series page: «Vai a…» picks the
@@ -376,6 +377,24 @@ function App:rebuild()
     -- TS-UI-02: covers or colours on screen: ask the hardware dithering (UIManager
     -- reads `dithered` for this window, also when a sheet above it closes)
     self.dithered = (C.images_drawn or theme.color) and true or nil
+    -- X-2: a wait on this screen says since when, every few seconds
+    self.wait_widget, C.wait_live = C.wait_live, nil
+    self:tick_wait()
+end
+
+--- X-2: «In attesa della rete… da 12 s»: ogni App.WAIT_TICK secondi si ridisegna solo
+-- quella riga, finché la schermata la mostra; un timer solo, che si ferma da sé.
+App.WAIT_TICK = 5
+function App:tick_wait()
+    if self.wait_ticking or not self.wait_widget or not self.shown then return end
+    self.wait_ticking = true
+    UIManager:scheduleIn(App.WAIT_TICK, function()
+        self.wait_ticking = false
+        local widget = self.wait_widget
+        if self.closed or not widget then return end
+        if widget.dimen and widget:label() ~= widget.shown then self:refresh_region(widget) end
+        self:tick_wait()
+    end)
 end
 
 --- Ridisegna. `mode`: "ui" (predefinito), "flip" (cambio di schermata, scheda, filtro:

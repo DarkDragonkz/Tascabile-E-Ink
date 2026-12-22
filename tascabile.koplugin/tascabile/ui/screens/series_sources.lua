@@ -95,11 +95,21 @@ function SeriesSources.query_for(entry)
     return title ~= "" and title or (entry.title or "")
 end
 
+--- X-2: «Annulla» sulla ricerca nelle altre fonti: resta quello che è arrivato.
+function SeriesSources:cancel_search()
+    self.app:cancel_tasks(self)
+    self.search_token = nil
+    self.searching, self.found, self.failed, self.linking = false, {}, false, nil
+    self.stopped = true
+    self.app:refresh_if_current(self)
+end
+
 function SeriesSources:search(query)
     local app = self.app
     local lib = app.ctx.library
     query = query or self.query or SeriesSources.query_for(lib:get(lib:primary_key(self.key)) or self.series.entry)
     self.query = query
+    self.wait_since, self.stopped = os.time(), nil
     self.searching, self.found, self.error, self.failed = true, nil, nil, nil
     local sources = SeriesSources.search_sources(app.ctx)
     local token = {}
@@ -281,13 +291,13 @@ function SeriesSources:build(w, h)
     local others = {}
     local status
     if self.searching then
-        status = "Cerco «" .. (self.query or "") .. "» nelle altre fonti…"
+        status = nil -- the wait card below (X-2)
     elseif self.found then
         for _, item in ipairs(self.found) do
             if not linked[item.key] and Works.linkable(item) then others[#others + 1] = item end
         end
         if #others == 0 then
-            status = self.failed and "Ricerca nelle altre fonti non riuscita: riprova più tardi."
+            status = self.stopped and "Ricerca annullata." or self.failed and "Ricerca nelle altre fonti non riuscita: riprova più tardi."
                 or ("Nessun'altra fonte trovata per «" .. (self.query or "") .. "».")
         end
     end
@@ -312,6 +322,12 @@ function SeriesSources:build(w, h)
     end
     local found_block = { C.group_header(theme, w, "Trovata anche in · italiano prima") }
     if #found_rows > 0 then found_block[#found_block + 1] = C.group(theme, w, found_rows) end
+    if self.searching then
+        local n = #SeriesSources.search_sources(app.ctx)
+        found_block[#found_block + 1] = C.wait_state(theme, w, C.px(150), { title = "Cerco «" .. (self.query or "") .. "»",
+            text = n == 1 and "In un'altra fonte" or ("In " .. n .. " fonti"), since = self.wait_since,
+            on_cancel = function() self:cancel_search() end })
+    end
     if status then found_block[#found_block + 1] = C.note(theme, w, status) end
     if self.error then found_block[#found_block + 1] = C.note(theme, w, self.error) end
     blocks[#blocks + 1] = C.vgroup(found_block)

@@ -240,7 +240,7 @@ function Bridge.read(ctx, key, chapter_id, opts)
     local started, asked_network = false, false
     -- S-11: how far it is (the pages of this chapter, or what it waits for)
     local function wait_text()
-        local line
+        local line, fraction
         if not started and asked_network then
             return "In attesa della rete…\nLe pagine vengono scaricate e poi aperte nel lettore."
         end
@@ -249,6 +249,7 @@ function Bridge.read(ctx, key, chapter_id, opts)
             local p = queue:progress()
             if type(p) == "table" and tonumber(p.total) and p.total > 0 and tonumber(p.done) then
                 line = "Pagina " .. math.floor(p.done) .. " di " .. math.floor(p.total)
+                fraction = math.max(0, math.min(1, p.done / p.total)) -- X-2: a bar under it
             end
         end
         local waiting = not queue.current and queue.waiting
@@ -257,7 +258,7 @@ function Bridge.read(ctx, key, chapter_id, opts)
                 or (waiting.network or not waiting.name) and "In attesa della rete…"
                 or ("In attesa di " .. waiting.name .. "…")
         end
-        return (line or "Avvio del download…") .. "\nLe pagine vengono scaricate e poi aperte nel lettore."
+        return (line or "Avvio del download…") .. "\nLe pagine vengono scaricate e poi aperte nel lettore.", fraction
     end
     local function start()
         started = true
