@@ -18,6 +18,8 @@ Dall'intervista sull'interfaccia (con LibriMela 4.17.0), sui modelli approvati.
   autore · stato · genere, tre numeri (capitoli, letto, nuovi), «Continua» e tre righe di
   trama. In alto da dove si è arrivati e la fonte: un tocco sul nome della fonte apre le fonti
   collegate e il Tracking. Nelle altre pagine c'è solo il titolo, con più righe.
+- **Copertina = serie** (con LibriMela 4.17.0): nella Home, nella Libreria e in Cerca il tocco sulla
+  copertina apre la scheda della serie; titolo, riga e «Riprendi» aprono il capitolo.
 
 ## [0.47.0] — 2026-12-18
 

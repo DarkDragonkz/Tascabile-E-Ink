@@ -493,6 +493,21 @@ T.test("UI: N-03 — dopo la lettura la scheda torna alla stessa pagina, filtro 
     T.contains(screen_text(), "Inizia · Cap. 00.01")
 end)
 
+T.test("T-1: la scheda aperta dalla copertina nella Home dice «‹ Home» già al primo disegno", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local App = require("tascabile/ui/app")
+    local orig_show, seen = App.show, nil
+    App.show = function(self) seen = { entry = self:is_entry_screen(), screen = self:current().key } end
+    local plugin = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+    local ok, err = pcall(plugin.open, plugin, "mangaworld:2278/berserk", nil, { origin = "library", host_origin = "home" })
+    App.show = orig_show
+    T.ok(ok, tostring(err))
+    T.ok(seen, "la finestra si mostra")
+    T.eq(seen.screen, "mangaworld:2278/berserk")
+    T.eq(seen.entry, true, "la provenienza è già nota prima del disegno")
+end)
+
 T.test("UI: lettura online → CBZ temporaneo → lettore KOReader (manga RTL)", function()
     local screen = app:current()
     S.tap(app, "Inizia · Cap. 00.01")

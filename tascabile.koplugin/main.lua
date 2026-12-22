@@ -261,6 +261,9 @@ function Tascabile:open(series_key, tab, opts)
         if not restored and series_key and ctx.library:get(series_key) then
             app.tab = "explore"
             app:open_series(ctx.library:get(series_key))
+            -- before the first drawing: the bar says where «indietro» goes («‹ Home»)
+            local stack = app:stack()
+            if opts.origin and #stack > 1 then app.entry = { tab = app.tab, screen = stack[#stack] } end
         end
         app:show()
         if tab == "search" then
