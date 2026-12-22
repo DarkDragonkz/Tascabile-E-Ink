@@ -1788,6 +1788,54 @@ T.test("S-11: l'attesa di un capitolo dice la pagina e si annulla solo con «Ann
     assert(ok, err)
 end)
 
+T.test("X-4 e X-6: «⋯» dove c'è un tocco lungo, e il dito gira le pagine ovunque", function()
+    local Grid = require("tascabile/ui/grid")
+    local held, tapped = 0, 0
+    local item = { source = "mangaworld", id = "z/1", key = "mangaworld:z/1", title = "Un titolo lungo che va tagliato" }
+    local L = { cell_w = C.px(110), cover_h = C.px(165), cell_h = C.px(215) }
+    local cell = Grid.cell(app, {}, item, L, { on_tap = function() tapped = tapped + 1 end, on_hold = function() held = held + 1 end })
+    local taps = {}
+    local function walk(w)
+        if type(w) ~= "table" then return end
+        if getmetatable(w) and getmetatable(w).__index == C.Tap then taps[#taps + 1] = w end
+        for _, x in ipairs(w) do walk(x) end
+    end
+    walk(cell)
+    T.eq(#taps, 2, "la copertina e «⋯»")
+    T.eq(taps[2]:getSize().w, C.px(44))
+    T.eq(taps[2]:getSize().h, C.px(44), "area di almeno 44")
+    taps[2]:onTapTascabile()
+    T.eq(held, 1, "«⋯» fa quello che fa il tocco lungo")
+    -- the event of the whole cell reaches «⋯» too: with the finger elsewhere it lets it go
+    taps[2].dimen.x, taps[2].dimen.y = 165, 400
+    T.eq(taps[2]:onTapTascabile(nil, { pos = { x = 20, y = 50 } }), false, "dito sulla copertina: non è «⋯»")
+    T.eq(taps[2]:onHoldTascabile(nil, { pos = { x = 20, y = 50 } }), false)
+    T.eq(held, 1)
+    T.eq(taps[2]:onTapTascabile(nil, { pos = { x = 170, y = 410 } }), true, "dito su «⋯»")
+    held = 1
+    taps[1]:onTapTascabile()
+    T.eq(tapped, 1)
+    taps = {}
+    walk(Grid.cell(app, {}, item, L, { on_tap = function() end }))
+    T.eq(#taps, 1, "senza tocco lungo niente «⋯»")
+    taps = {}
+    walk(C.row(app.theme, 900, { title = "Riga", right = "In Libreria", callback = function() end, hold = function() held = held + 1 end }))
+    T.eq(#taps, 2, "righe: «⋯» al posto della freccia")
+    taps[2]:onTapTascabile()
+    T.eq(held, 2)
+    -- a screen with pages and no on_page of its own (Tracking, AniList)
+    local built = 0
+    app:push({ title = "Prova", page = 1, pages = 3, build = function() built = built + 1 return C.vspace(10) end })
+    app:onSwipeTascabile(nil, { direction = "west" })
+    T.eq(app:current().page, 2, "a sinistra: pagina dopo")
+    app:onSwipeTascabile(nil, { direction = "east" })
+    app:onSwipeTascabile(nil, { direction = "east" })
+    T.eq(app:current().page, 1, "a destra: pagina prima, e sulla prima si resta")
+    T.eq(app:current().title, "Prova")
+    app:pop()
+    T.contains(S.render(C.pager(app.theme, 1264, 1, 8, function() end)), "scorri col dito")
+end)
+
 T.test("X-2: le attese dicono che cosa si carica, da quanto o quanto manca, e «Annulla» le ferma", function()
     T.eq(C.elapsed_label(3), "", "nei primi secondi niente")
     T.eq(C.elapsed_label(12), "da 12 s")

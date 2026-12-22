@@ -484,24 +484,40 @@ end
 
 -- ---------------------------------------------------------------- gesture --
 
+--- X-6 (0.48.0): cambia pagina col dito o coi tasti, su ogni schermata a pagine: con la
+-- sua `on_page`, o con `page`/`pages` (AniList, Tracking: prima il dito tornava indietro).
+-- false: la schermata non ha pagine.
+function App:turn_page(delta)
+    local screen = self:current()
+    if not screen then return false end
+    if screen.on_page then screen:on_page(delta) return true end
+    if (tonumber(screen.pages) or 1) <= 1 then return false end
+    local target = math.max(1, math.min(screen.pages, (tonumber(screen.page) or 1) + delta))
+    if target ~= screen.page then
+        screen.page = target
+        self:refresh("page")
+    end
+    return true
+end
+
 function App:onSwipeTascabile(_, ges)
     local screen = self:current()
     if not screen then return false end
-    if ges.direction == "west" and screen.on_page then screen:on_page(1) return true end
-    if ges.direction == "east" and screen.on_page then screen:on_page(-1) return true end
+    if ges.direction == "west" and self:turn_page(1) then return true end
+    if ges.direction == "east" and self:turn_page(-1) then return true end
     if ges.direction == "east" then return self:pop() end
     return false
 end
 
 function App:onNextPageTascabile()
     local screen = self:current()
-    if screen and screen.on_page then screen:on_page(1) end
+    if screen then self:turn_page(1) end
     return true
 end
 
 function App:onPrevPageTascabile()
     local screen = self:current()
-    if screen and screen.on_page then screen:on_page(-1) end
+    if screen then self:turn_page(-1) end
     return true
 end
 

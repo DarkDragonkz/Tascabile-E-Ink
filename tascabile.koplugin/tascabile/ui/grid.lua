@@ -58,6 +58,7 @@ function Grid.mark_library(ctx, items, source_id)
             local copy = {}
             for k, v in pairs(item) do copy[k] = v end
             copy.subtitle = (item.subtitle and item.subtitle ~= "") and (mark .. " · " .. item.subtitle) or mark
+            copy.in_library_mark = true
             item = copy
         end
         out[i] = item
@@ -110,18 +111,40 @@ function Grid.cell(app, screen, item, L, opts)
         marks[#marks + 1] = C.hgroup({ C.hspace(L.cell_w - mw - C.px(10)), C.vgroup({ C.vspace(C.px(6)), mark }) })
     end
     if #marks > 1 then badge = C.overlap(L.cell_w, L.cover_h, marks) end
+    -- X-4: «⋯» for what the long press does, on the line under the title as in LibriMela's
+    -- Libreria (the title keeps the whole width); beside the title when it is alone
+    local has_sub = opts.subtitle ~= false and item.subtitle and item.subtitle ~= ""
+    local more_w = opts.on_hold and C.px(22) or 0
     -- captions aligned on the left, like LibriMela and Apple Books
     local function caption(widget) return widget end
     local lines = {
         badge or cover,
         C.vspace(C.px(6)),
-        caption(C.text(theme, item.title or "", 15, { bold = true, max_width = L.cell_w })),
+        caption(C.text(theme, item.title or "", 15, { bold = true, max_width = L.cell_w - (has_sub and 0 or more_w) })),
     }
-    if opts.subtitle ~= false and item.subtitle and item.subtitle ~= "" then
-        lines[#lines + 1] = caption(C.text(theme, item.subtitle, 13, { color = theme.text2, max_width = L.cell_w }))
+    if has_sub then
+        local words, room = item.subtitle, L.cell_w - more_w
+        if item.in_library_mark and C.text(theme, "In Libreria", 13):getSize().w > room then
+            words = "Libreria" -- a narrow cell (the search's strips): whole, not «In Libre…»
+        end
+        lines[#lines + 1] = caption(C.text(theme, words, 13, { color = theme.text2, max_width = room }))
     end
+    local last_h = lines[#lines]:getSize().h
     local cell = C.vgroup(lines)
-    return C.tap(C.left(L.cell_w, L.cell_h, cell), function() opts.on_tap(item) end,
+    local face = C.left(L.cell_w, L.cell_h, cell)
+    if opts.on_hold then
+        local area = C.px(44)
+        local ch = cell:getSize().h
+        local mid = math.floor((L.cell_h - ch) / 2) + ch - math.floor(last_h / 2)
+        local y = math.max(0, math.min(mid - math.floor(area / 2), L.cell_h - area))
+        -- first in the group: its touch comes before the cell's
+        face = C.overlap(L.cell_w, L.cell_h, {
+            C.vgroup({ C.vspace(y), C.hgroup({ C.hspace(L.cell_w - area),
+                C.more_tap(theme, area, area, function() opts.on_hold(item) end, mid - y - math.floor(area / 2)) }) }, "left"),
+            face,
+        })
+    end
+    return C.tap(face, function() opts.on_tap(item) end,
         opts.on_hold and function() opts.on_hold(item) end or nil, L.cell_w, L.cell_h)
 end
 

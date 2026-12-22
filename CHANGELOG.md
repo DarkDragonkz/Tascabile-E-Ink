@@ -20,6 +20,10 @@ Dall'intervista sull'interfaccia (con LibriMela 4.17.0), sui modelli approvati.
   collegate e il Tracking. Nelle altre pagine c'è solo il titolo, con più righe.
 - **Copertina = serie** (con LibriMela 4.17.0): nella Home, nella Libreria e in Cerca il tocco sulla
   copertina apre la scheda della serie; titolo, riga e «Riprendi» aprono il capitolo.
+- **«⋯» accanto a ogni titolo** nei cataloghi, nelle pagine delle fonti, nella ricerca e in «Sul
+  dispositivo»: apre le stesse azioni del tocco lungo.
+- **Le pagine si girano col dito ovunque**, anche in AniList e Tracking; la barra lo ricorda
+  («Pagina 1 di 8 · scorri col dito»). Le frecce restano.
 - **Attese di rete**: cataloghi, serie, ricerca, Novità e capitoli online dicono che cosa si carica
   e quanto manca («MangaWorld · pagina 2», «Cerco · 2 di 5 fonti», una barra per le pagine del
   capitolo) o da quanto si aspetta, e hanno sempre **«Annulla»**. Quello già arrivato resta.

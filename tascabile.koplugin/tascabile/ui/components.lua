@@ -79,12 +79,24 @@ function Tap:getSize()
     return self.dimen
 end
 
-function Tap:onTapTascabile()
+-- KOReader hands the gesture of an outer area to its children first, wherever the finger
+-- was (InputContainer:onGesture → handleEvent): an area inside another one («⋯» on a
+-- cover, 0.48.0) answers only when the touch is really on it.
+function Tap:touched(ges)
+    local p = ges and ges.pos
+    if not p or not p.x then return true end
+    local d = self.dimen
+    return p.x >= d.x and p.x < d.x + d.w and p.y >= d.y and p.y < d.y + d.h
+end
+
+function Tap:onTapTascabile(_, ges)
+    if not self:touched(ges) then return false end
     if self.callback then self.callback() end
     return true
 end
 
-function Tap:onHoldTascabile()
+function Tap:onHoldTascabile(_, ges)
+    if not self:touched(ges) then return false end
     if self.hold_callback then self.hold_callback() return true end
     if self.callback then self.callback() return true end
     return false
@@ -94,6 +106,15 @@ C.Tap = Tap
 
 function C.tap(child, callback, hold_callback, w, h)
     return Tap:new({ child, callback = callback, hold_callback = hold_callback, width = w, height = h })
+end
+
+--- X-4 (0.48.0): il piccolo «⋯» di un elemento con un tocco lungo: le stesse azioni.
+-- Area `w` x `h` (almeno 44); `oy` sposta l'icona dal centro (in giù se positivo).
+function C.more_tap(theme, w, h, callback, oy)
+    local size = C.px(18)
+    return C.tap(C.vgroup({ C.vspace(math.max(0, math.floor((h - size) / 2) + (oy or 0))),
+        C.hgroup({ C.hspace(math.max(0, w - size)), C.icon(theme, "more", size) }) }, "left"),
+        callback, callback, w, h)
 end
 
 --- Rettangolo pieno (separatori, barre).
@@ -641,7 +662,15 @@ function C.row(theme, w, opts)
     local pad = C.px(16)
     local h = opts.height or C.px(opts.subtitle and 64 or 52)
     local right_w = C.px(28)
-    if opts.trailing then
+    -- X-4: a row with a long press shows it: «⋯» instead of the arrow (a row with its own
+    -- buttons on the right already has them in sight)
+    local more_w = opts.hold and not opts.trailing and C.px(44) or 0
+    if more_w > 0 then
+        right_w = more_w
+        if opts.right then
+            right_w = more_w + math.min(C.text(theme, opts.right, 15):getSize().w + C.px(4), math.floor(w * 0.4))
+        end
+    elseif opts.trailing then
         right_w = opts.trailing:getSize().w + C.px(4)
     elseif opts.right then
         -- as wide as the label needs (at most 40% of the row): "MangaWorld" was cut to
@@ -673,7 +702,11 @@ function C.row(theme, w, opts)
         end
     end
     local right
-    if opts.trailing then
+    if more_w > 0 then
+        right = C.hgroup({ opts.right and C.right(right_w - more_w, h, C.text(theme, opts.right, 15,
+            { color = theme.text2, max_width = right_w - more_w })) or C.hspace(0),
+            C.more_tap(theme, more_w, h, opts.hold) })
+    elseif opts.trailing then
         right = C.right(right_w, h, opts.trailing)
     elseif opts.right then
         right = C.right(right_w, h, C.text(theme, opts.right, 15, { color = theme.text2, max_width = right_w }))
@@ -1389,6 +1422,7 @@ end
 -- (il loro posto resta). S-16: il numero a sinistra e tutte le frecce a destra, ognuna
 -- sempre nello stesso posto (prima «indietro» stava a sinistra e da pagina 1 a pagina 2
 -- le frecce cambiavano posto). Mela: pulsanti tondi grigi.
+C.SWIPE_HINT = "scorri col dito"
 function C.pager(theme, w, page, pages, on_change, opts)
     local h = C.px(48)
     local full = C.style.pager == "full"
@@ -1407,8 +1441,16 @@ function C.pager(theme, w, page, pages, on_change, opts)
     -- in words as in the mockup
     -- `opts.label` (0.48.0): what the page shows («Capitoli 12–16 di 403»)
     local label_text = opts and opts.label or string.format("Pagina %d di %d", page, math.max(1, pages))
-    local label = C.tap(C.center(mid, h, C.text(theme, label_text, 16,
-        { color = (full and pages > 1) and theme.text or theme.text2 })), function()
+    local label_color = (full and pages > 1) and theme.text or theme.text2
+    -- X-6 (0.48.0): the finger turns the page on every paged screen (App:turn_page), and
+    -- the bar says so: on the same line where it fits, else under the number
+    local words = C.text(theme, pages > 1 and (label_text .. " · " .. C.SWIPE_HINT) or label_text, 16, { color = label_color })
+    if words:getSize().w > mid - 2 * C.page_pad(C.px(8)) then
+        words:free()
+        words = C.vgroup({ C.text(theme, label_text, 16, { color = label_color, max_width = mid }),
+            C.text(theme, C.SWIPE_HINT, 12, { color = theme.text2, max_width = mid }) }, "center")
+    end
+    local label = C.tap(C.center(mid, h, words), function()
         if pages <= 1 then return end
         C.ask("Vai alla pagina", string.format("1–%d", pages), "Vai", function(value)
             local n = tonumber(value)
