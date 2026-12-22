@@ -29,7 +29,7 @@ i colori dell'interfaccia diventano grigi e anche le copertine vengono convertit
 grigio; sul Paperwhite è l'unica modalità (la voce lo dice). Il test
 `tests/test_ui_smoke.lua` controlla che Esplora, Altro e scheda della serie entrino nello
 schermo su Colorsoft (1264×1680) e Paperwhite (1072×1448) × colori e bianco e nero, con
-almeno 3 capitoli nella prima pagina della scheda.
+almeno 3 capitoli nella pagina d'apertura della scheda.
 
 In orizzontale (dalla 0.14–0.19) le schermate hanno un layout proprio: Esplora a due colonne,
 scheda della serie affiancata, griglie a 4 colonne (test «UI: in orizzontale…»).
@@ -138,25 +138,32 @@ ritagliato, la grande pesa circa 10 volte tanto). Il «18+» di atsu.moe mostra 
 
 ### Scheda della serie
 ```text
-│ ‹ Berserk                         ⬇   ⋯ │
-│ ┌──────┐ Berserk                         │
-│ │cover │ Berserk Max                     │
-│ │      │ MIURA Kentaro · Disegni: …      │
-│ │      │ In corso · Italiano · MangaWorld│
-│ └──────┘ 403 capitoli · agg. 25/07/2026  │
-│          [ Continua: Capitolo 24      ]  │
-│          [ ✓ In lettura               ]  │
-│ Berserk è la storia di Gatsu… (tocca)    │
-│ Azione · Avventura · Fantasy · …         │
+│ ‹ Libreria            MANGAWORLD +1 ⌄  ⋯ │
+│ ┌──────┐ One Piece                       │
+│ │cover │ ODA Eiichiro · In corso · Azione│
+│ │      │ 1.204     15%      2            │
+│ │      │ CAPITOLI  LETTO    NUOVI        │
+│ └──────┘ [ Continua · Cap. 181        ]  │
+│ ──────────────────────────────────────── │
+│ trama, tre righe…      Trama e dettagli ›│
+│ ■ CAPITOLI ⌄    1 errore ›   (Vai al n.…)│
 ├──────────────────────────────────────────┤
-│ ● Capitolo 386        25/07/2026  In coda│
-│ ◐ Capitolo 385        11/07/2026     42% │
-│ ✓ Capitolo 384                  Scaricato│
-│              ‹  1 / 40  ›                │
+│ 181  Capitolo 181            SCARICATO ⋯ │
+│ 180  Capitolo 180               ONLINE ⋯ │
+│ Capitoli 181–177 di 1.204    |‹ ‹ › ›|   │
 ```
-Stati: ● non letto · ◐ parziale (con %) · ✓ letto · "Scaricato" · "In coda" /
-"↓ 12/24" in download · ☐/☑ in selezione multipla. Pagine successive: solo elenco
-(più capitoli per pagina). Ordine crescente/decrescente da ⋯.
+Dalla 0.48.0 (T-2, T-3): righe da giornale con lo stato a parole (SCARICATO, ONLINE, IN CODA,
+ERRORE, NUOVO, «IN LETTURA · 34%»); si apre alla pagina del capitolo in lettura; la parte alta
+solo in quella pagina, nelle altre resta il titolo. «CAPITOLI ⌄»: ordine e filtro; il nome della
+fonte: fonti collegate e Tracking; «⋯» della riga: azioni del capitolo, come il tocco lungo.
+
+### Attese, «⋯» e pagine (0.48.0)
+- **Attese di rete** (X-2): `C.wait_state` (scheda: che cosa, fonte e pagina, barra se il totale è
+  noto, altrimenti «In attesa della rete… da N s») o `C.wait_line` (sopra un contenuto che arriva a
+  pezzi), sempre con «Annulla». I secondi: `App:tick_wait`, solo quella riga.
+- **«⋯»** (X-4): dove c'è un tocco lungo, `C.more_tap` (44) apre le stesse azioni. Un'area dentro
+  un'altra risponde solo se il dito è sopra (`Tap:touched`).
+- **Pagine** (X-6): `App:turn_page` gira col dito ogni schermata con `page`/`pages`; le frecce restano.
 
 **Fonte non più disponibile** (MangaDot, tolta il 12/12/2026; nome in `FORMER_NAMES` di
 `sources/registry.lua`, e lo stesso vale per una fonte sconosciuta): la riga della fonte dice «MangaDot · non più disponibile», anche in

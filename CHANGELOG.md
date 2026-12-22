@@ -4,6 +4,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.48.0] — 2026-12-22
+
 Dall'intervista sull'interfaccia (con LibriMela 4.17.0), sui modelli approvati.
 
 ### Cambiato

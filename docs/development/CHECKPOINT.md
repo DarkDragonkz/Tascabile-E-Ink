@@ -361,6 +361,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (SHA-256, «Riavvia»). Dopo: Esplora con la riga a tutta larghezza, scheda con una riga sola,
   0 ERROR, 0 mutation; `anilist_sync.lua` cambia solo `_backup_day` e `pulled_at`. Pacchetto
   rifatto dal tag: 116/116 file uguali.
+- **0.48.0 (22/12/2026): intervista UX (T-1, T-2, T-3, X-2…X-6) con LibriMela 4.17.0.**
+  Pagina della serie D, copertina = serie, attese con «Annulla» (`C.wait_state`, `C.wait_line`,
+  `App:tick_wait`, `Catalog:cancel_load`, `Series:cancel_fetch`, `Search:cancel_search`,
+  `Updates:cancel_check`), «⋯» (`C.more_tap`), `App:turn_page`, accento `#C2410C`, stati
+  «Completata» / «Abbandonata». `Tap:touched`: un'area annidata prendeva i tocchi di quella
+  esterna (KOReader passa il gesto ai figli). Nessuna fonte tranne atsu.moe dice quante pagine ha:
+  negli altri cataloghi niente «di N». 509 test, luacheck 0, giro nell'emulatore senza ERROR.
 - **0.47.0 (18/12/2026): intervista UX (L-1, L-5) con LibriMela 4.16.0, e revisione della 0.46.1.**
   L-1: con la UI API MINOR 12 (`LENGTHS.head_row`, `head_button`) le testate di Tascabile dentro
   LibriMela sono basse: `C.lm_head_button()`, `C.head_action` (nome accanto al pulsante tondo),
