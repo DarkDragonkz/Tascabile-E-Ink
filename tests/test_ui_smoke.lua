@@ -267,20 +267,20 @@ T.test("UI: il widget di Tascabile non usa campi riservati di UIManager (toast, 
     end
 end)
 
---- D (0.45.0): i riquadri dei capitoli sulla pagina (`chapter_tile` = id del capitolo).
-local function chapter_tiles(w, out)
+--- T-2 (0.48.0): le righe dei capitoli sulla pagina (`chapter_row` = id del capitolo).
+local function chapter_rows(w, out)
     out = out or {}
     if type(w) ~= "table" then return out end
-    if w.chapter_tile then out[#out + 1] = w end
-    for _, child in ipairs(w) do chapter_tiles(child, out) end
+    if w.chapter_row then out[#out + 1] = w end
+    for _, child in ipairs(w) do chapter_rows(child, out) end
     return out
 end
 
---- Il riquadro del capitolo `number` della lista mostrata, oppure nil.
-local function tile_of(widget, screen, number)
+--- La riga del capitolo `number` della lista mostrata, oppure nil.
+local function row_of(widget, screen, number)
     local ids = {}
     for _, ch in ipairs(screen:chapters()) do if ch.number == number then ids[ch.id] = true end end
-    for _, t in ipairs(chapter_tiles(widget)) do if ids[t.chapter_tile] then return t end end
+    for _, t in ipairs(chapter_rows(widget)) do if ids[t.chapter_row] then return t end end
 end
 
 T.test("UI: scheda serie con 403 capitoli, stati e paginazione", function()
@@ -290,28 +290,29 @@ T.test("UI: scheda serie con 403 capitoli, stati e paginazione", function()
     T.eq(screen.key, "mangaworld:2278/berserk")
     local txt = screen_text()
     T.contains(txt, "Berserk")
-    -- D: «CAPITOLI · 403» over the tiles, «/403» next to the chapters read
-    T.contains(txt, "CAPITOLI · 403")
-    T.contains(txt, "/403")
+    -- T-3: the three big numbers beside the cover; T-2: the words over the list
+    T.contains(txt, "403")
+    T.contains(txt, "0%")
+    T.contains(txt, "CAPITOLI")
+    T.contains(txt, "Vai al n. …")
     T.contains(txt, "Inizia · Cap. 00.01")
-    local tiles = chapter_tiles(app)
-    T.ok(#tiles >= 12, "riquadri in prima pagina: " .. #tiles)
-    T.eq(tiles[1].chapter_tile, screen:chapters()[1].id, "ordine dal più recente: il primo riquadro è il più recente")
+    local tiles = chapter_rows(app)
+    T.ok(#tiles >= 3, "righe nella pagina d'apertura: " .. #tiles)
+    T.eq(tiles[1].chapter_row, screen:chapters()[1].id, "ordine dal più recente: la prima riga è il più recente")
     assert_fits("scheda serie")
     T.ok(screen.first_rows >= 3, "capitoli nella prima pagina: " .. tostring(screen.first_rows))
-    -- 0.45.0: the rows fill the page (tiles from 44 to 64 high, no empty row left)
-    local gap = screen:tile_layout(S.SCREEN_W).gap
+    -- the rows fill the page (from 46 to 58 high, no empty row left)
+    local Series = require("tascabile/ui/screens/series")
+    local min_h, max_h = C.px(Series.ROW_MIN_H), C.px(Series.ROW_MAX_H)
+    T.ok(min_h - 1 >= C.px(44), "una riga è un'area di tocco")
     for _, room in ipairs({ 40, 120, 230, 238, 500, 999, 1400 }) do
-        local rows, th = screen:fit_rows(S.SCREEN_W, room)
-        local used = rows * th + (rows - 1) * gap
-        T.ok(th >= C.px(44) and th <= C.px(64), room .. ": riquadri alti " .. th)
-        T.ok(rows == 1 or used <= room, room .. ": " .. rows .. " righe entrano (" .. used .. ")")
-        T.ok(th == C.px(64) or room - used < C.px(44) + gap, room .. ": nessuna riga vuota (" .. (room - used) .. ")")
+        local rows, rh = screen:fit_rows(room)
+        T.ok(rh >= min_h and rh <= max_h, room .. ": righe alte " .. rh)
+        T.ok(rows == 1 or rows * rh <= room, room .. ": " .. rows .. " righe entrano")
+        T.ok(rh == max_h or rows == 1 or room - rows * rh < min_h, room .. ": nessuna riga vuota")
     end
-    T.eq(tiles[1]:getSize().h, screen.first_th, "i riquadri della pagina 1 alti quanto le sue righe")
-    T.ok(screen.rest_rows >= 8, "capitoli nelle pagine successive: " .. tostring(screen.rest_rows))
-    -- D: 403 chapters in a few pages of tiles (they were 40 pages of rows)
-    T.ok(screen:page_count() > 3 and screen:page_count() < 30, "pagine: " .. screen:page_count())
+    T.ok(screen.rest_rows >= 8, "capitoli nelle altre pagine: " .. tostring(screen.rest_rows))
+    T.ok(screen.rest_rows > screen.first_rows, "senza la parte alta entrano più righe")
     screen:on_page(1)
     -- from page 2: the series title on top, «Capitoli» and the count (mockup)
     T.ok(not screen_text():find("disponibili", 1, true), "S-17: il conteggio è già nell'intestazione")
@@ -334,7 +335,7 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     T.eq(exact2, false)
     T.eq(Series.find_chapter(list, ""), nil)
     -- through the dialog: search icon, type the number, Go
-    S.tap(app, "Vai al capitolo")
+    S.tap(app, "Vai al n. …")
     local dialog = S.last("input")
     T.ok(dialog, "finestra Vai al capitolo")
     T.contains(dialog.input_hint, "Numero")
@@ -347,16 +348,16 @@ T.test("UI: vai al capitolo (numero esatto, più vicino, testo) e alla pagina", 
     T.ok(screen.page > 1)
     local txt = screen_text()
     T.contains(txt, "▶")
-    T.ok(tile_of(app, screen, 100), "il riquadro del capitolo 100")
+    T.ok(row_of(app, screen, 100), "la riga del capitolo 100")
     assert_fits("scheda serie dopo Vai al capitolo")
     -- pager: tap on "N / M" asks the page
-    S.tap(app, "Pagina ")
+    S.tap(app, "Capitoli ")
     local pd = S.last("input")
     S.next_input = "1"
     pd.buttons[1][2].callback()
     T.eq(screen.page, 1)
     -- download menu after "Vai al capitolo": from the chapter found
-    S.tap(app, "Scarica…") -- download button under the primary action (Mela)
+    S.tap(app, "Scarica… ›") -- over the list, while nothing is downloaded or queued
     local menu = S.last("buttons")
     T.contains(menu.buttons[1][1].text, "5 da Capitolo 100")
     screen.highlight = nil
@@ -372,7 +373,7 @@ T.test("UI: N-01/N-02 — paginazione stabile e tocco sul capitolo giusto dopo �
         return table.concat({ screen.page, screen:page_count(), screen.first_rows, screen.rest_rows }, "/")
     end
     -- the same space for the list on page 1 (no title in the bar) and on the others
-    screen.page = 1
+    screen:reset_home()
     app:refresh()
     local h1 = content_h()
     screen:on_page(1)
@@ -396,16 +397,16 @@ T.test("UI: N-01/N-02 — paginazione stabile e tocco sul capitolo giusto dopo �
     check_cover("dal primo")
     screen:toggle_order()
     -- from page 1, «Vai a… 182»: the page drawn is the page kept by later redraws
-    screen.page, screen.anchor_id = 1, nil
+    screen:reset_home()
     app:refresh()
-    S.tap(app, "Vai al capitolo")
+    S.tap(app, "Vai al n. …")
     S.next_input = "182"
     S.last("input").buttons[1][2].callback()
     local first = layout()
     local list = screen:chapters()
     local idx = Series.find_chapter(list, "182")
     T.eq(screen.page, screen:page_of(idx), "pagina del capitolo cercato")
-    T.ok(tile_of(app, screen, 182), "il riquadro del capitolo 182")
+    T.ok(row_of(app, screen, 182), "la riga del capitolo 182")
     T.contains(screen_text(), "Berserk", "titolo della serie nella barra della pagina raggiunta")
     -- a queue or cover update redraws the screen: nothing may move under the finger
     app:refresh()
@@ -417,7 +418,7 @@ T.test("UI: N-01/N-02 — paginazione stabile e tocco sul capitolo giusto dopo �
     local opened
     local orig = screen.read
     screen.read = function(_, ch) opened = ch end
-    tile_of(app, screen, 182):onTapTascabile()
+    row_of(app, screen, 182):onTapTascabile()
     screen.read = orig
     T.ok(opened, "riga toccata")
     T.eq(opened.id, list[idx].id, "aperto il capitolo mostrato")
@@ -427,16 +428,17 @@ T.test("UI: N-01/N-02 — paginazione stabile e tocco sul capitolo giusto dopo �
     screen:go_to(list[idx].id)
     T.eq(screen.filter, "unread")
     app:refresh()
-    T.ok(tile_of(app, screen, 182), "182 nel filtro «Non letti»")
+    T.ok(row_of(app, screen, 182), "182 nel filtro «Non letti»")
     screen:set_filter("all")
     screen:toggle_order()
     screen:go_to(list[idx].id)
-    T.ok(tile_of(app, screen, 182), "182 dal primo")
+    T.ok(row_of(app, screen, 182), "182 dal primo")
     local before = layout()
     app:refresh()
     T.eq(layout(), before, "stabile anche dal primo")
     screen:toggle_order()
-    screen.highlight, screen.page, screen.anchor_id = nil, 1, nil
+    screen.highlight = nil
+    screen:reset_home()
     app:refresh()
 end)
 
@@ -450,8 +452,7 @@ T.test("UI: N-03 — dopo la lettura la scheda torna alla stessa pagina, filtro 
     T.ok(below, "la scheda è sopra la schermata da cui è stata aperta")
     -- page 7, «Non letti», a chapter marked by «Vai a…»
     screen:set_filter("unread")
-    screen.page = 7
-    app:refresh()
+    screen:on_page(6)
     local page, anchor = screen.page, screen.anchor_id
     local list = screen:chapters()
     screen.highlight = list[60].id
@@ -2002,8 +2003,8 @@ T.test("Continua: stessa proposta in LibriMela e nella scheda", function()
         T.eq(res.ok, true)
         -- series page: the primary button
         a:open_series(lib:get(key))
-        T.contains(S.render(a), "Leggi il successivo · Cap. 182")
-        S.tap(a, "Leggi il successivo · Cap. 182")
+        T.contains(S.render(a), "Continua · Cap. 182")
+        S.tap(a, "Continua · Cap. 182")
         a:close()
     end)
     Bridge.read = original
@@ -2129,7 +2130,7 @@ T.test("Scheda: pagine dei capitoli senza salti né doppioni (ordine, aggiorname
         -- the visible page shows exactly its rows and fits
         local s, e = sc:page_range(sc.page, #list)
         S.render(a)
-        T.eq(#chapter_tiles(a), e - s + 1, label .. ": riquadri mostrati")
+        T.eq(#chapter_rows(a), e - s + 1, label .. ": righe mostrate")
         local content = a[1][1][2]
         T.ok(content[1]:getSize().h <= content:getSize().h + 2, label .. ": troppo alta")
     end
@@ -2181,8 +2182,8 @@ T.test("Scheda: pagine dei capitoli senza salti né doppioni (ordine, aggiorname
     -- chapter states in words and marks
     local txt = S.render(a)
     T.contains(txt, "15%")
-    T.contains(txt, "Vai al capitolo")
-    T.contains(txt, "In lettura")
+    T.contains(txt, "Vai al n. …")
+    T.contains(txt, "IN LETTURA · 15%")
     a:close()
 end)
 
@@ -3201,7 +3202,6 @@ T.test("UI N-09: le serie scaricate fuori dalla Libreria sono raggiungibili", fu
 end)
 
 T.test("S-08, S-15, S-17, S-18: scheda più compatta, ⬇ sui capitoli da scaricare, «Scaricato» con la spunta", function()
-    local Series = require("tascabile/ui/screens/series")
     local ChapterStatus = require("tascabile/ui/chapter_status")
     local C = require("tascabile/ui/components")
     -- S-15: a state, not a button
@@ -3215,14 +3215,19 @@ T.test("S-08, S-15, S-17, S-18: scheda più compatta, ⬇ sui capitoli da scaric
     local txt = S.render(a)
     -- S-17: the count is said once, in the chapters' label
     T.ok(not txt:find("disponibil", 1, true), "niente «N disponibili», che ripete il conteggio")
-    T.contains(txt, "CAPITOLI · 403")
-    -- D (0.45.0, replaces S-18): big serif title with its rule, cover at 15%, tiles 52 high
-    T.eq(Series.COVER_SHARE, 0.15, "copertina al 15% della larghezza")
-    T.eq(Series.TITLE_SIZE, 30, "titolo grande 30, nella barra in alto")
-    -- 0.45.0: no empty bar over the title: the title is in the bar on page 1 too
-    T.eq(screen:top_bar().title, screen.entry.title, "il titolo nella barra anche a pagina 1")
-    T.ok(C.px(Series.TILE_H) >= C.px(44), "i riquadri restano sopra le 44 unità")
-    assert_fits("scheda D")
+    T.contains(txt, "403")
+    -- T-3 (0.48.0): the bar of the opening page says where one came from and the source;
+    -- from the next page it has the title
+    T.ok(screen:top_bar().crumb, "pagina d'apertura: «‹ Esplora» e la fonte")
+    T.contains(txt, "Esplora")
+    T.contains(txt, "MANGAWORLD")
+    local step = screen.page > 1 and -1 or 1 -- the opening page may be the last one
+    screen:on_page(step)
+    T.eq(screen:top_bar().crumb, nil)
+    T.eq(screen:top_bar().title, screen.entry.title, "il titolo nella barra dalle altre pagine")
+    screen:on_page(-step)
+    T.ok(screen:top_bar().crumb, "di nuovo la pagina d'apertura")
+    assert_fits("scheda da rivista")
     -- S-11: every touch area of the sheet is at least 44 high (capsules were 36 and 38)
     local function low_taps(w, out)
         out = out or {}
@@ -3237,10 +3242,10 @@ T.test("S-08, S-15, S-17, S-18: scheda più compatta, ⬇ sui capitoli da scaric
     end
     local low = low_taps(a)
     T.eq(#low, 0, "aree di tocco sotto 44: " .. table.concat(low, ", "))
-    -- D: a tile per chapter; tap reads it, long press opens its actions (with «Scarica»
+    -- T-2: a row per chapter; tap reads it, long press opens its actions (with «Scarica»
     -- for a chapter not on the device: S-08's ⬇ is now in the long press)
-    local tiles = chapter_tiles(a)
-    T.ok(#tiles >= 12, "riquadri: " .. #tiles)
+    local tiles = chapter_rows(a)
+    T.ok(#tiles >= 3, "righe: " .. #tiles)
     local t = tiles[1]
     T.ok(t:getSize().w >= C.px(44) and t:getSize().h >= C.px(44), "area di tocco di almeno 44")
     local opened
@@ -3248,7 +3253,7 @@ T.test("S-08, S-15, S-17, S-18: scheda più compatta, ⬇ sui capitoli da scaric
     screen.read = function(_, ch) opened = ch end
     t:onTapTascabile()
     screen.read = orig
-    T.eq(opened and opened.id, t.chapter_tile, "il tocco apre il capitolo del riquadro")
+    T.eq(opened and opened.id, t.chapter_row, "il tocco apre il capitolo della riga")
     S.shown = {}
     t.hold_callback()
     local menu = S.last("buttons")
@@ -3256,19 +3261,17 @@ T.test("S-08, S-15, S-17, S-18: scheda più compatta, ⬇ sui capitoli da scaric
     local labels = {}
     for _, row in ipairs(menu.buttons) do for _, b in ipairs(row) do labels[#labels + 1] = b.text end end
     T.contains(table.concat(labels, "|"), "Scarica", "«Scarica» nel menu di un capitolo da scaricare")
-    -- a chapter in the queue: the corner says so (clock icon), not a download arrow
-    local id = t.chapter_tile
+    -- a chapter in the queue: the row says so in words
+    local id = t.chapter_row
     local was_paused = ctx.queue.paused
     ctx.queue:pause()
     screen:enqueue({ id })
     S.flush()
     a:refresh()
-    for _, w in ipairs(chapter_tiles(a)) do
-        if w.chapter_tile == id then
-            S.texts, S.images = {}, {}
-            w:paintTo(nil, 0, 0)
-            local imgs = table.concat(S.images, "\n")
-            T.ok(imgs:find("clock.svg", 1, true) or imgs:find("pause.svg", 1, true), "in coda (in pausa): il suo segno nell'angolo")
+    for _, w in ipairs(chapter_rows(a)) do
+        if w.chapter_row == id then
+            local said = S.render(w)
+            T.ok(said:find("IN CODA", 1, true) or said:find("IN PAUSA", 1, true), "in coda, a parole: " .. said)
         end
     end
     ctx.queue:cancel(key, id)
@@ -3278,10 +3281,10 @@ T.test("S-08, S-15, S-17, S-18: scheda più compatta, ⬇ sui capitoli da scaric
     a:refresh()
     opened = nil
     screen.read = function(_, ch) opened = ch end
-    chapter_tiles(a)[1]:onTapTascabile()
+    chapter_rows(a)[1]:onTapTascabile()
     screen.read = orig
     T.eq(opened, nil, "in selezione il tocco sceglie")
-    T.ok(next(screen.selected) ~= nil, "riquadro scelto")
+    T.ok(next(screen.selected) ~= nil, "riga scelta")
     screen.selecting, screen.selected = false, {}
     a:close()
 end)
@@ -3355,29 +3358,30 @@ T.test("0.43.5: tra il titolo (e la sua riga nera) e i pulsanti c'è spazio", fu
     T.ok(#plain[2] == 3, "senza pulsanti nessuno spazio in più (margine, titolo, margine)")
 end)
 
-T.test("§25: scheda Mela come il mockup — niente trama nella scheda, «Capitoli» e segmenti su ogni pagina", function()
+T.test("T-3: scheda come il modello — tre righe di trama e «Trama e dettagli ›» nella pagina d'apertura, «Capitoli» su ogni pagina", function()
     local key = "mangaworld:2278/berserk"
     local a = App:new({ ctx = ctx })
     a:show()
     local entry = ctx.library:get(key)
     local saved_desc = entry.description
-    entry.description = "Una trama di prova che non deve comparire nella scheda della serie."
+    entry.description = "Una trama di prova che si legge nella pagina d'apertura."
     a:open_series(entry)
     local screen = a:current()
     local txt = S.render(a)
     local function absent(h, n, m) T.ok(not h:find(n, 1, true), m .. ": " .. n) end
-    absent(txt, "Una trama di prova", "trama fuori dalla scheda")
-    for _, needle in ipairs({ "Trama e dettagli", "CAPITOLI", "Vai al capitolo", "In lettura" }) do
+    for _, needle in ipairs({ "Una trama di prova", "Trama e dettagli ›", "CAPITOLI", "Vai al n. …" }) do
         T.contains(txt, needle)
     end
     absent(txt, "▾", "segmenti senza ▾")
     -- page 2: series title on top, the same head, the same rows per page as page 3
-    screen:on_page(1)
+    local step = screen.page > 1 and -1 or 1
+    screen:on_page(step)
     txt = S.render(a)
     T.contains(txt, entry.title)
     T.contains(txt, "CAPITOLI")
+    absent(txt, "Una trama di prova", "la trama solo nella pagina d'apertura")
     local rest = screen.rest_rows
-    screen:on_page(1)
+    screen:on_page(step)
     S.render(a)
     T.eq(screen.rest_rows, rest, "righe per pagina stabili")
     -- «Trama e dettagli» opens the plot with the series title
@@ -4771,8 +4775,8 @@ T.test("S-07: parole uniche (Numero nei fumetti, Libreria, stati al singolare, N
         s:download_menu()
         T.eq(titles[#titles].title, "Scarica numeri", "un fumetto ha numeri")
         T.eq(titles[#titles].items[#titles[#titles].items].text, "Seleziona numeri…")
-        s:filter_menu()
-        T.eq(titles[#titles].title, "Mostra numeri")
+        s:list_menu()
+        T.eq(titles[#titles].title, "Elenco dei numeri")
         T.eq(Series.queued_text(1, "comic"), "1 numero in coda")
         T.eq(Series.queued_text(3, "comic"), "3 numeri in coda")
         T.eq(Series.queued_text(3), "3 capitoli in coda")
@@ -5008,9 +5012,19 @@ T.test("AniList: fonti collegate, Tracking, account, Gestisci fonti e manga non 
             a:show()
             a:open_series(lib:get(mw))
             local text = S.render(a)
-            T.contains(text, "Gestisci", label)
-            T.contains(text, "+ Tracking", label .. ": chip del tracciamento")
+            -- 0.48.0: the source in the bar opens the sources and the tracking
+            T.contains(text, "MANGAWORLD +1", label)
             local series_screen = a:current()
+            S.shown = {}
+            S.tap(a, "MANGAWORLD +1")
+            local said = {}
+            for _, row in ipairs(S.last("buttons").buttons) do for _, b in ipairs(row) do said[#said + 1] = b.text end end
+            said = table.concat(said, "|")
+            T.contains(said, "✓ MangaWorld", label)
+            T.contains(said, "WeebCentral", label)
+            T.contains(said, "Gestisci fonti…", label)
+            T.contains(said, "Tracking AniList…", label)
+            S.shown = {}
             series_screen:open_tracking()
             text = S.render(a)
             T.contains(text, "AniList n. 30002", label .. ": id trovato nella pagina della fonte")
@@ -5021,8 +5035,7 @@ T.test("AniList: fonti collegate, Tracking, account, Gestisci fonti e manga non 
             T.ok(test_ctx.tracker:tracking(mw), label .. ": collegata dall'id della fonte")
             a:pop()
             text = S.render(a)
-            T.contains(text, "Cap. 0", label .. ": chip dopo il collegamento")
-            T.contains(text, "MangaWorld", label .. ": nomi delle fonti ancora visibili")
+            T.contains(series_screen:tracking_label(), "AniList · Cap. 0", label .. ": collegata")
             series_screen:manage_sources()
             text = S.render(a)
             T.contains(text, "COLLEGATE", label)
@@ -5160,11 +5173,9 @@ T.test("UI: le serie MangaDot restano come fonte che non c'è più, con tutti i 
     T.contains(txt, "Collega una fonte", "il capitolo da leggere non è scaricato: il pulsante porta a Gestisci fonti")
     T.ok(not txt:find("Ricontrolla", 1, true), "niente «Ricontrolla»: non è una cartella")
     T.ok(not txt:find("Nessun file", 1, true), "i capitoli non sono file locali dimenticati")
-    -- D: the tile is grey with the «not on the device» mark; its menu says «Non scaricato»
-    local gone_tile = chapter_tiles(a)[1]
-    S.texts, S.images = {}, {}
-    gone_tile:paintTo(nil, 0, 0)
-    T.contains(table.concat(S.images, "\n"), "offline.svg", "il segno di «non sul dispositivo»")
+    -- the row says it in words, and so does its menu
+    local gone_tile = chapter_rows(a)[1]
+    T.contains(S.render(gone_tile), "NON SCARICATO")
     S.shown = {}
     gone_tile.hold_callback()
     T.contains(S.last("buttons").title or "", "Non scaricato")
@@ -6420,58 +6431,72 @@ T.test("0.46.2 (revisione 0.46.1, U-A): il foglio vero chiama on_close quando l'
     S.shown = {}
 end)
 
-T.test("0.46.0 (revisione 0.45.1 §4): mutazioni della scheda — riquadri, «Tutti ⌄», «Letti», nuovi neri, legenda", function()
-    local Series = require("tascabile/ui/screens/series")
+T.test("T-2/T-3 (0.48.0): numeri, ordine e filtro, stato a parole, riepilogo dei download", function()
     local key = series_046(30)
     local screen = open_046(key)
     local W = S.SCREEN_W
-    -- SD-1: with room, tiles taller than the 44 minimum (and never over the room)
-    local gap = screen:tile_layout(W).gap
-    local room = 2 * C.px(60) + gap
-    local rows, th = screen:fit_rows(W, room)
-    T.ok(th > C.px(Series.TILE_MIN_H), "riquadri allungati: " .. th)
-    T.ok(rows * th + (rows - 1) * gap <= room, "entrano nello spazio")
-    rows, th = screen:fit_rows(W, C.px(2000))
-    T.ok(th >= C.px(Series.TILE_MIN_H) and th <= C.px(Series.TILE_MAX_H))
-    -- SD-4: «Tutti ⌄» opens the filter choice, the order stays
+    -- «CAPITOLI ⌄» opens order and filter; opening it changes nothing
     local order = ctx.settings:get("chapter_order")
     S.shown = {}
-    S.tap(screen:chapters_head(W, screen:chapters()), Series.FILTER_LABELS.all)
+    S.tap(screen:chapters_head(W, screen:chapters()), "CAPITOLI")
     local menu = S.last("buttons")
     T.ok(menu ~= nil, "si apre una scelta")
-    T.eq(menu.title, "Mostra capitoli", "la scelta del filtro")
+    T.eq(menu.title, "Elenco dei capitoli")
     T.eq(ctx.settings:get("chapter_order"), order, "l'ordine non cambia")
     S.shown = {}
-    -- SD-6: «Letti» counts the chapters read, not all of them
+    -- «LETTO» is the share of the chapters read
     ctx.library:set_read(key, "p1", true)
     ctx.library:set_read(key, "p2", true)
-    local stats = S.render(screen:stats_row(app.theme, W))
-    T.ok(("\n" .. stats .. "\n"):find("\n2\n", 1, true) ~= nil, "2 letti: " .. stats:gsub("\n", " "))
-    T.ok(("\n" .. stats .. "\n"):find("\n30\n", 1, true) == nil, "non 30")
-    T.contains(stats, "/30")
-    -- SD-8: a new chapter is a black tile; read grey, to read white
+    ctx.library:set_read(key, "p3", true)
+    local stats = "\n" .. S.render(screen:stats_row(app.theme, W)) .. "\n"
+    T.contains(stats, "\n30\n")
+    T.contains(stats, "\n10%\n")
+    local entry = ctx.library:get(key)
+    entry.new_chapters = 1
+    stats = S.render(screen:stats_row(app.theme, W))
+    T.contains(stats, "NUOVO")
+    entry.new_chapters = nil
+    -- the state in words, one per row
     local data = ctx.library:chapter_data(key)
-    data.new.p30 = true
     local by = {}
     for _, ch in ipairs(data.chapters) do by[ch.id] = ch end
-    T.eq(screen:chapter_tile(by.p30, data, 100, 100)[1].background, app.theme.text, "nuovo: nero")
-    T.eq(screen:chapter_tile(by.p1, data, 100, 100)[1].background, app.theme.surface, "letto")
-    T.eq(screen:chapter_tile(by.p5, data, 100, 100)[1].background, app.theme.bg, "da leggere")
+    local L = screen:row_layout(W, data.chapters, 1, 30)
+    local function row(id) return S.render(screen:chapter_row(by[id], data, L, C.px(46))) end
+    T.contains(row("p9"), "ONLINE")
+    data.new.p30 = true
+    T.contains(row("p30"), "NUOVO")
     data.new.p30 = nil
-    -- SD-10 / A-10 / B-7: the legend is shown, with the long press and the corner icons
-    local legend = S.render(screen:legend(W))
-    for _, k in ipairs({ "nuovo", "in lettura", "da leggere", "letto", "scaricato", Series.HOLD_HINT }) do
-        T.contains(legend, k)
-    end
-    T.contains(screen_text(), Series.HOLD_HINT, "sulla pagina, sotto «CAPITOLI»")
-    local entry = ctx.library:get(key)
-    entry.cached_count = 2
-    T.contains(S.render(screen:legend(W)), "in cache", "B-7: le icone d'angolo che ci sono")
-    entry.cached_count = nil
-    -- narrow: still one line or nothing, never wider
-    local narrow = screen:legend(C.px(260))
-    T.ok(narrow == nil or narrow:getSize().w <= C.px(260))
-    assert_fits("scheda 0.46.0")
+    data.progress.p4 = { page = 3, pages = 9, percent = 0.34 }
+    T.contains(row("p4"), "IN LETTURA · 34%")
+    T.contains(row("p1"), "letto", "un capitolo letto lo dice")
+    local real = screen.app.ctx.queue.find
+    ctx.queue.find = function(_, k, id) if k == key and id == "p9" then return { state = "failed", key = key } end return real(ctx.queue, k, id) end
+    T.contains(row("p9"), "ERRORE")
+    ctx.queue.find = nil
+    -- a file on the device while the word says something else: beside the date
+    local p = T.tmpdir("t2-file") .. "/c.cbz"
+    T.ok(require("tascabile/downloads/zip").write(p, { { name = "001.jpg", data = "x" } }))
+    T.ok(ctx.library:set_download(key, "p4", { path = p }))
+    local said = row("p4")
+    T.contains(said, "IN LETTURA · 34%")
+    T.contains(said, "scaricato")
+    -- the summary over the list: what is on the device, queued and failed
+    screen.entry = ctx.library:get(key)
+    T.eq(screen:summary(), "1 scaricato")
+    local jobs = ctx.queue.jobs
+    ctx.queue.jobs = function() return { { key = key, state = "queued" }, { key = key, state = "running" },
+        { key = key, state = "failed" }, { key = "altra", state = "queued" } } end
+    T.eq(screen:summary(), "1 scaricato · 2 in coda · 1 errore")
+    app:refresh()
+    T.contains(screen_text(), "1 scaricato · 2 in coda · 1 errore ›")
+    S.tap(app, "1 scaricato · 2 in coda")
+    ctx.queue.jobs = jobs
+    T.ok(app:current() ~= screen, "il riepilogo apre Download")
+    app:pop()
+    data.progress.p4 = nil
+    ctx.queue:delete_download(key, "p4")
+    ctx.library:set_read(key, "p3", false)
+    assert_fits("scheda 0.48.0")
     -- (c 2) the volume in the long-press sheet
     data.chapters[3].volume = 98
     S.shown = {}
@@ -6484,26 +6509,73 @@ T.test("0.46.0 (revisione 0.45.1 §4): mutazioni della scheda — riquadri, «Tu
     app:pop()
 end)
 
+T.test("T-2 (0.48.0): la lista si apre alla pagina del capitolo in lettura, con la parte alta", function()
+    local key = series_046(60, "Prova apertura", "9048/apertura")
+    local order = ctx.settings:get("chapter_order")
+    for _, o in ipairs({ "asc", "desc" }) do
+        ctx.settings:set("chapter_order", o)
+        ctx.library:set_progress(key, "p20", 3, 10)
+        local screen = open_046(key)
+        local list = screen:chapters()
+        local shown = chapter_rows(app)
+        T.eq(shown[1].chapter_row, "p20", o .. ": la prima riga è il capitolo in lettura")
+        T.ok(screen:on_home_page(), o)
+        T.contains(screen_text(), "Trama di prova", o .. ": con la parte alta da rivista")
+        T.contains(screen_text(), "Continua · Cap. 20")
+        T.ok(screen.page > 1 and screen.page < screen:page_count(), o .. ": pagine prima e dopo")
+        -- every chapter once, in order
+        local next_i = 1
+        for p = 1, screen:page_count() do
+            local s, e = screen:page_range(p, #list)
+            T.eq(s, next_i, o .. ": pagina " .. p)
+            for i = s, e do T.eq(screen:page_of(i), p, o .. ": page_of " .. i) end
+            next_i = e + 1
+        end
+        T.eq(next_i, #list + 1, o)
+        -- the page before: only the list, ending where the opening page starts
+        screen:on_page(-1)
+        shown = chapter_rows(app)
+        T.eq(shown[#shown].chapter_row, o == "asc" and "p19" or "p21", o)
+        T.ok(not screen_text():find("Trama di prova", 1, true), o .. ": senza la parte alta")
+        screen:on_page(1)
+        T.eq(chapter_rows(app)[1].chapter_row, "p20", o)
+        -- back from the reader with another chapter read: it starts there
+        ctx.library:set_read(key, "p20", true)
+        screen:on_restore()
+        app:refresh()
+        T.eq(chapter_rows(app)[1].chapter_row, "p21", o .. ": dopo la lettura")
+        ctx.library:set_read(key, "p20", false)
+        app:pop()
+    end
+    -- in reading the last one: the opening page stays full
+    ctx.settings:set("chapter_order", "asc")
+    ctx.library:set_progress(key, "p60", 3, 10)
+    local screen = open_046(key)
+    T.eq(#chapter_rows(app), screen.first_rows, "mai mezza vuota")
+    T.eq(screen.page, screen:page_count())
+    app:pop()
+    ctx.settings:set("chapter_order", order)
+end)
+
 T.test("0.46.0 (revisione §5): una parte della scheda in errore ha il suo ripiego, la scheda resta", function()
     local Series = require("tascabile/ui/screens/series")
     local key = series_046(30)
-    local saved = { Series.legend, Series.stats_row, Series.chapter_tile, Series.links_block }
-    Series.legend = function() error("legenda rotta") end
+    local saved = { Series.plot, Series.stats_row, Series.chapter_row }
+    Series.plot = function() error("trama rotta") end
     Series.stats_row = function() error("numeri rotti") end
-    Series.chapter_tile = function() error("riquadro rotto") end
-    Series.links_block = function() error("fonti rotte") end
+    Series.chapter_row = function() error("riga rotta") end
     local ok, err = pcall(function()
         open_046(key)
         local txt = screen_text()
-        T.contains(txt, "CAPITOLI · 30", "i capitoli ci sono")
-        T.ok(not txt:find("tocco lungo", 1, true), "senza la legenda")
-        local tiles = chapter_tiles(app)
-        T.ok(#tiles > 0, "riquadri di ripiego")
+        T.contains(txt, "CAPITOLI", "i capitoli ci sono")
+        T.ok(not txt:find("Trama e dettagli", 1, true), "senza la trama")
+        local tiles = chapter_rows(app)
+        T.ok(#tiles > 0, "righe di ripiego")
         T.ok(S.render(tiles[1]):match("%d+") ~= nil, "con il numero")
         assert_fits("scheda con parti di ripiego")
         app:pop()
     end)
-    Series.legend, Series.stats_row, Series.chapter_tile, Series.links_block = saved[1], saved[2], saved[3], saved[4]
+    Series.plot, Series.stats_row, Series.chapter_row = saved[1], saved[2], saved[3]
     assert(ok, err)
 end)
 
@@ -6888,24 +6960,6 @@ T.test("0.46.0 (giro nell'emulatore): primo catalogo grande come le tue serie, n
     local with = C.section_label(app.theme, C.px(400), "Dettagli")
     local without = C.section_label(app.theme, C.px(400), "Dettagli", nil, nil, nil, { no_rule = true })
     T.ok(without:getSize().h < with:getSize().h, "senza la riga sotto")
-    -- the series page: LibriMela's head has the heavy rule, the page draws no second one
-    T.eq(C.lm_series_ruled(), false, "fuori da LibriMela: la riga della scheda resta")
-    local LMod = require("tascabile/ui/librimela")
-    local v19, id = LMod.v19, C.style.id
-    LMod.v19 = function(name)
-        if name ~= "screenHead" then return nil end
-        return { screenHead = function() return C.vspace(C.px(80)) end }
-    end
-    C.style.id = "librimela"
-    local ok, err = pcall(function()
-        T.eq(C.lm_series_ruled(), true, "dentro LibriMela: una riga sola")
-        local Series = require("tascabile/ui/screens/series")
-        T.eq(Series.big_title(nil, app.theme, C.px(400)):getSize().h, 0)
-    end)
-    LMod.v19, C.style.id = v19, id
-    assert(ok, err)
-    local Series = require("tascabile/ui/screens/series")
-    T.ok(Series.big_title(nil, app.theme, C.px(400)):getSize().h > 0, "da solo: la riga c'è")
 end)
 
 T.test("0.46.0 G-3/G-9: Trama e dettagli con le etichette col quadratino; una riga che entra prende il posto", function()

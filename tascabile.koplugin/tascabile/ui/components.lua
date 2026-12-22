@@ -1157,18 +1157,6 @@ end
 -- titolo con le grazie che fa da indietro, riga nera spessa, i pulsanti tondi a destra.
 -- nil (testata di Tascabile) fuori da LibriMela, senza titolo o per la pagina di una
 -- serie (`keep_height`: la sua altezza non deve cambiare tra le pagine).
---- 0.46.0: true when the series page has LibriMela's head (lm_series_head), whose heavy
--- rule is already under the title: the page then draws no second rule of its own.
-function C.lm_series_ruled()
-    if C.style.id ~= "librimela" then return false end
-    local api = require("tascabile/ui/librimela").v19("screenHead")
-    if not api then return false end
-    local ok, probe = pcall(api.screenHead, "", C.px(200), {})
-    if not (ok and probe) then return false end
-    if probe.free then probe:free() end
-    return true
-end
-
 function C.lm_back_head(theme, w, opts)
     if not opts.back or (opts.title or "") == "" then return nil end
     local api = C.style.id == "librimela" and require("tascabile/ui/librimela").v19("screenHead")
@@ -1324,7 +1312,39 @@ end
 
 --- Barra superiore: indietro (se serve), titolo, azioni.
 function C.top_bar(theme, w, opts)
-    return C.large_header(theme, w, opts)
+    local head = C.large_header(theme, w, opts)
+    if not (opts.crumb and opts.back) then return head end
+    local h = head:getSize().h
+    if head.free then head:free() end
+    return C.crumb_head(theme, w, opts, h)
+end
+
+--- T-3 (0.48.0): la barra della pagina d'apertura di una serie, alta `h` come la testata
+-- delle altre sue pagine: «‹ Esplora» (da dove si è arrivati, `crumb.back`), il nome della
+-- fonte in maiuscoletto (`crumb.tag`: testo e, se apre qualcosa, il tocco) e i pulsanti.
+function C.crumb_head(theme, w, opts, h)
+    local m = C.page_pad(C.px(18))
+    local inner = w - m * 2
+    local acts, aw = {}, 0
+    for _, a in ipairs(opts.actions or {}) do
+        local b = C.round_button(theme, a.icon, a.callback, { hold = a.hold, diameter = C.lm_head_button() })
+        acts[#acts + 1] = C.hspace(C.px(8))
+        acts[#acts + 1] = b
+        aw = aw + b:getSize().w + C.px(8)
+    end
+    local room = inner - aw
+    local back = C.hgroup({ C.title_text(theme, "‹", 20), C.hspace(C.px(6)),
+        C.text(theme, opts.crumb.back, 15, { bold = true, max_width = math.floor(room * 0.5) }) }, "center")
+    local bw = back:getSize().w + C.px(16)
+    local cells = { C.tap(C.left(bw, h, back), opts.back, nil, bw, h) }
+    local tag = opts.crumb.tag
+    local t = C.label_text(theme, C.upper(tag.text), 12, { color = theme.text2, max_width = math.max(C.px(40), room - bw - C.px(20)) })
+    if tag.callback then t = C.hgroup({ t, C.hspace(C.px(3)), C.icon(theme, "down", C.px(12)) }, "center") end
+    local tw = room - bw
+    local right = C.right(tw, h, t)
+    cells[#cells + 1] = tag.callback and C.tap(right, tag.callback, nil, tw, h) or right
+    for _, a in ipairs(acts) do cells[#cells + 1] = a end
+    return C.top(w, h, C.hgroup({ C.hspace(m), C.hgroup(cells, "center") }))
 end
 
 -- 0.40.0: without LibriMela only Esplora and Altro (Home, Libreria and Cronologia are
@@ -1369,7 +1389,7 @@ end
 -- (il loro posto resta). S-16: il numero a sinistra e tutte le frecce a destra, ognuna
 -- sempre nello stesso posto (prima «indietro» stava a sinistra e da pagina 1 a pagina 2
 -- le frecce cambiavano posto). Mela: pulsanti tondi grigi.
-function C.pager(theme, w, page, pages, on_change)
+function C.pager(theme, w, page, pages, on_change, opts)
     local h = C.px(48)
     local full = C.style.pager == "full"
     if pages <= 1 and not full then return C.vspace(h) end
@@ -1385,7 +1405,8 @@ function C.pager(theme, w, page, pages, on_change)
     local trail = math.max(0, C.page_pad(0) - math.floor((side - C.px(40)) / 2))
     local mid = w - side * (full and 4 or 2) - trail
     -- in words as in the mockup
-    local label_text = string.format("Pagina %d di %d", page, math.max(1, pages))
+    -- `opts.label` (0.48.0): what the page shows («Capitoli 12–16 di 403»)
+    local label_text = opts and opts.label or string.format("Pagina %d di %d", page, math.max(1, pages))
     local label = C.tap(C.center(mid, h, C.text(theme, label_text, 16,
         { color = (full and pages > 1) and theme.text or theme.text2 })), function()
         if pages <= 1 then return end

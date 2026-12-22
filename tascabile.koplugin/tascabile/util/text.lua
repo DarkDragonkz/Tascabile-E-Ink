@@ -111,6 +111,21 @@ local EN_MONTHS = {
     sep = 9, sept = 9, oct = 10, nov = 11, dec = 12,
 }
 
+local SHORT_MONTHS = { "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic" }
+
+--- «oggi», «ieri», altrimenti «3 dic 2026».
+function M.short_date(ts, now)
+    now = now or os.time()
+    local d = os.date("*t", ts)
+    local function same(t)
+        local x = os.date("*t", t)
+        return x.year == d.year and x.yday == d.yday
+    end
+    if same(now) then return "oggi" end
+    if same(now - 24 * 3600) then return "ieri" end
+    return string.format("%d %s %d", d.day, SHORT_MONTHS[d.month], d.year)
+end
+
 -- os.time interprets the table as local time: good enough for sorting and
 -- "x days ago" labels, and identical on device and in tests.
 local function make_time(y, m, d, hh, mm, ss)

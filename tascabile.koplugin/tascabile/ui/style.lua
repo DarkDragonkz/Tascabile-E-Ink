@@ -27,7 +27,7 @@ Style.DEFS = {
     librimela = { id = "librimela", title_font = SERIF_BOLD, pager = "full" },
 }
 Style.DEFAULT = "libreria"
-Style.FONTS = { sans = SANS, sans_bold = SANS_BOLD, serif_bold = SERIF_BOLD, mono = MONO }
+Style.FONTS = { sans = SANS, sans_bold = SANS_BOLD, serif = "NotoSerif-Regular.ttf", serif_bold = SERIF_BOLD, mono = MONO }
 
 function Style.get(id)
     return Style.DEFS[id] or Style.DEFS[Style.DEFAULT]

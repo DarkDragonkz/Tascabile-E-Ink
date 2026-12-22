@@ -4,6 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+Dall'intervista sull'interfaccia (con LibriMela 4.17.0), sui modelli approvati.
+
+### Cambiato
+
+- **Capitoli in righe da giornale** (al posto dei riquadri della 0.45): numero grande, titolo,
+  data e lo **stato a parole** a destra (SCARICATO, ONLINE, IN CODA, ERRORE, NUOVO,
+  «IN LETTURA · 34%»). «⋯» apre le azioni del capitolo, come il tocco lungo. Sopra l'elenco il
+  riepilogo dei download («9 scaricati · 3 in coda · 1 errore ›») e «Vai al n. …»; il tocco su
+  «CAPITOLI ⌄» sceglie ordine e filtro.
+- **La lista si apre al capitolo in lettura**; dalle altre pagine si va avanti e indietro.
+- **Parte alta da rivista** nella pagina d'apertura: copertina più grande, titolo accanto,
+  autore · stato · genere, tre numeri (capitoli, letto, nuovi), «Continua» e tre righe di
+  trama. In alto da dove si è arrivati e la fonte: un tocco sul nome della fonte apre le fonti
+  collegate e il Tracking. Nelle altre pagine c'è solo il titolo, con più righe.
+
 ## [0.47.0] — 2026-12-18
 
 Dall'intervista sull'interfaccia (con LibriMela 4.16.0) e dalla revisione del codice della 0.46.1.
