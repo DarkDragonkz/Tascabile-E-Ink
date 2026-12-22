@@ -20,6 +20,10 @@ Dall'intervista sull'interfaccia (con LibriMela 4.17.0), sui modelli approvati.
   collegate e il Tracking. Nelle altre pagine c'è solo il titolo, con più righe.
 - **Copertina = serie** (con LibriMela 4.17.0): nella Home, nella Libreria e in Cerca il tocco sulla
   copertina apre la scheda della serie; titolo, riga e «Riprendi» aprono il capitolo.
+- **Arancio più carico** sullo schermo a colori, verso il mattone, con quadratini e barre più
+  grandi. In bianco e nero non cambia niente.
+- **Nomi degli stati** uguali nei due plugin e in AniList: «Completata» e «Abbandonata» (prima
+  «Finito» e «Abbandonato»); «In pausa» resta uno stato a parte. I valori salvati non cambiano.
 
 ## [0.47.0] — 2026-12-18
 

@@ -1388,10 +1388,10 @@ T.test("tema: modalità notte di KOReader → Mela chiaro che lo schermo inverte
     T.same(night.bg, { r = 255, g = 255, b = 255 }, "sfondo bianco: lo inverte lo schermo")
     T.ok(night.text.gray > 0.5, "testo nero, come di giorno")
     -- only the highlight is painted inverted, so the screen shows orange
-    T.same(night.highlight, { r = 255 - 0xE8, g = 255 - 0x59, b = 255 - 0x0C })
+    T.same(night.highlight, { r = 255 - 0xC2, g = 255 - 0x41, b = 255 - 0x0C })
     local day = Theme.new("dark", true, BB, false)
     T.eq(day.id, "mela")
-    T.same(day.highlight, { r = 0xE8, g = 0x59, b = 0x0C })
+    T.same(day.highlight, { r = 0xC2, g = 0x41, b = 0x0C })
     -- icons: the screen inverts them with the rest (no light squares), never by us
     local C = require("tascabile/ui/components")
     local icon = C.icon(night, "explore", 40)
@@ -3457,12 +3457,12 @@ T.test("Colore di richiamo: arancione solo con i colori, in grigio niente (inchi
     local Blitbuffer = require("ffi/blitbuffer")
     local t = Theme.new("mela", true, Blitbuffer, false)
     T.eq(t.highlight.kind, "rgb")
-    T.eq(t.highlight.r, 0xE8)
+    T.eq(t.highlight.r, 0xC2)
     T.eq(Theme.new("mela", false, Blitbuffer, false).highlight, nil, "bianco e nero")
     -- 0.40.0: a theme saved by an older version (High Contrast, Scuro) is Mela, with its orange
-    T.eq(Theme.new("contrast", true, Blitbuffer, false).highlight.r, 0xE8, "tema tolto: Mela")
+    T.eq(Theme.new("contrast", true, Blitbuffer, false).highlight.r, 0xC2, "tema tolto: Mela")
     local night = Theme.new("mela", true, Blitbuffer, true)
-    T.eq(night.highlight.r, 255 - 0xE8, "notte: dipinto già invertito, appare arancione")
+    T.eq(night.highlight.r, 255 - 0xC2, "notte: dipinto già invertito, appare arancione")
     -- C.tint without a colour gives back the widget itself
     local w = C.text(t, "Nuovo", 15)
     T.eq(C.tint(Theme.new("mela", false, Blitbuffer, false), w), w)
@@ -4769,9 +4769,9 @@ T.test("S-07: parole uniche (Numero nei fumetti, Libreria, stati al singolare, N
     local text = require("tascabile/util/text")
     local lib = ctx.library
     -- a series is one: singular states
-    -- B-3 (0.46.0): the names of LibriMela («Finito», «In pausa»)
-    T.eq(Library.STATUS_LABELS.completed, "Finito")
-    T.eq(Library.STATUS_LABELS.dropped, "Abbandonato")
+    -- X-5 (0.48.0): the same names in both plugins
+    T.eq(Library.STATUS_LABELS.completed, "Completata")
+    T.eq(Library.STATUS_LABELS.dropped, "Abbandonata")
     T.eq(Library.STATUS_LABELS.paused, "In pausa")
     -- words of a kind of series
     T.eq(text.unit_word("comic"), "Numero")
@@ -7039,9 +7039,9 @@ end)
 T.test("0.46.0 B-9/B-3/B-4: tocco lungo su una copertina, nomi degli stati, cestino con il nome", function()
     local Grid = require("tascabile/ui/grid")
     local Library = require("tascabile/storage/library")
-    T.eq(Library.STATUS_LABELS.completed, "Finito")
+    T.eq(Library.STATUS_LABELS.completed, "Completata")
     T.eq(Library.STATUS_LABELS.paused, "In pausa")
-    T.eq(Library.STATUS_LABELS.dropped, "Abbandonato")
+    T.eq(Library.STATUS_LABELS.dropped, "Abbandonata")
     local item = { key = "mangaworld:9047/nuova", source = "mangaworld", id = "9047/nuova", title = "Nuova 047", kind = "manga" }
     S.shown = {}
     Grid.hold_menu(app, item)

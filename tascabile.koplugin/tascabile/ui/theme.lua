@@ -39,7 +39,7 @@ Theme.ORDER = { "mela" }
 --- Colore di richiamo del mockup Colorsoft (nuovi capitoli, percentuali, link):
 -- lo stesso arancione di LibriMela (UI.ACCENT), solo con il rendering a colori;
 -- in bianco e nero resta l'inchiostro (grassetto).
-Theme.HIGHLIGHT = "#E8590C"
+Theme.HIGHLIGHT = "#C2410C" -- 0.48.0 (X-3): was #E8590C, pale on the Colorsoft
 Theme.HIGHLIGHTS = { mela = Theme.HIGHLIGHT, librimela = Theme.HIGHLIGHT }
 
 local function hex_to_rgb(hex)

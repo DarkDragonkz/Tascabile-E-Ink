@@ -705,7 +705,7 @@ C.LABEL_H = 30
 -- its own top line (Trama e dettagli › Dettagli: two lines one under the other).
 function C.section_label(theme, w, label, right, right_cb, h, opts)
     h = h or C.px(C.LABEL_H)
-    local sq = C.px(9)
+    local sq = C.px(theme.highlight and 12 or 9) -- X-3: bigger where it is orange
     local mark = C.tint(theme, C.box(sq, sq, theme.text))
     local rw = 0
     local link

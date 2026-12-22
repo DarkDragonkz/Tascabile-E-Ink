@@ -30,7 +30,7 @@ AniList.FROM_LOCAL = {
 }
 AniList.LABELS = {
     CURRENT = "In lettura", REPEATING = "In rilettura", PLANNING = "Da leggere",
-    PAUSED = "In pausa", COMPLETED = "Completato", DROPPED = "Abbandonato",
+    PAUSED = "In pausa", COMPLETED = "Completata", DROPPED = "Abbandonata",
 }
 --- «Indietro» per gli stati: da leggere < in lettura (anche in pausa, abbandonato,
 -- in rilettura) < completato. Scendere chiede conferma; il resto passa da solo.

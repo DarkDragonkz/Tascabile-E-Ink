@@ -257,6 +257,10 @@ function M.items(ctx, opts)
         }
         if v11 then
             item.status = M.status(entry)
+            -- Content API MINOR 6 (LibriMela 4.17, X-5): «In pausa» and «Abbandonata» are one
+            -- status for KOReader, but not the same word
+            item.status_label = entry.reading_status == "paused"
+                and require("tascabile/storage/library").STATUS_LABELS.paused or nil
             item.progress = M.progress(entry)
             -- S-12 (Content API MINOR 3, LibriMela 4.10.37): the bar measures the series,
             -- while the caption has the chapter's own percent («Numero 1 · 12%»)

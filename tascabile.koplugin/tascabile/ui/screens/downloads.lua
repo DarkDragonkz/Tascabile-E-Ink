@@ -304,7 +304,7 @@ function Downloads:status_card(w, rows)
             pw and C.right(text_w - tw, pw:getSize().h, pw) or C.hspace(0) })
         if pct then
             lines[#lines + 1] = C.vspace(C.px(8))
-            lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.progress(theme, text_w, C.px(8), p.done / p.total) })
+            lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.progress(theme, text_w, C.px(theme.highlight and 10 or 8), p.done / p.total) })
             lines[#lines + 1] = C.vspace(C.px(6))
             lines[#lines + 1] = line(text.thousands(p.done) .. " di " .. text.thousands(p.total) .. " pagine", table.concat(others, " · "))
         else

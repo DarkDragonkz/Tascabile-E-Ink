@@ -1309,7 +1309,7 @@ function Series:chapters_head(w, list)
     local h = C.px(44)
     local name = self:unit()
     if (self.filter or "all") ~= "all" then name = Series.FILTER_LABELS[self.filter] .. " · " .. text.thousands(#list) end
-    local sq = C.px(11)
+    local sq = C.px(theme.highlight and 12 or 11)
     local label = C.hgroup({ C.tint(theme, C.box(sq, sq, theme.text)), C.hspace(C.px(8)),
         C.label_text(theme, C.upper(name), 12, { color = theme.text }), C.hspace(C.px(3)), C.icon(theme, "down", C.px(12)) }, "center")
     local lw = label:getSize().w + C.px(8)

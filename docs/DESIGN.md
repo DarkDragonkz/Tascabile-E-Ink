@@ -79,7 +79,7 @@ scheda della serie affiancata, griglie a 4 colonne (test «UI: in orizzontale…
 Mela (dalla v0.12.0) usa i colori di LibriMela 4 (`UI.COLOR`), con bordi `#BDBDBD`. Dentro
 LibriMela si usa la palette interna `librimela`, aggiornata dai suoi token (`ui/theme.lua`).
 **Colore di richiamo** (capitoli nuovi, percentuali, link): l'arancione di LibriMela
-`#E8590C`, solo con il rendering a colori; in bianco e nero resta l'**inchiostro nero** in
+`#C2410C` (dalla 0.48.0; prima `#E8590C`), solo con il rendering a colori; in bianco e nero resta l'**inchiostro nero** in
 grassetto (`Theme.HIGHLIGHTS`). I temi Paper, Bianco, High Contrast e Scuro sono stati tolti
 nella 0.40.0. In modalità notte lo schermo inverte la palette chiara (l'inversione di
 KOReader, come in LibriMela); solo il colore di richiamo si dipinge già invertito.
