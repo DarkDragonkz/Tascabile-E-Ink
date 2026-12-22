@@ -373,6 +373,9 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   rimpicciolite dal gateway. Trovato, di prima: KOReader che riparte dentro un capitolo online non
   registra il fornitore di LibriMela (`main.lua`, solo nel FileManager): il pannello mostra il codice
   del file.
+  E-3 dalla 0.48.0 (LibriMela 4.17.1): proposta, «Installa» (SHA-256 verificato), «Riavvia»; statistiche
+  uguali (626 righe), 0 ERROR, 0 mutation; in libreria solo date di controllo, conteggi dei file e uno
+  stato letto da AniList. Subito dopo una release GitHub può rispondere per 60 s con la precedente.
 - **0.48.0 (22/12/2026): intervista UX (T-1, T-2, T-3, X-2…X-6) con LibriMela 4.17.0.**
   Pagina della serie D, copertina = serie, attese con «Annulla» (`C.wait_state`, `C.wait_line`,
   `App:tick_wait`, `Catalog:cancel_load`, `Series:cancel_fetch`, `Search:cancel_search`,
