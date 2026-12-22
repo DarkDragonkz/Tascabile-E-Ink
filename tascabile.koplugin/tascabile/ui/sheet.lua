@@ -479,13 +479,14 @@ end
 -- annulla (prima bastava toccare lo schermo); il tasto Indietro sì. `text_of()` dà il
 -- testo, riletto ogni `opts.every` secondi (2): cambiato, si ridisegna solo la scheda;
 -- un secondo valore (0..1) è quanto è fatto: una barra sotto il testo (X-2).
--- opts: { on_cancel, after (dopo l'apertura), every, theme, app, settings }.
+-- opts: { on_cancel, cancel_text (invece di «Annulla»), after (dopo l'apertura), every,
+-- on_tick (a ogni giro, prima di rileggere il testo), theme, app, settings }.
 -- Restituisce la finestra: `poll()` rilegge il testo, `cancel()` è «Annulla».
 function Sheet.wait(title, text_of, opts)
     opts = opts or {}
     local theme = theme_for(opts)
     local function build(text, fraction)
-        return mela_alert(theme, title, text, { { text = "Annulla", bold = true, callback = opts.on_cancel } },
+        return mela_alert(theme, title, text, { { text = opts.cancel_text or "Annulla", bold = true, callback = opts.on_cancel } },
             { on_cancel = opts.on_cancel, dismissable = false,
               widget = fraction and C.progress(theme, C.px(300), C.px(10), fraction) or nil })
     end
@@ -514,6 +515,9 @@ function Sheet.wait(title, text_of, opts)
     function alert:cancel() self:dismiss(opts.on_cancel) end
     local every = opts.every or 2
     local function tick()
+        if alert.closed then return end
+        -- T-7: what is waited for may be here already (it closes this window)
+        if opts.on_tick then opts.on_tick() end
         if alert.closed then return end
         alert:poll()
         UIManager:scheduleIn(every, tick)

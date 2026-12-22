@@ -23,6 +23,7 @@ Settings.DEFAULTS = {
     chapter_order = "desc",       -- asc | desc
     download_dir = nil,           -- nil = <home>/Tascabile (calcolato all'avvio)
     online_cache_mb = 300,        -- capitoli letti online conservati temporaneamente
+    prepare_next = true,          -- mentre si legge, scarica da solo il capitolo successivo nella cache (T-8)
     max_chapter_mb = 250,         -- limite di sicurezza per un singolo capitolo
     max_image_mb = 30,            -- limite di sicurezza per una singola immagine
     min_free_mb = 200,            -- spazio libero da lasciare sul dispositivo
@@ -51,6 +52,7 @@ local VALID = {
     spreads = { split = true, keep = true },
     chapter_end = { ask = true, koreader = true },
     reader_footer = { hide = true, show = true },
+    prepare_next = { [true] = true, [false] = true },
     update_check = { [true] = true, [false] = true },
 }
 

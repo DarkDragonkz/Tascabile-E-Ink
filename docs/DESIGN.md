@@ -161,6 +161,8 @@ fonte: fonti collegate e Tracking; «⋯» della riga: azioni del capitolo, come
 - **Attese di rete** (X-2): `C.wait_state` (scheda: che cosa, fonte e pagina, barra se il totale è
   noto, altrimenti «In attesa della rete… da N s») o `C.wait_line` (sopra un contenuto che arriva a
   pezzi), sempre con «Annulla». I secondi: `App:tick_wait`, solo quella riga.
+- **Pagina in arrivo** (0.49.0): leggendo mentre scarica, `Sheet.wait` sul segnaposto con pagine
+  arrivate e barra; si chiude da sola. «Torna indietro», non «Annulla»: il download prosegue.
 - **«⋯»** (X-4): dove c'è un tocco lungo, `C.more_tap` (44) apre le stesse azioni. Un'area dentro
   un'altra risponde solo se il dito è sopra (`Tap:touched`).
 - **Pagine** (X-6): `App:turn_page` gira col dito ogni schermata con `page`/`pages`; le frecce restano.

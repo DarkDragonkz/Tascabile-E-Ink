@@ -224,6 +224,11 @@ function Downloads:queue_menu()
     })
 end
 
+-- il capitolo in corso, se è dell'utente (non quello che Tascabile prepara da solo, T-8)
+local function running(q)
+    return q.current and not (q.current.job and q.current.job.prefetch) and q.current or nil
+end
+
 --- Scheda di stato (mockup 03): stato della coda; il capitolo in corso o interrotto
 -- con percentuale, barra e pagine solo se contate; «N in attesa»; «Riprendi
 -- coda»/«Metti in pausa» e «Gestisci coda». Ricostruita da sola durante il download.
@@ -247,7 +252,7 @@ function Downloads:status_card(w, rows)
         state = q.waiting.gateway and "In attesa del Network Gateway"
             or (q.waiting.network or not q.waiting.name) and "In attesa della rete"
             or "In attesa della fonte"
-    elseif q.current then state = q.current.job.temporary and "Preparazione per la lettura" or "In download"
+    elseif running(q) then state = q.current.job.temporary and "Preparazione per la lettura" or "In download"
     elseif failed == #rows then state = failed == 1 and "Download non riuscito" or "Download non riusciti"
     else state = "In attesa" end
     local function line(left, right)
@@ -284,7 +289,7 @@ function Downloads:status_card(w, rows)
         lines[#lines + 1] = C.hgroup({ C.hspace(pad), C.textbox(theme, why .. " Le pagine già scaricate restano; "
             .. "nuovo tentativo tra " .. minutes(q.waiting.retry_at) .. " o al ritorno della rete.",
             text_w, 14, { color = theme.text2, bg = theme.surface or theme.bg }) })
-    elseif q.current and not q.paused and q.blocked then
+    elseif running(q) and not q.paused and q.blocked then
         -- another source stopped while this one goes on: say which and when it retries
         for _, b in ipairs(q:blocked()) do
             if b.scope ~= "network" then
@@ -356,7 +361,7 @@ function Downloads:schedule_tick()
     UIManager:scheduleIn(3, function()
         self.ticking = false
         local app = self.app
-        if not self.listener or app:current() ~= self or not app.ctx.queue.current or not self.live then return end
+        if not self.listener or app:current() ~= self or not running(app.ctx.queue) or not self.live then return end
         local p = app.ctx.queue:progress()
         local key = p and (tostring(p.done) .. "/" .. tostring(p.total))
         if key ~= self.last_tick then
@@ -380,7 +385,7 @@ function Downloads:build_mela(w, h, rows, downloaded)
     local margin = flat and flat.margin or C.px(16)
     local inner = C.group_inner_w(w)
     self.live = C.live(w - margin * 2, function() return self:status_card(w - margin * 2, self:rows()) end)
-    if q.current then self:schedule_tick() end
+    if running(q) then self:schedule_tick() end
     local top = { C.vspace(C.px(4)), C.hgroup({ C.hspace(margin), self.live }) }
     local Device = require("tascabile/ui/screens/device")
     local space = self:space_used()

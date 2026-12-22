@@ -3,7 +3,8 @@ Ponte tra Tascabile e il lettore nativo di KOReader.
 
 Decisione (vedi docs/ARCHITETTURA.md, ADR-003): la lettura usa sempre il
 motore di KOReader sul CBZ del capitolo. Per la lettura "online" il capitolo
-viene prima scaricato nella cache interna (temporaneo) e poi aperto: così
+va nella cache interna (temporaneo) e si apre appena ci sono le prime pagine
+(T-7, `downloads/early`); le altre arrivano mentre si legge: così
 zoom, ritaglio dei bordi, doppia pagina, rotazione, contrasto, colore/grigi,
 refresh e luce restano quelli di KOReader, e i progressi sono affidabili.
 
@@ -111,6 +112,7 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
     end
     local progress = key and chapter_id and ctx.library:progress(key, chapter_id)
     local info = key and chapter_id and ctx.library:download(key, chapter_id)
+        or ctx.queue.early and ctx.queue:early(path)
     seed_doc_settings(path, rtl, progress and progress.page, info and info.strip)
     if key and chapter_id then
         -- record the opening so "Continua a leggere" is right even if KOReader crashes
@@ -174,8 +176,111 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
     return true
 end
 
+--- A che punto è il download di un capitolo: «Pagina 7 di 24» e la frazione, o che cosa
+-- aspetta la coda; nil se non è ancora partito. Poi le pagine arrivate e il totale.
+function Bridge.download_line(queue, key, chapter_id)
+    local current = queue.current and queue.current.job
+    if current and current.key == key and current.chapter == chapter_id and queue.progress then
+        local p = queue:progress()
+        if type(p) == "table" and tonumber(p.total) and p.total > 0 and tonumber(p.done) then
+            -- X-2: a bar under it
+            return "Pagina " .. math.floor(p.done) .. " di " .. math.floor(p.total), math.max(0, math.min(1, p.done / p.total)),
+                math.floor(p.done), math.floor(p.total)
+        end
+    end
+    local waiting = not queue.current and queue.waiting
+    if type(waiting) == "table" then
+        return waiting.gateway and "In attesa del Network Gateway…"
+            or (waiting.network or not waiting.name) and "In attesa della rete…"
+            or ("In attesa di " .. waiting.name .. "…")
+    end
+end
+
+--- Ricarica l'anteprima aperta in `reader` (cresciuta, o sostituita dal capitolo completo)
+-- alla pagina `orig` della fonte; senza `orig` resta dov'era. Le impostazioni del file
+-- (zoom, ritaglio, direzione) sono le stesse: il percorso non cambia.
+function Bridge.reload_early(ctx, reader, path, orig)
+    local early = ctx.queue:early(path)
+    if not early or not reader.reloadDocument then return false end
+    local DocSettings = require("docsettings")
+    local request = { ctx = ctx, path = path, key = early.key, chapter = early.chapter, started = true }
+    ctx.queue:pin_file(path)
+    release_opening()
+    opening = request
+    Bridge.state.switching = true
+    local before = reader.doc_settings and reader.doc_settings.data or {}
+    local ok, err = pcall(reader.reloadDocument, reader, function()
+        local ds = DocSettings:open(path)
+        local page = orig and early:page_of(orig)
+        if ds:readSetting("last_page") == nil then
+            -- KOReader set to keep its settings by the file's content: it has changed
+            for k, v in pairs(before) do
+                if k ~= "doc_path" and ds:readSetting(k) == nil then ds:saveSetting(k, v) end
+            end
+            page = page or before.last_page
+        end
+        if page then
+            ds:saveSetting("last_page", page)
+            ds:flush()
+        end
+    end, true)
+    if ok then return true end
+    if opening == request then release_opening() end
+    Bridge.state.switching = false
+    require("logger").warn("Tascabile: ricarica del capitolo non riuscita:", err)
+    return false
+end
+
+--- Il lettore è su una pagina non ancora arrivata (T-7): appena c'è il documento si
+-- ricarica lì. opts = { reader, early = l'anteprima aperta (anche se il download è stato
+-- annullato), orig = pagina della fonte, back = torna all'ultima pagina pronta }.
+function Bridge.wait_page(ctx, opts)
+    local queue, reader, path, orig = ctx.queue, opts.reader, opts.early.path, opts.orig
+    local early = opts.early
+    local key, chapter_id, document = early.key, early.chapter, reader.document
+    local function reload()
+        if not Bridge.reload_early(ctx, reader, path, orig) then opts.back() end
+    end
+    if queue:extend_early(path, orig) then return reload() end
+    local Sheet = require("tascabile/ui/sheet")
+    local message
+    local function stopped()
+        local job = queue:find(key, chapter_id)
+        if job and job.state ~= "failed" or early.complete then return nil end
+        return job and job.error or "Il download è stato annullato."
+    end
+    local function problem(reason)
+        Sheet.choice("Le altre pagine non sono arrivate", reason .. "\nQuelle già lette restano.", {
+            { text = "Riprova", bold = true, callback = function()
+                opts.back()
+                Bridge.read(ctx, key, chapter_id, { reader_ui = reader })
+            end },
+            { text = "Torna all'ultima pagina pronta", callback = opts.back },
+        }, { settings = ctx.settings, on_cancel = opts.back })
+    end
+    if stopped() then return problem(stopped()) end
+    local function tick()
+        if not reader_is_current(reader, document) then return message:dismiss() end
+        -- one more than the page asked, so the next one is there too
+        if queue:extend_early(path, math.min(orig + 1, early.total - 1)) then
+            message:dismiss()
+            return reload()
+        end
+        local reason = stopped()
+        if reason then
+            message:dismiss()
+            problem(reason)
+        end
+    end
+    message = Sheet.wait("Pagina in arrivo", function()
+        local line, fraction, done, total = Bridge.download_line(queue, key, chapter_id)
+        if done then line = "Arrivate " .. done .. " pagine di " .. total .. ": il " .. unit(ctx, key) .. " si sta scaricando." end
+        return (line or "Avvio del download…") .. "\nIl " .. unit(ctx, key) .. " prosegue da solo appena c'è.", fraction
+    end, { settings = ctx.settings, cancel_text = "Torna indietro", on_cancel = opts.back, on_tick = tick, every = 1 })
+end
+
 --- Legge un capitolo: apre il CBZ se c'è, altrimenti lo scarica nella cache
--- (o in modo permanente con `permanent`) e lo apre appena pronto.
+-- (o in modo permanente con `permanent`) e lo apre appena ci sono le prime pagine.
 function Bridge.read(ctx, key, chapter_id, opts)
     opts = opts or {}
     local state, info, reason = ctx.library:file_state(key, chapter_id)
@@ -236,29 +341,30 @@ function Bridge.read(ctx, key, chapter_id, opts)
             queue:drop_interactive(key, chapter_id)
         end
     end
+    -- T-7: the first pages are enough to start (and the one where the reading stopped)
+    local FIRST = require("tascabile/downloads/early").FIRST
+    local saved = queue.open_early and ctx.library:progress(key, chapter_id)
+    local left_at = saved and saved.page or 0
+    local opens = "\nIl " .. word .. " si apre appena " .. (left_at > FIRST
+        and "arriva la pagina dove eri rimasto." or "arrivano le prime pagine.")
+    local function open_early()
+        if not active() or not queue.open_early then return end
+        local path = queue:open_early(key, chapter_id, math.max(FIRST, left_at))
+        if not path then return end
+        close_message()
+        local ok, open_err = Bridge.open_file(ctx, path, key, chapter_id, opts)
+        if not ok then Bridge.read_failed(ctx, key, chapter_id, open_err, opts) end
+    end
     -- A-3: start() has run (the network was there), or KOReader is still asked for it
     local started, asked_network = false, false
     -- S-11: how far it is (the pages of this chapter, or what it waits for)
     local function wait_text()
         local line, fraction
         if not started and asked_network then
-            return "In attesa della rete…\nLe pagine vengono scaricate e poi aperte nel lettore."
+            return "In attesa della rete…" .. opens
         end
-        local current = queue.current and queue.current.job
-        if current and current.key == key and current.chapter == chapter_id and queue.progress then
-            local p = queue:progress()
-            if type(p) == "table" and tonumber(p.total) and p.total > 0 and tonumber(p.done) then
-                line = "Pagina " .. math.floor(p.done) .. " di " .. math.floor(p.total)
-                fraction = math.max(0, math.min(1, p.done / p.total)) -- X-2: a bar under it
-            end
-        end
-        local waiting = not queue.current and queue.waiting
-        if not line and type(waiting) == "table" then
-            line = waiting.gateway and "In attesa del Network Gateway…"
-                or (waiting.network or not waiting.name) and "In attesa della rete…"
-                or ("In attesa di " .. waiting.name .. "…")
-        end
-        return (line or "Avvio del download…") .. "\nLe pagine vengono scaricate e poi aperte nel lettore.", fraction
+        line, fraction = Bridge.download_line(queue, key, chapter_id)
+        return (line or "Avvio del download…") .. opens, fraction
     end
     local function start()
         started = true
@@ -280,7 +386,7 @@ function Bridge.read(ctx, key, chapter_id, opts)
         if not existing then requested_job = queue:find(key, chapter_id) end
     end
     message = require("tascabile/ui/sheet").wait("Preparazione del " .. word, wait_text, {
-        app = opts.app, settings = ctx.settings, on_cancel = cancel,
+        app = opts.app, settings = ctx.settings, on_cancel = cancel, on_tick = open_early, every = 1,
         after = function()
             if not active() then return close_message() end
             local ok, NetworkMgr = pcall(require, "ui/network/manager")

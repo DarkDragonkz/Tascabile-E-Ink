@@ -33,6 +33,7 @@ local files = {
     "test_gateway_images",
     "test_update",
     "test_ui_smoke",
+    "test_early",
     "test_librimela_library",
 }
 

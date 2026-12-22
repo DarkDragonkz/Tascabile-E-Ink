@@ -43,6 +43,8 @@ local function new_context(root)
     })
 end
 local ctx = new_context(data_dir)
+-- T-8 has its own tests (test_early): here the chapters in the queue are counted
+ctx.settings:set("prepare_next", false)
 local C = require("tascabile/ui/components")
 C.ICON_DIR = T.root .. "/tascabile.koplugin/icons"
 local App = require("tascabile/ui/app")

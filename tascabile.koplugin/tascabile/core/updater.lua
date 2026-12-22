@@ -391,6 +391,8 @@ function Updater.install_flow(app, rel)
     if not ctx.plugin_dir then return app:alert("Cartella del plugin sconosciuta: aggiorna copiando lo ZIP a mano.") end
     if Updater.busy then return end
     if Updater.installed then return app:alert("Aggiornamento installato: riavvia KOReader.") end
+    -- T-8: nobody waits for a chapter prepared on its own
+    if ctx.queue.drop_prefetch then ctx.queue:drop_prefetch() end
     if ctx.queue.current then return app:alert("Attendi la fine del download in corso prima di installare l'aggiornamento.") end
     -- 0.46.1: this session keeps running the version it started with until the restart
     if not Updater.preload(ctx.plugin_dir) then

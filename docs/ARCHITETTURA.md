@@ -15,7 +15,7 @@ Tascabile-E-Ink/
 │       │                async (sottoprocessi), covers, gateway (Network Gateway), status (offline)
 │       ├── storage/     store (file atomici), library, settings, importer, backup
 │       ├── downloads/   worker (capitolo → CBZ), queue (coda persistente, attese per ambito),
-│       │                zip (scrittura/verifica), spread e image_koreader (doppie pagine)
+│       │                early (anteprima: leggere mentre scarica), zip (scrittura/verifica), spread e image_koreader (doppie pagine)
 │       ├── reader/      bridge (apertura nel lettore nativo, direzione, ripresa)
 │       ├── ui/          app (finestra e navigazione), components, grid, theme, style, sheet,
 │       │                integrazione con LibriMela (librimela, librimela_library), screens/*
@@ -118,13 +118,37 @@ su CBZ scaricato.
 *Vantaggi:* zoom, ritaglio bordi, adatta a larghezza/pagina, doppia pagina in
 orizzontale, rotazione, contrasto, colore/grigi, refresh, luce e temperatura sono
 quelli maturi di KOReader; progressi affidabili; file apribili anche dal FileManager.
-*Svantaggi:* si attende il download del capitolo prima della prima pagina; nessuna
+*Svantaggi:* KOReader apre documenti completi (vedi sotto «Leggere mentre scarica»); nessuna
 navigazione sequenziale per vignette (KOReader offre solo lo zoom su una vignetta con
 pressione lunga). La lettura webtoon verticale usa la modalità a scorrimento
 continuo di KOReader (*Menu → Pagina → Scorrimento continuo*).
 *Dettagli:* prima dell'apertura si imposta `inverse_reading_order` (manga RTL) e
 `last_page`, **solo se** il file non ha già preferenze. I progressi tornano in
 Tascabile da `onPageUpdate`/`onCloseDocument`.
+
+*Leggere mentre scarica (0.49.0, T-7).* Il motore resta quello di KOReader: `downloads/early`
+scrive un'**anteprima**, un CBZ con le pagine arrivate e un segnaposto per ognuna delle altre, al
+percorso del CBZ definitivo.
+- La scrive solo il processo principale, dai file della cartella di lavoro. Il worker divide le
+  doppie pagine appena arrivano: le pagine sono in ordine, quindi quelle pronte hanno già il numero
+  definitivo e cambiano solo i segnaposto (`Early:page_of`).
+- L'archivio cresce solo in coda (`zip.grow`): chi l'ha già aperto legge ancora gli stessi dati.
+  Alla fine il CBZ verificato del worker prende il suo posto con `rename`; la marca `anteprima` nella
+  cartella di lavoro dice al worker che quel file si può sostituire.
+- Il documento si ricarica (`ReaderUI:reloadDocument`) **solo quando si arriva a un segnaposto**: un
+  refresh dove serve, non uno per pagina. Nello scorrimento continuo già sull'ultima pagina pronta,
+  perché la successiva è in vista.
+- L'anteprima non entra mai in `library.paths`. I progressi si fermano all'ultima pagina arrivata e
+  mai all'ultima del capitolo, quindi non segnano «letto» né scrivono ad AniList; `onEndOfBook` su
+  un'anteprima aspetta la pagina.
+- Serve spazio per pagine, anteprima e CBZ insieme: se manca si aspetta il capitolo intero. Alla
+  partenza `Queue.new` toglie le anteprime rimaste; se KOReader ne sta riaprendo una
+  (`left_early`), il capitolo si richiede.
+
+*Capitolo successivo da solo (0.49.0, T-8).* `Queue:prefetch` mette in coda un lavoro `prefetch`,
+temporaneo e invisibile (`Queue:jobs`, `state`, `pending_count`): parte solo se non c'è altro in coda,
+lascia il posto a qualunque richiesta (le pagine restano) e se fallisce sparisce senza avvisi, senza
+pausa e senza attese. Toccato dall'utente diventa una lettura normale.
 
 ### ADR-004 — Rete in sottoprocessi annullabili
 LuaSocket è bloccante. Ogni richiesta (ricerca, scheda, copertina, capitolo) gira in

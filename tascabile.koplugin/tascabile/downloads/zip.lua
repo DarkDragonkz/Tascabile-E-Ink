@@ -72,6 +72,67 @@ local function dos_time(t)
     return time, date
 end
 
+-- le due intestazioni di una voce "stored": locale e directory centrale
+local function records(name, crc, size, offset, time, date)
+    return "PK\3\4" .. u16(20) .. u16(0x0800) .. u16(0) .. u16(time) .. u16(date)
+            .. u32(crc) .. u32(size) .. u32(size) .. u16(#name) .. u16(0) .. name,
+        "PK\1\2" .. u16(20) .. u16(20) .. u16(0x0800) .. u16(0) .. u16(time) .. u16(date)
+            .. u32(crc) .. u32(size) .. u32(size) .. u16(#name) .. u16(0) .. u16(0) .. u16(0) .. u16(0)
+            .. u32(0) .. u32(offset) .. name
+end
+
+local function end_record(count, cd_size, offset)
+    return "PK\5\6" .. u16(0) .. u16(0) .. u16(count) .. u16(count) .. u32(cd_size) .. u32(offset) .. u16(0)
+end
+
+--- Archivio che cresce (T-7): le voci nuove si aggiungono in coda e `finish` scrive una
+-- nuova directory centrale dopo di esse. I dati già scritti non si spostano: chi ha già
+-- aperto l'archivio continua a leggerlo. Il file resta aperto su quello creato qui, anche
+-- se il suo percorso viene poi sostituito da un altro file.
+local Growing = {}
+Growing.__index = Growing
+
+function M.grow(path)
+    local file, err = io.open(path, "w+b")
+    if not file then return nil, err end
+    local time, date = dos_time()
+    return setmetatable({ file = file, offset = 0, entries = {}, time = time, date = date }, Growing)
+end
+
+function Growing:add(name, data, crc)
+    crc = crc or M.crc32(data)
+    local head, central = records(name, crc, #data, self.offset, self.time, self.date)
+    if not self.file:seek("set", self.offset) then return nil, "posizione non valida" end
+    local ok, err = self.file:write(head)
+    if ok then ok, err = self.file:write(data) end
+    if not ok then return nil, err end
+    self.offset = self.offset + #head + #data
+    self.entries[name] = central
+    return true
+end
+
+function Growing:remove(name) self.entries[name] = nil end
+
+function Growing:finish()
+    local names, central = {}, {}
+    for name in pairs(self.entries) do names[#names + 1] = name end
+    table.sort(names)
+    for i, name in ipairs(names) do central[i] = self.entries[name] end
+    local cd = table.concat(central)
+    if not self.file:seek("set", self.offset) then return nil, "posizione non valida" end
+    local ok, err = self.file:write(cd .. end_record(#names, #cd, self.offset))
+    if ok then ok, err = self.file:flush() end
+    if not ok then return nil, err end
+    -- the next pages go after this directory: never written over
+    self.offset = self.offset + #cd + 22
+    return true
+end
+
+function Growing:close()
+    if self.file then self.file:close() end
+    self.file = nil
+end
+
 --- Scrive un archivio. `entries` = lista di `{ name = "001.jpg", path = "…" }`
 -- oppure `{ name = …, data = "…" }`. Il file viene creato in `dest`.
 -- @return true oppure nil, errore
@@ -100,20 +161,17 @@ function M.write(dest, entries, mtime)
         end
         local crc = M.crc32(data)
         local size = #data
-        local header = "PK\3\4" .. u16(20) .. u16(0x0800) .. u16(0) .. u16(time) .. u16(date)
-            .. u32(crc) .. u32(size) .. u32(size) .. u16(#name) .. u16(0) .. name
+        local header, central_record = records(name, crc, size, offset, time, date)
         local ok, werr = out:write(header)
         if ok then ok, werr = out:write(data) end
         if not ok then out:close() os.remove(dest) return nil, werr end
-        central[#central + 1] = "PK\1\2" .. u16(20) .. u16(20) .. u16(0x0800) .. u16(0) .. u16(time) .. u16(date)
-            .. u32(crc) .. u32(size) .. u32(size) .. u16(#name) .. u16(0) .. u16(0) .. u16(0) .. u16(0)
-            .. u32(0) .. u32(offset) .. name
+        central[#central + 1] = central_record
         offset = offset + #header + size
         if offset >= 4294967295 then out:close() os.remove(dest) return nil, "archivio troppo grande" end
         data = nil -- luacheck: ignore
     end
     local cd = table.concat(central)
-    local eocd = "PK\5\6" .. u16(0) .. u16(0) .. u16(#entries) .. u16(#entries) .. u32(#cd) .. u32(offset) .. u16(0)
+    local eocd = end_record(#entries, #cd, offset)
     local ok, werr = out:write(cd .. eocd)
     if ok then ok, werr = out:flush() end
     local closed, close_err = out:close()

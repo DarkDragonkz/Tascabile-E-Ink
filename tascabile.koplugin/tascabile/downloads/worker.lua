@@ -13,6 +13,8 @@ Passaggi:
    saltando quelle già presenti e valide: un download interrotto riprende;
 4. controllo del tipo di ogni file (JPEG/PNG/WebP/GIF) e dei limiti di dimensione;
 4b. divisione delle doppie pagine (`tascabile/downloads/spread`), se attiva;
+   appena la pagina è arrivata: con «leggere mentre scarica» (T-7, `downloads/early`)
+   le prime pagine servono prima della fine;
 5. creazione del CBZ (`.part`), verifica CRC completa, rinomina finale;
 6. pulizia della cartella di lavoro.
 ]]
@@ -119,9 +121,34 @@ local function page_fingerprint(path, max_bytes)
     return { size = size, crc = crc, kind = kind }
 end
 
+Worker.present_pages = page_files
+
+--- Il processo principale ha aperto un'anteprima al posto del CBZ (T-7): il file già
+-- presente a destinazione è suo e si sostituisce.
+function Worker.early_mark(work) return fs.join(work, "anteprima") end
+
 local function split_paths(work, index)
     return fs.join(work, string.format("%04d-1.jpg", index)),
         fs.join(work, string.format("%04d-2.jpg", index))
+end
+Worker.split_paths = split_paths
+
+local function image_backend(job)
+    if job.image_backend then return job.image_backend end
+    local ok, backend = pcall(require, "tascabile/downloads/image_koreader")
+    if ok and backend.available() then return backend end
+    return nil
+end
+
+--- Divide la pagina `i` se è una doppia pagina e l'impostazione lo chiede; rifarlo su
+-- una pagina già divisa non costa niente. Restituisce i due file, o nil.
+local function split_page(work, i, path, job, backend)
+    if not backend then return nil end
+    local w, h = ImageSize.from_file(path)
+    if not (Spread.is_spread(w, h) and w * h <= Spread.MAX_PIXELS) then return nil end
+    local a, b = split_paths(work, i)
+    if Spread.split(path, a, b, job.spread_rtl, backend) then return a, b end
+    return nil
 end
 
 --- Scarica un capitolo.
@@ -184,6 +211,7 @@ function Worker.download(job)
     local headers = source:image_headers()
     local present = page_files(work)
     local total_bytes = 0
+    local backend = job.spreads == "split" and image_backend(job) or nil
     for i, page_url in ipairs(pages) do
         local existing = present[i]
         local url_hash = sha256.hex(page_url)
@@ -273,10 +301,13 @@ function Worker.download(job)
         if total_bytes > max_total then
             return nil, { kind = "too_large", message = "Il capitolo supera il limite di " .. (settings.max_chapter_mb or 250) .. " MB." }
         end
+        -- T-7: split now, so the pages already here can be read before the end
+        split_page(work, i, fs.join(work, existing.name), job, backend)
         write_progress(job.progress_path, i, #pages)
     end
 
-    local files, split_count = Worker.page_files_in_order(work, pages, present, job)
+    local files, split_at = Worker.page_files_in_order(work, pages, present, job, backend)
+    local split_count = #split_at
     local entries, final_bytes = {}, 0
     for i, path in ipairs(files) do
         local size = fs.size(path)
@@ -309,7 +340,7 @@ function Worker.download(job)
         os.remove(part)
         return nil, { kind = "integrity", message = "Verifica del CBZ non riuscita: " .. tostring(verr) }
     end
-    if protected and fs.exists(dest) then
+    if protected and fs.exists(dest) and not fs.exists(Worker.early_mark(work)) then
         os.remove(part)
         return nil, { kind = "path", message = "La destinazione del CBZ è già occupata." }
     end
@@ -324,7 +355,7 @@ function Worker.download(job)
     local strip = Worker.is_strip(files)
     fs.remove_tree(work, job.work_root)
     return { path = dest, size = fs.size(dest), pages = #files, split = split_count > 0 and split_count or nil,
-             strip = strip or nil, gateway_status = gateway_status or nil }
+             split_at = split_count > 0 and split_at or nil, strip = strip or nil, gateway_status = gateway_status or nil }
 end
 
 --- true se la maggior parte delle pagine è una striscia verticale (webtoon:
@@ -341,38 +372,25 @@ function Worker.is_strip(files)
     return known > 0 and tall * 2 > known
 end
 
-local function image_backend(job)
-    if job.image_backend then return job.image_backend end
-    local ok, backend = pcall(require, "tascabile/downloads/image_koreader")
-    if ok and backend.available() then return backend end
-    return nil
-end
-
 --- Elenco ordinato dei file da mettere nel CBZ. Con `job.spreads == "split"` ogni
 -- doppia pagina diventa due file JPEG (`0007-1.jpg`, `0007-2.jpg`) in ordine di
 -- lettura; se la divisione non riesce si tiene l'immagine intera.
--- @return files, numero di doppie pagine divise
-function Worker.page_files_in_order(work, pages, present, job)
-    local backend = job.spreads == "split" and image_backend(job) or nil
-    local files, split_count = {}, 0
+-- @return files, numeri delle pagine divise
+function Worker.page_files_in_order(work, pages, present, job, backend)
+    if backend == nil then backend = job.spreads == "split" and image_backend(job) or nil end
+    local files, split_at = {}, {}
     for i = 1, #pages do
         local path = fs.join(work, present[i].name)
-        local done = false
-        if backend then
-            local w, h = ImageSize.from_file(path)
-            if Spread.is_spread(w, h) and w * h <= Spread.MAX_PIXELS then
-                local a, b = split_paths(work, i)
-                if Spread.split(path, a, b, job.spread_rtl, backend) then
-                    files[#files + 1] = a
-                    files[#files + 1] = b
-                    split_count = split_count + 1
-                    done = true
-                end
-            end
+        local a, b = split_page(work, i, path, job, backend)
+        if a then
+            files[#files + 1] = a
+            files[#files + 1] = b
+            split_at[#split_at + 1] = i
+        else
+            files[#files + 1] = path
         end
-        if not done then files[#files + 1] = path end
     end
-    return files, split_count
+    return files, split_at
 end
 
 return Worker

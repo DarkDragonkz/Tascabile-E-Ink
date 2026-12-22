@@ -66,8 +66,11 @@ arrivate dopo (titoli 18+ e copertine di Atsumaru) sono corrette nella 0.36.2 e 
   mai alle `-alpha`.
 - **Campo del token** come `InputDialog` di KOReader anche dentro LibriMela: l'API di LibriMela non
   ha campi password.
-- **Lettura progressiva pagina per pagina** nel lettore nativo: non disponibile, il lettore apre
-  documenti completi (ADR-003).
+- **Leggere mentre scarica** (0.49.0): il lettore di KOReader apre documenti completi, quindi quando si
+  arriva a una pagina che mancava il documento si ricarica (un refresh). Sfogliando più veloce della
+  rete si aspetta. Con poco spazio libero si aspetta il capitolo intero (ADR-003).
+- **KOReader che riparte direttamente dentro un capitolo online** (ultimo file aperto): finché non si
+  passa dalla schermata iniziale il pannello di LibriMela mostra il codice del file al posto del titolo.
 - **Navigazione per vignette**: solo lo zoom di KOReader (*Panel zoom*) o plugin di terzi.
 - **MyAnimeList, ComicVine, sincronizzazione tra dispositivi**: non previsti. **AniList** c'è dalla
   0.29.0, solo per i manga (vedi sopra).

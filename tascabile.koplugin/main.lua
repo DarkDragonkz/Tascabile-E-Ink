@@ -379,6 +379,9 @@ function Tascabile:tracking()
         if not key and self._opening and self._opening.path == file then
             key, chapter = self._opening.key, self._opening.chapter
         end
+        -- T-7: a chapter still arriving, opened again from KOReader's history
+        local early = not key and ctx.queue:early(file)
+        if early then key, chapter = early.key, early.chapter end
         self._tracking = key and { key = key, chapter = chapter } or false
     end
     return self._tracking or nil
@@ -397,6 +400,15 @@ function Tascabile:onReaderReady()
     -- the chapter being read, for providers' describe() (files read online have
     -- no entry in library.paths)
     bridge().state.reading = t and { path = path, key = t.key, chapter = t.chapter } or nil
+    self:watch_early(t, path)
+    local left = not t and path and context().queue.left_early[path]
+    if left then
+        -- T-7: KOReader started again on a chapter that was still arriving
+        context().queue.left_early[path] = nil
+        UIManager:nextTick(function()
+            if self.ui.document then bridge().read(context(), left.key, left.chapter, { reader_ui = self.ui }) end
+        end)
+    end
     if t then
         if not self._pinned_path then
             if not self._opening then context().queue:pin_file(path) end
@@ -414,6 +426,68 @@ function Tascabile:onReaderReady()
             if not ok then logger.warn("Tascabile: lettura di AniList non riuscita:", err) end
         end
     end
+end
+
+--- T-7: il documento aperto è un'anteprima, con le pagine arrivate finora. `_early`
+-- ricorda com'era all'apertura: il file cresce, il documento aperto no.
+-- T-8: con il capitolo completo si prepara il successivo.
+function Tascabile:watch_early(t, path)
+    self:unwatch_early()
+    if not t then return end
+    local queue = context().queue
+    local early = queue:early(path)
+    if not early or early.complete then
+        if early then queue.early_files[path] = nil end
+        return self:prepare_next(t)
+    end
+    self._early = { file = early, done = early.done, ready = early.ready }
+    self._early_listener = queue:on_change(function(event)
+        if event and event.type == "done" and early.complete then
+            self:unwatch_early(true)
+            self:prepare_next(t)
+        end
+    end)
+    if t.page and t.page > early.ready then self:need_page(t.page) end
+end
+
+function Tascabile:unwatch_early(keep)
+    if self._early_listener then context().queue:off_change(self._early_listener) end
+    self._early_listener = nil
+    if not keep then self._early = nil end
+end
+
+--- Il capitolo successivo a quello aperto, nella cache, qualche secondo dopo l'apertura:
+-- prima la pagina che si sta guardando.
+function Tascabile:prepare_next(t)
+    local document = self.ui.document
+    UIManager:scheduleIn(5, function()
+        if not document or self.ui.document ~= document then return end
+        local ctx = context()
+        local ok, err = pcall(function()
+            local nxt = ctx.library:adjacent_chapter(t.key, t.chapter, 1)
+            local info = ctx.library:download(t.key, t.chapter)
+            if nxt then ctx.queue:prefetch(t.key, nxt.id, info and info.size) end
+        end)
+        if not ok then logger.warn("Tascabile: capitolo successivo non preparato:", err) end
+    end)
+end
+
+--- La pagina `pageno` del documento aperto è un segnaposto: il documento si ricarica lì
+-- quando la pagina c'è (subito, se è già arrivata).
+function Tascabile:need_page(pageno)
+    local early = self._early
+    if not early or early.busy or pageno <= early.ready then return end
+    early.busy = true
+    local orig = early.done + pageno - early.ready
+    -- before the next repaint: the placeholder is not even drawn when the page is here
+    UIManager:nextTick(function()
+        if self._early ~= early or not self.ui.document then return end
+        bridge().wait_page(context(), { reader = self.ui, early = early.file, orig = orig, back = function()
+            if self._early ~= early or not self.ui.document then return end
+            self.ui:handleEvent(require("ui/event"):new("GotoPage", early.ready))
+            early.busy = nil
+        end })
+    end)
 end
 
 --- Il capitolo aperto nel lettore, per LibriMela (la barra del suo lettore) e per chi
@@ -512,6 +586,11 @@ end
 function Tascabile:handle_chapter_end()
     local t = self:tracking()
     if not t then return false end
+    -- T-7: the end of the pages arrived so far is not the end of the chapter
+    if self._early then
+        self:need_page(self.ui.document:getPageCount())
+        return true
+    end
     local ctx = context()
     if ctx.settings:get("chapter_end") ~= "ask" then return false end
     -- the dialog opens on the next tick: a second tap on the last page must not open another
@@ -528,9 +607,10 @@ function Tascabile:handle_chapter_end()
     local kind = entry and entry.kind
     local items = {}
     if nxt then
-        local downloaded = ctx.library:download(t.key, nxt.id) ~= nil
+        local note = ctx.library:download(t.key, nxt.id) and ""
+            or ctx.queue:find(t.key, nxt.id) and " (in arrivo)" or " (da scaricare)"
         items[#items + 1] = {
-            text = text.unit_word(kind) .. " successivo: " .. text.chapter_label(nxt.label or "") .. (downloaded and "" or " (da scaricare)"),
+            text = text.unit_word(kind) .. " successivo: " .. text.chapter_label(nxt.label or "") .. note,
             bold = true,
             callback = function() self:adjacent(1) end,
         }
@@ -564,6 +644,22 @@ end
 function Tascabile:onPageUpdate(pageno)
     local t = self._tracking
     if t and pageno then t.page = pageno end
+    local early = self._early
+    if early and pageno then
+        -- in continuous scroll the next page is already in sight
+        local view = self.ui.view
+        if pageno == early.ready and view and view.page_scroll and context().queue:extend_early(early.file.path, early.done + 1) then
+            if early.busy then return end
+            early.busy = true
+            UIManager:nextTick(function()
+                if self._early == early and self.ui.document then
+                    bridge().reload_early(context(), self.ui, early.file.path)
+                end
+            end)
+        else
+            self:need_page(pageno)
+        end
+    end
 end
 
 function Tascabile:save_progress()
@@ -572,6 +668,13 @@ function Tascabile:save_progress()
     local ctx = context()
     local pages = self.ui.document and self.ui.document:getPageCount()
     local page = t.page or (self.ui.getCurrentPage and self.ui:getCurrentPage()) or 1
+    local early = self._early
+    if early then
+        -- T-7: never past what was really there, so never «read»
+        page = math.min(page, early.ready)
+        pages = early.file.complete and early.file.pages or pages
+        if pages and page >= pages then page = math.max(1, pages - 1) end
+    end
     ctx.library:set_progress(t.key, t.chapter, page, pages)
     local saved, err = ctx.library:save()
     if not saved then
@@ -589,6 +692,7 @@ function Tascabile:save_progress()
 end
 
 function Tascabile:onCloseDocument()
+    self:unwatch_early(true)
     local path = self._pinned_path
     if path then
         local queue = context().queue
