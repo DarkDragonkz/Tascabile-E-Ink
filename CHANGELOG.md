@@ -4,6 +4,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.49.0] — 2026-12-23
+
+Dall'intervista sull'interfaccia: i capitoli online si aprono subito.
+
+### Aggiunto
+
+- **Leggere mentre scarica**: un capitolo online si apre appena ci sono le prime tre pagine (o la
+  pagina dove eri rimasto) e le altre arrivano mentre leggi. Il documento si ricarica solo quando
+  arrivi a una pagina che mancava. Se corri più della rete, «Pagina in arrivo» dice a che punto è
+  e il capitolo prosegue da solo; «Torna indietro» riporta all'ultima pagina pronta.
+  - Finché non è completo il capitolo non risulta né scaricato né letto, e ad AniList non va niente.
+  - Senza rete il download aspetta e riprende da solo. Se esci a metà finisce per conto suo; se
+    KOReader si chiude, riparte dalle pagine già scaricate.
+  - Con poco spazio libero si aspetta il capitolo intero, come prima.
+- **Il capitolo successivo si prepara da solo** mentre leggi, quando quello aperto è completo: uno
+  solo, nella cache della lettura online, dopo tutti i download chiesti da te. Mai con la coda in
+  pausa, e solo con il Wi-Fi già acceso (non lo accende). Se non riesce non dice niente. Si spegne in
+  Impostazioni › Download e archiviazione › «Prepara il capitolo successivo».
+
 ## [0.48.0] — 2026-12-22
 
 Dall'intervista sull'interfaccia (con LibriMela 4.17.0), sui modelli approvati.

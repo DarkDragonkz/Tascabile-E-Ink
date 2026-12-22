@@ -361,6 +361,18 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (SHA-256, «Riavvia»). Dopo: Esplora con la riga a tutta larghezza, scheda con una riga sola,
   0 ERROR, 0 mutation; `anilist_sync.lua` cambia solo `_backup_day` e `pulled_at`. Pacchetto
   rifatto dal tag: 116/116 file uguali.
+- **0.49.0 (23/12/2026): leggere mentre scarica (T-7) e capitolo successivo da solo (T-8).**
+  `downloads/early.lua`, `zip.grow`, `Queue:open_early` / `extend_early` / `prefetch`,
+  `Bridge.wait_page` / `reload_early`, `main.lua` `watch_early` / `need_page` / `prepare_next`; scelte
+  in ADR-003. 526 test (17 nuovi: rete lenta e persa, pagina mancante, uscita, sospensione,
+  annullamento, riavvio, doppie pagine, spazio, scorrimento continuo), luacheck 0. Nell'emulatore con
+  profilo e rete finti (2–25 s per pagina): apertura dopo tre pagine, doppie pagine in ordine, rete
+  staccata e tornata, passaggio al successivo mentre si prepara, chiusura forzata e ripartenza
+  sull'anteprima; archivi integri, nessun resto, 0 ERROR. Da provare sul Kindle: quanto si nota la
+  ricarica e i tempi con la rete vera. Non fatto (non approvato): connessione riusata, pagine
+  rimpicciolite dal gateway. Trovato, di prima: KOReader che riparte dentro un capitolo online non
+  registra il fornitore di LibriMela (`main.lua`, solo nel FileManager): il pannello mostra il codice
+  del file.
 - **0.48.0 (22/12/2026): intervista UX (T-1, T-2, T-3, X-2…X-6) con LibriMela 4.17.0.**
   Pagina della serie D, copertina = serie, attese con «Annulla» (`C.wait_state`, `C.wait_line`,
   `App:tick_wait`, `Catalog:cancel_load`, `Series:cancel_fetch`, `Search:cancel_search`,
