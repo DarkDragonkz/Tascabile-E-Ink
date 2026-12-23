@@ -664,13 +664,25 @@ function Tascabile:onPageUpdate(pageno)
             if early.busy then return end
             early.busy = true
             UIManager:nextTick(function()
-                if self._early == early and self.ui.document then
-                    bridge().reload_early(context(), self.ui, early.file.path)
+                if self._early == early and self.ui.document
+                    and not bridge().reload_early(context(), self.ui, early.file.path) then
+                    early.busy = nil
                 end
             end)
         else
             self:need_page(pageno)
         end
+    end
+end
+
+--- Chiudendo su un segnaposto KOReader ricorderebbe quella pagina, che nel capitolo finito
+-- può essere un'altra (doppie pagine divise): resta l'ultima arrivata, come nei progressi di
+-- Tascabile. I plugin salvano dopo ReaderPaging.
+function Tascabile:onSaveSettings()
+    local early, t = self._early, self._tracking
+    local settings = self.ui and self.ui.doc_settings
+    if early and t and t.page and settings and t.page > early.ready then
+        settings:saveSetting("last_page", early.ready)
     end
 end
 

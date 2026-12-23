@@ -99,13 +99,19 @@ function M.grow(path)
     return setmetatable({ file = file, offset = 0, entries = {}, time = time, date = date }, Growing)
 end
 
+--- Scrittura a metà: quello che segue va dopo, così l'indice resta in fondo al file.
+function Growing:_failed(err)
+    self.offset = math.max(self.offset, self.file:seek("end") or 0)
+    return nil, err
+end
+
 function Growing:add(name, data, crc)
     crc = crc or M.crc32(data)
     local head, central = records(name, crc, #data, self.offset, self.time, self.date)
     if not self.file:seek("set", self.offset) then return nil, "posizione non valida" end
     local ok, err = self.file:write(head)
     if ok then ok, err = self.file:write(data) end
-    if not ok then return nil, err end
+    if not ok then return self:_failed(err) end
     self.offset = self.offset + #head + #data
     self.entries[name] = central
     return true
@@ -122,7 +128,7 @@ function Growing:finish()
     if not self.file:seek("set", self.offset) then return nil, "posizione non valida" end
     local ok, err = self.file:write(cd .. end_record(#names, #cd, self.offset))
     if ok then ok, err = self.file:flush() end
-    if not ok then return nil, err end
+    if not ok then return self:_failed(err) end
     -- the next pages go after this directory: never written over
     self.offset = self.offset + #cd + 22
     return true

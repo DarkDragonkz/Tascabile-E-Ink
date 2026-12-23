@@ -253,6 +253,7 @@ with("T-7: su una pagina che manca si aspetta; la fine non è mai «letto»", {}
     d.ui.status:onEndOfBook()
     S.flush(2)
     T.eq(d.native_end, nil, "la fine delle pagine arrivate non è la fine del capitolo")
+    T.eq(d.plugin._chapter_end_open, nil, "nemmeno la scelta del capitolo successivo")
     T.eq(ctx.library:is_read(KEY, d.ch[1]), false)
     d.arrive(20)
     T.eq(d.reloads, nil, "la 24 non c'è ancora")
@@ -408,6 +409,152 @@ with("T-7: scorrimento continuo: si ricarica già sull'ultima pagina pronta", { 
     T.eq(d.page, 3, "senza cambiare pagina")
 end)
 
+with("0.49.2: ferma sull'ultima pagina, a «23 di 24»: aspetta, senza ricariche a vuoto", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(23)
+    d.go(24)
+    S.flush(12)
+    T.eq(d.reloads or 0, 0, "la pagina non c'è: niente da ricaricare")
+    T.contains(d.text(), "Pagina in arrivo")
+    d.net = false
+    d.step(5)
+    S.flush(8)
+    T.eq(d.reloads or 0, 0, "nemmeno senza rete")
+    d.net = true
+    ctx.queue:network_back()
+    d.finish()
+    T.eq(d.reloads, 1)
+    T.eq(d.page, 24)
+    T.eq(d.names[24], "024.jpg")
+end)
+
+with("0.49.2: un altro capitolo aperto passa davanti a quello lasciato a metà", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    local q = ctx.queue
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(5)
+    d.close()
+    Bridge.read(ctx, KEY, d.ch[3])
+    S.flush(2)
+    T.eq(q.current.job.chapter, d.ch[3], "subito quello toccato adesso")
+    local left = q:find(KEY, d.ch[1])
+    T.eq(left.state, "queued")
+    T.eq(left.partial.done, 5, "le pagine del primo restano")
+    d.arrive(3)
+    T.eq(d.opens, 2)
+    T.eq(d.plugin:tracking().chapter, d.ch[3])
+    -- open now: the first one waits for its turn and does not take the place back
+    local running = q.current
+    q:start()
+    T.eq(q.current, running)
+    d.finish()
+    T.ok(ctx.library:download(KEY, d.ch[3]))
+    T.ok(ctx.library:download(KEY, d.ch[1]), "poi finisce anche il primo")
+    T.eq(#q:jobs(), 0)
+end)
+
+with("0.49.2: «Capitolo successivo» a metà lettura e «Annulla»: riprende quello aperto", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    local q = ctx.queue
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(5)
+    d.plugin:adjacent(1)
+    S.flush(2)
+    T.eq(q.current.job.chapter, d.ch[2])
+    q:cancel(KEY, d.ch[2])
+    S.flush(3)
+    T.eq(q.current.job.chapter, d.ch[1])
+    d.go(9)
+    d.arrive(12)
+    T.eq(d.page, 9)
+    T.eq(d.names[9], "0009.jpg")
+end)
+
+with("0.49.2: chiuso su una pagina in arrivo, KOReader ricorda l'ultima arrivata", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(3)
+    d.go(10)
+    local saved = { last_page = 10 }
+    d.ui.doc_settings = { saveSetting = function(_, k, v) saved[k] = v end }
+    d.plugin:onSaveSettings()
+    T.eq(saved.last_page, 3)
+    d.go(2)
+    saved.last_page = 2
+    d.plugin:onSaveSettings()
+    T.eq(saved.last_page, 2, "su una pagina arrivata non cambia niente")
+end)
+
+with("0.49.2: un'aggiunta non riuscita lascia un archivio leggibile", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(3)
+    d.arrive(8)
+    local early = d.plugin._early.file
+    T.eq(early.done, 3)
+    local read, n = fs.read, 0
+    fs.read = function(path, ...)
+        if path:find("%.jpg$") then n = n + 1 if n == 3 then return nil, "disco" end
+            return read(path, ...) .. string.rep("x", 70000) -- longer than where the index is looked for
+        end
+        return read(path, ...)
+    end
+    local ok, done = pcall(early.extend, early, 8)
+    fs.read = read
+    T.ok(ok, done)
+    T.eq(done, nil)
+    T.eq(zip.verify(d.path), 24, "chi lo riapre lo trova intero")
+    T.eq(early.done, 3)
+    T.ok(early:extend(8))
+    T.eq(zip.verify(d.path), 24)
+    T.eq(zip.list(d.path)[8].name, "0008.jpg")
+end)
+
+with("0.49.2: l'anteprima non copre mai il capitolo finito", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    -- the download ends while the early copy is being written
+    local create = Early.create
+    local refused
+    Early.create = function(opts)
+        local first = opts.still
+        opts.still = function() T.eq(first(), true) return false end
+        local early, err = create(opts)
+        refused = err
+        return early, err
+    end
+    local ok, err = pcall(d.arrive, 4)
+    Early.create = create
+    T.ok(ok, err)
+    T.eq(d.opens, nil)
+    T.contains(refused, "pronto")
+    -- and an archive that is not the worker's is not a downloaded chapter
+    d.arrive(6)
+    T.eq(d.opens, 1)
+    local size = fs.size
+    fs.size = function(path) return path == d.path and not coroutine.running() and 7 or size(path) end
+    ok, err = pcall(d.finish)
+    fs.size = size
+    T.ok(ok, err)
+    T.eq(ctx.library:download(KEY, d.ch[1]), nil)
+    T.eq(ctx.queue:find(KEY, d.ch[1]).state, "failed")
+    T.eq(ctx.queue.paused, false)
+end)
+
+with("0.49.2: ogni versione dell'anteprima ha una data sua (KOReader ricorda le pagine disegnate)", {}, function(d, ctx)
+    if not fs.lfs then return end
+    ctx.settings:set("prepare_next", false)
+    local function date() return fs.lfs.attributes(d.path, "modification") end
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(3)
+    local a = date()
+    d.arrive(5) d.go(4) S.flush(3)
+    local b = date()
+    T.ok(b - a >= 2, "anche dove le date vanno di due in due secondi")
+    T.ok(b < os.time() - 3600, "e mai quella del capitolo finito")
+end)
+
 with("T-8: con il capitolo completo si prepara il successivo, in silenzio", {}, function(d, ctx)
     Bridge.read(ctx, KEY, d.ch[1])
     d.arrive(3)
@@ -503,6 +650,71 @@ with("T-8: un capitolo chiesto passa davanti; il successivo toccato si apre con 
     T.ok(d.plugin._early and d.plugin._early.ready >= 8, "si apre subito, con quelle pagine")
     d.finish()
     T.ok(ctx.library:download(KEY, d.ch[2]))
+end)
+
+with("0.49.2: spento l'interruttore, il capitolo in preparazione si ferma", {}, function(d, ctx)
+    reading(d, ctx, 1)
+    S.flush(6)
+    d.arrive(4)
+    T.eq(ctx.queue.current.job.chapter, d.ch[2])
+    ctx.queue:set_prepare_next(false)
+    T.eq(ctx.settings:get("prepare_next"), false)
+    T.eq(ctx.queue.current, nil)
+    T.eq(ctx.queue:find(KEY, d.ch[2]), nil)
+    T.eq(fs.is_dir(Worker.work_path(ctx:work_dir(), KEY, d.ch[2])), false)
+end)
+
+with("0.49.2: in fila dietro a un download, se intanto manca la rete non ci prova", {}, function(d, ctx)
+    reading(d, ctx, 1)
+    ctx.queue:enqueue(KEY, { d.ch[4] })
+    S.flush(6)
+    T.eq(ctx.queue:find(KEY, d.ch[2]).state, "queued", "prima il download chiesto")
+    ctx.queue.offline = function() return true end
+    d.finish()
+    T.ok(ctx.library:download(KEY, d.ch[4]))
+    T.eq(ctx.queue:find(KEY, d.ch[2]), nil)
+    T.eq(ctx.library:download(KEY, d.ch[2]), nil)
+end)
+
+with("T-8: con un download fermo in attesa della rete non si prepara niente", {}, function(d, ctx)
+    reading(d, ctx, 1)
+    S.flush(6)
+    local q = ctx.queue
+    q:enqueue(KEY, { d.ch[4] })
+    d.net = false
+    d.step(3)
+    S.flush(1)
+    T.eq(q:find(KEY, d.ch[4]).state, "queued")
+    T.ok(q.waiting)
+    -- only the source of the download is down
+    q._blocked = function(_, job) return job.chapter == d.ch[4] and {} or nil end
+    T.eq(q:_next_job(), nil, "non passa davanti a chi aspetta")
+    q._blocked = nil
+end)
+
+with("T-8: libro chiuso prima dei cinque secondi: niente da preparare", {}, function(d, ctx)
+    reading(d, ctx, 1)
+    d.close()
+    S.flush(6)
+    T.eq(ctx.queue:find(KEY, d.ch[2]), nil)
+end)
+
+with("0.49.2: «Annulla» sul capitolo che si stava preparando non lo lascia tra i download", {}, function(d, ctx)
+    reading(d, ctx, 1)
+    S.flush(6)
+    d.step(2)
+    local wait
+    local Sheet = require("tascabile/ui/sheet")
+    local original = Sheet.wait
+    Sheet.wait = function(title, line, opts) wait = opts return original(title, line, opts) end
+    d.plugin:adjacent(1)
+    S.flush(1)
+    Sheet.wait = original
+    T.ok(wait, "la finestra di attesa")
+    T.ok(ctx.queue:find(KEY, d.ch[2]))
+    wait.on_cancel()
+    T.eq(ctx.queue:find(KEY, d.ch[2]), nil)
+    T.eq(#ctx.queue:jobs(), 0)
 end)
 
 T.test("T-8: dopo un riavvio il capitolo preparato a metà non resta in coda", function()

@@ -279,7 +279,10 @@ function Queue:_notify(event)
         local has_logger, logger = pcall(require, "logger")
         if has_logger then logger.warn("Tascabile: salvataggio della coda:", message) end
     end
-    for _, fn in ipairs(self.listeners) do pcall(fn, event) end
+    -- a listener may leave during the round: the ones after it are still told
+    local listeners = {}
+    for i, fn in ipairs(self.listeners) do listeners[i] = fn end
+    for _, fn in ipairs(listeners) do pcall(fn, event) end
 end
 
 function Queue:find(key, chapter_id)
@@ -382,17 +385,45 @@ function Queue:_promote(key, chapter_id, info)
     return promoted
 end
 
+--- Qualcuno aspetta di aprire questo capitolo (la finestra «Preparazione del capitolo»).
+function Queue:_awaited(job)
+    return job.interactive and self.callbacks[callback_key(job.key, job.chapter)] ~= nil
+end
+
+--- Il capitolo in corso lascia il posto a un altro; le pagine arrivate restano:
+-- - quello preparato da solo (T-8), a qualunque altro;
+-- - quello aperto in anticipo (T-7), a uno che l'utente aspetta adesso: l'ha lasciato a
+--   metà, o ha toccato «Capitolo successivo». Mai se le pagine ci sono già tutte.
+function Queue:_give_way()
+    local current = self.current
+    local job = current and current.job
+    if not job or not (job.prefetch or job.early) or self:_awaited(job) then return end
+    local other = self:_next_job()
+    if not other or other.prefetch then return end
+    if not job.prefetch then
+        local p = self:_partial(current.progress_path)
+        if not self:_awaited(other) or p and p.done >= p.total then return end
+        job.partial = p or job.partial
+    end
+    self:_stop_current()
+    job.state = "queued"
+end
+
 --- Prossimo capitolo da scaricare: prima le letture richieste adesso; con la coda
 -- in pausa soltanto quelle. Quello che Tascabile prepara da solo (T-8) parte se non c'è
 -- nient'altro da scaricare, nemmeno in attesa di una fonte.
 function Queue:_next_job()
     local now, open = self.clock(), next(self.breakers) ~= nil
+    local reading
     for _, job in ipairs(self.store.data.jobs) do
         -- T-7: a chapter already open in part waits for the network like the others
         if job.state == "queued" and job.interactive and not (job.early and open and self:_blocked(job, now)) then
-            return job
+            -- the one the user is waiting for, before those left halfway
+            if self:_awaited(job) then return job end
+            reading = reading or job
         end
     end
+    if reading then return reading end
     if self.paused then return nil end
     local ahead, others
     for _, job in ipairs(self.store.data.jobs) do
@@ -596,19 +627,16 @@ function Queue:_requeue_sources_back()
 end
 
 function Queue:start()
-    -- T-8: a chapter prepared on its own leaves the place to any other; its pages stay
-    local ahead = self.current and self.current.job
-    if ahead and ahead.prefetch and not self.ctx.update_installing then
-        local other = self:_next_job()
-        if other and not other.prefetch then
-            self:_stop_current()
-            ahead.state = "queued"
-        end
-    end
+    if not self.ctx.update_installing then self:_give_way() end
     -- paused: _next_job only returns a chapter asked for reading (N-07)
     if self.current or self.ctx.update_installing then return end
     self:_requeue_sources_back()
     local job = self:_next_job()
+    if job and job.prefetch and not self:_can_prefetch() then
+        -- T-8: the network went away (or the switch was turned off) while it was in line
+        self:drop_prefetch()
+        job = nil
+    end
     if not job then return self:_idle() end
     self.waiting, self.wake_token = nil, nil
     local ctx = self.ctx
@@ -712,13 +740,19 @@ function Queue:start()
         info.at, info.temporary = self.clock(), temporary or nil
         local split_at = info.split_at
         info.split_at = nil
+        local early = self.early_files[info.path]
+        if early and info.size and fs.size(info.path) ~= info.size then
+            -- never seen: the early copy took the place of the finished chapter. It has
+            -- placeholders inside: not a downloaded chapter
+            self:_drop_early(job)
+            return self:_fail(job, { kind = "integrity", message = "Il capitolo non è stato salvato per intero." }, cb)
+        end
         local registered, register_err = ctx.library:set_download(job.key, job.chapter, info)
         if not registered then
             -- T-12: a CBZ nobody knows about would stay forever (and come back as «(2)»)
             if info.path then self:_remove_unregistered(info.path) end
             return self:_fail(job, { kind = "fs", message = register_err }, cb)
         end
-        local early = self.early_files[info.path]
         if early then early:finish(info.pages, split_at) end
         if temporary then self:_remember_name(info.path, job, info.at) end
         self:_complete(job, info, cb)
@@ -795,7 +829,11 @@ function Queue:open_early(key, chapter_id, need)
         end
         local Early = require("tascabile/downloads/early")
         local err
-        early, err = Early.create({ path = path, work = current.work, done = p.done, total = p.total, split = current.split })
+        early, err = Early.create({ path = path, work = current.work, done = p.done, total = p.total, split = current.split,
+            still = function()
+                local now = self:_arrived(job)
+                return self.current == current and now ~= nil and now.done < now.total
+            end })
         if not early then
             require("tascabile/util/log").warn("anteprima del capitolo non creata:", tostring(err))
             return nil
@@ -858,14 +896,27 @@ function Queue:drop_prefetch()
     end
 end
 
+--- Interruttore acceso e rete già presente.
+function Queue:_can_prefetch()
+    local offline = self.offline or require("tascabile/network/status").offline
+    return self.ctx.settings:get("prepare_next") and not offline() or false
+end
+
+--- L'interruttore «Prepara il capitolo successivo»: spento, ferma anche quello in corso.
+function Queue:set_prepare_next(on)
+    self.ctx.settings:set("prepare_next", on)
+    if on then return end
+    self:drop_prefetch()
+    self:_notify({ type = "change" })
+    self:start()
+end
+
 --- Prepara nella cache un capitolo che nessuno ha chiesto: dopo tutti gli altri, mai con
 -- la coda in pausa o senza rete (non la accende), uno solo alla volta, senza avvisi se
 -- non riesce. `size`: byte del capitolo in lettura, per non riempire la cache.
 function Queue:prefetch(key, chapter_id, size)
     local ctx = self.ctx
-    if self.paused or not ctx.settings:get("prepare_next") then return false end
-    local offline = self.offline or require("tascabile/network/status").offline
-    if offline() then return false end
+    if self.paused or not self:_can_prefetch() then return false end
     if self:find(key, chapter_id) or ctx.library:download(key, chapter_id) then return false end
     local entry = ctx.library:get(key)
     if not entry or entry.source == "local" or not ctx:source(entry.source) then return false end

@@ -359,7 +359,7 @@ function More:rows()
     end })
     row({ title = "Prepara il capitolo successivo", subtitle = "Mentre leggi, nella cache; solo con il Wi-Fi già acceso",
         right = on_off(s:get("prepare_next")), switch = s:get("prepare_next") and true or false,
-        callback = function() s:set("prepare_next", not s:get("prepare_next")) app:save_data(s) app:refresh() end })
+        callback = function() app.ctx.queue:set_prepare_next(not s:get("prepare_next")) app:save_data(s) app:refresh() end })
     row({ title = "Spazio libero minimo", subtitle = "I download si fermano sotto questa soglia",
         right = s:get("min_free_mb") .. " MB", callback = function()
         local choices = {}

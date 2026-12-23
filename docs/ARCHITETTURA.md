@@ -144,11 +144,18 @@ percorso del CBZ definitivo.
 - Serve spazio per pagine, anteprima e CBZ insieme: se manca si aspetta il capitolo intero. Alla
   partenza `Queue.new` toglie le anteprime rimaste; se KOReader ne sta riaprendo una
   (`left_early`), il capitolo si richiede.
+- (0.49.2) Il capitolo che l'utente aspetta passa davanti a uno aperto in anticipo e lasciato a metà
+  (`Queue:_give_way`): le pagine restano e quello riprende dopo.
+- (0.49.2) KOReader ricorda le pagine disegnate per file, data e numero: ogni versione dell'anteprima
+  ha una data sua, a passi di due secondi (vfat) e nel passato, così non coincide con il CBZ finito.
+- (0.49.2) L'anteprima non prende il suo posto se le pagine sono già tutte arrivate, e alla
+  registrazione un file di dimensione diversa da quella del worker non è un capitolo scaricato.
 
 *Capitolo successivo da solo (0.49.0, T-8).* `Queue:prefetch` mette in coda un lavoro `prefetch`,
 temporaneo e invisibile (`Queue:jobs`, `state`, `pending_count`): parte solo se non c'è altro in coda,
 lascia il posto a qualunque richiesta (le pagine restano) e se fallisce sparisce senza avvisi, senza
-pausa e senza attese. Toccato dall'utente diventa una lettura normale.
+pausa e senza attese. Toccato dall'utente diventa una lettura normale («Annulla» lo toglie). Rete e
+interruttore si ricontrollano quando arriva il suo turno; spegnere l'interruttore lo ferma subito.
 
 ### ADR-004 — Rete in sottoprocessi annullabili
 LuaSocket è bloccante. Ogni richiesta (ricerca, scheda, copertina, capitolo) gira in

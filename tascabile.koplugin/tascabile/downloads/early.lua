@@ -51,7 +51,19 @@ local function page_parts(self, present, i)
     return { { name = page.name, path = fs.join(self.work, page.name), crc = type(meta) == "table" and meta.crc or nil } }
 end
 
---- Crea l'anteprima. opts = { path, work, done, total, split = divide le doppie pagine }.
+--- Una data diversa per ogni versione dell'anteprima. KOReader ricorda le pagine già
+-- disegnate per file, data e numero, e la memoria del Kindle può segnare le date di due in
+-- due secondi: senza, dopo una ricarica resterebbe a schermo il segnaposto. Date di ieri,
+-- così non coincidono con quella del capitolo finito.
+local last_date = 0
+local function stamp(path)
+    last_date = math.max(last_date + 2, os.time() - 86400)
+    if fs.lfs and fs.lfs.touch then fs.lfs.touch(path, last_date, last_date) end
+end
+
+--- Crea l'anteprima. opts = { path, work, done, total, split = divide le doppie pagine,
+-- still = false quando le pagine sono arrivate tutte (il capitolo definitivo sta per
+-- prendere il suo posto) }.
 -- `path` non deve esistere: se c'è già, il capitolo definitivo è arrivato prima.
 -- @return anteprima, oppure nil, errore
 function Early.create(opts)
@@ -81,9 +93,11 @@ function Early.create(opts)
     -- the mark first: from here on the worker knows whose the file at the destination is
     ok, xerr = fs.write_atomic(Worker.early_mark(self.work), "1", { sync = false })
     if not ok then return fail(xerr) end
-    if fs.exists(opts.path) then return fail("il capitolo è già pronto") end
+    if fs.exists(opts.path) or opts.still and not opts.still() then return fail("il capitolo è già pronto") end
     ok, xerr = os.rename(tmp, opts.path)
     if not ok then return fail(xerr) end
+    stamp(opts.path)
+    self.placed = true
     return self
 end
 
@@ -100,6 +114,8 @@ function Early:extend(done)
     local ready, starts, files, added = self.ready, {}, {}, {}
     local function undo(err)
         for _, name in ipairs(added) do self.zip:remove(name) end
+        -- the index goes back after what was written: who opens the file again finds it whole
+        if self.placed then self.zip:finish() end
         return nil, err
     end
     for i = self.done + 1, done do
@@ -128,6 +144,7 @@ function Early:extend(done)
     for i, page in pairs(starts) do self.starts[i] = page end
     if self.done == 0 then self.strip = Worker.is_strip(files) end
     self.done, self.ready = done, ready
+    if self.placed then stamp(self.path) end
     return true
 end
 

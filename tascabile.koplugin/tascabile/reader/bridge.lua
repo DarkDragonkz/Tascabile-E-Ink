@@ -261,8 +261,9 @@ function Bridge.wait_page(ctx, opts)
     if stopped() then return problem(stopped()) end
     local function tick()
         if not reader_is_current(reader, document) then return message:dismiss() end
-        -- one more than the page asked, so the next one is there too
-        if queue:extend_early(path, math.min(orig + 1, early.total - 1)) then
+        -- one more than the page asked, so the next one is there too; never less than the
+        -- page itself (the last one comes with the finished chapter)
+        if queue:extend_early(path, math.max(orig, math.min(orig + 1, early.total - 1))) then
             message:dismiss()
             return reload()
         end
@@ -375,6 +376,8 @@ function Bridge.read(ctx, key, chapter_id, opts)
         local available = ctx.library:download(key, chapter_id)
         if available then return done(available) end
         local existing = queue:find(key, chapter_id)
+        -- T-8: prepared on its own, so nobody's download: «Annulla» takes it away
+        if existing and existing.prefetch then existing = nil end
         -- interactive: downloaded now even with the queue paused, which stays paused
         -- (it used to be resumed here, and the whole queue started again: N-07)
         queue:enqueue(key, { chapter_id }, {
