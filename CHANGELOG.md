@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.49.1] — 2026-12-23
+
+### Corretto
+
+- **KOReader che riparte dentro un capitolo online** (l'ultimo file aperto, dopo una chiusura
+  improvvisa): il pannello di LibriMela mostra subito serie, capitolo e copertina. Prima c'era il
+  codice del file finché non si passava dalla Home.
+
 ## [0.49.0] — 2026-12-23
 
 Dall'intervista sull'interfaccia: i capitoli online si aprono subito.

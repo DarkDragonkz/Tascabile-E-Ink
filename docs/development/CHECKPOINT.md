@@ -361,6 +361,11 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (SHA-256, «Riavvia»). Dopo: Esplora con la riga a tutta larghezza, scheda con una riga sola,
   0 ERROR, 0 mutation; `anilist_sync.lua` cambia solo `_backup_day` e `pulled_at`. Pacchetto
   rifatto dal tag: 116/116 file uguali.
+- **0.49.1 (23/12/2026): nome del capitolo quando KOReader riparte nel lettore.** `main.lua`:
+  `register_in_librimela` anche dall'istanza del lettore (prima solo dal FileManager);
+  `open_for_host` passa dall'ultima finestra del FileManager (`shared.host`), mai dal lettore, che
+  altrimenti resterebbe in memoria. 527 test, luacheck 0. Nell'emulatore: chiusura forzata,
+  ripartenza sul capitolo, pannello con serie e capitolo, poi Home ed Esplora.
 - **0.49.0 (23/12/2026): leggere mentre scarica (T-7) e capitolo successivo da solo (T-8).**
   `downloads/early.lua`, `zip.grow`, `Queue:open_early` / `extend_early` / `prefetch`,
   `Bridge.wait_page` / `reload_early`, `main.lua` `watch_early` / `need_page` / `prepare_next`; scelte
