@@ -266,6 +266,39 @@ T.test("LibriMela: il fornitore si registra in LibriMela", function()
     if not ok then error(err, 0) end
 end)
 
+T.test("0.49.1: KOReader riparte dentro un capitolo online: il fornitore si registra già dal lettore", function()
+    local ctx = new_context("lm-reader-first")
+    local op = add_series(ctx, "mangaworld", "1/one-piece", "One Piece", "manga", 30)
+    local path = ctx:online_dir() .. "/" .. require("tascabile/storage/online_names").file_name(op, "c2")
+    ctx:online_names():remember(path, op, "c2", 5000, "Capitolo 2")
+    local reg = fake_librimela()
+    with_librimela(reg, function()
+        local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+        Plugin._shared.ctx = ctx
+        local function ui(file)
+            return { menu = { registerToMainMenu = function() end }, handleEvent = function() end,
+                document = file and { file = file, getPageCount = function() return 24 end } or nil }
+        end
+        local reader = Plugin:new({ ui = ui(path) })
+        local p = reg.providers.tascabile
+        T.ok(p, "registrato senza passare dal FileManager")
+        T.eq(p.owns(path), true)
+        local d = p.describe(path)
+        T.eq(d and d.series, "One Piece")
+        T.eq(d and d.chapter, "Capitolo 2")
+        T.eq(Plugin._shared.host, nil, "il lettore non viene trattenuto")
+        -- then the file manager: the same registration, and LibriMela opens from its window
+        local opened = {}
+        reader.open = function() opened[#opened + 1] = "lettore" end
+        local fm = Plugin:new({ ui = ui() })
+        fm.open = function(_, key, tab) opened[#opened + 1] = key or tab end
+        T.eq(reg.providers.tascabile, p, "una registrazione sola")
+        p.open(op, { origin = "home" })
+        T.eq(table.concat(opened, ","), op)
+    end)
+    require("tascabile/reader/bridge").state.reopen = false
+end)
+
 T.test("Senza SimpleUI (0.37.0): il fornitore va solo in LibriMela, l'estensione di SimpleUI è ignorata", function()
     local ctx = new_context("lm-no-sui")
     add_series(ctx, "weebcentral", "01ABC", "Berserk", "manga", 5)

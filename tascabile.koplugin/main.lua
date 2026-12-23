@@ -52,9 +52,29 @@ local function bridge()
     return require("tascabile/reader/bridge")
 end
 
+--- Apre Tascabile per conto di LibriMela, dall'ultima finestra del FileManager. Mai
+-- dall'istanza del lettore: chi si registra resta per tutta la sessione e terrebbe vivo
+-- il documento chiuso.
+local function open_for_host(series_key, tab, opts)
+    return (shared.host or Tascabile):open(series_key, tab, opts)
+end
+
+--- Le serie salvate nella Home e nella Libreria di LibriMela (Content API) e, nel suo
+-- lettore, il nome del capitolo (`describe`). Anche dal lettore (0.49.1): KOReader può
+-- ripartire dentro un capitolo senza passare dal FileManager. Una registrazione sola per
+-- sessione; senza LibriMela non succede niente.
+local function register_in_librimela()
+    pcall(function()
+        require("tascabile/ui/components").ICON_DIR = (plugin_dir or "plugins/tascabile.koplugin") .. "/icons"
+        require("tascabile/ui/librimela_library").register(context, open_for_host)
+    end)
+end
+
 function Tascabile:init()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
+    if not self.ui.document then shared.host = self end
+    register_in_librimela()
     if not self.ui.document then
         -- KOReader's PluginLoader wraps a plugin's on* handlers in callable tables
         -- (HandlerSandbox), while LibriMela 4.1.1 offers its «Tascabile» row in Altro ›
@@ -94,14 +114,6 @@ function Tascabile:init()
                 if not ok then logger.warn("Tascabile: pulizia delle copertine non riuscita:", err) end
             end)
         end
-        -- the saved series in LibriMela's Home and Libreria (Content API); without
-        -- LibriMela nothing registers
-        pcall(function()
-            require("tascabile/ui/components").ICON_DIR = (plugin_dir or "plugins/tascabile.koplugin") .. "/icons"
-            require("tascabile/ui/librimela_library").register(context, function(series_key, tab, opts)
-                self:open(series_key, tab, opts)
-            end)
-        end)
         local Bridge = bridge()
         local failed = Bridge.file_manager_ready()
         local state = Bridge.state
