@@ -368,6 +368,8 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   il suo test fallisce, tranne una guardia ridondante in `_give_way`), luacheck 0. Nell'emulatore con
   rete finta: ferma a 23 di 24 con e senza rete, nessuna ricarica, poi una sola; 00.04 aperto con
   00.02 a metà; archivi integri, 0 ERROR.
+  E-3 del 23/12/2026: 0.49.0 → 0.49.2 dalla release vera, SHA-256 verificato, versione dopo il
+  riavvio, statistiche uguali, 0 ERROR, 0 mutation. Pacchetto rifatto dal tag: 118/118 file uguali.
 - **0.49.1 (23/12/2026): nome del capitolo quando KOReader riparte nel lettore.** `main.lua`:
   `register_in_librimela` anche dall'istanza del lettore (prima solo dal FileManager);
   `open_for_host` passa dall'ultima finestra del FileManager (`shared.host`), mai dal lettore, che
