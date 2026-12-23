@@ -364,7 +364,7 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
 - **0.49.2 (23/12/2026): correzioni dalla revisione della 0.49.0.** `Bridge.wait_page` (l'ultima
   pagina chiedeva la penultima: ricarica continua), `Queue:_give_way` / `_awaited` /
   `_can_prefetch` / `set_prepare_next`, `Early` (data propria, `still`, indice riscritto dopo un
-  errore), `Tascabile:onSaveSettings`; scelte in ADR-003. 539 test (12 nuovi; tolta ogni correzione,
+  errore), `Tascabile:onSaveSettings`; scelte in ADR-003. 542 test (15 nuovi; tolta ogni correzione,
   il suo test fallisce, tranne una guardia ridondante in `_give_way`), luacheck 0. Nell'emulatore con
   rete finta: ferma a 23 di 24 con e senza rete, nessuna ricarica, poi una sola; 00.04 aperto con
   00.02 a metà; archivi integri, 0 ERROR.
