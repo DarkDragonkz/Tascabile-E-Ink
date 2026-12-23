@@ -361,6 +361,13 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (SHA-256, «Riavvia»). Dopo: Esplora con la riga a tutta larghezza, scheda con una riga sola,
   0 ERROR, 0 mutation; `anilist_sync.lua` cambia solo `_backup_day` e `pulled_at`. Pacchetto
   rifatto dal tag: 116/116 file uguali.
+- **0.49.2 (23/12/2026): correzioni dalla revisione della 0.49.0.** `Bridge.wait_page` (l'ultima
+  pagina chiedeva la penultima: ricarica continua), `Queue:_give_way` / `_awaited` /
+  `_can_prefetch` / `set_prepare_next`, `Early` (data propria, `still`, indice riscritto dopo un
+  errore), `Tascabile:onSaveSettings`; scelte in ADR-003. 539 test (12 nuovi; tolta ogni correzione,
+  il suo test fallisce, tranne una guardia ridondante in `_give_way`), luacheck 0. Nell'emulatore con
+  rete finta: ferma a 23 di 24 con e senza rete, nessuna ricarica, poi una sola; 00.04 aperto con
+  00.02 a metà; archivi integri, 0 ERROR.
 - **0.49.1 (23/12/2026): nome del capitolo quando KOReader riparte nel lettore.** `main.lua`:
   `register_in_librimela` anche dall'istanza del lettore (prima solo dal FileManager);
   `open_for_host` passa dall'ultima finestra del FileManager (`shared.host`), mai dal lettore, che

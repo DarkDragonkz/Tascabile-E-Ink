@@ -4,6 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+## [0.49.2] — 2026-12-23
+
+### Corretto
+
+- **Ultima pagina ancora in arrivo**: il capitolo si ricaricava di continuo finché la pagina non
+  c'era, anche senza rete. Ora aspetta e si ricarica una volta sola.
+- **Un altro capitolo aperto** mentre il precedente, lasciato a metà, si sta ancora scaricando:
+  parte subito. Le pagine del primo restano e il download riprende dopo.
+- **«Prepara il capitolo successivo» spento** ferma anche il capitolo in preparazione. Se nel
+  frattempo manca la rete, non ci prova.
+- **«Annulla»** su un capitolo che si stava preparando da solo non lo lascia più tra i download.
+- Chiudendo su una pagina in arrivo, KOReader ricorda l'ultima pagina arrivata davvero.
+- Leggere mentre scarica resiste meglio agli errori di scrittura, e un capitolo incompleto non può
+  risultare scaricato.
+
 ## [0.49.1] — 2026-12-23
 
 ### Corretto
