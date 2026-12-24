@@ -4,10 +4,11 @@
 # Uso (dentro WSL):
 #   emulatore.sh sync              copia il plugin di questo repository in ~/koplugins
 #   emulatore.sh start [DEVICE]    sync + avvia l'emulatore senza finestra (Xvfb :77);
-#                                  DEVICE = colorsoft (1264x1680, 300 dpi, colori, predefinito)
+#                                  DEVICE = colorsoft (1272x1696, 300 dpi, colori, predefinito)
 #                                         | paperwhite (1072x1448, 300 dpi, bianco e nero:
 #                                           Paperwhite 3/4, il più piccolo supportato)
 #                                         | paperwhite5 (1236x1648, bianco e nero)
+#                                         | paperwhite2024 (1264x1680, bianco e nero)
 #                                  resta in primo piano finché l'emulatore gira
 #   emulatore.sh stop              chiude emulatore e Xvfb
 #   emulatore.sh tap X Y           tocco (clic) alle coordinate dello schermo
@@ -28,13 +29,11 @@ REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 OUT="${OUT:-$KODEV/out/tascabile}"
 DEVICE="${2:-colorsoft}"
 [ "${1:-}" = start ] || DEVICE="$(cat "$KODEV/out/tascabile/device" 2>/dev/null || echo colorsoft)"
+source "$REPO/scripts/devices.sh"
 case "$DEVICE" in
-    colorsoft) W=1264 H=1680 COLOR=true ;;
-    paperwhite) W=1072 H=1448 COLOR=false ;;
-    paperwhite5) W=1236 H=1648 COLOR=false ;;
-    *) echo "dispositivo sconosciuto: $DEVICE"; exit 64 ;;
+    paperwhite) device_size paperwhite3 ;;
+    *) device_size "$DEVICE" ;;
 esac
-DPI=300
 # one profile per device: colour rendering and screen-dependent caches stay separate
 KO_HOME_TASC="${KO_HOME_TASC:-$KODEV/ko_home_tascabile_$DEVICE}"
 DISP=:77

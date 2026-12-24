@@ -1564,7 +1564,8 @@ T.test("Senza SimpleUI (0.37.0): con SimpleUI e LibriMela caricati insieme, le s
 end)
 
 T.test("UI: Mela × Colorsoft e Paperwhite, a colori e in bianco e nero: tutto entra nello schermo", function()
-    local sizes = { { 1264, 1680, "Colorsoft" }, { 1072, 1448, "Paperwhite" } }
+    local sizes = { { 1272, 1696, "Colorsoft" }, { 1264, 1680, "Paperwhite 2024" },
+        { 1236, 1648, "Paperwhite 5" }, { 1072, 1448, "Paperwhite" } }
     local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
     local saved = { style = ctx.settings:get("style"), theme = ctx.settings:get("theme"), color_mode = ctx.settings:get("color_mode"),
         library_view = ctx.settings:get("library_view"), library_columns = ctx.settings:get("library_columns") }
@@ -1845,7 +1846,7 @@ T.test("X-4 e X-6: «⋯» dove c'è un tocco lungo, e il dito gira le pagine ov
     T.eq(app:current().page, 1, "a destra: pagina prima, e sulla prima si resta")
     T.eq(app:current().title, "Prova")
     app:pop()
-    T.contains(S.render(C.pager(app.theme, 1264, 1, 8, function() end)), "scorri col dito")
+    T.contains(S.render(C.pager(app.theme, 1272, 1, 8, function() end)), "scorri col dito")
 end)
 
 T.test("X-2: le attese dicono che cosa si carica, da quanto o quanto manca, e «Annulla» le ferma", function()
@@ -2316,7 +2317,7 @@ end)
 T.test("Griglie: colonne secondo lo spazio", function()
     local Grid = require("tascabile/ui/grid")
     -- narrow space: fewer columns only on screen
-    T.eq(Grid.columns(1264, 4), 4)
+    T.eq(Grid.columns(1272, 4), 4)
     T.ok(Grid.columns(420, 4) < 4, "colonna stretta: meno copertine")
     T.eq(Grid.columns(120, 3), 1)
 end)
@@ -2347,7 +2348,7 @@ T.test("Altro: gruppi e nessun titolo di sezione isolato in fondo a una pagina",
     T.eq(pages[1].continued, nil)
     local saved_w, saved_h = S.SCREEN_W, S.SCREEN_H
     local test_ctx = new_context(T.tmpdir("ui-more"))
-    for _, size in ipairs({ { 1264, 1680 }, { 1072, 1448 }, { 1264, 900 } }) do
+    for _, size in ipairs({ { 1272, 1696 }, { 1072, 1448 }, { 1272, 900 } }) do
         S.SCREEN_W, S.SCREEN_H = size[1], size[2]
         for _, integrated in ipairs({ false }) do -- inside LibriMela: see the UI API tests
             local a = App:new({ ctx = test_ctx })
@@ -4069,14 +4070,14 @@ T.test("Ricerca: i risultati segnano le serie già in Libreria", function()
             { source = "mangaworld", id = "2278/berserk", title = "Berserk" },
             { source = "mangaworld", id = "9/altro", title = "Un altro manga" },
         } } } }
-        local txt = S.render(s:build(1264, 1400))
+        local txt = S.render(s:build(1272, 1400))
         local _, marks = txt:gsub("In Libreria", "")
         T.eq(marks, 1, id .. ": solo la serie già in Libreria è segnata (" .. txt:gsub("\n", " | ") .. ")")
         -- «Mostra tutti»: the catalogue of the search marks it too
         local Catalog = require("tascabile/ui/screens/catalog")
         local cat = Catalog.new(app, { source = ctx:source("mangaworld"), query = "berserk" })
         cat.items, cat.has_more = s.groups[1].result.items, false
-        txt = S.render(cat:build(1264, 1400))
+        txt = S.render(cat:build(1272, 1400))
         _, marks = txt:gsub("In Libreria", "")
         T.eq(marks, 1, id .. ": catalogo della ricerca (" .. txt:gsub("\n", " | ") .. ")")
     end
@@ -4094,7 +4095,7 @@ T.test("0.45.0: Ricerca a file di copertine, Catalogo con etichetta e capsule de
         { source = ctx:source("atsu"), result = { items = {} } },
         { source = ctx:source("weebcentral"), loading = true },
     }
-    local strips = s:build_strips(1264, 1500)
+    local strips = s:build_strips(1272, 1500)
     T.ok(strips ~= nil, "le copertine entrano")
     local txt = S.render(strips)
     T.contains(txt, "MANGAWORLD · 9+ RISULTATI")
@@ -4103,10 +4104,10 @@ T.test("0.45.0: Ricerca a file di copertine, Catalogo con etichetta e capsule de
     T.contains(txt, "Ricerca in corso…")
     T.ok(strips:getSize().h <= 1500, "entro l'altezza")
     -- X-2: over them how many sources answered, until the last one has
-    T.eq(S.render(s:build(1264, 1500)), "Cerco · 2 di 3 fonti\nAnnulla\n" .. txt, "la schermata usa le file di copertine")
+    T.eq(S.render(s:build(1272, 1500)), "Cerco · 2 di 3 fonti\nAnnulla\n" .. txt, "la schermata usa le file di copertine")
     -- too low for covers: the list as before
-    T.eq(s:build_strips(1264, 300), nil, "troppo bassa: l'elenco")
-    T.ok(s:build(1264, 300) ~= nil)
+    T.eq(s:build_strips(1272, 300), nil, "troppo bassa: l'elenco")
+    T.ok(s:build(1272, 300) ~= nil)
     -- «Mostra tutti ›» opens the source's search
     local before = #app:stack()
     S.tap(strips, "Mostra tutti")
@@ -4118,18 +4119,18 @@ T.test("0.45.0: Ricerca a file di copertine, Catalogo con etichetta e capsule de
     local src = ctx:source("mangaworld")
     local cat = Catalog.new(app, { source = src, listing = { id = "x", title = "Tutti" } })
     cat.items, cat.has_more = { items[1], items[2] }, false
-    txt = S.render(cat:build(1264, 1500))
+    txt = S.render(cat:build(1272, 1500))
     T.contains(txt, "MANGAWORLD · 2 TITOLI")
     local def = src.filters[1]
     T.contains(txt, def.title .. ": Qualsiasi", "una capsula per filtro")
     T.ok(not txt:find("Azzera", 1, true), "«Azzera» solo con un filtro scelto")
     cat.filters[def.id] = def.options[1][1]
-    txt = S.render(cat:build(1264, 1500))
+    txt = S.render(cat:build(1272, 1500))
     T.contains(txt, def.title .. ": " .. def.options[1][2])
     T.contains(txt, "Azzera")
     -- a chip opens the choice of its filter
     S.shown = {}
-    S.tap(cat:build(1264, 1500), def.title .. ": ")
+    S.tap(cat:build(1272, 1500), def.title .. ": ")
     T.eq(S.last("buttons") and S.last("buttons").title, def.title)
     cat.left = true
     app:cancel_tasks(cat)
@@ -4144,7 +4145,7 @@ T.test("Griglie: copertine grandi quanto la colonna e titoli interi", function()
     end
     for _, case in ipairs({ { "libreria", 4 }, { "libreria", 3 } }) do
         C.set_style(case[1])
-        local w, h = 1264, 1300
+        local w, h = 1272, 1300
         local cols = Grid.columns(w, case[2], h)
         local grid, L = Grid.build(app, app:current(), items, 1, w, h, cols, { on_tap = function() end })
         local col_w = math.floor((w - C.px(16) * 2 - C.px(14) * (cols - 1)) / cols)
@@ -4967,7 +4968,7 @@ T.test("Menu «…» della serie: foglio Mela anche in orizzontale, nessuna voce
     local W, H = S.SCREEN_W, S.SCREEN_H
     local style = ctx.settings:get("style")
     local ok, err = pcall(function()
-        for _, size in ipairs({ { "Colorsoft", 1680, 1264 }, { "Paperwhite", 1448, 1072 }, { "Colorsoft verticale", 1264, 1680 } }) do
+        for _, size in ipairs({ { "Colorsoft", 1696, 1272 }, { "Paperwhite", 1448, 1072 }, { "Colorsoft verticale", 1272, 1696 } }) do
             S.SCREEN_W, S.SCREEN_H = size[2], size[3]
             ctx.settings:set("style", Style.DEFAULT)
             local a = App:new({ ctx = ctx })
@@ -5167,7 +5168,7 @@ T.test("Elenchi di scelte (31 generi) in orizzontale: un solo elenco, niente «A
     local ok, err = pcall(function()
         local choices = {}
         for i = 1, 31 do choices[i] = { text = "Genere " .. i, callback = function() end } end
-        for _, size in ipairs({ { "Mela Colorsoft", 1680, 1264 }, { "Mela Paperwhite", 1448, 1072 } }) do
+        for _, size in ipairs({ { "Mela Colorsoft", 1696, 1272 }, { "Mela Paperwhite", 1448, 1072 } }) do
             S.SCREEN_W, S.SCREEN_H = size[2], size[3]
             ctx.settings:set("style", Style.DEFAULT)
             local a = App:new({ ctx = ctx })
@@ -5205,7 +5206,7 @@ T.test("Menu «…» della serie dentro LibriMela: foglio di LibriMela, ultime v
         api[f] = function() return nil end
     end
     local ok, err = pcall(function()
-        S.SCREEN_W, S.SCREEN_H = 1680, 1264
+        S.SCREEN_W, S.SCREEN_H = 1696, 1272
         package.loaded[LM.MODULE] = api
         -- Tascabile opened inside LibriMela (only the menu, nothing drawn)
         local a = App:new({ ctx = ctx })
@@ -5241,9 +5242,9 @@ end)
 
 T.test("UI: in orizzontale Esplora, Altro, Download, catalogo e scheda serie entrano nello schermo", function()
     local Grid = require("tascabile/ui/grid")
-    T.eq(Grid.columns(1264, 3, 1500), 3, "verticale: la scelta dell'utente")
+    T.eq(Grid.columns(1272, 3, 1500), 3, "verticale: la scelta dell'utente")
     local W, H = S.SCREEN_W, S.SCREEN_H
-    S.SCREEN_W, S.SCREEN_H = 1696, 1264
+    S.SCREEN_W, S.SCREEN_H = 1696, 1272
     local ok, err = pcall(function()
         T.eq(Grid.columns(1696, 3, 900), 4, "orizzontale (Colorsoft): 3 colonne diventano 4")
         T.eq(Grid.columns(1696, 2, 900), 3)
@@ -5333,7 +5334,7 @@ T.test("AniList: fonti collegate, Tracking, account, Gestisci fonti e manga non 
         local wc = lib:upsert({ source = "weebcentral", id = "01J76XY/berserk", title = "Berserk", lang = "en", kind = "manga", anilist_id = 30002 }).key
         lib:link(mw, wc)
         T.eq(#lib:members(mw), 2, "due fonti unite")
-        for _, size in ipairs({ { 1264, 1680 }, { 1072, 1448 } }) do
+        for _, size in ipairs({ { 1272, 1696 }, { 1072, 1448 } }) do
             S.SCREEN_W, S.SCREEN_H = size[1], size[2]
             local label = size[1] .. "x" .. size[2]
             local a = App:new({ ctx = test_ctx })
@@ -5705,7 +5706,7 @@ T.test("Gestione delle fonti (Mela): al massimo 3 pagine, senza interruttori 18+
         ctx.settings:set_source_enabled(def.id, true)
     end
     local ok, err = pcall(function()
-        for _, size in ipairs({ { "Colorsoft", 1264, 1680 }, { "Paperwhite", 1236, 1648 }, { "Paperwhite 7", 1072, 1448 } }) do
+        for _, size in ipairs({ { "Colorsoft", 1272, 1696 }, { "Paperwhite", 1236, 1648 }, { "Paperwhite 7", 1072, 1448 } }) do
             S.SCREEN_W, S.SCREEN_H = size[2], size[3]
             ctx.settings:set("style", Style.DEFAULT)
             local a = App:new({ ctx = ctx })
@@ -5790,7 +5791,7 @@ T.test("§1.2: ogni schermata sta nell'altezza che riceve (stili, Paperwhite, or
             a:pop()
         end
     end
-    local sizes = { { "Colorsoft", 1264, 1680 }, { "Paperwhite", 1236, 1648 }, { "orizzontale", 1680, 1264 } }
+    local sizes = { { "Colorsoft", 1272, 1696 }, { "Paperwhite", 1236, 1648 }, { "orizzontale", 1696, 1272 } }
     for _, size in ipairs(sizes) do
         S.SCREEN_W, S.SCREEN_H = size[2], size[3]
         for _, style in ipairs({ Style.DEFAULT }) do
@@ -6628,35 +6629,35 @@ T.test("0.44.2: dentro LibriMela 4.11+ gruppi piatti e testata «‹ titolo» co
     LMod.v19 = function(name) if name and not api[name] then return nil end return api end
     C.set_style("librimela")
     local ok, err = pcall(function()
-        T.eq(C.group_inner_w(1264), 1264 - 120, "righe larghe quanto la pagina meno il margine di LibriMela")
-        local g = C.group(theme, 1264, { C.text(theme, "Lettura", 17) })
+        T.eq(C.group_inner_w(1272), 1272 - 120, "righe larghe quanto la pagina meno il margine di LibriMela")
+        local g = C.group(theme, 1272, { C.text(theme, "Lettura", 17) })
         T.eq(g[1].width, 60, "il gruppo parte dal margine di LibriMela")
         T.eq(g[2].radius, nil, "niente scheda arrotondata")
         T.contains(S.render(g), "Lettura")
-        T.contains(S.render(C.group_header(theme, 1264, "Preferenze")), "CAPTION Preferenze", "didascalia di LibriMela")
+        T.contains(S.render(C.group_header(theme, 1272, "Preferenze")), "CAPTION Preferenze", "didascalia di LibriMela")
         local back = function() end
-        T.contains(S.render(C.large_header(theme, 1264, { title = "Aspetto", back = back })), "HEAD Aspetto")
+        T.contains(S.render(C.large_header(theme, 1272, { title = "Aspetto", back = back })), "HEAD Aspetto")
         T.eq(#heads, 1)
         T.eq(heads[1].o.back, back, "il titolo fa da indietro")
-        T.eq(C.large_header(theme, 1264, { title = "", back = back, keep_height = true }) ~= nil, true)
+        T.eq(C.large_header(theme, 1272, { title = "", back = back, keep_height = true }) ~= nil, true)
         T.eq(#heads, 1, "la pagina di una serie tiene la sua testata")
         -- 0.44.5: testo grigio e pulsanti insieme (Download «3 elementi»)
         local act = { { icon = "search", callback = function() end } }
-        C.large_header(theme, 1264, { title = "Download", back = back, trailing = "3 elementi", actions = act })
+        C.large_header(theme, 1272, { title = "Download", back = back, trailing = "3 elementi", actions = act })
         T.eq(#heads, 2)
         local right = heads[2].o.right
         T.ok(right ~= nil and type(right) ~= "string", "a destra un gruppo")
         T.contains(right and S.render(right) or "", "3 elementi", "il testo grigio resta accanto ai pulsanti")
-        C.large_header(theme, 1264, { title = "Download", back = back, trailing = "3 elementi" })
+        C.large_header(theme, 1272, { title = "Download", back = back, trailing = "3 elementi" })
         T.eq(heads[3].o.right, "3 elementi", "solo testo: lo disegna LibriMela")
         -- il limite del 40%: una parte destra più larga torna alla testata di Tascabile
         local wide = string.rep("risultati di MangaWorld ", 6)
-        local h = C.large_header(theme, 1264, { title = "Cerca", back = back, trailing = wide, actions = act })
+        local h = C.large_header(theme, 1272, { title = "Cerca", back = back, trailing = wide, actions = act })
         T.eq(#heads, 3, "parte destra oltre il 40%: niente testata di LibriMela")
         T.ok(h ~= nil, "resta la testata di Tascabile")
         T.contains(h and S.render(h) or "", "Cerca")
         LMod.v19 = function() return nil end
-        g = C.group(theme, 1264, { C.text(theme, "Lettura", 17) })
+        g = C.group(theme, 1272, { C.text(theme, "Lettura", 17) })
         T.eq(g[1].width, C.px(16), "LibriMela più vecchio: le schede di prima")
         T.ok(g[2].radius ~= nil, "LibriMela più vecchio: scheda arrotondata")
     end)

@@ -22,7 +22,8 @@
 #   emu-iso.sh sync                  copia il plugin di questo repository in $ISO
 #   emu-iso.sh start DEVICE PROFILO  sync + avvio senza finestra; DEVICE =
 #                                    colorsoft (1272x1696, colori) | paperwhite
-#                                    (1236x1648, bianco e nero); PROFILO = nome della
+#                                    (1236x1648, bianco e nero) | paperwhite3 | paperwhite5
+#                                    | paperwhite2024 (scripts/devices.sh); PROFILO = nome della
 #                                    cartella in $KODEV/ko_home_iso_* (creata se manca)
 #   emu-iso.sh stop                  chiude solo questo emulatore (pid salvati)
 #   emu-iso.sh tap X Y | hold X Y | swipe X1 Y1 X2 Y2 | key TASTO | type TESTO
@@ -38,7 +39,7 @@
 # Con FAKEGW=1, FAKEGW_SLOW=N limita a N byte/s le letture da Internet (es. GitHub), per
 # vedere l'avanzamento di un aggiornamento OTA.
 set -u
-case "${1:-}" in ""|-h|help) sed -n '2,39p' "$0"; exit 64 ;; esac
+case "${1:-}" in ""|-h|help) sed -n '2,40p' "$0"; exit 64 ;; esac
 if [ -z "${KODEV:-}" ] || [ -z "${DISP:-}" ]; then
     echo "passa KODEV (una cartella tua) e DISP (un display tuo, es. :77): vedi emu-iso.sh help"; exit 64
 fi
@@ -52,13 +53,7 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 x() { DISPLAY=$DISP "$@"; }
 
-device_size() {
-    case "$1" in
-        colorsoft) W=1272 H=1696 COLOR=true ;;
-        paperwhite) W=1236 H=1648 COLOR=false ;;
-        *) echo "dispositivo sconosciuto: $1"; exit 64 ;;
-    esac
-}
+source "$REPO/scripts/devices.sh"
 
 case "${1:-}" in
     setup)
@@ -89,7 +84,10 @@ case "${1:-}" in
     sync)
         rsync -a --delete "$REPO/tascabile.koplugin/" "$ISO/plugins/tascabile.koplugin/" ;;
     start)
-        device_size "${2:-colorsoft}"
+        case "${2:-colorsoft}" in
+            paperwhite) device_size paperwhite5 ;;
+            *) device_size "${2:-colorsoft}" ;;
+        esac
         prof="$KODEV/ko_home_iso_${3:-${2:-colorsoft}}"
         # NOSYNC=1: keep the installed plugin (e.g. an old release, to test updating)
         [ "${NOSYNC:-0}" = 1 ] || "$0" sync
@@ -136,7 +134,7 @@ case "${1:-}" in
             export FAKEGW_CA="$FGW/bundle.crt" FAKEGW_PORT=8443 FAKEGW_BLOCK="${FAKEGW_BLOCK:-1}"
             [ "$FAKEGW_BLOCK" = 1 ] || unset FAKEGW_BLOCK
         fi
-        LD_PRELOAD="$PRELOAD" EMULATE_READER_W=$W EMULATE_READER_H=$H EMULATE_READER_DPI=300 \
+        LD_PRELOAD="$PRELOAD" EMULATE_READER_W=$W EMULATE_READER_H=$H EMULATE_READER_DPI=$DPI \
             setsid ./luajit reader.lua -d "$prof/books" > "$OUT/emulator.log" 2>&1 < /dev/null &
         echo $! > "$OUT/reader.pid"
         sleep 3 # lets setsid detach before a short-lived `wsl` call ends and kills the session
@@ -155,5 +153,5 @@ case "${1:-}" in
     shot) x import -window root "$OUT/$2.png" && echo "$OUT/$2.png" ;;
     log) tail -n "${2:-40}" "$OUT/emulator.log" ;;
     errors) grep -nE 'ERROR|stack traceback|attempt to (index|call|compare|perform|concatenate)|\.lua:[0-9]+: ' "$OUT/emulator.log" || echo "(nessun errore)" ;;
-    *) sed -n '2,39p' "$0"; exit 64 ;;
+    *) sed -n '2,40p' "$0"; exit 64 ;;
 esac

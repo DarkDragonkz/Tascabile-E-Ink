@@ -9,7 +9,7 @@ con il lettore senza un dispositivo. Le misure reali vanno verificate sul Kindle
 
 local S = { shown = {}, scheduled = {}, dirty = 0, opened = {}, docsettings = {}, purged = {} }
 
-S.SCREEN_W, S.SCREEN_H = 1264, 1680 -- Kindle Colorsoft
+S.SCREEN_W, S.SCREEN_H = 1272, 1696 -- Kindle Colorsoft, as KOReader reports it
 
 local function utf8len(s)
     local _, n = tostring(s or ""):gsub("[^\128-\191]", "")
