@@ -859,7 +859,10 @@ with("chiuso sull'ultima pagina ancora in arrivo, KOReader non segna 100%", {}, 
     d.go(pages)
     local saved = { last_page = pages, percent_finished = 1 }
     d.ui.doc_settings = { saveSetting = function(_, k, v) saved[k] = v end }
+    local document = d.ui.document
+    d.ui.document = nil -- KOReader closes the document first, then saves
     d.plugin:onSaveSettings()
+    d.ui.document = document
     T.eq(saved.last_page, ready)
     T.eq(saved.percent_finished, ready / pages)
     T.ok(saved.percent_finished < 1)

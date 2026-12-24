@@ -452,7 +452,8 @@ function Tascabile:watch_early(t, path)
         if early then queue.early_files[path] = nil end
         return self:prepare_next(t)
     end
-    self._early = { file = early, done = early.done, ready = early.ready }
+    self._early = { file = early, done = early.done, ready = early.ready,
+        pages = self.ui.document and self.ui.document:getPageCount() }
     self._early_listener = queue:on_change(function(event)
         if event and event.type == "done" and early.complete then
             self:unwatch_early(true)
@@ -691,8 +692,8 @@ function Tascabile:onSaveSettings()
     if early and t and t.page and settings and t.page > early.ready then
         settings:saveSetting("last_page", early.ready)
         -- KOReader counts the page on screen: the last one would say 100%
-        local pages = self.ui.document and self.ui.document:getPageCount()
-        if pages and pages > 0 then settings:saveSetting("percent_finished", early.ready / pages) end
+        -- (`pages` was read when it opened: at this point the document may be closed already)
+        if (early.pages or 0) > 0 then settings:saveSetting("percent_finished", early.ready / early.pages) end
     end
 end
 
