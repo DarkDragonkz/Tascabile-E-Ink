@@ -66,6 +66,8 @@ local STATUS_IT = {
     hiatus = "In pausa", ["on hiatus"] = "In pausa",
     cancelled = "Interrotta", canceled = "Interrotta", discontinued = "Interrotta", dropped = "Interrotta",
     upcoming = "In arrivo",
+    -- MangaWorld, already in Italian: the same words as the other sources
+    finito = "Conclusa", droppato = "Interrotta", cancellato = "Interrotta",
 }
 
 function M.status_label(s)

@@ -407,3 +407,50 @@ T.test("T-10: una serie davvero senza capitoli resta un elenco vuoto", function(
     })
     T.eq(#rco:series("alfa").chapters, 0)
 end)
+
+T.test("MangaWorld: un capitolo con meno pagine di quelle dichiarate si rifiuta", function()
+    local full = T.fixture("mangaworld/reader-berserk-list-2026-11.html")
+    local pages, missing = MangaWorld.parse_pages(full)
+    T.eq(missing, 0)
+    local function without(n)
+        local out = full
+        for i = #pages, #pages - n + 1, -1 do
+            local a, b = out:find(pages[i], 1, true)
+            out = out:sub(1, a - 1) .. "https://cdn.mangaworld.me/altro.png" .. out:sub(b + 1)
+        end
+        return out
+    end
+    local function ask(body)
+        local transport = T.fake_transport({
+            ["https://www.mangaworld.me/manga/2278/berserk/read/6a652c7ecb52c7154d4fad15?style=list"] = body })
+        return MangaWorld:new(Http.new({ transport = transport, sleep = function() end, retries = 0 }))
+            :pages("2278/berserk", "6a652c7ecb52c7154d4fad15")
+    end
+    T.eq(#ask(full), #pages)
+    local got, err = ask(without(1))
+    T.eq(got, nil)
+    T.contains(err.message, "senza una pagina")
+    got, err = ask(without(3))
+    T.eq(got, nil)
+    T.contains(err.message, "senza 3 pagine")
+    -- a page without the numbered buttons: nothing to compare with
+    T.eq(#ask((without(1):gsub('title="Pagina %d+"', ""))), #pages - 1)
+end)
+
+T.test("MangaWorld: titoli alternativi con le virgole e senza doppioni", function()
+    local page = T.fixture("mangaworld/detail-berserk-2026-11.html")
+    T.eq(#MangaWorld.parse_series(page, "2278/berserk").alt_titles, 9)
+    local changed = page:gsub('"alternateName":%b[]', '"alternateName":["Uno, due e tre","BERSERK","Quattro","quattro"]')
+    T.same(MangaWorld.parse_series(changed, "2278/berserk").alt_titles, { "Uno, due e tre", "Quattro" })
+    -- without the list, the visible text
+    local plain = page:gsub('"ComicSeries"', '"Altro"')
+    T.eq(#MangaWorld.parse_series(plain, "2278/berserk").alt_titles, 9)
+end)
+
+T.test("MangaWorld: gli stati hanno le stesse parole delle altre fonti", function()
+    local text = require("tascabile/util/text")
+    T.eq(text.status_label("Finito"), "Conclusa")
+    T.eq(text.status_label("Droppato"), "Interrotta")
+    T.eq(text.status_label("Cancellato"), "Interrotta")
+    T.eq(text.status_label("In corso"), "In corso")
+end)

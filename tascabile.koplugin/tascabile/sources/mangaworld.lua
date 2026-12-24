@@ -15,6 +15,7 @@ formato usato da Tascabile per Paperback. ID capitolo: l'id esadecimale di
 
 local Base = require("tascabile/sources/base")
 local html = require("tascabile/util/html")
+local json = require("tascabile/util/json")
 local model = require("tascabile/core/model")
 local text = require("tascabile/util/text")
 local url = require("tascabile/util/url")
@@ -168,20 +169,40 @@ local function fact_value(facts, label)
     return nil
 end
 
+-- Alternative titles from the page's JSON-LD: a list, while the visible text separates
+-- them with commas, which a title can contain. The series' own title is left out.
+local function alternative_titles(page, title)
+    local found
+    for block in page:gmatch('<script[^>]*application/ld%+json[^>]*>(.-)</script>') do
+        if block:find('"ComicSeries"', 1, true) then
+            local data = json.decode(block)
+            local names = type(data) == "table" and data.alternateName
+            if type(names) == "string" then names = { names } end
+            if type(names) == "table" and #names > 0 then found = names break end
+        end
+    end
+    if not found then
+        found = {}
+        local _, alt = html.element_with_class(page, "p", "manga-alt")
+        local list = alt and html.text((alt:gsub("<strong>.-</strong>", ""))) or ""
+        for part in list:gmatch("[^,]+") do found[#found + 1] = part end
+    end
+    local out, seen = {}, { [text.trim(title):lower()] = true }
+    for _, name in ipairs(found) do
+        name = type(name) == "string" and text.trim(html.text(name)) or ""
+        if name ~= "" and not seen[name:lower()] then
+            seen[name:lower()] = true
+            out[#out + 1] = name
+        end
+    end
+    return out
+end
+
 --- Scheda della serie.
 function MangaWorld.parse_series(page, series_id)
     local _, h1 = html.element_with_class(page, "h1", "manga-title")
     local title = h1 and html.text(h1) or html.meta(page, "og:title")
     if not title or title == "" then return nil end
-    local _, alt = html.element_with_class(page, "p", "manga-alt")
-    local alt_titles = {}
-    if alt then
-        local list = html.text((alt:gsub("<strong>.-</strong>", "")))
-        for part in list:gmatch("[^,]+") do
-            part = text.trim(part)
-            if part ~= "" then alt_titles[#alt_titles + 1] = part end
-        end
-    end
     local _, cover_box = html.element_with_class(page, "div", "manga-cover")
     local img = cover_box and cover_box:match("<img[^>]*>")
     local cover = img and html.attr(img, "src") or html.meta(page, "og:image")
@@ -196,7 +217,7 @@ function MangaWorld.parse_series(page, series_id)
         id = series_id,
         key = model.series_key("mangaworld", series_id),
         title = title,
-        alt_titles = alt_titles,
+        alt_titles = alternative_titles(page, title),
         cover_url = cover and url.join(BASE, cover) or nil,
         author = fact_value(facts, "autor"),
         artist = fact_value(facts, "artist"),
@@ -263,21 +284,27 @@ function MangaWorld.parse_chapters(page)
 end
 
 --- Pagine del capitolo dal lettore in modalità elenco.
+-- Secondo valore: quante pagine mancano rispetto ai pulsanti «Pagina N» del lettore (0 se
+-- il sito non li mette).
 function MangaWorld.parse_pages(page)
-    local pages, seen = {}, {}
+    local pages, seen, found, declared = {}, {}, 0, 0
+    for n in page:gmatch('title="Pagina (%d+)"') do declared = math.max(declared, tonumber(n)) end
     for tag in html.each_tag(page, "img") do
         if html.has_class(tag, "reader-page") or tag:find("data-reader-image", 1, true) then
             local src = html.attr(tag, "src") or html.attr(tag, "data-src")
             if src then
                 src = url.join(BASE, src)
-                if src:find("/chapters/", 1, true) and not seen[src] then
-                    seen[src] = true
-                    pages[#pages + 1] = src
+                if src:find("/chapters/", 1, true) then
+                    found = found + 1
+                    if not seen[src] then
+                        seen[src] = true
+                        pages[#pages + 1] = src
+                    end
                 end
             end
         end
     end
-    return pages
+    return pages, math.max(0, declared - found)
 end
 
 -- ------------------------------------------------------------------ rete --
@@ -350,9 +377,13 @@ end
 function MangaWorld:pages(series_id, chapter_id)
     local body, err = self:fetch(BASE .. "/manga/" .. series_id .. "/read/" .. chapter_id .. "?style=list")
     if not body then return nil, err end
-    local pages = MangaWorld.parse_pages(body)
+    local pages, missing = MangaWorld.parse_pages(body)
     if #pages == 0 then
         return nil, { kind = "parse", message = "MangaWorld: nessuna pagina trovata per questo capitolo." }
+    end
+    if missing > 0 then
+        return nil, { kind = "parse", message = "MangaWorld: il sito ha dato il capitolo senza "
+            .. (missing == 1 and "una pagina" or missing .. " pagine") .. ". Riprova." }
     end
     return pages
 end
