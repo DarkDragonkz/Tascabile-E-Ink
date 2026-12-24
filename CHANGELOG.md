@@ -2,7 +2,7 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
-## [Non rilasciato]
+## [0.49.3] — 2026-12-24
 
 ### Migliorato
 
