@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 
 ## [Non rilasciato]
 
+### Migliorato
+
+- **Download più veloci**: le pagine di un capitolo arrivano sulla stessa connessione, invece di
+  aprirne una nuova per ognuna. Con le fonti lette direttamente; tramite il Network Gateway non
+  cambia nulla. Se il sito chiude la connessione, si continua come prima.
+- **Capitolo da scaricare**: si apre fino a 0,7 secondi prima, appena arrivano le prime pagine.
+- **Esplora e schede delle serie** si aprono con meno lavoro: la schermata si costruisce una volta
+  sola, copertine comprese. L'aspetto non cambia.
+- Senza LibriMela, la prima pagina di un capitolo si disegna una volta sola.
+
 ## [0.49.2] — 2026-12-23
 
 ### Corretto
