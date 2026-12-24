@@ -813,3 +813,39 @@ T.test("attesa del capitolo: si controlla ogni quarto di secondo, il testo si ri
     UIManager.scheduleIn = schedule
     assert(ok, err)
 end)
+
+with("il capitolo toccato passa davanti a un download normale, che poi riprende", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    local q = ctx.queue
+    q:enqueue(KEY, { d.ch[1], d.ch[2] })
+    d.arrive(5)
+    T.eq(q.current.job.chapter, d.ch[1])
+    -- another normal download does not take the place
+    q:enqueue(KEY, { d.ch[4] })
+    T.eq(q.current.job.chapter, d.ch[1])
+    Bridge.read(ctx, KEY, d.ch[3])
+    S.flush(2)
+    T.eq(q.current.job.chapter, d.ch[3], "subito quello toccato")
+    local left = q:find(KEY, d.ch[1])
+    T.eq(left.state, "queued")
+    T.eq(left.partial.done, 5, "le pagine restano")
+    d.arrive(3)
+    T.eq(d.opens, 1)
+    T.eq(d.plugin:tracking().chapter, d.ch[3])
+    T.eq(q.current.job.chapter, d.ch[3], "non si scambiano di nuovo")
+    d.finish()
+    for i = 1, 4 do T.ok(ctx.library:download(KEY, d.ch[i]), "capitolo " .. i) end
+    T.eq(#q:jobs(), 0)
+end)
+
+with("un download normale con tutte le pagine arrivate finisce, anche se se ne tocca un altro", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    local q = ctx.queue
+    q:enqueue(KEY, { d.ch[1] })
+    d.arrive(5)
+    q._partial = function() return { done = 24, total = 24 } end
+    Bridge.read(ctx, KEY, d.ch[3])
+    S.flush(2)
+    T.eq(q.current.job.chapter, d.ch[1])
+    q._partial = nil
+end)

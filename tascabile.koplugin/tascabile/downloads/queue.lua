@@ -392,12 +392,12 @@ end
 
 --- Il capitolo in corso lascia il posto a un altro; le pagine arrivate restano:
 -- - quello preparato da solo (T-8), a qualunque altro;
--- - quello aperto in anticipo (T-7), a uno che l'utente aspetta adesso: l'ha lasciato a
---   metà, o ha toccato «Capitolo successivo». Mai se le pagine ci sono già tutte.
+-- - ogni altro, a uno che l'utente aspetta adesso: quello aperto in anticipo (T-7) e
+--   lasciato a metà, o un download normale. Mai se le pagine ci sono già tutte.
 function Queue:_give_way()
     local current = self.current
     local job = current and current.job
-    if not job or not (job.prefetch or job.early) or self:_awaited(job) then return end
+    if not job or self:_awaited(job) then return end
     local other = self:_next_job()
     if not other or other.prefetch then return end
     if not job.prefetch then
