@@ -1022,7 +1022,7 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   E-3 del 24/12/2026 (emulatore con copia del Kindle di oggi): 0.49.2 → 0.49.3 dal menu di LibriMela
   4.17.1, SHA-256 verificato, nessuna cartella `.old` rimasta, 24 capitoli e tutti i libri uguali;
   nella Libreria cambiata solo la lettura fatta durante la prova; 0 errori.
-- **Dopo la 0.49.3 (24/12/2026, non rilasciato):** corretti i difetti delle revisioni: immagini
+- **0.49.4 (24/12/2026):** corretti i difetti delle revisioni: immagini
   interrotte, capitoli MangaWorld incompleti, copertine oltre 2 MB, precedenza al capitolo toccato,
   titoli e stati di MangaWorld, 100% alla chiusura, connessione rimasta ferma. 562 test. Prove con la
   copia del Kindle dell'utente: 393 pagine e 340 copertine vere accettate, nessuna delle 2199 copie
