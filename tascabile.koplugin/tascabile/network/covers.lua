@@ -212,7 +212,7 @@ function Covers:_pump()
         elseif type(err) == "table" and TRANSIENT[err.kind or ""] then
             -- a missing network or a busy site is not a missing cover: asked again later
             -- (offline: as soon as the network is back, N-14)
-            if err.kind ~= "offline" and err.kind ~= "network" then
+            if err.cut or err.kind ~= "offline" and err.kind ~= "network" then
                 self.retry_at[entry.url] = self.clock() + Covers.TRANSIENT_RETRY
             end
         else

@@ -471,6 +471,27 @@ T.test("copertine MangaWorld: quella oltre 2 MB si sostituisce con la miniatura 
         ask(C .. "d4.jpg")
         T.eq(got, nil)
         T.ok(covers.failed[C .. "d4.jpg"])
+        -- few bytes but too many pixels
+        local check = Covers.check_size
+        Covers.check_size = function(part)
+            if #asked == 1 then return nil, { kind = "too_large", message = "pixel" } end
+            return check(part)
+        end
+        ask(C .. "f6.jpg")
+        Covers.check_size = check
+        T.same(asked, { C .. "f6.jpg", M .. "f6.jpg" })
+        T.ok(got)
+        -- cut at every try: not again at every screen, but after a pause
+        local download = http.download_image
+        http.download_image = function(_, url)
+            asked[#asked + 1] = url
+            return nil, { kind = "network", message = "tagliata", cut = true }
+        end
+        ask(C .. "g7.jpg")
+        ask(C .. "g7.jpg")
+        http.download_image = download
+        T.eq(#asked, 0)
+        T.ok(not covers.failed[C .. "g7.jpg"])
         reply["https://altro.example/mangas/e5.jpg"] = "too_large"
         ask("https://altro.example/mangas/e5.jpg")
         T.eq(#asked, 1, "solo MangaWorld")

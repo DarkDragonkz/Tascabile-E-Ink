@@ -689,3 +689,58 @@ T.test("connessione riusata: ferma da troppo (Kindle in pausa), se ne apre una n
         if not ok then error(err, 0) end
     end)
 end)
+
+T.test("trasporto KOReader: dice quando la lunghezza della risposta non è dichiarata", function()
+    local name = "tascabile/network/transport_koreader"
+    local headers
+    local function request(req)
+        req.sink("ciao")
+        req.sink(nil)
+        return 1, 200, headers
+    end
+    local original, stubs = {}, {
+        ["socket.http"] = { request = request },
+        ["ssl.https"] = { request = request },
+        ssl = { get_system_ca = function() return "/etc/ssl/ca.pem" end },
+        socketutil = {
+            set_timeout = function() end, reset_timeout = function() end,
+            table_sink = function(t) return function(chunk) t[#t + 1] = chunk return 1 end end,
+        },
+    }
+    for module, stub in pairs(stubs) do
+        original[module], package.loaded[module] = package.loaded[module], stub
+    end
+    local loaded = package.loaded[name]
+    package.loaded[name] = nil
+    local ok, err = pcall(function()
+        local transport = require(name)
+        local function unbounded(h)
+            headers = h
+            local resp = transport({ url = "https://example.test/a" })
+            T.eq(resp.body, "ciao")
+            return resp.unbounded
+        end
+        T.eq(unbounded({}), true)
+        T.eq(unbounded({ ["transfer-encoding"] = "identity" }), true)
+        T.eq(unbounded({ ["content-length"] = "4" }), nil)
+        T.eq(unbounded({ ["transfer-encoding"] = "chunked" }), nil)
+    end)
+    for module in pairs(stubs) do package.loaded[module] = original[module] end
+    package.loaded[name] = loaded
+    if not ok then error(err, 0) end
+end)
+
+T.test("connessione riusata: con l'orologio spostato indietro se ne apre una nuova", function()
+    with_keepalive(function() return { body = "jpg" } end, function(get, net, _, _, Keepalive)
+        local now, clock = 1000, Keepalive.clock
+        Keepalive.clock = function() return now end
+        local ok, err = pcall(function()
+            get("https://cdn.test/a.jpg")
+            now = now - Keepalive.IDLE - 1
+            get("https://cdn.test/b.jpg")
+            T.eq(net.opened, 2)
+        end)
+        Keepalive.clock = clock
+        if not ok then error(err, 0) end
+    end)
+end)

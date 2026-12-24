@@ -349,11 +349,17 @@ function Http:download_image(target, path, opts)
             os.remove(path)
             return nil, make_error("http", { url = target, detail = "la risposta non è un'immagine" })
         end
-        if not resp.unbounded or size == before or Http.image_whole(path, kind) then return kind, resp end
+        if not resp.unbounded or Http.image_whole(path, kind) then return kind, resp end
+        if size == before then
+            require("tascabile/util/log").info("immagine senza la sua fine, uguale due volte: si tiene", target)
+            return kind, resp
+        end
         before = size
     end
     os.remove(path)
-    return nil, make_error("network", { url = target, detail = "immagine interrotta a metà" })
+    local err = make_error("network", { url = target, detail = "immagine interrotta a metà" })
+    err.message, err.cut = "Un'immagine arriva incompleta dal sito. Riprova più tardi.", true
+    return nil, err
 end
 
 --- L'immagine arriva fino in fondo? Dal segno di fine del formato, senza decodificarla.
