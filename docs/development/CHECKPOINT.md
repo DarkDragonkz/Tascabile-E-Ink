@@ -1007,7 +1007,7 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   pressione lunga su una serie di Tascabile mostra le azioni 1.1 (Leggi il successivo, Segna tutto,
   Scarica capitoli…, Apri la scheda…); Altro › AniList collegato, sincronizzazione senza
   `mutation`; uscita da Spegni › Esci da KOReader.
-- **0.49.3 (24/12/2026): velocità.** scelte dall'utente dal
+- **0.49.3 (24/12/2026): velocità.** Scelte dall'utente dal
   rapporto di ottimizzazione. Connessione riusata tra le pagine di un capitolo
   (`network/keepalive.lua`), controllo delle prime pagine ogni 0,25 s con il testo riletto ogni
   secondo (`Sheet.wait`, `check`), schermate costruite una volta sola all'apertura
@@ -1019,6 +1019,9 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   pixel tranne l'orologio. 553 test, luacheck 0. Un server guasto che dichiara una
   lunghezza più corta del vero non mette più i resti di un'immagine al posto della pagina dopo
   (trovato dalla revisione prima della release). **Non provato:** Kindle, fonti vere.
+  E-3 del 24/12/2026 (emulatore con copia del Kindle di oggi): 0.49.2 → 0.49.3 dal menu di LibriMela
+  4.17.1, SHA-256 verificato, nessuna cartella `.old` rimasta, 24 capitoli e tutti i libri uguali;
+  nella Libreria cambiata solo la lettura fatta durante la prova; 0 errori.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
