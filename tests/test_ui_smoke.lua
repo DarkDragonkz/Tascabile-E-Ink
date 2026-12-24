@@ -2034,7 +2034,9 @@ end)
 T.test("UI: la chiusura distingue errore di scrittura e avviso del backup", function()
     local function close_app(saved, err, for_reader)
         local a = App:new({ ctx = ctx })
-        a.ctx = { covers = { clear_pending = function() end }, save = function() return saved, err end }
+        local Context = require("tascabile/core/context")
+        a.ctx = setmetatable({ covers = { clear_pending = function() end },
+            save = function(c) c:_save_done() return saved, err end }, Context)
         S.shown = {}
         a:show()
         -- timed notices close themselves (scheduleIn, run at once by the stub): keep
@@ -2054,6 +2056,131 @@ T.test("UI: la chiusura distingue errore di scrittura e avviso del backup", func
     T.eq(warning.text, "Backup giornaliero non riuscito")
     T.eq(warning.timeout, 4)
     T.eq(close_app(true, "Backup giornaliero non riuscito", true), nil, "nessun dialogo durante l'apertura del lettore")
+end)
+
+-- B3: the library is written after the next screen is drawn, never lost on the way out
+local function counting_ctx(name)
+    local root = T.tmpdir(name)
+    local c = new_context(root)
+    local n, save = { saves = 0 }, c.library.save
+    c.library.save = function(...) n.saves = n.saves + 1 return save(...) end
+    return c, n, root
+end
+
+local function with_file_manager(instance, fn)
+    local before = package.loaded["apps/filemanager/filemanager"]
+    package.loaded["apps/filemanager/filemanager"] = { instance = instance }
+    S.scheduled = {}
+    local ok, err = pcall(fn)
+    package.loaded["apps/filemanager/filemanager"] = before
+    S.scheduled = {}
+    assert(ok, err)
+end
+
+T.test("Salvataggio rimandato: dopo la schermata, uno solo, e subito se KOReader si chiude", function()
+    local c, n = counting_ctx("rimandato")
+    with_file_manager({}, function()
+        local outcome
+        c:save_later(1)
+        c:save_later(1, function(ok) outcome = ok end)
+        T.eq(n.saves, 0, "prima la schermata")
+        T.eq(#S.scheduled, 1, "un timer solo")
+        S.flush()
+        T.eq(n.saves, 1)
+        T.eq(outcome, true)
+        -- any save in the meantime does its work: nothing is left to do
+        c:save_later(1)
+        T.ok(c:save())
+        T.eq(#S.scheduled, 0)
+        T.ok(c:save_pending())
+        T.eq(n.saves, 2, "niente di rimasto")
+        -- sleep and FlushSettings do not wait for the timer
+        local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+        Plugin._shared.ctx = c
+        local plugin = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+        S.scheduled = {}
+        c:save_later(1)
+        plugin:onSuspend()
+        T.eq(n.saves, 3, "alla sospensione")
+        c:save_later(1)
+        plugin:onFlushSettings()
+        T.eq(n.saves, 4, "quando KOReader chiude la sua schermata")
+        T.eq(#S.scheduled, 0)
+    end)
+    with_file_manager(nil, function()
+        c:save_later(1)
+        T.eq(n.saves, 5, "nessuna schermata di KOReader: i timer andrebbero persi")
+    end)
+    with_file_manager({ tearing_down = true }, function()
+        c:save_later(1)
+        T.eq(n.saves, 6, "si sta chiudendo")
+    end)
+end)
+
+T.test("Salvataggio rimandato: aprire un capitolo e passare al successivo scrive una volta, a pagina mostrata", function()
+    local Bridge = require("tascabile/reader/bridge")
+    local ReaderUI = require("apps/reader/readerui")
+    local fs = require("tascabile/util/fs")
+    local c, n, root = counting_ctx("apertura")
+    local key = "mangaworld:2278/berserk"
+    c.library:upsert({ source = "mangaworld", id = "2278/berserk", title = "Berserk", kind = "manga" })
+    c.library:set_chapters(key, { { id = "c1", number = 1, label = "1", order = 1 }, { id = "c2", number = 2, label = "2", order = 2 } })
+    local files, cbz = {}, fs.read(cbz_path)
+    for _, id in ipairs({ "c1", "c2" }) do
+        files[id] = root .. "/dl/" .. id .. ".cbz"
+        T.ok(fs.mkdirp(root .. "/dl"))
+        T.ok(fs.write_atomic(files[id], cbz))
+        c.library:set_download(key, id, { path = files[id], pages = 24, size = #cbz })
+    end
+    c:save()
+    n.saves = 0
+    local instance, on_open = ReaderUI.instance, nil
+    with_file_manager({}, function()
+        local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+        Plugin._shared.ctx = c
+        local function reader(id)
+            return Plugin:new({ ui = { menu = { registerToMainMenu = function() end },
+                document = { file = files[id], getPageCount = function() return 24 end },
+                getCurrentPage = function() return 3 end, handleEvent = function() end } })
+        end
+        T.ok(Bridge.open_file(c, files.c1, key, "c1"))
+        T.eq(n.saves, 0)
+        T.ok(Bridge.in_transition())
+        local fm = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+        fm:onFlushSettings() -- KOReader closes the FileManager to open the reader
+        T.eq(n.saves, 0, "non è un'uscita: prima la pagina")
+        local first = reader("c1")
+        ReaderUI.instance = first.ui
+        first:onReaderReady()
+        T.eq(n.saves, 0, "la pagina non è ancora a schermo")
+        S.flush()
+        T.eq(n.saves, 1)
+        -- next chapter in the same reader: CloseDocument and FlushSettings on the way
+        local switched
+        first.ui.switchDocument = function(_, path)
+            first:onCloseDocument()
+            first:onFlushSettings()
+            switched, on_open = path, n.saves
+        end
+        first:onPageUpdate(7)
+        first:adjacent(1)
+        for _, fn in ipairs(S.scheduled) do if not switched and fn ~= c._save_task then fn() end end
+        T.eq(switched, files.c2)
+        T.eq(on_open, 1, "nessun salvataggio prima del capitolo nuovo")
+        local second = reader("c2")
+        second:onReaderReady()
+        T.eq(n.saves, 1)
+        c._save_task()
+        T.eq(n.saves, 2, "uno solo per tutto il passaggio")
+        T.eq(c.library:progress(key, "c1").page, 7)
+        -- closing for good: at once, KOReader may be leaving
+        second:onPageUpdate(9)
+        second:onCloseDocument()
+        T.eq(n.saves, 3)
+        T.eq(require("tascabile/storage/library").open(root .. "/tascabile/library"):get(key).last_chapter.page, 9)
+    end)
+    ReaderUI.instance = instance
+    Bridge.state.reopen, Bridge.state.reading = false, nil
 end)
 
 T.test("tema: niente seppia (v0.8.2): grigi neutri e chi aveva Sepia torna al tema predefinito (Mela dalla 0.12.0)", function()
@@ -2112,9 +2239,11 @@ T.test("Pulizia: aprire e chiudere Serie e Download non lascia listener né salv
     local series_screen = a.stacks[a.tab][2]
     a:refresh_soon(series_screen)
     a:close()
+    test_ctx:save_pending() -- after the next screen, once (B3)
     T.eq(listener_count(q), base, "chiusura: nessun listener rimasto")
     T.eq(saves, 1, "un solo salvataggio alla chiusura")
     a:close()
+    test_ctx:save_pending()
     T.eq(saves, 1, "chiudere due volte non salva di nuovo")
     local dirty = S.dirty
     S.flush()
@@ -6455,6 +6584,7 @@ T.test("T-06: progressi non salvati leggendo da fuori (LibriMela, cronologia): u
         handleEvent = function() end,
     }
     local store = ctx.library.store
+    S.flush()
     local ok, err = pcall(function()
         store.read_only = true
         S.shown = {}

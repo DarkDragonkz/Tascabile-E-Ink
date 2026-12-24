@@ -403,7 +403,10 @@ function Tascabile:onReaderReady()
     local path = self.ui.document and self.ui.document.file
     local request = bridge().take_opening(path)
     self._opening = request or self._opening
-    if request then bridge().state.switching = false end
+    if request then
+        bridge().state.switching = false
+        if request.ctx._save_wanted then request.ctx:save_later(1) end -- the page first
+    end
     self._tracking = nil
     local t = self:tracking()
     if t and self.ui.getCurrentPage then
@@ -697,7 +700,8 @@ function Tascabile:onSaveSettings()
     end
 end
 
-function Tascabile:save_progress()
+--- `later`: un altro capitolo sta per aprirsi, si salva quando la sua pagina è a schermo.
+function Tascabile:save_progress(later)
     local t = self:tracking()
     if not t then return end
     local ctx = context()
@@ -711,7 +715,15 @@ function Tascabile:save_progress()
         if pages and page >= pages then page = math.max(1, pages - 1) end
     end
     ctx.library:set_progress(t.key, t.chapter, page, pages)
-    local saved, err = ctx.library:save()
+    if later then
+        ctx:save_later(5, function(saved, err) self.progress_saved(saved, err) end)
+    else
+        self.progress_saved(ctx.library:save())
+    end
+end
+
+--- Esito del salvataggio dei progressi (anche a libro già chiuso).
+function Tascabile.progress_saved(saved, err)
     if not saved then
         logger.warn("Tascabile: salvataggio dei progressi non riuscito:", err)
         -- T-06: reading from LibriMela or the history never opens Tascabile,
@@ -738,9 +750,10 @@ function Tascabile:onCloseDocument()
     end
     local t = self:tracking()
     if not t then return end
-    local ok, err = pcall(function() self:save_progress() end)
-    if not ok then logger.warn("Tascabile: salvataggio dei progressi non riuscito:", err) end
     local state = bridge().state
+    -- closing for good (or KOReader is leaving: it looks the same from here) saves now
+    local ok, err = pcall(function() self:save_progress(state.switching and bridge().in_transition()) end)
+    if not ok then logger.warn("Tascabile: salvataggio dei progressi non riuscito:", err) end
     -- LibriMela's Home and Libreria show the new position of the series
     pcall(function() require("tascabile/ui/librimela_library").changed() end)
     if state.switching then
@@ -753,11 +766,13 @@ function Tascabile:onCloseDocument()
     end
 end
 
---- What waits on a timer in memory (the online-cache map learnt by describe, saved 5 s
--- later): KOReader drops pending timers when it exits, so FlushSettings and Suspend save
--- it now. No context yet: nothing to save (never created just for this).
-local function flush_pending()
+--- What waits on a timer in memory (Context:save_later, and the online-cache map learnt by
+-- describe, saved 5 s later): KOReader drops pending timers when it exits, so FlushSettings
+-- and Suspend save it now. No context yet: nothing to save (never created just for this).
+-- `transition`: FlushSettings of the screen closed to open a chapter, not an exit.
+local function flush_pending(transition)
     local ctx = shared.ctx
+    if ctx and not transition then pcall(ctx.save_pending, ctx) end
     local names = ctx and ctx._online_names
     if not names then return end
     local ok, saved, err = pcall(names.save_if_dirty, names)
@@ -767,7 +782,7 @@ local function flush_pending()
 end
 
 function Tascabile:onFlushSettings()
-    flush_pending()
+    flush_pending(bridge().in_transition())
 end
 
 function Tascabile:onSuspend()
@@ -808,7 +823,7 @@ function Tascabile:adjacent(step)
         require("tascabile/ui/sheet").message("Questo file non fa parte della libreria di Tascabile.", 3, { settings = context().settings })
         return
     end
-    self:save_progress()
+    self:save_progress(true)
     local ok, err = bridge().read_adjacent(context(), t.key, t.chapter, step, { reader_ui = self.ui })
     if not ok and err then require("tascabile/ui/sheet").message(err, 3, { settings = context().settings }) end
 end

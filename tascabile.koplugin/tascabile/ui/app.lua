@@ -759,17 +759,20 @@ end
 -- e un solo salvataggio. Se l'ha chiusa App:close, qui non fa nulla.
 function App:onCloseWidget()
     if not self:_teardown() then return end
-    local saved, err = self.ctx:save()
     if self.on_close then self.on_close() end
-    if err then logger.warn("Tascabile:", saved and err or ("Salvataggio non riuscito: " .. tostring(err))) end
+    -- after the screen that comes next is drawn (Context:save_later)
+    self.ctx:save_later(1, function(saved, err)
+        if err then logger.warn("Tascabile:", saved and err or ("Salvataggio non riuscito: " .. tostring(err))) end
+    end)
 end
 
 function App:close(for_reader)
     if not self:_teardown() then return end
-    local saved, err = self.ctx:save()
     UIManager:close(self, "full")
     if self.on_close then self.on_close() end
-    if err then
+    -- for the reader: ReaderReady brings it forward, 5 s if the chapter does not open
+    self.ctx:save_later(for_reader and 5 or 1, function(saved, err)
+        if not err then return end
         local message = saved and err or ("Salvataggio non riuscito: " .. tostring(err))
         if for_reader then
             logger.warn("Tascabile:", message)
@@ -778,7 +781,7 @@ function App:close(for_reader)
         else
             self:alert(message)
         end
-    end
+    end)
 end
 
 return App

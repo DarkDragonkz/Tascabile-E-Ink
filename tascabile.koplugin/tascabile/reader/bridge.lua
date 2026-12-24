@@ -45,6 +45,12 @@ function Bridge.take_opening(path)
     end
 end
 
+--- Si sta aprendo o ricaricando un capitolo: le schermate che KOReader chiude nel
+-- frattempo non sono un'uscita, e il salvataggio rimandato resta rimandato.
+function Bridge.in_transition()
+    return opening ~= nil
+end
+
 --- KOReader torna al FileManager se l'apertura del CBZ fallisce: restituisce la
 -- richiesta non riuscita (serie e capitolo), così la finestra torna con l'errore.
 function Bridge.file_manager_ready()
@@ -118,7 +124,8 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
         -- record the opening so "Continua a leggere" is right even if KOReader crashes
         local p = progress or {}
         ctx.library:set_progress(key, chapter_id, p.page or 1, p.pages)
-        ctx.library:save()
+        -- saved once the page is on screen (ReaderReady); 5 s if the reader does not open
+        ctx:save_later(5)
     end
     local reader = opts.reader_ui
     local document = reader and reader.document

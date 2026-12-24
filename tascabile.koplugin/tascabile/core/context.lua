@@ -262,6 +262,7 @@ function Context:trim_covers(max_mb)
 end
 
 function Context:save()
+    self:_save_done()
     local ok1, e1 = self.library:save()
     local ok2, e2 = self.settings:save()
     local ok3, e3 = self.queue:save()
@@ -281,6 +282,58 @@ function Context:save()
     if not ok3 then return nil, e3 end
     if not ok4 then return nil, e4 end
     return true, e1 or e2 or e3 or e4
+end
+
+-- KOReader still has a screen of its own to come back to. Without one it is closing: it
+-- drops the timers, so nothing may be put off.
+local function host_alive()
+    for _, name in ipairs({ "apps/filemanager/filemanager", "apps/reader/readerui" }) do
+        local host = package.loaded[name]
+        local instance = type(host) == "table" and host.instance
+        if instance and not instance.tearing_down then return true end
+    end
+    return false
+end
+
+--- Salva tra poco, dopo che la schermata nuova è comparsa: scrivere libreria e capitoli
+-- (circa 200 KB, con l'attesa del disco) prima la faceva aspettare. Più richieste vicine
+-- fanno un salvataggio solo. `seconds` 1 se omesso; `report(ok, err)` riceve l'esito.
+-- Se KOReader sta chiudendo salva subito. `save_pending` (sospensione, FlushSettings,
+-- ogni `save`) non aspetta il timer.
+function Context:save_later(seconds, report)
+    self._save_wanted = true
+    self._save_report = report or self._save_report
+    if not host_alive() then return self:save_pending() end
+    local UIManager = require("ui/uimanager")
+    if self._save_task then UIManager:unschedule(self._save_task) end
+    self._save_task = function()
+        self._save_task = nil
+        self:save_pending()
+    end
+    UIManager:scheduleIn(seconds or 1, self._save_task)
+    return true
+end
+
+function Context:_save_done()
+    self._save_wanted, self._save_report = nil, nil
+    if self._save_task then
+        require("ui/uimanager"):unschedule(self._save_task)
+        self._save_task = nil
+    end
+end
+
+--- Il salvataggio rimandato, se c'è, adesso.
+function Context:save_pending()
+    if not self._save_wanted then return true end
+    local report = self._save_report
+    self._save_report = nil
+    local ok, err = self:save()
+    if report then
+        report(ok, err)
+    elseif err then
+        require("tascabile/util/log").warn(ok and "salvataggio:" or "salvataggio non riuscito:", tostring(err))
+    end
+    return ok, err
 end
 
 return Context
