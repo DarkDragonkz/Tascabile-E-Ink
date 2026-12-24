@@ -1058,7 +1058,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   riaperta 156 → 38-45 ms, primo fotogramma del fumetto 1458 → 469-571 ms. Siti veri: Home di
   MangaWorld 178 → 20 KB. Provate e scartate le pagine in JPEG grigio: 276 → 271 KB, più lente da
   scrivere e da leggere. Revisione: due difetti medi e uno basso, corretti con i loro test. 589 test.
-  Non provato: Kindle vero.
+  Non provato: Kindle vero. Release: ZIP verificato (SHA-256, stesso contenuto del tag più LICENSE e
+  THIRD_PARTY_NOTICES). E-3 del 24/12/2026 (emulatore con copia del Kindle): prima LibriMela 4.17.1 →
+  4.18.0, poi 0.49.5 → 0.50.0 dal menu di LibriMela, SHA-256 verificato; 165 file di capitoli, libri e
+  Libreria uguali, 0 errori.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
