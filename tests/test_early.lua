@@ -792,3 +792,24 @@ T.test("T-7: la pagina segnaposto è nel plugin ed è un PNG intero", function()
     T.same({ ImageSize.from_bytes(data) }, { 1080, 1440 })
     T.eq(Early.FIRST, 3)
 end)
+
+T.test("attesa del capitolo: si controlla ogni quarto di secondo, il testo si rilegge ogni secondo", function()
+    local Sheet = require("tascabile/ui/sheet")
+    local UIManager = require("ui/uimanager")
+    local schedule, delays, tick = UIManager.scheduleIn, {}, nil
+    UIManager.scheduleIn = function(_, seconds, fn) delays[#delays + 1], tick = seconds, fn end
+    local checks, texts = 0, 0
+    local ok, err = xpcall(function()
+        Sheet.wait("Preparazione", function() texts = texts + 1 return "pagina " .. texts end,
+            { every = 1, check = 0.25, on_tick = function() checks = checks + 1 end })
+        S.flush(3)
+        T.ok(tick, "primo giro in programma")
+        texts = 0
+        for _ = 1, 8 do tick() end
+        T.eq(checks, 8)
+        T.eq(texts, 2)
+        for _, seconds in ipairs(delays) do T.eq(seconds, 0.25) end
+    end, debug.traceback)
+    UIManager.scheduleIn = schedule
+    assert(ok, err)
+end)

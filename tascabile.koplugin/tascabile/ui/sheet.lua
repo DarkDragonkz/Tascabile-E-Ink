@@ -480,7 +480,8 @@ end
 -- testo, riletto ogni `opts.every` secondi (2): cambiato, si ridisegna solo la scheda;
 -- un secondo valore (0..1) è quanto è fatto: una barra sotto il testo (X-2).
 -- opts: { on_cancel, cancel_text (invece di «Annulla»), after (dopo l'apertura), every,
--- on_tick (a ogni giro, prima di rileggere il testo), theme, app, settings }.
+-- on_tick (a ogni giro, prima di rileggere il testo), check (secondi tra due on_tick,
+-- se più spesso di `every`), theme, app, settings }.
 -- Restituisce la finestra: `poll()` rilegge il testo, `cancel()` è «Annulla».
 function Sheet.wait(title, text_of, opts)
     opts = opts or {}
@@ -514,16 +515,24 @@ function Sheet.wait(title, text_of, opts)
     end
     function alert:cancel() self:dismiss(opts.on_cancel) end
     local every = opts.every or 2
+    -- on_tick may run more often than the text is read again: a check costs nothing on
+    -- screen, a new text is a refresh of the card
+    local step = math.min(opts.check or every, every)
+    local waited = 0
     local function tick()
         if alert.closed then return end
         -- T-7: what is waited for may be here already (it closes this window)
         if opts.on_tick then opts.on_tick() end
         if alert.closed then return end
-        alert:poll()
-        UIManager:scheduleIn(every, tick)
+        waited = waited + step
+        if waited >= every - 0.001 then
+            waited = 0
+            alert:poll()
+        end
+        UIManager:scheduleIn(step, tick)
     end
     return require("tascabile/ui/present").show(alert, function()
-        UIManager:scheduleIn(every, tick)
+        UIManager:scheduleIn(step, tick)
         if opts.after then opts.after(alert) end
     end)
 end

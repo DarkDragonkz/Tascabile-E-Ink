@@ -389,7 +389,7 @@ function Bridge.read(ctx, key, chapter_id, opts)
         if not existing then requested_job = queue:find(key, chapter_id) end
     end
     message = require("tascabile/ui/sheet").wait("Preparazione del " .. word, wait_text, {
-        app = opts.app, settings = ctx.settings, on_cancel = cancel, on_tick = open_early, every = 1,
+        app = opts.app, settings = ctx.settings, on_cancel = cancel, on_tick = open_early, every = 1, check = 0.25,
         after = function()
             if not active() then return close_message() end
             local ok, NetworkMgr = pcall(require, "ui/network/manager")
