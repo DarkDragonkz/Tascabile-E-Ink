@@ -393,3 +393,178 @@ T.test("T-07: il limite di tempo totale vale anche per le risposte tenute in mem
     assert(ok, response)
     T.eq(response.error, "timeout", "fermata dopo il limite totale")
 end)
+
+-- A fake of the parts of LuaSocket and LuaSec that keepalive.lua uses. `answer(n, conn)`
+-- returns what the server sends to request number n: nothing = connection closed.
+local function keepalive_libs(answer)
+    local net = { opened = 0, closed = 0, sends = 0, requests = 0, params = {} }
+    local https = {}
+    function https.tcp(params)
+        net.params[#net.params + 1] = params
+        return function()
+            local conn = {}
+            function conn:settimeout() return 1 end
+            function conn:connect() net.opened = net.opened + 1 return 1 end
+            function conn:send(data)
+                net.sends = net.sends + 1
+                net.requests = net.requests + 1
+                net.last = data
+                self.reply = answer(net.requests, net.opened)
+                return #data
+            end
+            function conn:receive()
+                if not self.reply then return nil, "closed" end
+                if self.reply.err then return nil, self.reply.err end
+                return "HTTP/"
+            end
+            function conn:close() net.closed = net.closed + 1 return 1 end
+            return conn
+        end
+    end
+    local http = {}
+    -- like LuaSocket: opens, sends request line and headers apart, reads, closes
+    function http.request(req)
+        local link = req.create()
+        link:settimeout(60)
+        link:connect(req.url:match("//([^/]+)"), 443)
+        link:send("GET / HTTP/1.1\r\n")
+        link:send("Host: x\r\n\r\n")
+        local data, err = link:receive(5)
+        if not data then link:close() return nil, err end
+        local reply = link.conn.reply
+        if req.sink and reply.body then
+            local ok, serr = req.sink(reply.body)
+            if not ok then link:close() return nil, serr end
+        end
+        link:close()
+        return 1, reply.code or 200, reply.headers or { ["content-length"] = "3" }, reply.status or "HTTP/1.1 200 OK"
+    end
+    return http, https, net
+end
+
+local function with_keepalive(answer, fn)
+    local Keepalive = require("tascabile/network/keepalive")
+    local http, https, net = keepalive_libs(answer)
+    local socket, readable = package.loaded.socket, {}
+    package.loaded.socket = { select = function(list) return readable[list[1]] and list or {} end }
+    local pool = {}
+    local function get(target, sink)
+        return Keepalive.request(http, https, pool, { url = target, headers = { Referer = "r" }, sink = sink,
+            verify = "peer", cafile = "/ca.pem" }, 15)
+    end
+    local ok, err = xpcall(function() fn(get, net, pool, readable, Keepalive) end, debug.traceback)
+    package.loaded.socket = socket
+    assert(ok, err)
+end
+
+T.test("connessione riusata: più immagini dello stesso host, una connessione sola e verificata", function()
+    with_keepalive(function() return { body = "jpg" } end, function(get, net, pool, _, Keepalive)
+        for _ = 1, 5 do
+            local r, code = get("https://cdn.test/a.jpg")
+            T.eq(r, 1)
+            T.eq(code, 200)
+        end
+        T.eq(net.opened, 1)
+        T.eq(net.requests, 5)
+        T.eq(net.sends, 5, "riga di richiesta e intestazioni in un solo invio")
+        T.contains(net.last, "GET / HTTP/1.1\r\nHost: x")
+        T.eq(net.params[1].verify, "peer")
+        T.eq(net.params[1].cafile, "/ca.pem")
+        get("https://altro.test/a.jpg")
+        T.eq(net.opened, 2, "un altro host ha la sua")
+        Keepalive.close(pool)
+        T.eq(net.closed, 2)
+        T.eq(next(pool), nil)
+    end)
+end)
+
+T.test("connessione riusata: a ogni dubbio si chiude", function()
+    local doubts = {
+        { headers = { ["content-length"] = "3", connection = "close" } },
+        { headers = {} }, -- length unknown: ends when the server closes
+        { headers = { ["content-length"] = "3", ["transfer-encoding"] = "chunked" } },
+        { headers = { ["content-length"] = "3, 3" } },
+        { headers = { ["content-length"] = "3" }, status = "HTTP/1.0 200 OK" },
+        { headers = {}, code = 304 },
+        { err = "timeout" },
+    }
+    for i, reply in ipairs(doubts) do
+        with_keepalive(function(n) return n == 1 and reply or { body = "jpg" } end, function(get, net)
+            get("https://cdn.test/a.jpg")
+            T.eq(net.closed, 1, "caso " .. i)
+            T.eq(get("https://cdn.test/b.jpg"), 1)
+            T.eq(net.opened, 2, "caso " .. i)
+        end)
+    end
+    with_keepalive(function() return { headers = { ["transfer-encoding"] = "chunked" } } end, function(get, net)
+        get("https://cdn.test/a.jpg")
+        get("https://cdn.test/b.jpg")
+        T.eq(net.opened, 1, "a blocchi si legge fino in fondo: si riusa")
+    end)
+end)
+
+T.test("connessione riusata: un'immagine interrotta a metà non lascia resti alla successiva", function()
+    with_keepalive(function() return { body = "jpg" } end, function(get, net, pool)
+        get("https://cdn.test/a.jpg")
+        local r, err = get("https://cdn.test/b.jpg", function() return nil, "too_large" end)
+        T.eq(r, nil)
+        T.eq(err, "too_large")
+        T.eq(next(pool), nil)
+        T.eq(net.requests, 2, "nessuna ripetizione: il server aveva risposto")
+        get("https://cdn.test/c.jpg")
+        T.eq(net.opened, 2)
+    end)
+end)
+
+T.test("connessione riusata: chiusa dal server mentre era ferma, la richiesta riparte una volta", function()
+    -- closed before the request: seen without sending anything
+    with_keepalive(function() return { body = "jpg" } end, function(get, net, pool, readable)
+        get("https://cdn.test/a.jpg")
+        readable[select(2, next(pool))] = true
+        T.eq(get("https://cdn.test/b.jpg"), 1)
+        T.eq(net.requests, 2)
+        T.eq(net.opened, 2)
+    end)
+    -- closed while the request was leaving: sent again on a new connection
+    with_keepalive(function(n) return n ~= 2 and { body = "jpg" } or nil end, function(get, net)
+        get("https://cdn.test/a.jpg")
+        T.eq(get("https://cdn.test/b.jpg"), 1)
+        T.eq(net.requests, 3)
+    end)
+    -- once only, and never after a timeout
+    with_keepalive(function(n) return n == 1 and { body = "jpg" } or nil end, function(get, net)
+        get("https://cdn.test/a.jpg")
+        local r, err = get("https://cdn.test/b.jpg")
+        T.eq(r, nil)
+        T.eq(err, "closed")
+        T.eq(net.requests, 3)
+    end)
+    with_keepalive(function(n) return n == 1 and { body = "jpg" } or { err = "timeout" } end, function(get, net)
+        get("https://cdn.test/a.jpg")
+        T.eq(select(2, get("https://cdn.test/b.jpg")), "timeout")
+        T.eq(net.requests, 2)
+    end)
+end)
+
+T.test("connessione riusata: con un proxy o una build senza `https.tcp` si resta al modo normale", function()
+    local Keepalive = require("tascabile/network/keepalive")
+    T.eq(Keepalive.available({}, { tcp = function() end }), true)
+    T.eq(Keepalive.available({ PROXY = "http://p:1" }, { tcp = function() end }), false)
+    T.eq(Keepalive.available({}, {}), false)
+end)
+
+T.test("http: le connessioni si tengono solo tra keep_connections e drop_connections, mai per il gateway", function()
+    local seen = {}
+    local c = Http.new({ transport = function(req) seen[#seen + 1] = req.connections or false
+        return { status = 200, headers = {}, body = "x" } end, sleep = function() end })
+    c:get_text("https://weebcentral.com/a")
+    c:keep_connections()
+    c:get_text("https://weebcentral.com/a")
+    c:raw("https://weebcentral.com/v1/status")
+    c:drop_connections()
+    c:get_text("https://weebcentral.com/a")
+    T.eq(seen[1], false)
+    T.eq(type(seen[2]), "table")
+    T.eq(seen[3], false, "Network Gateway: una richiesta, una connessione")
+    T.eq(seen[4], false)
+end)

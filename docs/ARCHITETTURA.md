@@ -184,6 +184,10 @@ un solo tentativo per richiesta.
   0.26.0 anche gli host con il punto finale (`localhost.`). La rete CGNAT `100.64.0.0/10`
   resta consentita: è quella di Tailscale, usata per raggiungere il Network Gateway
   (`util/url.lua`).
+- Connessioni tenute aperte: `network/keepalive.lua`, solo HTTPS, solo GET e solo dentro
+  `Worker.download` (le pagine di un capitolo). Una connessione si riusa dopo una risposta letta
+  tutta e di lunghezza nota; a ogni dubbio si chiude. Il Network Gateway (`Http:raw`) resta a una
+  connessione per richiesta. Certificato e nome host si controllano all'apertura, come sempre.
 - TLS (dalla 0.25.0): `network/transport_koreader.lua` chiede sempre `verify = "peer"` con
   `data/ca-bundle.crt` di KOReader o i certificati di sistema; mai `verify = "none"`. Senza
   nessun bundle nessuna richiesta HTTPS parte (dalla 0.27.0 anche verso le fonti). Il

@@ -85,6 +85,22 @@ T.test("zip: rifiuta nomi pericolosi e file troncati", function()
     T.eq(zip.verify(dir .. "/trunc.cbz"), nil)
 end)
 
+T.test("worker: le pagine passano dalla stessa tabella di connessioni, lasciata alla fine", function()
+    for _, body in ipairs({ T.JPEG, "non è un'immagine" }) do
+        local job = job_for(routes_with_images(body))
+        local http, pools, last = job.source.http, 0, nil
+        local transport = http.transport
+        http.transport = function(req)
+            if req.connections ~= last then pools, last = pools + 1, req.connections end
+            T.eq(type(req.connections), "table")
+            return transport(req)
+        end
+        Worker.download(job)
+        T.eq(pools, 1)
+        T.eq(http.connections, nil, "anche dopo un errore")
+    end
+end)
+
 T.test("worker: capitolo completo in CBZ verificato", function()
     local job, log = job_for(routes_with_images(T.JPEG))
     local info, err = Worker.download(job)

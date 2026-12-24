@@ -151,12 +151,7 @@ local function split_page(work, i, path, job, backend)
     return nil
 end
 
---- Scarica un capitolo.
--- @param job { root, work_root, series = {key,id,title,kind,lang,author,url}, chapter = {...},
---              dest (opzionale), source (istanza), settings = {max_chapter_mb,max_image_mb,min_free_mb},
---              progress_path, free_space = function(path) }
--- @return info { path, size, pages } oppure nil, errore
-function Worker.download(job)
+local function download(job)
     local source = job.source
     local series, chapter = job.series, job.chapter
     local settings = job.settings or {}
@@ -356,6 +351,21 @@ function Worker.download(job)
     fs.remove_tree(work, job.work_root)
     return { path = dest, size = fs.size(dest), pages = #files, split = split_count > 0 and split_count or nil,
              split_at = split_count > 0 and split_at or nil, strip = strip or nil, gateway_status = gateway_status or nil }
+end
+
+--- Scarica un capitolo.
+-- @param job { root, work_root, series = {key,id,title,kind,lang,author,url}, chapter = {...},
+--              dest (opzionale), source (istanza), settings = {max_chapter_mb,max_image_mb,min_free_mb},
+--              progress_path, free_space = function(path) }
+-- @return info { path, size, pages } oppure nil, errore
+function Worker.download(job)
+    -- the pages come from one or two hosts: keep their connections open until the end
+    local http = job.source and job.source.http
+    local keep = http and http.keep_connections and not http.connections
+    if keep then http:keep_connections() end
+    local info, err = download(job)
+    if keep then http:drop_connections() end
+    return info, err
 end
 
 --- true se la maggior parte delle pagine è una striscia verticale (webtoon:

@@ -13,11 +13,14 @@ Trasporto HTTP basato sulle librerie incluse in KOReader.
   `tascabile/network/http`, che valida ogni salto.
 - Il sink conta i byte e interrompe il trasferimento oltre `max_bytes`.
 - I timeout usano `socketutil` (blocco e totale).
+- Con `connections` (una tabella) la connessione HTTPS resta aperta per la richiesta
+  dopo: vedi `tascabile/network/keepalive`.
 ]]
 
 local http = require("socket.http")
 local https = require("ssl.https")
 local socketutil = require("socketutil")
+local Keepalive = require("tascabile/network/keepalive")
 
 local BLOCK_TIMEOUT = 15
 local TOTAL_TIMEOUT = 90
@@ -80,7 +83,15 @@ return function(req)
     socketutil:set_timeout(req.block_timeout or BLOCK_TIMEOUT, total_timeout)
     if not fh then table_sink = socketutil.table_sink(chunks) end
     local client = req.url:match("^https://") and https or http
+    -- the pages of a chapter: one connection for many images (only a GET can be sent again)
+    local reuse = secure and req.connections and not req.body and (req.method or "GET") == "GET"
+        and Keepalive.available(http, https)
     local ok, res, code, headers = pcall(function()
+        if reuse then
+            return Keepalive.request(http, https, req.connections, {
+                url = req.url, headers = req.headers, sink = limited_sink, verify = "peer", cafile = cafile,
+            }, req.block_timeout or BLOCK_TIMEOUT)
+        end
         local r, c, h = client.request({
             url = req.url,
             method = req.method or "GET",

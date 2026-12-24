@@ -221,6 +221,19 @@ function Http.system_resolve(host)
     return type(info) == "table" and type(info.ip) == "table" and info.ip or { ip }
 end
 
+--- Da qui a `drop_connections` le richieste allo stesso host usano la stessa connessione
+-- HTTPS. Per chi ne fa molte di seguito (le pagine di un capitolo) e solo nel processo
+-- che scarica. `raw` (Network Gateway) ne resta fuori: una richiesta, una connessione.
+function Http:keep_connections()
+    self.connections = self.connections or {}
+end
+
+function Http:drop_connections()
+    if not self.connections then return end
+    require("tascabile/network/keepalive").close(self.connections)
+    self.connections = nil
+end
+
 function Http:_attempt(target, opts, max_bytes)
     local host = url.parse(target).host
     local headers = {
@@ -245,6 +258,7 @@ function Http:_attempt(target, opts, max_bytes)
             sink_path = opts.sink_path,
             max_bytes = max_bytes,
             verified = opts.verified,
+            connections = self.connections,
         })
         if self.log then self.log(target, resp and resp.status, resp and resp.error) end
         if resp.error == "too_large" then
