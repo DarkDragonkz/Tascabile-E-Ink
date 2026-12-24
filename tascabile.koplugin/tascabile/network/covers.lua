@@ -49,6 +49,13 @@ function Covers.new(ctx)
     }, Covers)
 end
 
+-- MangaWorld: some covers are several MB (up to 13.6, animated GIFs); the site has its own
+-- 240×360 miniature. Only for those too large: it is less sharp than the cover.
+local function miniature(cover_url)
+    local file = cover_url:match("^https://cdn%.mangaworld%.me/mangas/([%w_%-]+%.%a+)")
+    return file and "https://www.mangaworld.me/thumbs/card/mangas/" .. file
+end
+
 --- L'indirizzo da chiedere per una copertina salvata, letto senza riscrivere la Libreria
 -- (all'apertura della serie l'indirizzo della scheda prende il suo posto). Atsumaru:
 -- - 14/12/2026: le serie aperte dopo il cambio del sito hanno una «-w360.webp» che il
@@ -166,8 +173,14 @@ function Covers:_pump()
         if not kind and entry.fallback and type(err) == "table" and err.kind == "not_found" then
             kind, err = get(entry.fallback)
         end
+        local size_ok, size_err
+        if kind then size_ok, size_err = Covers.check_size(part) end
+        local small = miniature(entry.url)
+        if small and not size_ok and type(size_err or err) == "table" and (size_err or err).kind == "too_large" then
+            kind, err = get(small)
+            if kind then size_ok, size_err = Covers.check_size(part) end
+        end
         if not kind then return done(nil, err) end
-        local size_ok, size_err = Covers.check_size(part)
         if not size_ok then
             os.remove(part)
             return done(nil, size_err)

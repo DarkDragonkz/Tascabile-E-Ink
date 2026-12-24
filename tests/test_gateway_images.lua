@@ -436,3 +436,45 @@ T.test("T-22: copertine, un errore passeggero non le esclude fino al riavvio; ri
     Async.run, os.time = run, saved_time
     assert(ok, err)
 end)
+
+T.test("copertine MangaWorld: quella oltre 2 MB si sostituisce con la miniatura del sito", function()
+    local Covers = require("tascabile/network/covers")
+    local Async = require("tascabile/network/async")
+    local fs = require("tascabile/util/fs")
+    local dir = T.tmpdir("mw-big")
+    fs.mkdirp(dir .. "/covers")
+    local asked, reply = {}, {}
+    local http = { download_image = function(_, url, part)
+        asked[#asked + 1] = url
+        if reply[url] then return nil, { kind = reply[url], message = "no" } end
+        fs.write_atomic(part, T.JPEG)
+        return "jpg"
+    end }
+    local run = Async.run
+    Async.run = function(work, cb) cb(work()) return { cancel = function() end } end
+    local ok, err = pcall(function()
+        local covers = Covers.new({ data_dir = dir, http = http })
+        local C, M = "https://cdn.mangaworld.me/mangas/", "https://www.mangaworld.me/thumbs/card/mangas/"
+        local got
+        local function ask(url) asked, got = {}, nil covers:request(url, nil, function(p) got = p end) end
+        reply[C .. "a1.gif?17"] = "too_large"
+        ask(C .. "a1.gif?17")
+        T.same(asked, { C .. "a1.gif?17", M .. "a1.gif" })
+        T.ok(got and fs.is_file(got))
+        T.eq(covers:path(C .. "a1.gif?17"), got, "si ritrova con l'indirizzo della scheda")
+        ask(C .. "b2.jpg")
+        T.same(asked, { C .. "b2.jpg" }, "le altre restano com'erano")
+        reply[C .. "c3.jpg"] = "not_found"
+        ask(C .. "c3.jpg")
+        T.same(asked, { C .. "c3.jpg" }, "solo se troppo grande")
+        reply[C .. "d4.jpg"], reply[M .. "d4.jpg"] = "too_large", "not_found"
+        ask(C .. "d4.jpg")
+        T.eq(got, nil)
+        T.ok(covers.failed[C .. "d4.jpg"])
+        reply["https://altro.example/mangas/e5.jpg"] = "too_large"
+        ask("https://altro.example/mangas/e5.jpg")
+        T.eq(#asked, 1, "solo MangaWorld")
+    end)
+    Async.run = run
+    if not ok then error(err, 0) end
+end)
