@@ -416,11 +416,11 @@ function Queue:_next_job()
     local now, open = self.clock(), next(self.breakers) ~= nil
     local reading
     for _, job in ipairs(self.store.data.jobs) do
-        -- T-7: a chapter already open in part waits for the network like the others
-        if job.state == "queued" and job.interactive and not (job.early and open and self:_blocked(job, now)) then
+        if job.state == "queued" and job.interactive then
             -- the one the user is waiting for, before those left halfway
             if self:_awaited(job) then return job end
-            reading = reading or job
+            -- T-7: a chapter already open in part waits for the network like the others
+            if not (job.early and open and self:_blocked(job, now)) then reading = reading or job end
         end
     end
     if reading then return reading end

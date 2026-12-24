@@ -867,3 +867,21 @@ with("chiuso sull'ultima pagina ancora in arrivo, KOReader non segna 100%", {}, 
     T.eq(saved.percent_finished, ready / pages)
     T.ok(saved.percent_finished < 1)
 end)
+
+with("il capitolo che l'utente aspetta non resta fermo per una rete caduta prima", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    local q = ctx.queue
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(5)
+    local job = q:find(KEY, d.ch[1])
+    T.ok(job.early)
+    d.close()
+    q:_stop_current()
+    job.state = "queued"
+    q.breakers.network = { scope = "network", failures = 1, retry_at = q.clock() + 60 }
+    T.eq(q:_next_job(), nil, "da solo aspetta la rete")
+    local awaited = q._awaited
+    q._awaited = function(_, other) return other == job end
+    T.eq(q:_next_job(), job, "toccato di nuovo: parte")
+    q._awaited = awaited
+end)
