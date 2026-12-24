@@ -7411,3 +7411,33 @@ end)
 S.flush()
 S.scheduled = {}
 S.shown = {}
+
+T.test("C6: gli eventi di rete ridisegnano solo se la schermata cambia; il risveglio sempre", function()
+    local Plugin = dofile(T.root .. "/tascabile.koplugin/main.lua")
+    Plugin._shared.ctx = ctx
+    local Status = require("tascabile/network/status")
+    local drawn = 0
+    local fake = { drawn_offline = true }
+    function fake:refresh() drawn, self.drawn_offline = drawn + 1, Status.offline() end
+    local flush = ctx.tracker.flush
+    ctx.tracker.flush = function() end
+    local ok, err = pcall(function()
+        local plugin = Plugin:new({ ui = { menu = { registerToMainMenu = function() end } } })
+        Plugin._shared.app = fake
+        Status.set(false)
+        plugin:onNetworkConnected()
+        plugin:onNetworkConnected()
+        T.eq(drawn, 1)
+        plugin:onNetworkDisconnected()
+        T.eq(drawn, 1, "ancora in rete")
+        Status.set(true)
+        plugin:onNetworkDisconnected()
+        T.eq(drawn, 2)
+        plugin:onResume()
+        T.eq(drawn, 3, "al risveglio: l'ora nella barra")
+    end)
+    Plugin._shared.app = nil
+    Status.set(nil)
+    ctx.tracker.flush = flush
+    assert(ok, err)
+end)

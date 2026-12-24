@@ -751,3 +751,70 @@ T.test("connessione riusata: con l'orologio spostato indietro se ne apre una nuo
         if not ok then error(err, 0) end
     end)
 end)
+
+-- ------------------------------------------------- A3: risposte compresse --
+
+local Gzip = require("tascabile/network/gzip")
+-- «<html>», 300 volte «<li>Capitolo</li>», «</html>»
+local PAGE = "<html>" .. ("<li>Capitolo</li>"):rep(300) .. "</html>"
+local PAGE_GZ = "\031\139\008\000\000\000\000\000\002\255\237\216\193\009\192\032\016\000\193\146\108\224\240\147\074\252\041\092\208\135\253\099\072\023\194\060\119\074\216\232\251\205\026\057\234\211\214\216\051\103\148\047\000\000\000\000\000\000\000\000\000\000\000\000\119\066\249\151\223\001\222\071\202\039\249\019\000\000"
+
+T.test("http: elenchi e schede si chiedono compressi, le immagini no", function()
+    T.ok(Gzip.available(), "libz presente dove girano i test")
+    local seen, answer = {}, nil
+    local c = Http.new({ sleep = function() end, transport = function(req)
+        seen[#seen + 1] = req.headers["Accept-Encoding"]
+        if req.sink_path then
+            local f = assert(io.open(req.sink_path, "wb"))
+            f:write("\255\216\255\224", ("x"):rep(20), "\255\217")
+            f:close()
+            return { status = 200, headers = {} }
+        end
+        return answer(req)
+    end })
+    local hosts = { allowed_hosts = { "a.example" } }
+    answer = function() return { status = 200, headers = { ["content-encoding"] = "gzip" }, body = PAGE_GZ } end
+    T.ok(#PAGE_GZ * 20 < #PAGE)
+    T.ok(c:get_text("https://a.example/", hosts) == PAGE, "testo uguale")
+    T.same(seen, { "gzip" })
+    -- a site that ignores the request, or answers nothing
+    answer = function() return { status = 200, headers = {}, body = PAGE } end
+    T.ok(c:get_text("https://a.example/", hosts) == PAGE)
+    answer = function() return { status = 200, headers = { ["content-encoding"] = "gzip" }, body = "" } end
+    T.eq(c:get_text("https://a.example/", hosts), "")
+    -- cut or damaged: asked again, not compressed
+    seen = {}
+    answer = function(req)
+        if req.headers["Accept-Encoding"] == "identity" then return { status = 200, headers = {}, body = PAGE } end
+        return { status = 200, headers = { ["content-encoding"] = "gzip" }, body = PAGE_GZ:sub(1, -10) }
+    end
+    T.ok(c:get_text("https://a.example/", hosts) == PAGE)
+    T.same(seen, { "gzip", "identity" })
+    -- an image stays as it is
+    seen = {}
+    T.eq(c:download_image("https://a.example/1.jpg", T.tmpdir("gzip") .. "/1", { allowed_hosts = { "a.example" } }), "jpg")
+    T.same(seen, { "identity" })
+end)
+
+T.test("http: una risposta compressa non passa il limite di dimensione, né se è rovinata", function()
+    T.ok(Gzip.available())
+    T.ok(Gzip.inflate(PAGE_GZ, #PAGE) == PAGE, "esattamente al limite")
+    local text, why = Gzip.inflate(PAGE_GZ, #PAGE - 1)
+    T.eq(text, nil)
+    T.eq(why, "too_large")
+    for cut = 0, #PAGE_GZ - 1 do T.eq(Gzip.inflate(PAGE_GZ:sub(1, cut), 1e6), nil, "tagliata a " .. cut) end
+    for at = 11, #PAGE_GZ do -- after the header, whose fields may differ
+        local byte = PAGE_GZ:byte(at)
+        local bad = PAGE_GZ:sub(1, at - 1) .. string.char((byte + 1) % 256) .. PAGE_GZ:sub(at + 1)
+        T.eq(Gzip.inflate(bad, 1e6), nil, "rovinata a " .. at)
+    end
+    local calls = 0
+    local c = Http.new({ sleep = function() end, transport = function()
+        calls = calls + 1
+        return { status = 200, headers = { ["content-encoding"] = "gzip" }, body = PAGE_GZ }
+    end })
+    local body, err = c:get_text("https://a.example/", { allowed_hosts = { "a.example" }, max_bytes = 1000 })
+    T.eq(body, nil)
+    T.eq(err.kind, "too_large")
+    T.eq(calls, 1, "non si richiede")
+end)

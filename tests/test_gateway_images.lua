@@ -499,3 +499,53 @@ T.test("copertine MangaWorld: quella oltre 2 MB si sostituisce con la miniatura 
     Async.run = run
     if not ok then error(err, 0) end
 end)
+
+T.test("C5: la prima copertina da sola, le altre dello stesso sito insieme; un errore resta suo", function()
+    local Covers = require("tascabile/network/covers")
+    local Async = require("tascabile/network/async")
+    local fs = require("tascabile/util/fs")
+    local kept, dropped, now_open = 0, 0, false
+    local http = {
+        keep_connections = function() kept, now_open = kept + 1, true end,
+        drop_connections = function() dropped, now_open = dropped + 1, false end,
+        download_image = function(_, url, part)
+            if url:find("manca") then return nil, { kind = "not_found", message = "404" } end
+            if url:find("rotta") then error("guasto") end
+            fs.write_atomic(part, T.JPEG)
+            return "jpg"
+        end,
+    }
+    local run, waiting = Async.run, {}
+    Async.run = function(work, cb) waiting[#waiting + 1] = function() cb(work()) end return {} end
+    local got = {}
+    local ok, err = pcall(function()
+        local dir = T.tmpdir("c5")
+        fs.mkdirp(dir .. "/covers")
+        local covers = Covers.new({ data_dir = dir, http = http })
+        local function ask(url) covers:request(url, nil, function() got[#got + 1] = url end) end
+        for i = 1, 4 do ask("https://a.example/" .. i .. ".jpg") end
+        ask("https://b.example/x.jpg")
+        ask("https://a.example/manca.jpg")
+        ask("https://a.example/rotta.jpg")
+        T.eq(#waiting, 1)
+        waiting[1]()
+        T.eq(#got, 1, "la prima arriva subito")
+        T.eq(kept, 0, "da sola: niente da tenere aperto")
+        T.eq(#waiting, 2)
+        waiting[2]()
+        T.eq(#got, 4, "le altre tre dello stesso sito in un processo solo")
+        T.eq(kept, 1)
+        T.eq(dropped, 1)
+        T.eq(now_open, false)
+        T.eq(covers.failed["https://a.example/manca.jpg"], true)
+        T.eq(covers.failed["https://a.example/3.jpg"], nil)
+        T.eq(#waiting, 3, "poi l'altro sito")
+        waiting[3]()
+        T.eq(got[5], "https://b.example/x.jpg")
+        T.eq(#waiting, 3)
+        T.eq(covers.running, false)
+        T.eq(next(covers.queued), nil)
+    end)
+    Async.run = run
+    assert(ok, err)
+end)

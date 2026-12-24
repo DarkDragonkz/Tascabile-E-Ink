@@ -15,6 +15,7 @@ predefinita), nei test una funzione che legge le fixture.
 ]]
 
 local fs = require("tascabile/util/fs")
+local Gzip = require("tascabile/network/gzip")
 local url = require("tascabile/util/url")
 local Http = {}
 Http.__index = Http
@@ -234,6 +235,18 @@ function Http:drop_connections()
     self.connections = nil
 end
 
+-- A3: the text of a compressed answer in place of the compressed one
+local function unpack_body(resp, max_bytes)
+    local headers = resp.headers or {}
+    if resp.error or (headers["content-encoding"] or ""):lower() ~= "gzip" or not resp.body or resp.body == "" then
+        return resp
+    end
+    local text, why = Gzip.inflate(resp.body, max_bytes)
+    if not text then return { error = why == "too_large" and "too_large" or "risposta compressa non valida" } end
+    resp.body, headers["content-encoding"] = text, nil
+    return resp
+end
+
 function Http:_attempt(target, opts, max_bytes)
     local host = url.parse(target).host
     local headers = {
@@ -242,6 +255,8 @@ function Http:_attempt(target, opts, max_bytes)
         ["Accept"] = opts.sink_path and "image/webp,image/png,image/jpeg,*/*;q=0.8"
             or "text/html,application/xhtml+xml,*/*;q=0.8",
     }
+    -- images are already compressed, and go straight to their file
+    if not opts.sink_path and Gzip.available() then headers["Accept-Encoding"] = "gzip" end
     for k, v in pairs(opts.headers or {}) do headers[k] = v end
     if opts.body then headers["Content-Length"] = tostring(#opts.body) end
     local retries = opts.retries or self.retries
@@ -260,6 +275,11 @@ function Http:_attempt(target, opts, max_bytes)
             verified = opts.verified,
             connections = self.connections,
         })
+        if not opts.sink_path then
+            resp = unpack_body(resp, max_bytes)
+            -- compressed badly, or cut: the next time as it is
+            if resp.error then headers["Accept-Encoding"] = "identity" end
+        end
         if self.log then self.log(target, resp and resp.status, resp and resp.error) end
         if resp.error == "too_large" then
             return nil, make_error("too_large", { url = target })

@@ -1090,3 +1090,28 @@ T.test("T-06: un file dei capitoli guasto sale alla Libreria", function()
     lib:chapter_data(key)
     T.eq(lib:chapter_problems()[key], "reset", "riportato una volta per serie")
 end)
+
+T.test("C4: la verifica dei file non apre i capitoli delle serie a posto", function()
+    local dir = T.tmpdir("c4")
+    local lib = new_library(dir)
+    local keys = {}
+    for i = 1, 3 do
+        local key = lib:upsert({ source = "mangaworld", id = i .. "/a", title = "S" .. i }).key
+        lib:set_chapters(key, sample_chapters())
+        fs.write_atomic(dir .. "/" .. i .. ".cbz", "PK")
+        lib:set_download(key, "c1", { path = dir .. "/" .. i .. ".cbz", temporary = i == 3 or nil })
+        keys[i] = key
+    end
+    T.ok(lib:save())
+    local again = new_library(dir)
+    T.eq(again:verify_files(), 0)
+    T.eq(next(again.chapter_stores), nil, "nessun elenco di capitoli in memoria")
+    os.remove(dir .. "/2.cbz")
+    T.eq(again:verify_files(), 1)
+    T.eq(again:get(keys[2]).missing_count, 1)
+    T.eq(again.chapter_stores[keys[1]], nil, "solo la serie cambiata")
+    T.eq(again:verify_files(), 0)
+    fs.write_atomic(dir .. "/2.cbz", "PK")
+    T.eq(again:verify_files(), 1, "il file è tornato")
+    T.eq(again:get(keys[2]).downloaded_count, 1)
+end)

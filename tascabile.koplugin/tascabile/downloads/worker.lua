@@ -133,6 +133,33 @@ local function split_paths(work, index)
 end
 Worker.split_paths = split_paths
 
+--- I CRC delle due metà, calcolati qui e non mentre si legge: { { size, crc }, { size, crc } }.
+local function halves_note(work, index) return fs.join(work, string.format("halves-%04d.lua", index)) end
+
+local function note_halves(work, index, a, b)
+    local note = {}
+    for i, path in ipairs({ a, b }) do
+        local data = fs.read(path)
+        if not data then return {} end
+        note[i] = { size = #data, crc = zip.crc32(data) }
+    end
+    -- lost or not written: whoever needs it computes it
+    fs.write_atomic(halves_note(work, index), serialize.encode(note), { sync = false })
+    return note
+end
+
+--- CRC delle due metà della pagina, se il file è ancora quello.
+function Worker.halves_crc(work, index)
+    local raw = fs.read(halves_note(work, index))
+    local note = raw and serialize.decode(raw)
+    local out = {}
+    for i, path in ipairs({ split_paths(work, index) }) do
+        local one = type(note) == "table" and note[i]
+        out[i] = type(one) == "table" and one.size == fs.size(path) and one.crc or nil
+    end
+    return out
+end
+
 local function image_backend(job)
     if job.image_backend then return job.image_backend end
     local ok, backend = pcall(require, "tascabile/downloads/image_koreader")
@@ -206,6 +233,7 @@ local function download(job)
     local headers = source:image_headers()
     local present = page_files(work)
     local total_bytes = 0
+    local crcs = {} -- file -> CRC of the whole pages, not computed again for the CBZ
     local backend = job.spreads == "split" and image_backend(job) or nil
     for i, page_url in ipairs(pages) do
         local existing = present[i]
@@ -229,7 +257,7 @@ local function download(job)
         if not existing then
             -- I ritagli della pagina precedente non sono riutilizzabili.
             local left, right = split_paths(work, i)
-            for _, path in ipairs({ left, right }) do
+            for _, path in ipairs({ left, right, halves_note(work, i) }) do
                 if fs.exists(path) then
                     local removed, remove_err = os.remove(path)
                     if not removed then return nil, { kind = "fs", message = tostring(remove_err) } end
@@ -297,7 +325,12 @@ local function download(job)
             return nil, { kind = "too_large", message = "Il capitolo supera il limite di " .. (settings.max_chapter_mb or 250) .. " MB." }
         end
         -- T-7: split now, so the pages already here can be read before the end
-        split_page(work, i, fs.join(work, existing.name), job, backend)
+        crcs[fs.join(work, existing.name)] = fingerprint.crc
+        local a, b = split_page(work, i, fs.join(work, existing.name), job, backend)
+        if a then
+            local note = note_halves(work, i, a, b)
+            crcs[a], crcs[b] = note[1] and note[1].crc, note[2] and note[2].crc
+        end
         write_progress(job.progress_path, i, #pages)
     end
 
@@ -311,7 +344,8 @@ local function download(job)
         if size > max_image or final_bytes > max_total then
             return nil, { kind = "too_large", message = "Le pagine preparate superano i limiti di download." }
         end
-        entries[#entries + 1] = { name = string.format("%03d.%s", i, path:match("%.(%a+)$")), path = path }
+        entries[#entries + 1] = { name = string.format("%03d.%s", i, path:match("%.(%a+)$")), path = path,
+            crc = crcs[path] }
     end
     entries[#entries + 1] = { name = "ComicInfo.xml", data = Worker.comic_info(series, chapter, #files, job.rtl) }
 

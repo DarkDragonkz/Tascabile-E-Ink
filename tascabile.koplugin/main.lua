@@ -65,8 +65,10 @@ end
 -- sessione; senza LibriMela non succede niente.
 local function register_in_librimela()
     pcall(function()
+        local provider = require("tascabile/ui/librimela_library")
+        if not provider.librimela_api() then return end -- nothing else to load at start
         require("tascabile/ui/components").ICON_DIR = (plugin_dir or "plugins/tascabile.koplugin") .. "/icons"
-        require("tascabile/ui/librimela_library").register(context, open_for_host)
+        provider.register(context, open_for_host)
     end)
 end
 
@@ -792,7 +794,9 @@ end
 
 --- N-14: the network changed (Wi-Fi on or off, back from sleep): the screens ask
 -- again whether the device is offline and redraw the chapters that depend on it.
-local function network_changed()
+-- C6: only if the answer changed since the last drawing (one change of network sends
+-- several events); `resumed`: always, the clock on the screen is old.
+local function network_changed(resumed)
     local status = require("tascabile/network/status")
     status.reset()
     -- a queue waiting for the network tries again (once per event; then its timer)
@@ -805,13 +809,15 @@ local function network_changed()
         pcall(function() ctx.tracker:flush() end)
     end
     local app = shared.app
-    if app and not app.closed and app.refresh then pcall(function() app:refresh() end) end
+    if app and not app.closed and app.refresh and (resumed or app.drawn_offline ~= status.offline()) then
+        pcall(function() app:refresh() end)
+    end
 end
 
 function Tascabile:onNetworkConnected() network_changed() end
 function Tascabile:onNetworkDisconnected() network_changed() end
 function Tascabile:onResume()
-    network_changed()
+    network_changed(true)
     -- anilist.txt copied with the cable while the window stayed open
     local app = shared.app
     if app and not app.closed and shared.ctx then pcall(shared.ctx.check_anilist_file, shared.ctx, app) end

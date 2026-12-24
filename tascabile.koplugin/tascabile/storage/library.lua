@@ -481,12 +481,18 @@ end
 -- fuori da Tascabile, una scheda SD tolta): i conteggi tornano veri. Restituisce
 -- il numero di serie i cui conteggi sono cambiati.
 function Library:verify_files()
-    local keys = {}
-    for _, ref in pairs(self.data.paths) do keys[ref.key] = true end
+    -- C4: the index says which files there should be; the chapters of a series are read
+    -- only if what is on the disk does not match its counts
+    local present, missing = {}, {}
+    for path, ref in pairs(self.data.paths) do
+        local n = fs.is_file(path) and present or missing
+        n[ref.key] = (n[ref.key] or 0) + 1
+        present[ref.key] = present[ref.key] or 0
+    end
     local changed = 0
-    for key in pairs(keys) do
+    for key, n in pairs(present) do
         local entry = self.data.series[key]
-        if entry then
+        if entry and (entry.offline_count ~= n or (entry.missing_count or 0) ~= (missing[key] or 0)) then
             local before = table.concat({ entry.downloaded_count or 0, entry.imported_count or 0,
                 entry.cached_count or 0, entry.missing_count or 0 }, ",")
             self:_refresh_counts(key)

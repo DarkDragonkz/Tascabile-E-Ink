@@ -186,7 +186,7 @@ local function cover_for(ctx, entry)
     end
     local def = okR and entry.source and Sources.definition(entry.source)
     local referer = def and def.base_url and (def.base_url .. "/") or nil
-    local ok, p = pcall(ctx.covers.request, ctx.covers, url, referer, function() M.changed_soon() end)
+    local ok, p = pcall(ctx.covers.request, ctx.covers, url, referer, M.cover_arrived)
     return ok and type(p) == "string" and p or nil
 end
 M.cover_for = cover_for
@@ -688,6 +688,19 @@ function M.changed_soon()
     end)
 end
 
+local covers_pending
+
+--- Una copertina è arrivata: LibriMela rilegge tutto e ridisegna, quindi una volta ogni 2
+-- secondi e non per ognuna (C5: con 30 mancanti erano fino a 30 ridisegni).
+function M.cover_arrived()
+    if covers_pending or not registered then return end
+    covers_pending = true
+    require("ui/uimanager"):scheduleIn(2, function()
+        covers_pending = false
+        M.changed()
+    end)
+end
+
 --- Legge un capitolo ricordando da dove si è partiti (per il ritorno dal lettore).
 -- `quiet`: l'errore non si mostra (lo mostra chi chiama).
 function M.read(tctx, key, chapter_id, origin, quiet)
@@ -709,7 +722,7 @@ function M._reset()
     registered = false
     hosts = {}
     listening = nil
-    pending = nil
+    pending, covers_pending = nil, nil
 end
 
 return M

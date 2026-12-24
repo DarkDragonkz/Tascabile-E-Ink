@@ -1405,3 +1405,24 @@ T.test("T-11: un download rimasto da prima del riavvio si ferma prima di riparti
     Queue.proc = proc
     assert(ok, err)
 end)
+
+T.test("C4: per la cache si guardano solo le serie che ne hanno, senza tenerle in memoria", function()
+    local ctx = queue_context()
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id }, { temporary = true })
+    local lib = ctx.library
+    local other = lib:upsert({ source = "mangaworld", id = "77/altra", title = "Altra" }).key
+    lib:set_chapters(other, { { id = "k1", label = "1", order = 1 } })
+    local file = T.tmpdir("c4-q") .. "/k1.cbz"
+    fs.write_atomic(file, "PK")
+    lib:set_download(other, "k1", { path = file })
+    T.same(ctx.queue:_cache_keys(), { SERIES.key })
+    T.ok(lib:save())
+    lib.chapter_stores = {}
+    local n, bytes = ctx.queue:cache_size()
+    T.eq(n, 1)
+    T.ok(bytes > 0)
+    T.eq(next(lib.chapter_stores), nil)
+    T.eq(ctx.queue:evict_online(0), 1, "Svuota ora la toglie davvero")
+    T.eq(ctx.queue:cache_size(), 0)
+    T.eq(fs.is_file(file), true, "lo scaricato resta")
+end)

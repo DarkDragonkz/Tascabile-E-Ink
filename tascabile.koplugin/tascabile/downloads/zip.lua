@@ -145,6 +145,7 @@ end
 function M.write(dest, entries, mtime)
     local out, err = io.open(dest, "wb")
     if not out then return nil, err end
+    if out.setvbuf then out:setvbuf("full", 65536) end -- the Kindle's user partition is slow with small writes
     local time, date = dos_time(mtime)
     local central, offset = {}, 0
     local seen = {}
@@ -165,7 +166,8 @@ function M.write(dest, entries, mtime)
             data, read_err = fs.read(entry.path)
             if not data then out:close() os.remove(dest) return nil, read_err end
         end
-        local crc = M.crc32(data)
+        -- known since the page arrived: `verify` checks the archive against it
+        local crc = entry.crc or M.crc32(data)
         local size = #data
         local header, central_record = records(name, crc, size, offset, time, date)
         local ok, werr = out:write(header)

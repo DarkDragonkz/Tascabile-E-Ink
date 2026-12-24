@@ -43,7 +43,9 @@ local function page_parts(self, present, i)
         local a, b = Worker.split_paths(self.work, i)
         if fs.is_file(a) and fs.is_file(b) and Spread.is_spread(
             require("tascabile/util/imagesize").from_file(fs.join(self.work, page.name))) then
-            return { { name = a:match("[^/]+$"), path = a }, { name = b:match("[^/]+$"), path = b } }
+            local crc = Worker.halves_crc(self.work, i)
+            return { { name = a:match("[^/]+$"), path = a, crc = crc[1] },
+                { name = b:match("[^/]+$"), path = b, crc = crc[2] } }
         end
     end
     local raw = fs.read(fs.join(self.work, string.format("page-%04d.lua", i)))

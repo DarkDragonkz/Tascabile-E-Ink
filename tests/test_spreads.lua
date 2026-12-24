@@ -183,3 +183,43 @@ T.test("T-24: niente codice morto (Base:allowed_hosts, Spread.is_jpeg) e il comm
     f:close()
     T.ok(src:find("--- Rimuove i risultati duplicati[^\n]*\nfunction Base%.unique"), "commento sopra Base.unique")
 end)
+
+T.test("A4: il CBZ usa i CRC già calcolati, anche delle metà; quello finito si verifica sempre", function()
+    local backend = fake_backend()
+    local real, sums = zip.crc32, 0
+    local job = spread_job({ image_backend = backend })
+    local write, seen = zip.write, nil
+    zip.write = function(dest, entries, mtime)
+        seen = entries
+        local before = sums
+        zip.crc32 = function(...) sums = sums + 1 return real(...) end
+        local a, b = write(dest, entries, mtime)
+        zip.crc32 = real
+        T.eq(sums - before, 1, "si calcola solo quello di ComicInfo.xml")
+        return a, b
+    end
+    local ok, info = pcall(Worker.download, job)
+    zip.write, zip.crc32 = write, real
+    T.ok(ok, info)
+    T.eq(#seen, 27)
+    T.eq(zip.verify(info.path), 27)
+    -- a page changed on the disk after its CRC: the final check refuses the archive
+    local dir = T.tmpdir("crc-wrong")
+    fs.write_atomic(dir .. "/p.jpg", "altro")
+    T.ok(zip.write(dir .. "/x.cbz", { { name = "001.jpg", path = dir .. "/p.jpg", crc = real("prima") } }))
+    local n, err = zip.verify(dir .. "/x.cbz")
+    T.eq(n, nil)
+    T.contains(err, "danneggiati")
+end)
+
+T.test("A4: il CRC di una metà vale solo se il file è ancora quello", function()
+    local work = T.tmpdir("halves")
+    local a, b = Worker.split_paths(work, 3)
+    fs.write_atomic(a, "prima metà")
+    fs.write_atomic(b, "seconda")
+    T.same(Worker.halves_crc(work, 3), {}, "nessuna nota: si calcola")
+    fs.write_atomic(work .. "/halves-0003.lua", require("tascabile/util/serialize").encode({
+        { size = #"prima metà", crc = zip.crc32("prima metà") }, { size = 99, crc = 1 } }))
+    T.eq(Worker.halves_crc(work, 3)[1], zip.crc32("prima metà"))
+    T.eq(Worker.halves_crc(work, 3)[2], nil)
+end)

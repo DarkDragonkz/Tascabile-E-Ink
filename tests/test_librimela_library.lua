@@ -492,8 +492,8 @@ T.test("0.43.3: le copertine che mancano si chiedono quando LibriMela legge Libr
     }
     local Provider = require("tascabile/ui/librimela_library")
     local changed = 0
-    local orig = Provider.changed_soon
-    Provider.changed_soon = function() changed = changed + 1 end
+    local orig = Provider.cover_arrived
+    Provider.cover_arrived = function() changed = changed + 1 end
     local ok, err = pcall(function()
         local items = Provider.items(ctx, { v11 = true })
         T.eq(#items, 4)
@@ -515,7 +515,7 @@ T.test("0.43.3: le copertine che mancano si chiedono quando LibriMela legge Libr
         T.eq(cover, "/c/y9.webp")
         for _, a in ipairs(asked) do T.ok(a.url ~= "https://cdn.atsu.moe/static/posters/Y9.jpg", "già in cache: non si chiede") end
     end)
-    Provider.changed_soon = orig
+    Provider.cover_arrived = orig
     assert(ok, err)
 end)
 
@@ -1247,4 +1247,33 @@ T.test("0.46.0: «Segna come letti» da LibriMela si può annullare (A-8), le le
         T.eq(read, 1, "come prima: solo il capitolo 1")
         T.ok(reg.changes > changes, "LibriMela ridisegna")
     end)
+end)
+
+T.test("C5: LibriMela ridisegna una volta per più copertine arrivate vicine", function()
+    local Provider = require("tascabile/ui/librimela_library")
+    local UIManager = require("ui/uimanager")
+    local schedule, later = UIManager.scheduleIn, {}
+    local ctx = new_context("c5-lm")
+    local changed = 0
+    local loaded = package.loaded[Provider.LIBRIMELA_MODULE]
+    Provider._reset()
+    package.loaded[Provider.LIBRIMELA_MODULE] = { API_VERSION = Provider.API_VERSION,
+        register = function() return true end, changed = function() changed = changed + 1 end }
+    UIManager.scheduleIn = function(_, secs, fn) later[#later + 1] = { secs, fn } end
+    local ok, err = pcall(function()
+        T.ok(Provider.register(function() return ctx end, function() end))
+        changed = 0
+        for _ = 1, 5 do Provider.cover_arrived() end
+        T.eq(changed, 0)
+        T.eq(#later, 1)
+        T.eq(later[1][1], 2)
+        later[1][2]()
+        T.eq(changed, 1)
+        Provider.cover_arrived()
+        T.eq(#later, 2, "le successive hanno il loro giro")
+    end)
+    UIManager.scheduleIn = schedule
+    package.loaded[Provider.LIBRIMELA_MODULE] = loaded
+    Provider._reset()
+    assert(ok, err)
 end)

@@ -1193,13 +1193,27 @@ function Queue:downloads_size(key, filter)
     return #targets, bytes
 end
 
+--- Le serie che possono avere copie temporanee (C4). Prima, per saperlo, si apriva e si
+-- teneva in memoria l'elenco dei capitoli di ogni serie con un file. I conteggi della
+-- serie bastano, se tornano con l'indice dei file; se no si guarda dentro.
+function Queue:_cache_keys()
+    local lib, refs, keys = self.ctx.library, {}, {}
+    for _, ref in pairs(lib.data.paths) do refs[ref.key] = (refs[ref.key] or 0) + 1 end
+    for key, n in pairs(refs) do
+        local entry = lib.data.series[key]
+        if not entry or (entry.cached_count or 0) > 0 or (entry.missing_count or 0) > 0
+            or n ~= (entry.offline_count or -1) then
+            keys[#keys + 1] = key
+        end
+    end
+    return keys
+end
+
 --- Capitoli nella cache della lettura online: numero e spazio (byte).
 function Queue:cache_size()
     local lib, n, bytes = self.ctx.library, 0, 0
-    local keys = {}
-    for _, ref in pairs(lib.data.paths) do keys[ref.key] = true end
-    for key in pairs(keys) do
-        for _, info in pairs(lib:chapter_data(key).downloads) do
+    for _, key in ipairs(self:_cache_keys()) do
+        for _, info in pairs(lib:peek_chapter_data(key).downloads or {}) do
             if info.temporary and info.path and fs.is_file(info.path) then
                 n, bytes = n + 1, bytes + (fs.size(info.path) or 0)
             end
@@ -1269,11 +1283,8 @@ function Queue:evict_online(limit_mb)
             self.discard_after_use[path] = nil
         end
     end
-    local keys = {}
-    for _, ref in pairs(lib.data.paths) do keys[ref.key] = true end
-    for key in pairs(keys) do
-        local cdata = lib:chapter_data(key)
-        for chapter_id, info in pairs(cdata.downloads) do
+    for _, key in ipairs(self:_cache_keys()) do
+        for chapter_id, info in pairs(lib:peek_chapter_data(key).downloads or {}) do
             if info.temporary then
                 items[#items + 1] = {
                     key = key, chapter = chapter_id, path = info.path, size = info.size or 0, at = info.at or 0,

@@ -313,6 +313,7 @@ end
 function App:rebuild()
     if self.build_on_show then return end
     self.built = true
+    self.drawn_offline = require("tascabile/network/status").offline() -- C6
     local w, h = self.dimen.w, self.dimen.h
     -- LibriMela's bars: clock, battery and lit tab up to date
     if self.host == "librimela" and self.lm_api and type(self.lm_api.update) == "function" then

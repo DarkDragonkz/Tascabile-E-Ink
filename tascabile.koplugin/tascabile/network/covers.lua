@@ -137,8 +137,87 @@ function Covers:clear_pending()
     end
 end
 
+-- One cover, in the background process. `via`: the source, when its images go through the
+-- Network Gateway. Returns its path, or nil and the error.
+local function fetch(http, dir, entry, via)
+    local base = dir .. "/" .. hash.key(entry.url)
+    local part = base .. ".part"
+    local function get(url)
+        if via then return via:download_image(url, part, { max_bytes = MAX_COVER }) end
+        return http:download_image(url, part, { headers = entry.referer and { Referer = entry.referer } or nil,
+            max_bytes = MAX_COVER, retries = 1 })
+    end
+    local kind, err = get(entry.url)
+    if not kind and entry.fallback and type(err) == "table" and err.kind == "not_found" then
+        kind, err = get(entry.fallback)
+    end
+    local size_ok, size_err
+    if kind then size_ok, size_err = Covers.check_size(part) end
+    local small = miniature(entry.url)
+    if small and not size_ok and type(size_err or err) == "table" and (size_err or err).kind == "too_large" then
+        kind, err = get(small)
+        if kind then size_ok, size_err = Covers.check_size(part) end
+    end
+    if not kind then return nil, err end
+    if not size_ok then
+        os.remove(part)
+        return nil, size_err
+    end
+    local final = base .. "." .. kind
+    os.remove(final)
+    local renamed, rename_err = os.rename(part, final)
+    if not renamed then
+        -- T-22: never a path that does not exist to the screen
+        os.remove(part)
+        return nil, { kind = "fs", message = "Copertina non salvata: " .. tostring(rename_err) }
+    end
+    return final
+end
+
+--- Al massimo quante copertine dello stesso sito in un processo, con la stessa connessione
+-- (C5). La prima va da sola: si vede subito.
+Covers.BATCH = 6
+
+-- The next covers of the queue that can go together with `entry`.
+function Covers:_companions(entry)
+    local batch, host = { entry }, entry.url:match("^%a+://([^/]+)")
+    local i = 1
+    while host and #batch < Covers.BATCH and self.queue[i] do
+        local other = self.queue[i]
+        if other.url:match("^%a+://([^/]+)") == host then
+            batch[#batch + 1] = table.remove(self.queue, i)
+        else
+            i = i + 1
+        end
+    end
+    return batch
+end
+
+-- The outcome of one cover, in the main process.
+function Covers:_arrived(entry, path, err)
+    self.queued[entry.url] = nil
+    if path then
+        self.retry_at[entry.url] = nil
+        for _, cb in ipairs(entry.callbacks) do
+            if cb then pcall(cb, path) end
+        end
+    elseif type(err) == "table" and TRANSIENT[err.kind or ""] then
+        -- a missing network or a busy site is not a missing cover: asked again later
+        -- (offline: as soon as the network is back, N-14)
+        if err.cut or err.kind ~= "offline" and err.kind ~= "network" then
+            self.retry_at[entry.url] = self.clock() + Covers.TRANSIENT_RETRY
+        end
+    else
+        self.failed[entry.url] = true
+        if type(err) == "table" and err.kind == "fs" then
+            require("tascabile/util/log").warn("copertina:", tostring(err.message))
+        end
+    end
+end
+
 function Covers:_pump()
-    if self.running or #self.queue == 0 then return end
+    if self.running then return end
+    if #self.queue == 0 then self.going = nil return end
     local entry = table.remove(self.queue, 1)
     self.running = true
     local http = self.ctx.http
@@ -151,75 +230,35 @@ function Covers:_pump()
         and now - (self.status_tried[owner.id] or 0) >= Covers.STATUS_RETRY
     if refresh then self.status_tried[owner.id] = now end
     local gateway_then = owner and owner.gateway
-    local base = self.dir .. "/" .. hash.key(entry.url)
+    local batch = self.going and not owner and self:_companions(entry) or { entry }
+    self.going = true
+    local dir = self.dir
     Async.run(function()
-        local part = base .. ".part"
-        local kind, err
         local status = refresh and owner:refresh_gateway_images(now) or nil
         local via = owner and owner:images_via_gateway() and owner or nil
-        local function done(result, e)
-            if status then
-                if type(e) == "table" then e.gateway_status = status end
-                return result and { path = result, gateway_status = status } or nil, e
-            end
-            return result, e
+        local results = { gateway_status = status }
+        local keep = batch[2] and http.keep_connections
+        if keep then http:keep_connections() end
+        for i, one in ipairs(batch) do
+            local ok, path, err = pcall(fetch, http, dir, one, via)
+            if not ok then path, err = nil, { kind = "internal", message = tostring(path) } end
+            results[i] = { path = path, err = err }
         end
-        local function get(url)
-            if via then return via:download_image(url, part, { max_bytes = MAX_COVER }) end
-            return http:download_image(url, part, { headers = entry.referer and { Referer = entry.referer } or nil,
-                max_bytes = MAX_COVER, retries = 1 })
-        end
-        kind, err = get(entry.url)
-        if not kind and entry.fallback and type(err) == "table" and err.kind == "not_found" then
-            kind, err = get(entry.fallback)
-        end
-        local size_ok, size_err
-        if kind then size_ok, size_err = Covers.check_size(part) end
-        local small = miniature(entry.url)
-        if small and not size_ok and type(size_err or err) == "table" and (size_err or err).kind == "too_large" then
-            kind, err = get(small)
-            if kind then size_ok, size_err = Covers.check_size(part) end
-        end
-        if not kind then return done(nil, err) end
-        if not size_ok then
-            os.remove(part)
-            return done(nil, size_err)
-        end
-        local final = base .. "." .. kind
-        os.remove(final)
-        local renamed, rename_err = os.rename(part, final)
-        if not renamed then
-            -- T-22: never a path that does not exist to the screen
-            os.remove(part)
-            return done(nil, { kind = "fs", message = "Copertina non salvata: " .. tostring(rename_err) })
-        end
-        return done(final)
-    end, function(path, err)
-        local gateway_status = (type(path) == "table" and path.gateway_status) or (type(err) == "table" and err.gateway_status)
-        if type(path) == "table" then path = path.path end
+        if keep then http:drop_connections() end
+        return results
+    end, function(results, err)
+        local gateway_status = type(results) == "table" and results.gateway_status
         if gateway_status and self.ctx.remember_gateway_status then
             -- read: the 5-minute pause applies only after a gateway that did not answer
             self.status_tried = {}
             pcall(self.ctx.remember_gateway_status, self.ctx, gateway_status, nil, gateway_then)
         end
         self.running = false
-        self.queued[entry.url] = nil
-        if path then
-            self.retry_at[entry.url] = nil
-            for _, cb in ipairs(entry.callbacks) do
-                if cb then pcall(cb, path) end
-            end
-        elseif type(err) == "table" and TRANSIENT[err.kind or ""] then
-            -- a missing network or a busy site is not a missing cover: asked again later
-            -- (offline: as soon as the network is back, N-14)
-            if err.cut or err.kind ~= "offline" and err.kind ~= "network" then
-                self.retry_at[entry.url] = self.clock() + Covers.TRANSIENT_RETRY
-            end
-        else
-            self.failed[entry.url] = true
-            if type(err) == "table" and err.kind == "fs" then
-                require("tascabile/util/log").warn("copertina:", tostring(err.message))
-            end
+        -- the process of several covers did not finish: nobody knows which one, later again
+        if type(results) ~= "table" and batch[2] then err = { kind = "network", cut = true } end
+        for i, one in ipairs(batch) do
+            local r = type(results) == "table" and results[i] or { err = err }
+            self:_arrived(one, r.path, r.err)
         end
         self:_pump()
     end)

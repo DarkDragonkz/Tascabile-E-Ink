@@ -58,6 +58,7 @@ return function(req)
         local err
         fh, err = io.open(req.sink_path, "wb")
         if not fh then return { error = "file: " .. tostring(err) } end
+        if fh.setvbuf then fh:setvbuf("full", 65536) end -- the network gives 2 KB at a time
     end
     local table_sink -- created after set_timeout: KOReader reads the limit when it is made (T-07)
     local too_large = false
