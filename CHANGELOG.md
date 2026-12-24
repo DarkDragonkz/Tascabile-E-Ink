@@ -2,6 +2,17 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [Non rilasciato]
+
+### Corretto
+
+- **MangaWorld**: un capitolo completo con le pagine numerate in modo insolito (che parte da 5, o che
+  salta un numero) non viene più rifiutato.
+- **MangaWorld**: se la pagina del capitolo arriva interrotta, si richiede. Prima un capitolo
+  incompleto poteva risultare scaricato.
+- **Capitolo toccato dopo una caduta della rete**: parte subito, anche se era rimasto in attesa.
+- Se un'immagine arriva sempre incompleta dal sito, il messaggio lo dice invece di dare la colpa al Wi-Fi.
+
 ## [0.49.4] — 2026-12-24
 
 ### Corretto
