@@ -1044,7 +1044,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   capitolo toccato aperto dopo 2,7 s, 3 capitoli interi, 0 errori. Resta: immagini dal Network Gateway
   non controllate fino in fondo. Non provato: Kindle vero. Seconda revisione positiva
   (2500 sequenze della coda, HTML tagliato in 1615 punti); dopo, tolti dal registro l'indirizzo
-  dell'immagine e il titolo della serie.
+  dell'immagine e il titolo della serie. Release: ZIP verificato (SHA-256, stesso contenuto del tag
+  più LICENSE e THIRD_PARTY_NOTICES). E-3 del 24/12/2026 (emulatore con copia del Kindle): 0.49.4 →
+  0.49.5 dal menu di LibriMela 4.17.1, SHA-256 verificato, nessuna cartella `.old`, capitoli e libri
+  uguali; nella Libreria cambiati solo il giorno del backup e l'ora dell'ultima lettura; 0 errori.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
