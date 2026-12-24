@@ -1022,6 +1022,16 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   E-3 del 24/12/2026 (emulatore con copia del Kindle di oggi): 0.49.2 → 0.49.3 dal menu di LibriMela
   4.17.1, SHA-256 verificato, nessuna cartella `.old` rimasta, 24 capitoli e tutti i libri uguali;
   nella Libreria cambiata solo la lettura fatta durante la prova; 0 errori.
+- **Dopo la 0.49.3 (24/12/2026, non rilasciato):** corretti i difetti delle revisioni: immagini
+  interrotte, capitoli MangaWorld incompleti, copertine oltre 2 MB, precedenza al capitolo toccato,
+  titoli e stati di MangaWorld, 100% alla chiusura, connessione rimasta ferma. 562 test. Prove con la
+  copia del Kindle dell'utente: 393 pagine e 340 copertine vere accettate, nessuna delle 2199 copie
+  tagliate; con un server locale che ne taglia tre per capitolo, 60/60, 18/18 e 15/15 pagine identiche
+  (0.49.3: 57, 15 e 12). Nell'emulatore (Colorsoft), pagine vere a 0,4 s l'una e nessuna rete: il
+  capitolo toccato durante un download normale si apre dopo 3 s invece di 10, quello lasciato riprende
+  e finisce intero; chiuso sull'ultima pagina in arrivo resta al 20% invece del 100%. Non provato: siti
+  veri, copertine grandi dal sito, risveglio e Kindle vero. Se il Kindle si addormenta a metà di una
+  pagina, al risveglio l'attesa può ancora arrivare a circa 17 s.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

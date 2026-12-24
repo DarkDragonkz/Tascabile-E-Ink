@@ -2,6 +2,24 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [Non rilasciato]
+
+### Corretto
+
+- **Pagine tagliate a metà**: se la connessione cade mentre arriva un'immagine, la pagina si richiede.
+  Prima, con i siti che non dichiarano la lunghezza, poteva restare tagliata in un capitolo che
+  risultava scaricato.
+- **Capitolo toccato mentre se ne scaricano altri**: parte subito, senza aspettare la fine di quello
+  in corso, che riprende dopo con le pagine già arrivate.
+- **MangaWorld**: un capitolo che il sito dà senza qualche pagina non risulta più scaricato, e un
+  messaggio lo dice.
+- **MangaWorld**: compaiono anche le copertine oltre 2 MB, con la miniatura del sito.
+- **MangaWorld**: i titoli alternativi con una virgola restano interi, e gli stati hanno le stesse
+  parole delle altre fonti («Conclusa», «Interrotta»).
+- Chiudendo un capitolo su una pagina ancora in arrivo, KOReader non lo segna più al 100%.
+- Se il Kindle va in pausa tra una pagina e l'altra di un download, al risveglio si apre una
+  connessione nuova invece di aspettare quella vecchia.
+
 ## [0.49.3] — 2026-12-24
 
 ### Migliorato
