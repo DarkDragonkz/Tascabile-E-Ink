@@ -849,3 +849,18 @@ with("un download normale con tutte le pagine arrivate finisce, anche se se ne t
     T.eq(q.current.job.chapter, d.ch[1])
     q._partial = nil
 end)
+
+with("chiuso sull'ultima pagina ancora in arrivo, KOReader non segna 100%", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(6)
+    local pages = d.ui.document:getPageCount()
+    local ready = d.plugin._early.ready
+    d.go(pages)
+    local saved = { last_page = pages, percent_finished = 1 }
+    d.ui.doc_settings = { saveSetting = function(_, k, v) saved[k] = v end }
+    d.plugin:onSaveSettings()
+    T.eq(saved.last_page, ready)
+    T.eq(saved.percent_finished, ready / pages)
+    T.ok(saved.percent_finished < 1)
+end)

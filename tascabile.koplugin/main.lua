@@ -690,6 +690,9 @@ function Tascabile:onSaveSettings()
     local settings = self.ui and self.ui.doc_settings
     if early and t and t.page and settings and t.page > early.ready then
         settings:saveSetting("last_page", early.ready)
+        -- KOReader counts the page on screen: the last one would say 100%
+        local pages = self.ui.document and self.ui.document:getPageCount()
+        if pages and pages > 0 then settings:saveSetting("percent_finished", early.ready / pages) end
     end
 end
 
