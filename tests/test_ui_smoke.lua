@@ -1432,6 +1432,16 @@ T.test("Lettore: fine capitolo → capitolo successivo nello stesso lettore", fu
     plugin:onReaderReady()
     plugin:onReaderReady() -- a second ReaderReady must not wrap twice
     S.flush()
+    -- KOReader's callback at the end of the opening: hidden before the first drawing
+    local ready, native_ready = {}, footer_modes
+    footer_modes, reader_ui.view.footer_visible = {}, true
+    reader_ui.postReaderReadyCallback = ready
+    reader_ui.registerPostReaderReadyCallback = function(this, fn) table.insert(this.postReaderReadyCallback, fn) end
+    plugin:hide_footer()
+    T.eq(#footer_modes, 0)
+    for _, fn in ipairs(ready) do fn() end
+    T.same(footer_modes, { 0 }, "senza aspettare il tick dopo")
+    footer_modes, reader_ui.postReaderReadyCallback = native_ready, nil
     T.same(footer_modes, { 0 }, "barra nascosta una volta sola")
     T.eq(reader_ui.view.footer_visible, false)
     if G then T.eq(G:readSetting("reader_footer_mode"), saved_mode, "impostazione globale invariata") end
@@ -2675,6 +2685,21 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     T.eq(LM.tab_for("home"), "home")
     T.eq(LM.tab_for("library"), "library")
     T.eq(LM.tab_for(nil), "explore")
+    -- opened by main.lua: one build only, already between LibriMela's bars
+    local Explore = require("tascabile/ui/screens/explore")
+    local build, heights = Explore.build, {}
+    Explore.build = function(this, w, h) heights[#heights + 1] = h return build(this, w, h) end
+    local once = App:new({ ctx = ctx, build_on_show = true })
+    T.eq(#heights, 0, "niente schermate prima di App:show")
+    T.ok(pcall(once.root.getSize, once.root), "la radice si può misurare")
+    once:show()
+    Explore.build = build
+    T.eq(#heights, 1, "Esplora costruita una volta sola")
+    T.ok(heights[1] < S.SCREEN_H - 110)
+    T.contains(S.render(once), "Novità")
+    once:refresh()
+    once:close()
+    log.attach = 0
     local a = App:new({ ctx = ctx })
     a:show()
     T.eq(log.attach, 1)
@@ -2747,6 +2772,16 @@ T.test("LibriMela (UI Integration API 1): barre, stile, menu e schede; senza Lib
     c:show()
     T.eq(c.integrated, nil)
     c:close()
+    -- the same with the screens built at App:show, and without LibriMela at all
+    for _, module in ipairs({ api, false }) do
+        package.loaded[LM.MODULE] = module or nil
+        local d = App:new({ ctx = ctx, build_on_show = true })
+        d:show()
+        T.eq(d.integrated, nil)
+        T.contains(S.render(d), "Novità")
+        d:close()
+    end
+    package.loaded[LM.MODULE] = api
     -- palette from tokens, invalid colours replaced by the fallback
     local fallback = { bg = "#EDEDED", text = "#262626", text2 = "#5C5C5C", accent = "#6F7B62", on_accent = "#FFFFFF",
         surface = "#E0E0E0", separator = "#BDBDBD", card = "#F7F7F7" }

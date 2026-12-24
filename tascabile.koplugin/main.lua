@@ -256,7 +256,7 @@ function Tascabile:open(series_key, tab, opts)
         local Provider = require("tascabile/ui/librimela_library")
         -- only one Tascabile window: a second open replaces the first
         if shared.app and not shared.app.closed then pcall(function() shared.app:close() end) end
-        local app = App:new({ ctx = ctx, tab = section })
+        local app = App:new({ ctx = ctx, tab = section, build_on_show = true })
         app.origin = opts.origin
         app.host_origin = opts.host_origin -- LibriMela: the screen it was opened from
         app.chapter_filter = opts.chapter_filter
@@ -560,12 +560,13 @@ end
 -- così la tavola usa tutta l'altezza. Solo in QUESTO lettore e solo per i CBZ di
 -- Tascabile: `applyFooterMode` non salva `reader_footer_mode`, quindi libri e altri
 -- documenti restano come li hanno impostati KOReader o altri plugin (Apple Books).
--- Al tick successivo, dopo i ReaderReady degli altri moduli.
+-- Alla fine dell'apertura, dopo i ReaderReady degli altri moduli e prima che la pagina
+-- sia sullo schermo: un tick dopo si disegnava due volte.
 function Tascabile:hide_footer()
     if context().settings:get("reader_footer") ~= "hide" then return end
     -- S-05: with LibriMela the status bar is its own (its reader panel)
     if require("tascabile/ui/librimela").hosting() then return end
-    UIManager:nextTick(function()
+    local function hide()
         local view = self.ui and self.ui.view
         local footer = view and view.footer
         if not (self.ui.document and footer and footer.mode_list and type(footer.applyFooterMode) == "function") then return end
@@ -573,7 +574,13 @@ function Tascabile:hide_footer()
         footer:applyFooterMode(footer.mode_list.off)
         -- lets ReaderView recompute the page area without the bar
         if type(footer.onUpdateFooter) == "function" then footer:onUpdateFooter(true) end
-    end)
+    end
+    local ui = self.ui
+    if type(ui.registerPostReaderReadyCallback) == "function" and ui.postReaderReadyCallback then
+        ui:registerPostReaderReadyCallback(hide)
+    else
+        UIManager:nextTick(hide)
+    end
 end
 
 --- Fine del capitolo: per i soli CBZ di Tascabile si avvolge il gestore

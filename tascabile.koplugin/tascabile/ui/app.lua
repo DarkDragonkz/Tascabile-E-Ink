@@ -73,6 +73,8 @@ function App:init()
     self.root = FrameContainer:new({ bordersize = 0, padding = 0, margin = 0 })
     self[1] = self.root
     self:_load_theme()
+    -- nothing to measure yet for whoever puts bars around the root before the first build
+    if self.build_on_show then self.root[1] = C.vspace(0) end
     self:rebuild()
 end
 
@@ -305,7 +307,12 @@ end
 
 -- ----------------------------------------------------------------- layout --
 
+-- Con `build_on_show` (l'apertura da main.lua) le schermate si costruiscono una volta
+-- sola, in App:show: prima si costruivano per tutto lo schermo e subito dopo per lo
+-- spazio tra le barre di LibriMela, copertine comprese.
 function App:rebuild()
+    if self.build_on_show then return end
+    self.built = true
     local w, h = self.dimen.w, self.dimen.h
     -- LibriMela's bars: clock, battery and lit tab up to date
     if self.host == "librimela" and self.lm_api and type(self.lm_api.update) == "function" then
@@ -686,7 +693,9 @@ end
 function App:show()
     self.shown = true
     Sheet.window = self
+    self.build_on_show = nil
     if not self.integrated then self:_attach_librimela() end
+    if not self.built then self:rebuild() end -- without LibriMela
     UIManager:show(self, "full")
     self:_store_problems()
 end
