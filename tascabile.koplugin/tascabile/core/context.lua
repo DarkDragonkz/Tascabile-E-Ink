@@ -258,7 +258,9 @@ function Context:trim_covers(max_mb)
             keep[entry.cover_url] = true
         end
     end
-    return self.covers:trim(max_mb, keep)
+    local removed = self.covers:trim(max_mb, keep)
+    if self.data_dir then require("tascabile/ui/thumbs").trim(self.data_dir) end -- the ready-made ones follow
+    return removed
 end
 
 function Context:save()
@@ -298,12 +300,13 @@ end
 --- Salva tra poco, dopo che la schermata nuova è comparsa: scrivere libreria e capitoli
 -- (circa 200 KB, con l'attesa del disco) prima la faceva aspettare. Più richieste vicine
 -- fanno un salvataggio solo. `seconds` 1 se omesso; `report(ok, err)` riceve l'esito.
--- Se KOReader sta chiudendo salva subito. `save_pending` (sospensione, FlushSettings,
+-- Se KOReader sta chiudendo salva subito, tranne con `opening`: un capitolo si sta aprendo
+-- (tra una schermata e l'altra KOReader non ne dichiara nessuna). `save_pending` (sospensione, FlushSettings,
 -- ogni `save`) non aspetta il timer.
-function Context:save_later(seconds, report)
+function Context:save_later(seconds, report, opening)
     self._save_wanted = true
     self._save_report = report or self._save_report
-    if not host_alive() then return self:save_pending() end
+    if not (opening or host_alive()) then return self:save_pending() end
     local UIManager = require("ui/uimanager")
     if self._save_task then UIManager:unschedule(self._save_task) end
     self._save_task = function()

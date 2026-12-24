@@ -25,6 +25,7 @@ local TextWidget = require("ui/widget/textwidget")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 local Style = require("tascabile/ui/style")
+local Thumbs = require("tascabile/ui/thumbs")
 local textutil = require("tascabile/util/text")
 
 local Screen = Device.screen
@@ -314,8 +315,15 @@ local function cached_cover(path, w, h, gray)
     local stamp = fs.mtime(path) or fs.size(path)
     if not stamp then return nil end
     local level = cover_fix and cover_fix.level or "off" -- gray covers: key "g", never saturated
-    local key = table.concat({ path, tostring(stamp), w, h, gray and "g" or ("c:" .. level) }, "|")
+    local mode = gray and "g" or ("c:" .. level)
+    local key = table.concat({ path, tostring(stamp), w, h, mode }, "|")
     local bb = cover_cache[key]
+    if not bb then
+        -- B2: ready from an earlier time
+        local okt, ready = pcall(Thumbs.load, path, stamp, w, h, mode)
+        bb = okt and ready or nil
+        cover_cache[key] = bb
+    end
     if not bb then
         local ok, RenderImage = pcall(require, "ui/renderimage")
         if not ok then return nil end
@@ -337,6 +345,7 @@ local function cached_cover(path, w, h, gray)
         end
         bb = scaled
         cover_cache[key] = bb
+        pcall(Thumbs.keep, path, stamp, w, h, mode, bb)
     end
     covers_used[key] = true
     return bb

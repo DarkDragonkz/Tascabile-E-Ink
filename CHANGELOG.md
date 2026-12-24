@@ -6,6 +6,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
 Schermate più pronte: prima si vede la pagina, poi si salva.
 
 - Uscendo da Tascabile, aprendo un capitolo e passando al successivo, la schermata compare prima: Libreria e progressi si salvano subito dopo, una volta sola. Quando si chiude il libro, si mette il Kindle in pausa o si esce da KOReader si salva subito, come prima.
+- Copertine di Esplora e delle serie: dopo la prima volta restano pronte alla misura giusta, senza decodificarle di nuovo a ogni apertura. Occupano al massimo 30 MB.
 
 ## [0.49.5] — 2026-12-24
 

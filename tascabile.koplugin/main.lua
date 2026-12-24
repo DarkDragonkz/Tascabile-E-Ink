@@ -405,7 +405,7 @@ function Tascabile:onReaderReady()
     self._opening = request or self._opening
     if request then
         bridge().state.switching = false
-        if request.ctx._save_wanted then request.ctx:save_later(1) end -- the page first
+        if request.ctx._save_wanted then request.ctx:save_later(1, nil, true) end -- the page first
     end
     self._tracking = nil
     local t = self:tracking()
@@ -716,7 +716,7 @@ function Tascabile:save_progress(later)
     end
     ctx.library:set_progress(t.key, t.chapter, page, pages)
     if later then
-        ctx:save_later(5, function(saved, err) self.progress_saved(saved, err) end)
+        ctx:save_later(5, function(saved, err) self.progress_saved(saved, err) end, true)
     else
         self.progress_saved(ctx.library:save())
     end

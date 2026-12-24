@@ -34,6 +34,7 @@ local files = {
     "test_update",
     "test_ui_smoke",
     "test_early",
+    "test_thumbs",
     "test_librimela_library",
 }
 

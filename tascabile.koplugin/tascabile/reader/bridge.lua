@@ -125,7 +125,7 @@ function Bridge.open_file(ctx, path, key, chapter_id, opts)
         local p = progress or {}
         ctx.library:set_progress(key, chapter_id, p.page or 1, p.pages)
         -- saved once the page is on screen (ReaderReady); 5 s if the reader does not open
-        ctx:save_later(5)
+        ctx:save_later(5, nil, true)
     end
     local reader = opts.reader_ui
     local document = reader and reader.document

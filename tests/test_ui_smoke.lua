@@ -2150,16 +2150,21 @@ T.test("Salvataggio rimandato: aprire un capitolo e passare al successivo scrive
         fm:onFlushSettings() -- KOReader closes the FileManager to open the reader
         T.eq(n.saves, 0, "non è un'uscita: prima la pagina")
         local first = reader("c1")
-        ReaderUI.instance = first.ui
+        -- as in KOReader: the FileManager is gone, the reader declares itself after ReaderReady
+        local FM = package.loaded["apps/filemanager/filemanager"]
+        FM.instance, ReaderUI.instance = nil, nil
         first:onReaderReady()
+        ReaderUI.instance = first.ui
         T.eq(n.saves, 0, "la pagina non è ancora a schermo")
         S.flush()
         T.eq(n.saves, 1)
         -- next chapter in the same reader: CloseDocument and FlushSettings on the way
         local switched
         first.ui.switchDocument = function(_, path)
+            first.ui.tearing_down = true
             first:onCloseDocument()
             first:onFlushSettings()
+            ReaderUI.instance = nil
             switched, on_open = path, n.saves
         end
         first:onPageUpdate(7)
