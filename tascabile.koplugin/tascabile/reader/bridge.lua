@@ -384,7 +384,8 @@ function Bridge.read(ctx, key, chapter_id, opts)
         if available then return done(available) end
         local existing = queue:find(key, chapter_id)
         -- T-8: prepared on its own, so nobody's download: «Annulla» takes it away
-        if existing and existing.prefetch then existing = nil end
+        -- (so is one left by a reading of before the restart)
+        if existing and (existing.prefetch or existing.left) then existing = nil end
         -- interactive: downloaded now even with the queue paused, which stays paused
         -- (it used to be resumed here, and the whole queue started again: N-07)
         queue:enqueue(key, { chapter_id }, {

@@ -223,3 +223,18 @@ T.test("A4: il CRC di una metà vale solo se il file è ancora quello", function
     T.eq(Worker.halves_crc(work, 3)[1], zip.crc32("prima metà"))
     T.eq(Worker.halves_crc(work, 3)[2], nil)
 end)
+
+T.test("MangaWorld: «Pagina 1» e «Pagina 1 di 3» sono la stessa pagina; «2-3» è una sola", function()
+    local function page(titles, images)
+        local out = {}
+        for _, t in ipairs(titles) do out[#out + 1] = '<button title="' .. t .. '">x</button>' end
+        for i = 1, images do
+            out[#out + 1] = '<img class="reader-page" src="https://cdn.mangaworld.me/chapters/a/' .. i .. '.jpg">'
+        end
+        return table.concat(out) .. "</html>"
+    end
+    local function missing(...) return select(2, MangaWorld.parse_pages(page(...))) end
+    T.eq(missing({ "Pagina 1", "Pagina 2", "Pagina 3", "Pagina 1 di 3", "Pagina 2 di 3", "Pagina 3 di 3" }, 3), 0)
+    T.eq(missing({ "Pagina 1", "Pagina 2-3", "Pagina 2 - 3 di 4", "Pagina 4" }, 3), 0)
+    T.eq(missing({ "Pagina 1", "Pagina 2", "Pagina 12", "Pagina 3" }, 3), 1)
+end)

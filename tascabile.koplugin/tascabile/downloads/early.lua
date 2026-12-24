@@ -103,6 +103,28 @@ function Early.create(opts)
     return self
 end
 
+--- La fonte ha aggiunto pagine a metà download: altri segnaposto in fondo.
+function Early:grow(total)
+    local image = placeholder()
+    if not self.zip or not image then return nil, "anteprima chiusa" end
+    local crc, added, err = zip.crc32(image), {}, nil
+    for i = self.total + 1, total do
+        local ok
+        ok, err = self.zip:add(placeholder_name(i), image, crc)
+        if not ok then break end
+        added[#added + 1] = placeholder_name(i)
+    end
+    local whole = #added == total - self.total
+    if not whole then for _, name in ipairs(added) do self.zip:remove(name) end end
+    if self.placed then
+        local ok, ferr = self.zip:finish()
+        if not ok then return nil, ferr end
+    end
+    if not whole then return nil, err end
+    self.total = total
+    return true
+end
+
 --- Aggiunge le pagine fino a `done`. Se qualcosa non riesce l'archivio resta com'era.
 function Early:extend(done)
     if done <= self.done then return true end

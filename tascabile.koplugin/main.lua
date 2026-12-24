@@ -36,7 +36,7 @@ Tascabile._shared = shared -- tests inject their context here
 local function context()
     if not shared.ctx then
         local Context = require("tascabile/core/context")
-        shared.ctx = Context.new()
+        shared.ctx = Context.new({ opening_file = shared.opening_file })
         -- where updates from GitHub Releases are installed
         shared.ctx.plugin_dir = plugin_dir
         -- leftovers of an update interrupted after the folder swap
@@ -75,7 +75,13 @@ end
 function Tascabile:init()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
-    if not self.ui.document then shared.host = self end
+    if self.ui.document then
+        shared.opening_file = self.ui.document.file -- until onReaderReady
+    else
+        shared.host = self
+        shared.opening_file = nil
+        if shared.ctx then shared.ctx.queue:drop_left() end
+    end
     register_in_librimela()
     if not self.ui.document then
         -- KOReader's PluginLoader wraps a plugin's on* handlers in callable tables
@@ -419,10 +425,15 @@ function Tascabile:onReaderReady()
     bridge().state.reading = t and { path = path, key = t.key, chapter = t.chapter } or nil
     self:watch_early(t, path)
     local left = not t and path and context().queue.left_early[path]
+    shared.opening_file = nil
+    if not left and context().queue.left_job then
+        UIManager:nextTick(function() context().queue:drop_left() end)
+    end
     if left then
         -- T-7: KOReader started again on a chapter that was still arriving
         context().queue.left_early[path] = nil
         UIManager:nextTick(function()
+            context().queue:drop_left()
             if self.ui.document then bridge().read(context(), left.key, left.chapter, { reader_ui = self.ui }) end
         end)
     end

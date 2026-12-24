@@ -1426,3 +1426,32 @@ T.test("C4: per la cache si guardano solo le serie che ne hanno, senza tenerle i
     T.eq(ctx.queue:cache_size(), 0)
     T.eq(fs.is_file(file), true, "lo scaricato resta")
 end)
+
+T.test("coda: la copia già passata nei download si toglie anche se KOReader si chiude prima del libro", function()
+    local Queue = require("tascabile/downloads/queue")
+    local ctx = queue_context()
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id }, { temporary = true })
+    local info = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    ctx.queue:pin_file(info.path)
+    ctx.queue:enqueue(SERIES.key, { CHAPTER.id })
+    local promoted = T.ok(ctx.library:download(SERIES.key, CHAPTER.id))
+    T.eq(fs.is_file(info.path), true, "ancora aperta")
+    -- killed here: a new session, KOReader opening that very file
+    ctx.opening_file = info.path
+    local again = Queue.new(ctx, { schedule = function() end })
+    T.eq(fs.is_file(info.path), true, "KOReader la sta riaprendo")
+    ctx.opening_file = nil
+    again = Queue.new(ctx, { schedule = function() end })
+    T.eq(fs.is_file(info.path), false)
+    T.eq(next(again.promoted_cache), nil)
+    T.eq(fs.is_file(promoted.path), true)
+    -- never a path outside the cache, never a registered file
+    local outside = T.tmpdir("promoted-out") .. "/x.cbz"
+    fs.write_atomic(outside, "PK")
+    again.store.data.promoted = { [outside] = true, [promoted.path] = true }
+    again.store:mark_dirty()
+    T.ok(again:save())
+    Queue.new(ctx, { schedule = function() end })
+    T.eq(fs.is_file(outside), true)
+    T.eq(fs.is_file(promoted.path), true)
+end)

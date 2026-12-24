@@ -12,6 +12,14 @@ Schermate più pronte: prima si vede la pagina, poi si salva.
 - Meno letture dalla memoria del Kindle alla chiusura dei download e in Download: gli elenchi dei capitoli si aprono solo per le serie cambiate.
 - Quando il Wi-Fi cambia stato, la schermata si ridisegna solo se c'è qualcosa di diverso da mostrare.
 
+### Corretto
+
+- KOReader chiuso di colpo durante le prime pagine di un capitolo online: alla ripartenza Cronologia e Statistiche trovano ancora il file.
+- Dopo quella ripartenza, «Annulla» toglie davvero il capitolo invece di lasciarlo tra i download.
+- Se il sito aggiunge pagine mentre il capitolo si scarica, si continua a leggere fino in fondo.
+- Un capitolo conservato nei download mentre lo si legge non lascia più una seconda copia, anche se KOReader si chiude di colpo.
+- **MangaWorld**: due pulsanti per la stessa pagina non fanno più credere che ne manchi una.
+
 ## [0.49.5] — 2026-12-24
 
 ### Corretto

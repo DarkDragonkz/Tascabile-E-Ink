@@ -60,6 +60,8 @@ end
 function Context.new(opts)
     opts = opts or {}
     local self = setmetatable({}, Context)
+    -- the file KOReader is opening while the context is born (main.lua), or nil
+    self.opening_file = opts.opening_file
     local data_dir = opts.data_dir
     if not data_dir then
         local DataStorage = require("datastorage")

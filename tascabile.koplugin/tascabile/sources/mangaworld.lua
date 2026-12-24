@@ -290,7 +290,9 @@ end
 -- stanno dopo le immagini, quindi non si sa quante siano.
 function MangaWorld.parse_pages(page)
     local pages, seen, found, declared = {}, {}, 0, 0
-    for button in page:gmatch('title="(Pagina %d[^"]*)"') do
+    -- the number only («2-3» too): «Pagina 1» and «Pagina 1 di 24» are the same page
+    for button in page:gmatch('title="Pagina (%d+%s*%-?%s*%d*)[^"]*"') do
+        button = button:gsub("%s+", "")
         if not seen[button] then
             seen[button] = true
             declared = declared + 1

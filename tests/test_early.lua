@@ -76,6 +76,7 @@ local function device(name, opts)
     d.ctx = Context.new({
         data_dir = d.root .. "/tascabile", download_dir = d.root .. "/Tascabile", transport = transport,
         clock = function() return d.now end, sleep = function(seconds) d.now = d.now + seconds end,
+        opening_file = opts.opening_file,
     })
     local ctx = d.ctx
     ctx.queue.offline = function() return not d.net end
@@ -884,4 +885,80 @@ with("il capitolo che l'utente aspetta non resta fermo per una rete caduta prima
     q._awaited = function(_, other) return other == job end
     T.eq(q:_next_job(), job, "toccato di nuovo: parte")
     q._awaited = awaited
+end)
+
+T.test("riavvio dentro un capitolo a metà: il file resta fino a libro aperto; «Annulla» lo toglie dalla coda", function()
+    local d = device("early-left", {})
+    d.ctx.settings:set("prepare_next", false)
+    d.ctx:save()
+    Bridge.read(d.ctx, KEY, d.ch[1])
+    d.arrive(5)
+    local path, root = d.path, d.root
+    d.ctx.queue:save()
+    d.ctx.library:save()
+    d.off()
+    d = device("early-left", { root = root, opening_file = path })
+    local wait
+    local Sheet = require("tascabile/ui/sheet")
+    local original = Sheet.wait
+    Sheet.wait = function(title, line, opts) wait = opts return original(title, line, opts) end
+    local passed, err = xpcall(function()
+        T.eq(fs.is_file(path), true, "KOReader lo sta aprendo")
+        T.eq(d.ctx.queue.left_job.early, path, "se si chiude ancora, la volta dopo si toglie")
+        ReaderUI.showReader(nil, path)
+        T.eq(fs.is_file(path), true, "cronologia e statistiche lo leggono qui")
+        S.flush(1)
+        T.eq(fs.is_file(path), false, "poi va via")
+        T.eq(d.ctx.queue.left_job, nil)
+        S.flush(2)
+        T.ok(wait, "il capitolo si richiede da solo")
+        T.ok(d.ctx.queue:find(KEY, d.ch[1]))
+        wait.on_cancel()
+        T.eq(#d.ctx.queue:jobs(), 0, "«Annulla» non lo lascia tra i download")
+    end, debug.traceback)
+    Sheet.wait = original
+    d.off()
+    if not passed then error(err, 0) end
+end)
+
+with("la fonte aggiunge pagine a metà download: altri segnaposto, poi il capitolo intero", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(3)
+    local early = ctx.queue:early(d.path)
+    local arrived, total = ctx.queue._arrived, early.total
+    ctx.queue._arrived = function(...)
+        local p = arrived(...)
+        return p and { done = p.done, total = p.total + 2 }
+    end
+    d.arrive(5)
+    d.go(4)
+    S.flush(3)
+    T.eq(d.reloads, 1)
+    T.eq(early.total, total + 2)
+    T.eq(#d.names, total + 2, "le pagine nuove hanno il loro segnaposto")
+    T.eq(zip.verify(d.path), total + 2)
+    ctx.queue._arrived = arrived
+    d.finish()
+    d.go(6)
+    S.flush(6)
+    T.eq(ctx.library:file_state(KEY, d.ch[1]), "cached")
+end)
+
+with("scorrimento continuo: una ricarica non riuscita non blocca le successive", { scroll = true }, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(3)
+    d.arrive(7)
+    local reload = Bridge.reload_early
+    Bridge.reload_early = function() return nil end
+    d.go(3)
+    S.flush(3)
+    Bridge.reload_early = reload
+    T.eq(d.reloads or 0, 0)
+    T.eq(d.plugin._early.busy, nil)
+    d.go(2)
+    d.go(3)
+    S.flush(3)
+    T.eq(d.reloads, 1)
 end)

@@ -201,7 +201,11 @@ function Queue.new(ctx, opts)
         -- T-7: an early copy is good only while its chapter is being read. KOReader may be
         -- opening it again right now (its last file): main.lua asks for the chapter anew
         if job.early then self.left_early[job.early] = { key = job.key, chapter = job.chapter } end
-        self:_drop_early(job)
+        -- asked by a reading, not by the user as a download: «Annulla» takes it away
+        job.left = job.early and job.temporary and true or nil
+        -- the file KOReader is opening now goes after ReaderReady (`drop_left`): the
+        -- history and the statistics still have to read it
+        if job.early and job.early == self.ctx.opening_file then self.left_job = job else self:_drop_early(job) end
         -- T-8: the chapter prepared on its own is asked again by the next reading
         if job.prefetch then
             table.remove(jobs, i)
@@ -209,7 +213,45 @@ function Queue.new(ctx, opts)
         end
     end
     self.paused = self.store.data.paused or false
+    self:_load_promoted()
     return self
+end
+
+--- Toglie l'anteprima della sessione di prima che KOReader stava riaprendo.
+function Queue:drop_left()
+    local job = self.left_job
+    self.left_job = nil
+    if job then self:_drop_early(job) end
+end
+
+--- Le copie della cache già passate nei download, ancora da togliere perché aperte nel
+-- lettore. L'elenco è nel file della coda: KOReader può chiudersi prima del libro.
+function Queue:_load_promoted()
+    local saved = self.store.data.promoted
+    self.store.data.promoted = self.promoted_cache
+    for path in pairs(type(saved) == "table" and saved or {}) do
+        if type(path) == "string" and text.is_inside(self.ctx:online_dir(), path) then
+            self.promoted_cache[path] = true
+        end
+    end
+    self:_drop_promoted(self.ctx.opening_file)
+end
+
+function Queue:_drop_promoted(keep)
+    local changed
+    for path in pairs(self.promoted_cache) do
+        -- in use again: a new copy registered with the same name, or an early one
+        local again = self.ctx.library:find_by_path(path) or self.early_files[path]
+        if again or path ~= keep and not self.pins[path] and (os.remove(path) or not fs.exists(path)) then
+            self.promoted_cache[path] = nil
+            if not again then self.discard_after_use[path] = nil end
+            changed = true
+        end
+    end
+    if changed then
+        self.store:mark_dirty()
+        self:save()
+    end
 end
 
 function Queue:pin_file(path)
@@ -382,6 +424,10 @@ function Queue:_promote(key, chapter_id, info)
         return promoted
     end
     if not self.pins[info.path] and os.remove(info.path) then self.promoted_cache[info.path] = nil end
+    if self.promoted_cache[info.path] then
+        self.store:mark_dirty()
+        self:save()
+    end
     return promoted
 end
 
@@ -812,6 +858,7 @@ function Queue:open_early(key, chapter_id, need)
     local path = current.dest
     local early = self.early_files[path]
     if early then
+        if p.total > early.total and not early:grow(p.total) then return nil end
         if not early:extend(p.done) then return nil end
     else
         if fs.exists(path) or current.early_refused then return nil end
@@ -858,6 +905,8 @@ function Queue:extend_early(path, need)
     local job = self:find(early.key, early.chapter)
     local p = job and self:_arrived(job)
     if not p or p.done < need or p.done >= p.total then return nil end
+    -- the source added pages since the early copy was made
+    if p.total > early.total and not early:grow(p.total) then return nil end
     return early:extend(p.done)
 end
 
@@ -1277,12 +1326,7 @@ function Queue:evict_online(limit_mb)
     limit_mb = limit_mb or self.ctx.settings:get("online_cache_mb")
     local lib = self.ctx.library
     local items, total = {}, 0
-    for path in pairs(self.promoted_cache) do
-        if not self.pins[path] and (os.remove(path) or not fs.exists(path)) then
-            self.promoted_cache[path] = nil
-            self.discard_after_use[path] = nil
-        end
-    end
+    self:_drop_promoted()
     for _, key in ipairs(self:_cache_keys()) do
         for chapter_id, info in pairs(lib:peek_chapter_data(key).downloads or {}) do
             if info.temporary then
