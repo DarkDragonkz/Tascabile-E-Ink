@@ -670,3 +670,22 @@ T.test("immagini: senza lunghezza dichiarata, quella interrotta a metà si richi
     T.eq(err.kind, "network")
     T.eq(io.open(path, "rb"), nil)
 end)
+
+T.test("connessione riusata: ferma da troppo (Kindle in pausa), se ne apre una nuova", function()
+    with_keepalive(function() return { body = "jpg" } end, function(get, net, _, _, Keepalive)
+        local now, clock = 1000, Keepalive.clock
+        Keepalive.clock = function() return now end
+        local ok, err = pcall(function()
+            get("https://cdn.test/a.jpg")
+            now = now + Keepalive.IDLE
+            get("https://cdn.test/b.jpg")
+            T.eq(net.opened, 1, "poco dopo: la stessa")
+            now = now + Keepalive.IDLE + 1
+            T.eq(get("https://cdn.test/c.jpg"), 1)
+            T.eq(net.opened, 2)
+            T.eq(net.closed, 1, "la vecchia si chiude")
+        end)
+        Keepalive.clock = clock
+        if not ok then error(err, 0) end
+    end)
+end)

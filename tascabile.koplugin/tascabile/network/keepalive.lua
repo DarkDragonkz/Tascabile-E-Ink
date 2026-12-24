@@ -20,6 +20,11 @@ local Keepalive = {}
 
 -- hosts kept open at the same time: a source has one or two (pages and images)
 Keepalive.MAX = 4
+-- seconds: a connection unused for longer is not trusted. After the Kindle has slept the
+-- server has forgotten it, and the next page would wait for the whole timeout
+Keepalive.IDLE = 10
+Keepalive.clock = os.time
+local last_used = setmetatable({}, { __mode = "k" })
 
 local function shut(conn)
     if not conn then return end
@@ -43,6 +48,7 @@ end
 
 -- nothing to read on an idle connection: readable means closed by the server, or a leftover
 local function idle(conn)
+    if math.abs(Keepalive.clock() - (last_used[conn] or 0)) > Keepalive.IDLE then return false end
     local ok, readable = pcall(function()
         return require("socket").select({ conn }, nil, 0)
     end)
@@ -131,6 +137,7 @@ function Keepalive.request(http, https, pool, req, timeout)
         for _ in pairs(pool) do kept = kept + 1 end
         if ok and r and kept < Keepalive.MAX and reusable(code, h, status) then
             pool[link.key] = link.conn
+            last_used[link.conn] = Keepalive.clock()
         else
             shut(link.conn)
         end
