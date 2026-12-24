@@ -1036,13 +1036,15 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   del Kindle): 0.49.3 → 0.49.4 dal menu di LibriMela 4.17.1, SHA-256 verificato, nessuna cartella
   `.old`, capitoli e libri uguali; nella Libreria cambiati solo il giorno del backup e la lettura
   fatta durante la prova; 0 errori.
-- **Dopo la 0.49.4 (24/12/2026, non rilasciato):** corretti i punti della sua revisione: pulsanti
+- **0.49.5 (24/12/2026):** corretti i punti della sua revisione: pulsanti
   «Pagina N» contati e non letti come numeri, HTML del capitolo interrotto, capitolo toccato dopo una
   caduta della rete, messaggio e pausa per le immagini sempre incomplete. 567 test; coperte le quattro
   mutazioni che sopravvivevano. Sul sito vero, 12 capitoli (solo HTML): pulsanti e immagini uguali in
   tutti, risposta a blocchi, quindi un'interruzione si riconosceva già. Emulatore con copia del Kindle:
   capitolo toccato aperto dopo 2,7 s, 3 capitoli interi, 0 errori. Resta: immagini dal Network Gateway
-  non controllate fino in fondo. Non provato: Kindle vero.
+  non controllate fino in fondo. Non provato: Kindle vero. Seconda revisione positiva
+  (2500 sequenze della coda, HTML tagliato in 1615 punti); dopo, tolti dal registro l'indirizzo
+  dell'immagine e il titolo della serie.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
