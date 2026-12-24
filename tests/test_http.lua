@@ -627,3 +627,46 @@ T.test("http: le connessioni si tengono solo tra keep_connections e drop_connect
     T.eq(seen[3], false, "Network Gateway: una richiesta, una connessione")
     T.eq(seen[4], false)
 end)
+
+T.test("immagini: senza lunghezza dichiarata, quella interrotta a metà si richiede", function()
+    local webp = "RIFF" .. string.char(72, 0, 0, 0) .. "WEBPVP8 " .. string.rep("w", 64)
+    local cases = {
+        jpg = T.JPEG, webp = webp,
+        png = "\137PNG\r\n\26\n" .. string.rep("p", 64) .. "\0\0\0\0IEND\174B`\130",
+        gif = "GIF89a" .. string.rep("g", 64) .. ";",
+    }
+    local path = T.tmpdir("whole") .. "/p"
+    local url = "https://cdn.test/p"
+    local function get(route)
+        local n = 0
+        local transport = T.fake_transport({ [url] = function() n = n + 1 return route(n) end })
+        local http = Http.new({ transport = transport, sleep = function() end, retries = 0 })
+        local kind, err = http:download_image(url, path)
+        return kind, n, err
+    end
+    for kind, body in pairs(cases) do
+        local got, n = get(function() return { body = body, unbounded = true } end)
+        T.eq(got, kind)
+        T.eq(n, 1, kind .. " intera: una richiesta sola")
+        got, n = get(function(i) return { body = i == 1 and body:sub(1, 40) or body, unbounded = true } end)
+        T.eq(got, kind)
+        T.eq(n, 2, kind .. " interrotta: si richiede")
+        local f = io.open(path, "rb")
+        T.eq(f:read("*a"), body, kind .. " intera alla fine")
+        f:close()
+        -- the site itself has it cut: the same twice, kept as it is
+        got, n = get(function() return { body = body:sub(1, 40), unbounded = true } end)
+        T.eq(got, kind)
+        T.eq(n, 2)
+        -- a declared length was already checked by LuaSocket
+        got, n = get(function() return { body = body:sub(1, 40) } end)
+        T.eq(got, kind)
+        T.eq(n, 1)
+    end
+    T.eq((get(function() return { body = T.JPEG .. "coda", unbounded = true } end)), "jpg", "byte in più dopo la fine")
+    local got, n, err = get(function(i) return { body = T.JPEG:sub(1, 30 + i), unbounded = true } end)
+    T.eq(got, nil, "mai intera: errore, non una pagina tagliata")
+    T.eq(n, 3)
+    T.eq(err.kind, "network")
+    T.eq(io.open(path, "rb"), nil)
+end)

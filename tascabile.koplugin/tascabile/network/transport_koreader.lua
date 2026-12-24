@@ -137,5 +137,8 @@ return function(req)
         headers = headers or {},
         body = (not fh) and table.concat(chunks) or nil,
         bytes = size,
+        -- no declared length: a connection lost halfway looks like the end of the answer
+        unbounded = not (headers and (tonumber(headers["content-length"])
+            or (headers["transfer-encoding"] or "identity") ~= "identity")) or nil,
     }
 end

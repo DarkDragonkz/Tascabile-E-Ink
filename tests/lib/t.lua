@@ -84,7 +84,7 @@ function T.fake_transport(routes)
             f:close()
             body = nil
         end
-        return { status = route.status or 200, headers = route.headers or {}, body = body }
+        return { status = route.status or 200, headers = route.headers or {}, body = body, unbounded = route.unbounded }
     end
     return transport, log
 end

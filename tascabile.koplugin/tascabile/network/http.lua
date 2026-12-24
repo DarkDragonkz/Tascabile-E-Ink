@@ -330,21 +330,51 @@ function Http:get_text(target, opts)
     return resp.body or "", resp
 end
 
---- Scarica in un file, controllando che sia davvero un'immagine.
+--- Scarica in un file, controllando che sia davvero un'immagine. Se il server non ha
+-- dichiarato la lunghezza si guarda anche la fine: un'immagine interrotta si richiede. Se
+-- torna uguale è il sito ad averla così, e si tiene com'è.
 function Http:download_image(target, path, opts)
     opts = opts or {}
     opts.sink_path = path
-    local resp, err = self:request(target, opts)
-    if not resp then return nil, err end
-    local f = io.open(path, "rb")
-    local head = f and f:read(16) or ""
-    if f then f:close() end
-    local kind = Http.image_kind(head)
-    if not kind then
-        os.remove(path)
-        return nil, make_error("http", { url = target, detail = "la risposta non è un'immagine" })
+    local before
+    for _ = 1, 3 do
+        local resp, err = self:request(target, opts)
+        if not resp then return nil, err end
+        local f = io.open(path, "rb")
+        local head = f and f:read(16) or ""
+        local size = f and f:seek("end") or 0
+        if f then f:close() end
+        local kind = Http.image_kind(head)
+        if not kind then
+            os.remove(path)
+            return nil, make_error("http", { url = target, detail = "la risposta non è un'immagine" })
+        end
+        if not resp.unbounded or size == before or Http.image_whole(path, kind) then return kind, resp end
+        before = size
     end
-    return kind, resp
+    os.remove(path)
+    return nil, make_error("network", { url = target, detail = "immagine interrotta a metà" })
+end
+
+--- L'immagine arriva fino in fondo? Dal segno di fine del formato, senza decodificarla.
+function Http.image_whole(path, kind)
+    local f = io.open(path, "rb")
+    if not f then return false end
+    local size = f:seek("end")
+    f:seek("set", 0)
+    local head = f:read(12) or ""
+    f:seek("set", math.max(0, size - 4096))
+    local tail = f:read(4096) or ""
+    f:close()
+    if kind == "webp" then
+        local a, b, c, d = head:byte(5, 8)
+        return d ~= nil and size >= 8 + a + b * 256 + c * 65536 + d * 16777216
+    elseif kind == "png" then
+        return tail:find("IEND", 1, true) ~= nil
+    elseif kind == "gif" then
+        return tail:match(";%z*$") ~= nil
+    end
+    return tail:find("\255\217", 1, true) ~= nil
 end
 
 --- Tipo di immagine dai primi byte (jpg, png, webp, gif) oppure nil.
