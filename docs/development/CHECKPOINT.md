@@ -1070,7 +1070,10 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   eliminati restano apposta: LibriMela ci riconosce i capitoli in Cronologia e Statistiche.
   Copia del Kindle (128 serie, codice su PC): conteggi uguali alla 0.50.0, backup e ripristino riusciti,
   10 capitoli eliminati in 15 ms (prima 282). Revisione: cinque difetti medi e sei bassi, corretti.
-  615 test. Non provato: Kindle vero.
+  615 test. Non provato: Kindle vero. Release: ZIP verificato (SHA-256, stesso contenuto del tag più
+  LICENSE e THIRD_PARTY_NOTICES). E-3 del 24/12/2026 (emulatore con copia del Kindle): 0.50.0 →
+  0.50.1, poi LibriMela 4.18.0 → 4.18.1 dal menu di LibriMela, SHA-256 verificato; 165 file di
+  capitoli, libri e Libreria uguali, 0 errori.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.
