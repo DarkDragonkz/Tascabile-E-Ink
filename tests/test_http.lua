@@ -424,6 +424,7 @@ local function keepalive_libs(answer)
     local http = {}
     -- like LuaSocket: opens, sends request line and headers apart, reads, closes
     function http.request(req)
+        net.redirect = req.redirect
         local link = req.create()
         link:settimeout(60)
         link:connect(req.url:match("//([^/]+)"), 443)
@@ -437,6 +438,7 @@ local function keepalive_libs(answer)
             if not ok then link:close() return nil, serr end
         end
         link:close()
+        if reply.no_head then return 1, 200 end -- like LuaSocket with an HTTP/0.9 answer
         return 1, reply.code or 200, reply.headers or { ["content-length"] = "3" }, reply.status or "HTTP/1.1 200 OK"
     end
     return http, https, net
@@ -544,6 +546,63 @@ T.test("connessione riusata: chiusa dal server mentre era ferma, la richiesta ri
         T.eq(select(2, get("https://cdn.test/b.jpg")), "timeout")
         T.eq(net.requests, 2)
     end)
+end)
+
+T.test("connessione riusata: i resti di un'immagine non passano per quella dopo", function()
+    with_keepalive(function(n) return n == 2 and { body = "\255\216\255resto", no_head = true } or { body = "jpg" } end,
+        function(get, net, pool)
+            get("https://cdn.test/a.jpg")
+            local r, err = get("https://cdn.test/b.jpg")
+            T.eq(r, nil, "non è una pagina")
+            T.eq(err, "risposta fuori posto")
+            T.eq(next(pool), nil, "la connessione si butta")
+            T.eq(get("https://cdn.test/b.jpg"), 1)
+            T.eq(net.opened, 2)
+        end)
+end)
+
+T.test("connessione riusata: niente ripetizioni su una connessione nuova, niente redirect seguiti da soli", function()
+    with_keepalive(function() return nil end, function(get, net)
+        T.eq(get("https://cdn.test/a.jpg"), nil)
+        T.eq(net.requests, 1)
+        T.eq(net.redirect, false)
+    end)
+end)
+
+T.test("transport: connessione riusata solo per i GET senza corpo, certificato sempre verificato", function()
+    local name, kname = "tascabile/network/transport_koreader", "tascabile/network/keepalive"
+    local reused, plain = {}, {}
+    local function request(req) plain[#plain + 1] = req return 1, 200, {} end
+    local original, stubs = {}, {
+        ["socket.http"] = { request = request },
+        ["ssl.https"] = { request = request, tcp = function() end },
+        ssl = { get_system_ca = function() return "/etc/ssl/ca.pem" end },
+        socketutil = { set_timeout = function() end, reset_timeout = function() end,
+            table_sink = function() return function() return 1 end end },
+        [kname] = { available = function() return true end,
+            request = function(_, _, _, req) reused[#reused + 1] = req return 1, 200, {} end },
+        ltn12 = { source = { string = function() end } },
+    }
+    for module, stub in pairs(stubs) do
+        original[module], package.loaded[module] = package.loaded[module], stub
+    end
+    local loaded = package.loaded[name]
+    package.loaded[name] = nil
+    local ok, err = pcall(function()
+        local transport, pool = require(name), {}
+        transport({ url = "https://cdn.test/a.jpg", connections = pool })
+        transport({ url = "https://cdn.test/a", connections = pool, method = "POST", body = "x" })
+        transport({ url = "https://cdn.test/a", connections = pool, method = "HEAD" })
+        transport({ url = "https://cdn.test/a.jpg" })
+    end)
+    package.loaded[name] = loaded
+    for module in pairs(stubs) do package.loaded[module] = original[module] end
+    assert(ok, err)
+    T.eq(#reused, 1)
+    T.eq(#plain, 3)
+    T.eq(reused[1].verify, "peer")
+    T.eq(reused[1].cafile, "/etc/ssl/ca.pem")
+    for _, req in ipairs(plain) do T.eq(req.verify, "peer") end
 end)
 
 T.test("connessione riusata: con un proxy o una build senza `https.tcp` si resta al modo normale", function()

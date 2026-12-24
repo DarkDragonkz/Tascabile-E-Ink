@@ -135,6 +135,9 @@ function Keepalive.request(http, https, pool, req, timeout)
             shut(link.conn)
         end
         if not ok then error(r, 0) end
+        -- no status line on a reused connection: late bytes of the previous image (a server that
+        -- declared it shorter than it was), taken by LuaSocket for an HTTP/0.9 answer
+        if r and not h and link.reused then r, code = nil, "risposta fuori posto" end
         return link, r, code, h
     end
     local link, r, code, h = attempt(false)
