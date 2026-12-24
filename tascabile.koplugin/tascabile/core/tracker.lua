@@ -474,7 +474,7 @@ function Tracker:_push_failed(id, op, r)
     local title = e and e.title or ("manga " .. id)
     local what, sent = field_names(op)
     self.last_error = what .. " di «" .. title .. "» non " .. sent .. " ad AniList: " .. msg
-    require("tascabile/util/log").warn("AniList: invio tolto dalla coda dopo", op.failures, "errori:", title, msg)
+    require("tascabile/util/log").warn("AniList: invio tolto dalla coda dopo", op.failures, "errori:", msg)
     self.data.pending[#self.data.pending + 1] = { kind = "dropped", key = r.key, title = title,
         what = what, sent = sent, message = msg }
 end

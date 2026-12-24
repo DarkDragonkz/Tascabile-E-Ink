@@ -452,7 +452,8 @@ T.test("T-17: not_found toglie la voce solo dopo MAX_FAILURES errori, e lo dice 
     env.clock.t = env.clock.t + 24 * 3600
     env.tracker:flush()
     T.eq(env.tracker:queue_size(), 0, "tolta")
-    T.ok(Log.has("Berserk"), "nel registro")
+    T.ok(Log.has("invio tolto dalla coda"), "nel registro")
+    T.ok(not Log.has("Berserk"), "senza dire di che serie")
     local q = env.questions[#env.questions]
     T.ok(q, "avviso all'utente")
     T.contains(q and q.q.title or "", "Stato di «Berserk» non inviato ad AniList")

@@ -351,7 +351,9 @@ function Http:download_image(target, path, opts)
         end
         if not resp.unbounded or Http.image_whole(path, kind) then return kind, resp end
         if size == before then
-            require("tascabile/util/log").info("immagine senza la sua fine, uguale due volte: si tiene", target)
+            -- only the host: the address says which chapter is being read
+            require("tascabile/util/log").info("immagine senza la sua fine, uguale due volte: si tiene",
+                url.parse(target).host)
             return kind, resp
         end
         before = size

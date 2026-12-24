@@ -12,6 +12,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento
   incompleto poteva risultare scaricato.
 - **Capitolo toccato dopo una caduta della rete**: parte subito, anche se era rimasto in attesa.
 - Se un'immagine arriva sempre incompleta dal sito, il messaggio lo dice invece di dare la colpa al Wi-Fi.
+- Se un invio ad AniList non riesce, il titolo della serie non finisce più nel registro di KOReader.
 
 ## [0.49.4] — 2026-12-24
 

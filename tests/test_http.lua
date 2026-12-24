@@ -636,7 +636,8 @@ T.test("immagini: senza lunghezza dichiarata, quella interrotta a metà si richi
         gif = "GIF89a" .. string.rep("g", 64) .. ";",
     }
     local path = T.tmpdir("whole") .. "/p"
-    local url = "https://cdn.test/p"
+    local url = "https://cdn.test/chapters/serie-letta/capitolo-7/p"
+    local Log = require("tascabile/util/log")
     local function get(route)
         local n = 0
         local transport = T.fake_transport({ [url] = function() n = n + 1 return route(n) end })
@@ -655,9 +656,12 @@ T.test("immagini: senza lunghezza dichiarata, quella interrotta a metà si richi
         T.eq(f:read("*a"), body, kind .. " intera alla fine")
         f:close()
         -- the site itself has it cut: the same twice, kept as it is
+        Log.recent = {}
         got, n = get(function() return { body = body:sub(1, 40), unbounded = true } end)
         T.eq(got, kind)
         T.eq(n, 2)
+        T.ok(Log.has("cdn.test"), "resta scritto nel registro")
+        T.ok(not Log.has("serie-letta"), "ma non che cosa si legge")
         -- a declared length was already checked by LuaSocket
         got, n = get(function() return { body = body:sub(1, 40) } end)
         T.eq(got, kind)
@@ -668,6 +672,9 @@ T.test("immagini: senza lunghezza dichiarata, quella interrotta a metà si richi
     T.eq(got, nil, "mai intera: errore, non una pagina tagliata")
     T.eq(n, 3)
     T.eq(err.kind, "network")
+    T.eq(err.cut, true, "le copertine aspettano prima di riprovare")
+    T.contains(err.message, "incompleta dal sito")
+    T.ok(not err.message:find("Wi-Fi", 1, true))
     T.eq(io.open(path, "rb"), nil)
 end)
 
