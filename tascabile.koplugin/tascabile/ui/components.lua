@@ -801,22 +801,6 @@ function C.tag(theme, label, size)
     })
 end
 
---- Titolo di sezione con collegamento facoltativo a destra.
-function C.section_title(theme, w, title, link_label, link_cb)
-    local pad = C.px(16)
-    local h = C.px(40)
-    local label = C.title_text(theme, title, 22, { max_width = w - pad * 2 - C.px(140) })
-    local items = { C.hspace(pad), C.left(w - pad * 2 - C.px(140), h, label) }
-    if link_label then
-        local link = C.right(C.px(140), h, C.text(theme, link_label .. " ›", 16, { color = theme.text2 }))
-        items[#items + 1] = link_cb and C.tap(link, link_cb, nil, C.px(140), h) or link
-    else
-        items[#items + 1] = C.hspace(C.px(140))
-    end
-    items[#items + 1] = C.hspace(pad)
-    return C.hgroup(items)
-end
-
 -- ------------------------------------------------- design system «Mela» --
 -- The pieces of LibriMela 4's screens (librimela/ui.lua: UI.round, UI.segmented,
 -- UI.group, UI.row), rebuilt here with KOReader widgets: LibriMela's UI Integration
@@ -1503,40 +1487,6 @@ function C.block_pages(theme, w, h, blocks, screen, on_change)
         end
         if #cur > 0 then pages[#pages + 1] = cur end
         if #pages == 0 then pages[1] = {} end
-        return pages
-    end
-    local pages = paginate(h)
-    local ph = C.px(48)
-    if #pages > 1 then pages = paginate(h - ph) end
-    screen.pages = #pages
-    screen.page = math.max(1, math.min(screen.page or 1, screen.pages))
-    local body = C.top(w, #pages > 1 and h - ph or h, C.vgroup(pages[screen.page]))
-    if #pages == 1 then return body end
-    return C.vgroup({ body, C.pager(theme, w, screen.page, screen.pages, on_change) })
-end
-
---- Elenco a pagine sotto un'intestazione (Esplora: ricerca e «Cerca in», poi le
--- fonti). `head`: widget in cima alla prima pagina, o nil; `chunk(i, j)`: il widget
--- con le voci da i a j (didascalia compresa, ripetuta su ogni pagina). Ogni pagina
--- prende tutte le voci che ci stanno, almeno una; la barra delle pagine solo se serve.
--- `screen.page` è la pagina mostrata; `screen.pages` diventa il numero di pagine.
-function C.chunk_pages(theme, w, h, head, n, chunk, screen, on_change)
-    local function paginate(avail)
-        local pages, i = {}, 1
-        repeat
-            local items, used = {}, 0
-            if #pages == 0 and head then items[1] = head used = head:getSize().h end
-            local best, j = nil, i - 1
-            while j < n do
-                local cand = chunk(i, j + 1)
-                -- the first entry of a page goes in anyway (nothing smaller to show)
-                if used + cand:getSize().h > avail and (best or #items > 0) then break end
-                best, j = cand, j + 1
-            end
-            if best then items[#items + 1] = best end
-            pages[#pages + 1] = items
-            i = j + 1
-        until i > n
         return pages
     end
     local pages = paginate(h)

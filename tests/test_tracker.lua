@@ -750,3 +750,80 @@ T.test("0.46.0 (A-7): il controllo di AniList aprendo un capitolo da fuori è in
     T.ok(flushed > 0, "il controllo normale invia la coda")
     env.tracker.flush = nil
 end)
+
+T.test("AniList: una modifica annullata offline non parte quando torna la rete", function()
+    local env = setup("tracker-undone")
+    env.lib:set_read_upto(env.mw, 10, true)
+    T.eq(env.server.list[30002].progress, 10)
+    env.net.online = false
+    env.lib:set_read_upto(env.mw, 15, true)
+    T.eq(env.tracker:queue_size(), 1)
+    for n = 11, 15 do env.lib:set_read(env.mw, "mw" .. n, false) end
+    T.eq(env.tracker:queue_size(), 0, "non c'è più niente da mandare")
+    T.eq(#env.questions, 0, "AniList non è cambiato: nessuna domanda")
+    env.net.online = true
+    env.tracker:flush()
+    env.tracker:pull({ force = true })
+    env.lib:set_chapters(env.mw, chapters("mw", 1, 21))
+    T.eq(env.server.list[30002].progress, 10)
+    T.eq(env.lib:is_read(env.mw, "mw11"), false, "i capitoli non tornano letti")
+    -- further back than AniList: the question, and «Lascia» leaves it at 10
+    env.net.online = false
+    env.lib:set_read_upto(env.mw, 15, true)
+    env.lib:set_read_upto(env.mw, nil, false)
+    env.net.online = true
+    answer(env, "keep")
+    env.tracker:flush()
+    T.eq(env.server.list[30002].progress, 10)
+    -- the first chapter ever, marked by mistake: the manga is not added to the list
+    env.server.list[30002] = nil
+    local fresh = setup("tracker-undone-first")
+    fresh.net.online = false
+    fresh.lib:set_read(fresh.mw, "mw1", true)
+    T.eq(fresh.tracker:queue_size(), 1)
+    fresh.lib:set_read(fresh.mw, "mw1", false)
+    fresh.net.online = true
+    fresh.tracker:flush()
+    T.eq(fresh.server.list[30002], nil)
+end)
+
+T.test("AniList: uno stato cambiato e rimesso offline non parte; una conferma già data sì", function()
+    local env = setup("tracker-undone-status")
+    env.lib:set_status(env.mw, "reading")
+    env.lib:set_progress(env.mw, "mw5", 10, 10)
+    T.eq(env.server.list[30002].status, "CURRENT")
+    env.net.online = false
+    env.lib:set_status(env.mw, "completed")
+    env.lib:set_progress(env.mw, "mw6", 10, 10)
+    env.lib:set_status(env.mw, "reading")
+    env.net.online = true
+    env.tracker:flush()
+    T.eq(env.server.list[30002].status, "CURRENT")
+    T.eq(env.server.list[30002].progress, 6, "il capitolo letto invece parte")
+    -- «Riporta a 3», confirmed offline, stays in the queue
+    env.net.online = false
+    env.lib:set_read_upto(env.mw, nil, false)
+    env.lib:set_read_upto(env.mw, 3, true)
+    while #env.questions > 0 do answer(env, "lower") end
+    local op = env.tracker:queued(env.mw)
+    T.ok(op and op.force_progress, "la conferma resta in coda")
+end)
+
+T.test("AniList: capitolo tolto mentre l'invio è in viaggio: si chiede, AniList non decide", function()
+    local env = setup("tracker-undone-flight")
+    env.lib:set_read_upto(env.mw, 10, true)
+    local Async = require("tascabile/network/async")
+    local run, land = Async.run, nil
+    Async.run = function(work, cb) local r, e = work() land = function() cb(r, e) end return { cancel = function() end } end
+    local ok, err = pcall(function()
+        env.lib:set_read(env.mw, "mw11", true) -- sent, the answer still to come
+        env.lib:set_read(env.mw, "mw11", false)
+        land()
+        T.eq(env.server.list[30002].progress, 11)
+        T.eq(#env.questions, 1)
+        T.contains(env.questions[1].q.title, "Riportare AniList indietro")
+        T.eq(env.lib:is_read(env.mw, "mw11"), false)
+    end)
+    Async.run = run
+    T.ok(ok, err)
+end)

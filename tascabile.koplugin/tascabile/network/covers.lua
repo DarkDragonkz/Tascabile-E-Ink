@@ -33,6 +33,13 @@ Covers.STATUS_RETRY = 300
 Covers.TRANSIENT_RETRY = 300
 local TRANSIENT = { offline = true, network = true, timeout = true, server = true, rate_limited = true,
     cloudflare = true }
+-- The same for the user's Network Gateway: no answer, or too busy to give one.
+local function passing(err)
+    if type(err) ~= "table" then return false end
+    if TRANSIENT[err.kind or ""] then return true end
+    return err.kind == "gateway" and (err.code == "BUSY"
+        or require("tascabile/downloads/queue").waits_for_network(err))
+end
 local EXTS = { "jpg", "png", "webp", "gif" }
 
 function Covers.new(ctx)
@@ -211,7 +218,7 @@ function Covers:_arrived(entry, path, err)
         for _, cb in ipairs(entry.callbacks) do
             if cb then pcall(cb, path) end
         end
-    elseif type(err) == "table" and TRANSIENT[err.kind or ""] then
+    elseif passing(err) then
         -- a missing network or a busy site is not a missing cover: asked again later
         -- (offline: as soon as the network is back, N-14)
         if err.cut or err.kind ~= "offline" and err.kind ~= "network" then

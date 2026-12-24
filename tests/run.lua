@@ -26,6 +26,7 @@ local files = {
     "test_resume",
     "test_sources",
     "test_downloads",
+    "test_logic",
     "test_spreads",
     "test_gateway",
     "test_batcave",

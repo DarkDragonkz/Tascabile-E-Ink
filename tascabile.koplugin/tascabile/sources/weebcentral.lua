@@ -223,7 +223,7 @@ function WeebCentral.parse_chapters(page)
             list[#list + 1] = {
                 id = id,
                 label = label,
-                number = text.chapter_number(label),
+                number = text.listed_chapter_number(label),
                 date = time_tag and text.parse_iso_date(html.attr(time_tag, "datetime")) or nil,
                 url = BASE .. "/chapters/" .. id,
             }

@@ -582,12 +582,6 @@ function Methods:on_event(fn)
     self.listeners[#self.listeners + 1] = fn
 end
 
-function Methods:off_event(fn)
-    for i, f in ipairs(self.listeners or {}) do
-        if f == fn then table.remove(self.listeners, i) return end
-    end
-end
-
 function Methods:_emit(kind, key, info)
     for _, fn in ipairs(self.listeners or {}) do
         local ok, err = pcall(fn, kind, key, info or {})

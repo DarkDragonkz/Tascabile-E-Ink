@@ -580,6 +580,8 @@ function Queue:drop_interactive(key, chapter_id)
     local job = self:find(key, chapter_id)
     if job and job.interactive then
         job.interactive = nil
+        -- nobody waits for it any more: without the network it waits like the others
+        self:_take_callback(job)
         self:_notify({ type = "change", job = job })
     end
 end
@@ -1170,8 +1172,8 @@ function Queue:clear_finished()
     return partial
 end
 
---- Elimina un capitolo scaricato (i progressi di lettura restano).
-function Queue:delete_download(key, chapter_id)
+-- The file of a chapter and its reference; the caller saves and tells the screens.
+function Queue:_delete_file(key, chapter_id)
     local lib = self.ctx.library
     local entry = lib:get(key)
     local info = lib:chapter_data(key).downloads[chapter_id]
@@ -1187,9 +1189,14 @@ function Queue:delete_download(key, chapter_id)
             if not removed then return nil, tostring(err) end
         end
     end
-    local removed, err = lib:set_download(key, chapter_id, nil)
+    return lib:set_download(key, chapter_id, nil)
+end
+
+--- Elimina un capitolo scaricato (i progressi di lettura restano).
+function Queue:delete_download(key, chapter_id)
+    local removed, err = self:_delete_file(key, chapter_id)
     if not removed then return nil, err end
-    local saved, save_err = lib:save()
+    local saved, save_err = self.ctx.library:save()
     if not saved then return nil, save_err end
     self:_notify({ type = "delete" })
     return true
@@ -1217,15 +1224,33 @@ local function permanent_downloads(self, key, filter)
     return targets
 end
 
+--- Molte eliminazioni insieme: `fn(delete)` chiama `delete(key, chapter)` per ognuna;
+-- conteggi, salvataggio e avviso alle schermate una volta sola, alla fine. Restituisce il
+-- numero di rimozioni riuscite e l'eventuale primo errore.
+function Queue:_delete_many(fn)
+    local lib, removed, first_err = self.ctx.library, 0, nil
+    lib:batch(function()
+        fn(function(key, chapter_id)
+            local ok, err = self:_delete_file(key, chapter_id)
+            if ok then removed = removed + 1 else first_err = first_err or err end
+            return ok
+        end)
+    end)
+    if removed > 0 then
+        local saved, save_err = lib:save()
+        if not saved then first_err = first_err or save_err end
+        self:_notify({ type = "delete" })
+    end
+    return removed, first_err
+end
+
 --- Elimina i download permanenti che corrispondono al filtro. Restituisce
 -- il numero di rimozioni riuscite e l'eventuale primo errore.
 function Queue:delete_downloads(key, filter)
-    local removed, first_err = 0
-    for _, target in ipairs(permanent_downloads(self, key, filter)) do
-        local ok, err = self:delete_download(target[1], target[2])
-        if ok then removed = removed + 1 else first_err = first_err or err end
-    end
-    return removed, first_err
+    local targets = permanent_downloads(self, key, filter)
+    return self:_delete_many(function(delete)
+        for _, target in ipairs(targets) do delete(target[1], target[2]) end
+    end)
 end
 
 function Queue:count_downloads(key, filter)
@@ -1344,24 +1369,18 @@ function Queue:evict_online(limit_mb)
         return a.at < b.at
     end)
     local limit = limit_mb * 1024 * 1024
-    local removed, first_err = 0
-    for _, item in ipairs(items) do
-        if item.path and (total > limit or limit == 0 or self.discard_after_use[item.path]) then
-            if self.pins[item.path] then
-                if limit == 0 then self.discard_after_use[item.path] = true end
-            else
-                local ok, err = self:delete_download(item.key, item.chapter)
-                if ok then
+    return self:_delete_many(function(delete)
+        for _, item in ipairs(items) do
+            if item.path and (total > limit or limit == 0 or self.discard_after_use[item.path]) then
+                if self.pins[item.path] then
+                    if limit == 0 then self.discard_after_use[item.path] = true end
+                elseif delete(item.key, item.chapter) then
                     self.discard_after_use[item.path] = nil
                     total = total - item.size
-                    removed = removed + 1
-                else
-                    first_err = first_err or err
                 end
             end
         end
-    end
-    return removed, first_err
+    end)
 end
 
 return Queue

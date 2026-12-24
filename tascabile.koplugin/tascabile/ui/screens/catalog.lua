@@ -16,12 +16,15 @@ Catalog.__index = Catalog
 -- G-1: `owner` (a screen showing this catalog inside it, the page of a source) is
 -- redrawn instead; `quiet` offline asks nothing (no Wi-Fi question), it just stops.
 function Catalog.new(app, opts)
+    -- a copy: a search opened from a catalogue starts with its filters, then each has its own
+    local filters = {}
+    for id, value in pairs(opts.filters or {}) do filters[id] = value end
     local self = setmetatable({
         app = app,
         source = opts.source,
         listing = opts.listing,
         query = opts.query,
-        filters = opts.filters or {},
+        filters = filters,
         owner = opts.owner, quiet = opts.quiet,
         items = {},
         seen = {},

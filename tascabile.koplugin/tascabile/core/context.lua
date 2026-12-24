@@ -122,12 +122,12 @@ function Context:online_names()
     return self._online_names
 end
 
---- Istanza (memorizzata) di una fonte.
 --- La fonte è stata tolta da Tascabile? { name } oppure nil.
 function Context:gone(id)
     return Registry.gone(id)
 end
 
+--- Istanza (memorizzata) di una fonte.
 function Context:source(id)
     if not self.sources[id] then
         self.sources[id] = Registry.instance(id, self.http, self.gateway)

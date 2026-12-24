@@ -87,7 +87,8 @@ end
 
 function Series:fetch(opts)
     if not self.source or self.loading then return end
-    local app, source, id = self.app, self.source, self.entry.id
+    -- the answer belongs to this source, even if the page shows another one by then
+    local app, source, id, key = self.app, self.source, self.entry.id, self.key
     self.loading = true
     self.error = nil
     self.wait_since = os.time()
@@ -97,6 +98,7 @@ function Series:fetch(opts)
         if self.left or self.net_gen ~= gen then self.loading = false return end
         self.loading, self.error = true, nil
         app:task(self, function() return source:series(id) end, function(result, err)
+            if self.net_gen ~= gen or self.key ~= key then return end -- another source, or «Annulla»
             self.loading = false
             if not result then
                 self.error = err
@@ -107,11 +109,11 @@ function Series:fetch(opts)
                 -- from the source must not zero it next to the chapters kept (T-10)
                 result.chapters, result.chapter_count = nil, nil
                 lib:upsert(result)
-                local _, why = lib:set_chapters(self.key, chapters or {})
+                local _, why = lib:set_chapters(key, chapters or {})
                 if app:save_data(lib) and why == "empty" then
                     app:notice("La fonte non ha restituito " .. self:unit() .. ": resta l'elenco salvato.", 4)
                 end
-                self.entry = lib:get(self.key)
+                self.entry = lib:get(key)
                 self.title = self.entry.title
             end
             self.header_cache = nil
@@ -162,12 +164,23 @@ function Series:top_bar()
              actions = { { icon = "more", callback = function() self:more_menu() end } } }
 end
 
---- Capitolo cercato: numero esatto, altrimenti il più vicino; testo non numerico
--- confrontato con etichetta e titolo. Restituisce la posizione nell'elenco mostrato.
+local CHAPTER_WORDS = { [""] = true, cap = true, capitolo = true, ch = true, chapter = true, issue = true, n = true }
+
+--- Capitolo cercato: numero esatto, altrimenti il più vicino; un testo si confronta prima
+-- con etichetta e titolo. Restituisce la posizione nell'elenco mostrato.
 function Series.find_chapter(list, query)
     query = text.trim(tostring(query or "")):lower():gsub(",", ".")
     if query == "" then return nil end
-    local n = tonumber(query) or text.first_number(query)
+    -- «12», «#12», «cap. 12»: a number; «annual 2025»: the words first, then the number
+    local word, digits = query:match("^(%a*)%.?%s*#?%s*(%d+%.?%d*)$")
+    local n = digits and CHAPTER_WORDS[word] and tonumber(digits)
+    if not n then
+        for i, ch in ipairs(list) do
+            local hay = ((ch.label or "") .. " " .. (ch.title or "")):lower()
+            if hay:find(query, 1, true) then return i, true end
+        end
+        n = text.first_number(query)
+    end
     if n then
         local best, best_d
         for i, ch in ipairs(list) do
@@ -178,10 +191,6 @@ function Series.find_chapter(list, query)
             end
         end
         if best then return best, false end
-    end
-    for i, ch in ipairs(list) do
-        local hay = ((ch.label or "") .. " " .. (ch.title or "")):lower()
-        if hay:find(query, 1, true) then return i, true end
     end
     return nil
 end
@@ -499,9 +508,7 @@ function Series:mark_selected(value)
     for id in pairs(self.selected) do ids[#ids + 1] = id end
     self.selecting, self.selected = false, {}
     if #ids == 0 then return self.app:refresh() end
-    self:mark_reads(function()
-        for _, id in ipairs(ids) do lib:set_read(self.key, id, value) end
-    end, #ids .. " " .. self:unit(#ids) .. " segnat" .. (#ids == 1 and "o" or "i") .. " come "
+    self:mark_reads(function() lib:set_read_many(self.key, ids, value) end, #ids .. " " .. self:unit(#ids) .. " segnat" .. (#ids == 1 and "o" or "i") .. " come "
         .. (value and "lett" or "non lett") .. (#ids == 1 and "o" or "i"))
 end
 
@@ -723,11 +730,6 @@ function Series:page_range(page, total)
 end
 
 -- -------------------------------------------------------------- layout --
-
---- Trama completa: la stessa pagina dei dettagli.
-function Series:show_description()
-    self:show_details()
-end
 
 --- Dati comuni alle intestazioni dei tre stili.
 function Series:header_data()
@@ -957,6 +959,7 @@ function Series:switch_source(key)
     local ctx = self.app.ctx
     local entry = ctx.library:get(key)
     if not entry then return end
+    self.app:cancel_tasks(self) -- the update of the source left behind
     self.key, self.entry, self.title = key, entry, entry.title
     self.source = entry.source ~= "local" and ctx:source(entry.source) or nil
     self.gone = ctx:gone(entry.source)
@@ -1345,7 +1348,7 @@ function Series:chapters_head(w, list)
         local long = "Aggiornamento dalla fonte… · Annulla"
         if C.text(theme, long, 13, { bold = true }):getSize().w <= mw then words = long end
     elseif self.error then
-        words, action = C.error_title(self.error) .. " · Riprova", function() self:fetch() end
+        words, action = C.error_title(self.error) .. " · Riprova", function() self:fetch() self.app:refresh() end
     elseif words and self.source then
         words = words .. " ›"
         action = function() self.app:push(require("tascabile/ui/screens/downloads").new(self.app)) end
@@ -1448,7 +1451,7 @@ function Series:build_list(w, h, list, data, first_top, side)
             -- (without chapters no head over the list, the error has its room)
             local used = first_top and first_top:getSize().h or 0
             empty = C.error_state(theme, w, math.max(C.px(240), h - used - C.px(8)), self.error, {
-                retry = function() self:fetch() end,
+                retry = function() self:fetch() self.app:refresh() end,
                 downloaded = function() self.app:push(require("tascabile/ui/screens/downloads").new(self.app)) end,
             })
         elseif self.loading then

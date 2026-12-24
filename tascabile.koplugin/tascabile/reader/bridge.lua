@@ -309,6 +309,10 @@ function Bridge.read(ctx, key, chapter_id, opts)
     if not entry or entry.source == "local" then
         return nil, "Il file di questo " .. unit(ctx, key) .. " non è più sul dispositivo."
     end
+    if ctx.update_installing then
+        -- the downloads are stopped until the restart (core/updater.lua): said, not awaited
+        return nil, "Tascabile è stato aggiornato: riavvia KOReader per leggere online."
+    end
     local message
     local cancelled = false
     local word = unit(ctx, key)
@@ -385,7 +389,9 @@ function Bridge.read(ctx, key, chapter_id, opts)
         local existing = queue:find(key, chapter_id)
         -- T-8: prepared on its own, so nobody's download: «Annulla» takes it away
         -- (so is one left by a reading of before the restart)
-        if existing and (existing.prefetch or existing.left) then existing = nil end
+        -- and so is a reading that failed, asked again with «Riprova»
+        if existing and (existing.prefetch or existing.left
+            or (existing.state == "failed" and existing.temporary)) then existing = nil end
         -- interactive: downloaded now even with the queue paused, which stays paused
         -- (it used to be resumed here, and the whole queue started again: N-07)
         queue:enqueue(key, { chapter_id }, {

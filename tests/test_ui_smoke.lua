@@ -4868,6 +4868,8 @@ T.test("S-03: AniList, fonti e raccolte senza conferma; l'avviso solo se è rius
     local unlink_err
     local lib = {
         get = function() return { source = "mangaworld" } end,
+        primary_key = function(_, key) return key end,
+        members = function(_, key) return { key } end,
         unlink = function(_, key) calls[#calls + 1] = "unlink " .. key if unlink_err then return nil, unlink_err end return true end,
         delete_collection = function(_, name) calls[#calls + 1] = "delete " .. name return true end,
     }

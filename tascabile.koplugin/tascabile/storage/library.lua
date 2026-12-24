@@ -360,8 +360,6 @@ function Library:mark_new_seen(key)
     if self:_clear_new(key, data, ids) then store:mark_dirty() end
 end
 
---- Aggiorna l'elenco dei capitoli (già normalizzato, in ordine crescente).
--- Un elenco vuoto non sostituisce uno salvato: restituisce `0, "empty"` (T-10).
 -- Same values, nested tables included (chapter lists from the sources are plain data).
 local function same_value(a, b)
     if a == b then return true end
@@ -375,6 +373,8 @@ local function same_value(a, b)
     return true
 end
 
+--- Aggiorna l'elenco dei capitoli (già normalizzato, in ordine crescente).
+-- Un elenco vuoto non sostituisce uno salvato: restituisce `0, "empty"` (T-10).
 function Library:set_chapters(key, chapters)
     local data, store = self:chapter_data(key)
     local previous_count = #data.chapters
@@ -435,12 +435,41 @@ function Library:find_chapter(key, chapter_id)
     return nil
 end
 
---- Capitolo successivo (o precedente con `step = -1`) nell'ordine di lettura.
+--- Dove stava un capitolo che la fonte ha tolto o rinumerato (`last`: numero o ordine
+-- salvati leggendolo): la posizione dell'ultimo capitolo fino a lì, 0 se viene prima di
+-- tutti; poi true se quello è lo stesso numero (la fonte ha solo cambiato l'id).
+-- By its number when there is one, else by its old position (`order` is an index, so the
+-- chapters after it moved up by one: the one now in its place comes next).
+local function place_dropped(chapters, last)
+    local index = 0
+    for i, c in ipairs(chapters) do
+        local before
+        if last.number and tonumber(c.number) then
+            before = tonumber(c.number) <= last.number
+        else
+            before = (tonumber(c.order) or i) < (last.order or 0)
+        end
+        if before then index = i end
+    end
+    local at = chapters[index]
+    return index, at ~= nil and last.number ~= nil and tonumber(at.number) == last.number
+end
+
+--- Capitolo successivo (o precedente con `step = -1`) nell'ordine di lettura. Anche per
+-- il capitolo in corso che la fonte non elenca più (T-7 della revisione della 0.50.0).
 function Library:adjacent_chapter(key, chapter_id, step)
-    local data = self:chapter_data(key)
+    step = step or 1
+    local chapters = self:chapter_data(key).chapters
     local _, index = self:find_chapter(key, chapter_id)
-    if not index then return nil end
-    return data.chapters[index + (step or 1)]
+    if not index then
+        local entry = self.data.series[key]
+        local last = entry and entry.last_chapter
+        if not (last and last.id == chapter_id and (last.number or last.order)) then return nil end
+        local same
+        index, same = place_dropped(chapters, last)
+        if step < 0 and not same then index = index + 1 end
+    end
+    return chapters[index + step]
 end
 
 --- Conteggi della serie (N-04/N-05/N-13): non letti, completati e, per i file sul
@@ -450,7 +479,9 @@ end
 -- - `cached_count`: copie temporanee della lettura online;
 -- - `missing_count`: riferimenti a file spariti;
 -- - `offline_count`: capitoli leggibili senza rete (le tre cifre insieme).
+-- I file contano anche se la fonte non elenca più il loro capitolo: sono sul dispositivo.
 function Library:_refresh_counts(key)
+    if self._batch then self._batch[key] = true return end
     local entry = self.data.series[key]
     if not entry then return end
     local data = self:chapter_data(key)
@@ -458,9 +489,10 @@ function Library:_refresh_counts(key)
     local downloaded, imported, cached, missing = 0, 0, 0, 0
     for _, ch in ipairs(data.chapters) do
         if data.read[ch.id] then completed = completed + 1 else unread = unread + 1 end
-        local info = data.downloads[ch.id]
-        local ref = info and info.path and self.data.paths[info.path]
-        if ref and ref.key == key and ref.chapter == ch.id then
+    end
+    for id, info in pairs(data.downloads) do
+        local ref = info.path and self.data.paths[info.path]
+        if ref and ref.key == key and ref.chapter == id then
             if not fs.is_file(info.path) then missing = missing + 1
             elseif info.local_file or entry.source == "local" then imported = imported + 1
             elseif info.temporary then cached = cached + 1
@@ -475,6 +507,19 @@ function Library:_refresh_counts(key)
     entry.missing_count = missing > 0 and missing or nil
     entry.offline_count = downloaded + imported + cached
     self.store:mark_dirty()
+end
+
+--- Molti cambi di fila (eliminare o importare tanti file): dentro `fn` i conteggi non si
+-- rifanno a ogni file, ma una volta per serie alla fine. Restituisce ciò che dà `fn`.
+function Library:batch(fn)
+    if self._batch then return fn() end
+    self._batch = {}
+    local ok, a, b = pcall(fn)
+    local keys = self._batch
+    self._batch = nil
+    for key in pairs(keys) do self:_refresh_counts(key) end
+    if not ok then error(a, 0) end
+    return a, b
 end
 
 --- Ricontrolla sul disco i file di tutte le serie che ne hanno (un file cancellato
@@ -506,10 +551,6 @@ end
 
 -- --------------------------------------------------------- stato dei file --
 
---- Stati del file di un capitolo (N-04/N-05/N-06). La coda aggiunge i suoi
--- (in coda, in download, in pausa, non riuscito): vedi ui/chapter_status.lua.
-Library.FILE_STATES = { "online", "cached", "downloaded", "imported", "missing", "damaged" }
-
 local ZIP_FORMATS = { cbz = true, zip = true, epub = true }
 local file_checks = {} -- path -> { sig, result, reason }
 
@@ -536,7 +577,8 @@ end
 
 --- Stato del file di un capitolo: "online" (nessun file), "cached", "downloaded",
 -- "imported", "missing", "damaged"; poi le informazioni del download e, per un
--- file danneggiato, il motivo.
+-- file danneggiato, il motivo (N-04/N-05/N-06). La coda aggiunge i suoi stati (in coda,
+-- in download, in pausa, non riuscito): vedi ui/chapter_status.lua.
 function Library:file_state(key, chapter_id, opts)
     local data = self:chapter_data(key)
     local info = data.downloads[chapter_id]
@@ -581,19 +623,28 @@ function Library:_unread_last(key, data, chapter_ids, force)
 end
 
 function Library:set_read(key, chapter_id, value)
+    self:set_read_many(key, { chapter_id }, value)
+end
+
+--- Come `set_read` per più capitoli scelti: conteggi, altre fonti e AniList una volta sola.
+function Library:set_read_many(key, chapter_ids, value)
+    value = value and true or false
     local data, store = self:chapter_data(key)
-    local was = data.read[chapter_id] == true
-    data.read[chapter_id] = value and true or nil
-    if not value then
-        data.progress[chapter_id] = nil
-        self:_unread_last(key, data, { [chapter_id] = true }, true)
+    local changed, unread = {}, {}
+    for _, id in ipairs(chapter_ids) do
+        if (data.read[id] == true) ~= value then changed[#changed + 1] = id end
+        data.read[id] = value or nil
+        if not value then
+            data.progress[id] = nil
+            unread[id] = true
+        end
     end
-    if value then self:_clear_new(key, data, { chapter_id }) end
+    if value then self:_clear_new(key, data, chapter_ids) else self:_unread_last(key, data, unread, true) end
     store:mark_dirty()
     self:_refresh_counts(key)
-    if was ~= (value and true or false) then
-        self:_propagate(key, { chapter_id }, value and true or false)
-        self:_emit("read", key, { value = value and true or false, ids = { chapter_id } })
+    if #changed > 0 then
+        self:_propagate(key, changed, value)
+        self:_emit("read", key, { value = value, ids = changed })
     end
 end
 
@@ -788,19 +839,7 @@ function Library:resume(key)
                      progress = data.progress[last.id] }
         end
         if not index and (last.number or last.order) then
-            -- the source dropped the chapter: place it by its number when there is
-            -- one, else by its old position (`order` is an index, so the chapters
-            -- after it moved up by one: the one now in its place comes next)
-            index = 0
-            for i, c in ipairs(chapters) do
-                local before
-                if last.number and tonumber(c.number) then
-                    before = tonumber(c.number) <= last.number
-                else
-                    before = (tonumber(c.order) or i) < (last.order or 0)
-                end
-                if before then index = i end
-            end
+            index = place_dropped(chapters, last)
         end
         if index and #chapters > 0 then return next_after(index) end
     end
@@ -903,11 +942,6 @@ local SORTERS = {
         return title_key(a.title) < title_key(b.title)
     end,
 }
-Library.SORT_LABELS = {
-    title = "Titolo", last_read = "Ultima lettura", updated = "Ultimo aggiornamento",
-    added = "Data di aggiunta", unread = "Capitoli non letti", source = "Fonte",
-}
-Library.SORT_ORDER = { "last_read", "title", "updated", "added", "unread", "source" }
 
 --- Filtri: all, favorites, reading, plan, completed, dropped, manga, comic,
 -- downloaded, collection:<nome>, source:<id>
@@ -1053,7 +1087,7 @@ function Library:restore_from(path)
     if self.store.read_only then return nil, "libreria creata da una versione più recente di Tascabile" end
 
     local files = { { path = self.dir .. "/before-restore.lua", data = self:_snapshot(), pretty = true } }
-    local stores = {}
+    local restored = {}
     for key, cdata in pairs(bundle.chapters) do
         local store = self:_open_chapter_store(key, true)
         local current = self.chapter_stores[key]
@@ -1061,12 +1095,11 @@ function Library:restore_from(path)
             return nil, "capitoli creati da una versione più recente di Tascabile"
         end
         cdata._backup_day = nil
-        store.data, store.dirty, store.recovered, store.load_error = cdata, false, false, nil
-        stores[key] = store
+        restored[key] = true
         files[#files + 1] = { path = store.path, data = cdata }
     end
     for key in pairs(files[1].data.chapters) do
-        if not stores[key] then
+        if not restored[key] then
             local store = self.chapter_stores[key] or self:_open_chapter_store(key, true)
             if store.read_only then return nil, "capitoli creati da una versione più recente di Tascabile" end
             local empty = chapter_defaults(key)
@@ -1081,7 +1114,6 @@ function Library:restore_from(path)
 
     -- chapters are reopened from the installed files, so an older backup goes through
     -- the chapter migrations (schema 1 -> 2) like any other file
-    local _ = stores
     self.data, self.store.data, self.chapter_stores = bundle.library, bundle.library, {}
     self.store.dirty, self.store.backup_pending = false, false
     self.store.recovered, self.store.load_error = false, nil

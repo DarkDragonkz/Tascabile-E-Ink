@@ -422,7 +422,13 @@ function Tascabile:onReaderReady()
     end
     -- the chapter being read, for providers' describe() (files read online have
     -- no entry in library.paths)
-    bridge().state.reading = t and { path = path, key = t.key, chapter = t.chapter } or nil
+    local state = bridge().state
+    state.reading = t and { path = path, key = t.key, chapter = t.chapter } or nil
+    if not t then
+        -- another book opened from the chapter (KOReader's history): closing it goes back
+        -- where any book does, not to the series left behind
+        state.reopen, state.reopen_series, state.origin, state.saved_ui = false, nil, nil, nil
+    end
     self:watch_early(t, path)
     local left = not t and path and context().queue.left_early[path]
     shared.opening_file = nil

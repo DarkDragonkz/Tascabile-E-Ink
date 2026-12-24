@@ -20,6 +20,16 @@ local function is_supported(name)
     return ext and Importer.EXTENSIONS[ext:lower()] or false
 end
 
+-- The readable files of a folder; the hidden ones (macOS leaves a «._Cap 1.cbz» next to
+-- each file) are not chapters.
+local function chapter_files(dir)
+    local files = {}
+    for _, child in ipairs(fs.list(dir)) do
+        if child:sub(1, 1) ~= "." and is_supported(child) and fs.is_file(dir .. "/" .. child) then files[#files + 1] = child end
+    end
+    return files
+end
+
 local function chapters_from(dir, files)
     local list = {}
     for _, name in ipairs(files) do
@@ -40,9 +50,11 @@ local function add_series(library, id, title, dir, files, kind)
     library:add(key)
     local chapters = model.normalize_chapters(chapters_from(dir, files), "asc", kind)
     library:set_chapters(key, chapters)
-    for _, ch in ipairs(chapters) do
-        library:set_download(key, ch.id, { path = ch.path, size = fs.size(ch.path), local_file = true })
-    end
+    library:batch(function()
+        for _, ch in ipairs(chapters) do
+            library:set_download(key, ch.id, { path = ch.path, size = fs.size(ch.path), local_file = true })
+        end
+    end)
     return key
 end
 
@@ -55,10 +67,7 @@ function Importer.rescan(library, key)
     if not (entry and entry.source == "local" and entry.id) then return nil, "Non è una serie importata." end
     local id = entry.id
     if fs.is_dir(id) then
-        local files = {}
-        for _, child in ipairs(fs.list(id)) do
-            if child:sub(1, 1) ~= "." and is_supported(child) and fs.is_file(id .. "/" .. child) then files[#files + 1] = child end
-        end
+        local files = chapter_files(id)
         if #files == 0 then return nil, "La cartella non contiene più file leggibili." end
         add_series(library, id, entry.title, id, files, entry.kind)
         library:save()
@@ -81,10 +90,7 @@ function Importer.import_folder(library, root, opts)
         local path = root .. "/" .. name
         if name:sub(1, 1) ~= "." then
             if fs.is_dir(path) then
-                local files = {}
-                for _, child in ipairs(fs.list(path)) do
-                    if is_supported(child) and fs.is_file(path .. "/" .. child) then files[#files + 1] = child end
-                end
+                local files = chapter_files(path)
                 if #files > 0 then
                     local kind = (opts.kind or (root:lower():find("comic") and model.KIND_COMIC) or model.KIND_MANGA)
                     add_series(library, path, name, path, files, kind)

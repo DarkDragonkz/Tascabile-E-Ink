@@ -249,7 +249,7 @@ local function parse_chapter_rows(fragment, volume, out)
                 out[#out + 1] = {
                     id = id,
                     label = label,
-                    number = text.chapter_number(label),
+                    number = text.listed_chapter_number(label),
                     volume = volume,
                     date = date and text.parse_italian_date(html.text(date)) or nil,
                     url = href ~= "" and href or nil,

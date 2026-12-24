@@ -200,8 +200,13 @@ function Tracker:_local_progress(p, info)
     if t.hold and n > t.hold and s and n < s then t.hold = n end
     if s == nil or n > s then
         t.hold = nil
-        if n > 0 then self:_enqueue(p, { progress = n }) end
-    elseif n < s and info.value == false and t.hold ~= n then
+        if n > 0 then self:_enqueue(p, { progress = n }) else self:_unqueue(t, "progress", true) end
+        return
+    end
+    -- back to what AniList has (a chapter marked by mistake offline, then unmarked): what
+    -- was waiting is no longer true and must not go
+    self:_unqueue(t, "progress", n == s)
+    if n < s and info.value == false and t.hold ~= n then
         self:_ask({ kind = "local_back", key = p, from = s, to = n })
     end
 end
@@ -210,8 +215,10 @@ function Tracker:_local_status(p, info)
     local e = self.library:get(p)
     local t = e.tracking
     local new = AniList.FROM_LOCAL[info.value or ""]
-    if not new or not e.in_library or t.synced_status == new then return end
+    if not new or not e.in_library then return end
+    if t.synced_status == new then return self:_unqueue(t, "status", true) end
     if t.synced_status and AniList.rank(new) < AniList.rank(t.synced_status) then
+        self:_unqueue(t, "status")
         if t.status_hold ~= new then
             self:_ask({ kind = "local_status_back", key = p, from = t.synced_status, to = new })
         end
@@ -245,17 +252,20 @@ function Tracker:_enqueue(p, fields, no_flush)
     local op = self.data.queue[id] or { media = t.media }
     op.key = p
     op.at = self.clock()
-    op.seq = (tonumber(op.seq) or 0) + 1
+    self.seqs = self.seqs or {}
+    op.seq = (tonumber(op.seq) or self.seqs[id] or 0) + 1
     -- a new change is a new try: the count and the wait of the old one do not apply
     op.failures, op.retry_at = nil, nil
     if fields.progress ~= nil then op.progress, op.force_progress = fields.progress, fields.force_progress end
     if fields.status ~= nil then
         op.status, op.force_status, op.expect_status = fields.status, fields.force_status, t.synced_status
+        op.auto_status = nil
     end
     -- a progress with no status yet: the status of the Library (reading by default)
     if op.status == nil and op.progress and op.progress > 0 and not t.synced_status then
         op.status = e.in_library and AniList.FROM_LOCAL[e.reading_status or ""] or "CURRENT"
         if op.status == "PLANNING" then op.status = "CURRENT" end
+        op.auto_status = true -- only there to go with the progress
     end
     self.data.queue[id] = op
     self.store:mark_dirty()
@@ -265,6 +275,25 @@ function Tracker:_enqueue(p, fields, no_flush)
         self:_save_queue()
         self:flush_soon()
     end
+end
+
+--- Toglie dalla coda il capitolo o lo stato (`what`) che non serve più mandare: il Kindle
+-- è tornato a ciò che AniList ha già. Una modifica confermata dall'utente (force_*) resta,
+-- salvo con `all`.
+function Tracker:_unqueue(t, what, all)
+    local id = tostring(t.media)
+    local op = self.data.queue[id]
+    if not op or op[what] == nil or (op["force_" .. what] and not all) then return end
+    op[what], op["force_" .. what] = nil, nil
+    if what == "status" then op.expect_status, op.auto_status = nil, nil
+    elseif op.auto_status then op.status, op.expect_status, op.auto_status = nil, nil, nil end
+    -- a new number: the answer to a send already on its way is not about this any more
+    op.seq = (tonumber(op.seq) or 0) + 1
+    self.seqs = self.seqs or {}
+    self.seqs[id] = op.seq
+    if op.progress == nil and op.status == nil then self.data.queue[id] = nil end
+    self.store:mark_dirty()
+    self:_save_queue()
 end
 
 --- Invio tra un attimo: a fine capitolo la libreria finisce di salvare prima, e più
@@ -516,11 +545,18 @@ function Tracker:_after_push(result, err)
                     self.pushed_at[id] = self.push_gen
                 end
                 self:_reconcile(p, r.saved or r.remote)
+                -- unmarked on the Kindle while it was being sent: ask, as after any send
+                local n = self.library:work_progress(p)
+                if r.sent and r.sent.progress and not (op and op.seq == r.seq) and t.synced and n < t.synced
+                    and t.hold ~= n then
+                    self:_ask({ kind = "local_back", key = p, from = t.synced, to = n })
+                end
             end
         else
             self:_push_failed(id, op, r)
         end
     end
+    if not failed and not result.unauthorized then self.last_error = nil end -- AniList answers again
     self.store:mark_dirty()
     self:save()
     self:_changed()

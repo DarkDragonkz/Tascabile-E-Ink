@@ -71,9 +71,10 @@ local function valid_series(entry, key, collections)
         or type(entry.title) ~= "string" or entry.key ~= key or model.series_key(entry.source, entry.id) ~= key then
         return false
     end
+    -- page and percent may be missing: a chapter set back to unread, or the one a work
+    -- moved to from another source (their type is checked by `fields`)
     if entry.last_chapter ~= nil and (not fields(entry.last_chapter, progress_fields)
-        or not nonempty(entry.last_chapter.id) or not finite(entry.last_chapter.page)
-        or not finite(entry.last_chapter.percent)) then return false end
+        or not nonempty(entry.last_chapter.id)) then return false end
     return map(entry.collections, function(value, name) return value == true and collections[name] end)
         and (entry.alt_titles == nil or array(entry.alt_titles, nonempty))
         and (entry.genres == nil or array(entry.genres, nonempty))

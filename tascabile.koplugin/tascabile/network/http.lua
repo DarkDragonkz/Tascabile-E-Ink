@@ -306,7 +306,6 @@ function Http:_attempt(target, opts, max_bytes)
     return nil, last_err
 end
 
---- Testo di una pagina HTML (o nil, errore).
 --- Una sola richiesta, senza nuovi tentativi né controllo delle verifiche anti-bot:
 -- per il Network Gateway, che risponde con JSON anche sugli errori.
 -- opts: { method, headers, body, port, block_timeout, total_timeout, max_bytes, sink_path }

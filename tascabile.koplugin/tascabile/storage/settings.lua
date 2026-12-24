@@ -30,7 +30,6 @@ Settings.DEFAULTS = {
     manga_rtl = true,             -- manga da destra verso sinistra
     full_refresh_every = 6,       -- refresh completo ogni N cambi di pagina della UI
     return_after_reading = true,  -- riapre Tascabile quando si chiude un capitolo
-    keep_read_downloads = true,   -- conserva i CBZ dopo la lettura
     spreads = "split",            -- doppie pagine: split (dividi in due) | keep (lascia intere)
     chapter_end = "ask",          -- fine capitolo: ask (scelta di Tascabile) | koreader (azione di KOReader)
     reader_footer = "hide",       -- barra di stato nei capitoli di Tascabile: hide | show (com'è in KOReader)

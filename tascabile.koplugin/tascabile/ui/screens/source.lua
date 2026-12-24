@@ -58,7 +58,12 @@ function SourceScreen:on_enter()
     end
 end
 
-function SourceScreen:on_restore() self:on_enter() end
+--- Ritorno dalla lettura: la finestra è nuova e ciò che il catalogo chiedeva è annullato.
+function SourceScreen:on_restore()
+    local p = self._preview
+    if p then p.app, p.loading = self.app, false end
+    self:on_enter()
+end
 
 function SourceScreen:on_leave()
     local p = self._preview

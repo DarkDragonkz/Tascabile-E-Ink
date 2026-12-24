@@ -41,12 +41,18 @@ function Updates:start(only)
     self.running, self.done, self.total, self.errors, self.offline = true, 0, #queue, {}, nil
     self.stopped = nil
     if not only then self.gone = gone end
+    -- one check at a time: a later «Aggiorna» (or «Annulla») takes the place of this one,
+    -- also when it was only waiting for the Wi-Fi
+    local run = {}
+    self.run = run
     local function next_one()
+        if self.run ~= run then return end
         local entry = table.remove(queue, 1)
         if not entry or app.closed then
             self.running = false
             -- B-1 (0.46.0): when the last check ended, said at the top of the page
-            if not app.closed then
+            -- (not when nothing could be checked, nor after «Riprova» on a few series)
+            if not app.closed and not only and (self.total == 0 or #self.errors < self.total) then
                 app.ctx.settings:set("updates_checked_at", os.time())
                 pcall(app.ctx.settings.save, app.ctx.settings)
             end
@@ -58,6 +64,7 @@ function Updates:start(only)
         end
         local source = app.ctx:source(entry.source)
         app:task(self, function() return source:chapters(entry.id) end, function(chapters, err)
+            if self.run ~= run then return end
             self.done = self.done + 1
             -- the series' own work is protected: an error is that series' error,
             -- never a run stuck «in corso» with «Aggiorna» doing nothing
@@ -82,7 +89,10 @@ function Updates:start(only)
         end)
     end
     app:online(function()
-        self.offline = nil
+        if self.run ~= run or self.left then return end
+        local waited = self.offline ~= nil
+        self.running, self.offline = true, nil
+        if waited then app:refresh_if_current(self) end
         next_one()
     end, function(err)
         -- offline: nothing is checked until KOReader brings the Wi-Fi up
@@ -91,11 +101,16 @@ function Updates:start(only)
     app:refresh()
 end
 
+--- Ritorno dalla lettura: il controllo in corso è stato annullato con la finestra.
+function Updates:on_restore()
+    if self.running then self.running, self.stopped, self.run = false, true, nil end
+end
+
 --- X-2: «Annulla» sul controllo: le serie già controllate restano aggiornate.
 function Updates:cancel_check()
     if not self.running then return end
     self.app:cancel_tasks(self)
-    self.running, self.stopped = false, true
+    self.running, self.stopped, self.run = false, true, nil
     self.app:save_data(self.app.ctx.library)
     self.app:refresh_if_current(self)
 end

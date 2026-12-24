@@ -59,12 +59,12 @@ function SeriesSources:on_leave()
     local series = self.series
     if series then
         local lib = self.app.ctx.library
-        -- the series page shows a source that is still part of the work (or itself)
-        local members = lib:members(series.key)
-        local still = false
-        for _, k in ipairs(members) do if k == series.key then still = true end end
-        if not still then
-            series:switch_source(members[1])
+        local back = self.unlinked and self.unlinked[series.key]
+        local here = lib:get(series.key)
+        if back and lib:get(back) and not (here and here.in_library)
+            and lib:primary_key(series.key) ~= lib:primary_key(back) then
+            -- the source on the page was unlinked here: the page goes back to the work
+            series:switch_source(lib:primary_key(back))
         elseif series.gone and lib:primary_key(series.key) ~= series.key then
             -- 0.39.2: a source that is gone was replaced as primary: the page shows the new one
             series:switch_source(lib:primary_key(series.key))
@@ -210,12 +210,18 @@ function SeriesSources:unlink(key)
     local entry = lib:get(key)
     local source = app.ctx:source(entry.source)
     local name = source and source.name or entry.source
+    local rest = lib:primary_key(key)
+    if rest == key then
+        for _, k in ipairs(lib:members(key)) do if k ~= key then rest = k break end end
+    end
     local ok, err = lib:unlink(key)
     if not ok then
         logger.warn("Tascabile: fonte non scollegata:", err)
         app:notice(name .. " non scollegata: " .. tostring(err or "errore"))
         return app:refresh()
     end
+    self.unlinked = self.unlinked or {}
+    self.unlinked[key] = rest ~= key and rest or nil
     if app:save_data(lib) then app:notice(name .. " scollegata: letture, progressi e download restano") end
     app:refresh()
 end

@@ -232,9 +232,12 @@ function M.start(app)
     if M.running then return app:notice("Importazione già in corso") end
     local sources = manga_sources(ctx)
     if #sources == 0 then return app:alert("Nessuna fonte di manga attiva.", "Importa dalla lista") end
-    M.running = true
     app:notice("Leggo la lista AniList…", 3)
     app:online(function()
+        -- here, not before: offline KOReader keeps this waiting for the Wi-Fi, and a second
+        -- tap meanwhile would start two of them
+        if M.running or app.closed then return end
+        M.running = true
         tracker:pull({ force = true, on_done = function(collection, err)
             if not collection then
                 M.running = false
@@ -302,7 +305,6 @@ function M.start(app)
             next_batch()
         end })
     end, function(err)
-        M.running = false
         app:alert(type(err) == "table" and err.message or tostring(err), "Importa dalla lista")
     end)
 end

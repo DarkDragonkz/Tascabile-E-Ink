@@ -35,8 +35,6 @@ Async.force_sync = false
 -- tests only: an error in a callback goes up again (a failed check there must fail the test)
 Async.raise_callback_errors = false
 
---- Avvia `task`. `on_done(result, err)` viene chiamato nel processo principale.
--- @return handle con `:cancel()` e `.done`
 --- Testo inviato dal sottoprocesso: esito di `pcall(task)` serializzato.
 -- NOTE: not `ok and err or {...}`: with ok = true and err = nil that yields the crash
 -- table, and every successful task came back with a fake error (found in the KOReader
@@ -49,6 +47,8 @@ function Async.payload(ok, result, err)
     return serialize.encode({ ok = false, err = { kind = "crash", message = "risultato non serializzabile" } })
 end
 
+--- Avvia `task`. `on_done(result, err)` viene chiamato nel processo principale.
+-- @return handle con `:cancel()` e `.done`
 function Async.run(task, on_done, opts)
     opts = opts or {}
     local handle = { done = false, cancelled = false }
