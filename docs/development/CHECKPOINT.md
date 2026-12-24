@@ -1012,7 +1012,8 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   (`network/keepalive.lua`), controllo delle prime pagine ogni 0,25 s con il testo riletto ogni
   secondo (`Sheet.wait`, `check`), schermate costruite una volta sola all'apertura
   (`build_on_show`), barra di stato tolta prima del primo disegno. Misure sul PC: capitolo di 20
-  immagini da 400 KB con 40 ms di andata e ritorno 5,1 → 1,9 s (server locale, anche con i file Lua
+  immagini da 400 KB con 80 ms di andata e ritorno 5,1 → 1,9 s; capitolo vero di 15 pagine (copia
+  del Kindle) con 6 ms 1,2 → 0,3 s (server locale, anche con i file Lua
   di LuaSocket e LuaSec della stabile v2026.07.1). Emulatore con copia del Kindle: apertura di
   Esplora da 9 a 4 copertine decodificate, scheda di una serie da 5 a 0; schermate uguali pixel per
   pixel tranne l'orologio. 550 test, luacheck 0. **Non provato:** Kindle, fonti vere.
