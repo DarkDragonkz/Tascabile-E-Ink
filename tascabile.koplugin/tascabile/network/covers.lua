@@ -42,6 +42,7 @@ function Covers.new(ctx)
         queue = {},
         queued = {},
         failed = {},
+        screen = 0, -- goes up when the screen changes: what was asked before is not needed
         retry_at = {}, -- url -> when a cover that hit a passing error may be asked again
         clock = os.time,
         running = false,
@@ -105,19 +106,19 @@ function Covers:request(cover_url, referer, on_ready)
     if require("tascabile/network/status").offline() then return nil end
     local entry = self.queued[cover_url]
     if entry then
+        entry.screen = self.screen
         if on_ready then entry.callbacks[#entry.callbacks + 1] = on_ready end
         return nil
     end
     -- the saved address, if different: asked when the CDN has no medium (404)
     entry = { url = cover_url, fallback = saved ~= cover_url and saved or nil, referer = referer,
-        callbacks = { on_ready } }
+        callbacks = { on_ready }, screen = self.screen }
     self.queued[cover_url] = entry
     self.queue[#self.queue + 1] = entry
     self:_pump()
     return nil
 end
 
---- Annulla le richieste in attesa (es. quando si cambia schermata).
 --- Vero se l'immagine dichiara dimensioni accettabili per una copertina; altrimenti
 -- nil, errore. Un'intestazione che non si legge passa: la decide KOReader.
 function Covers.check_size(path)
@@ -129,7 +130,9 @@ function Covers.check_size(path)
     return true
 end
 
+--- Annulla le richieste in attesa (es. quando si cambia schermata).
 function Covers:clear_pending()
+    self.screen = self.screen + 1
     for i = #self.queue, 1, -1 do
         local entry = self.queue[i]
         self.queued[entry.url] = nil
@@ -177,6 +180,10 @@ end
 --- Al massimo quante copertine dello stesso sito in un processo, con la stessa connessione
 -- (C5). La prima va da sola: si vede subito.
 Covers.BATCH = 6
+-- A group stops after this many seconds, or at the first cover the site does not give for a
+-- passing error: the ones left go back in the queue, unless the screen changed. A slow site
+-- shows its covers as they come and does not hold the covers of the next screen.
+Covers.BATCH_SECONDS = 3
 
 -- The next covers of the queue that can go together with `entry`.
 function Covers:_companions(entry)
@@ -215,6 +222,18 @@ function Covers:_arrived(entry, path, err)
     end
 end
 
+-- The covers a group did not get to: first in the queue again, in their order.
+function Covers:_put_back(entries)
+    for i = #entries, 1, -1 do
+        local entry = entries[i]
+        if entry.screen == self.screen then
+            table.insert(self.queue, 1, entry)
+        else
+            self.queued[entry.url] = nil
+        end
+    end
+end
+
 function Covers:_pump()
     if self.running then return end
     if #self.queue == 0 then self.going = nil return end
@@ -239,10 +258,16 @@ function Covers:_pump()
         local results = { gateway_status = status }
         local keep = batch[2] and http.keep_connections
         if keep then http:keep_connections() end
+        local started = self.clock()
         for i, one in ipairs(batch) do
             local ok, path, err = pcall(fetch, http, dir, one, via)
             if not ok then path, err = nil, { kind = "internal", message = tostring(path) } end
             results[i] = { path = path, err = err }
+            if type(err) == "table" and TRANSIENT[err.kind or ""] then
+                results.stopped = true
+                break
+            end
+            if self.clock() - started >= Covers.BATCH_SECONDS then break end
         end
         if keep then http:drop_connections() end
         return results
@@ -256,10 +281,18 @@ function Covers:_pump()
         self.running = false
         -- the process of several covers did not finish: nobody knows which one, later again
         if type(results) ~= "table" and batch[2] then err = { kind = "network", cut = true } end
+        local left = {}
         for i, one in ipairs(batch) do
-            local r = type(results) == "table" and results[i] or { err = err }
-            self:_arrived(one, r.path, r.err)
+            local r = type(results) == "table" and results[i]
+            if not r and type(results) == "table" then
+                left[#left + 1] = one
+            else
+                r = r or { err = err }
+                self:_arrived(one, r.path, r.err)
+            end
         end
+        self:_put_back(left)
+        if type(results) == "table" and results.stopped then self.going = nil end -- the next one alone
         self:_pump()
     end)
 end

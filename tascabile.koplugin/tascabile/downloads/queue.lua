@@ -241,10 +241,12 @@ function Queue:_drop_promoted(keep)
     local changed
     for path in pairs(self.promoted_cache) do
         -- in use again: a new copy registered with the same name, or an early one
-        local again = self.ctx.library:find_by_path(path) or self.early_files[path]
+        -- (a finished one is this very copy, promoted while it was being read)
+        local early = self.early_files[path]
+        local again = self.ctx.library:find_by_path(path) or early and not early.complete
         if again or path ~= keep and not self.pins[path] and (os.remove(path) or not fs.exists(path)) then
             self.promoted_cache[path] = nil
-            if not again then self.discard_after_use[path] = nil end
+            if not again then self.discard_after_use[path], self.early_files[path] = nil, nil end
             changed = true
         end
     end

@@ -500,6 +500,71 @@ T.test("copertine MangaWorld: quella oltre 2 MB si sostituisce con la miniatura 
     if not ok then error(err, 0) end
 end)
 
+T.test("C5: un sito lento o fermo non trattiene le copertine della schermata dopo", function()
+    local Covers = require("tascabile/network/covers")
+    local Async = require("tascabile/network/async")
+    local fs = require("tascabile/util/fs")
+    local now, slow, asked = 1000, 0, {}
+    local http = { keep_connections = function() end, drop_connections = function() end,
+        download_image = function(_, url, part)
+            asked[#asked + 1] = url:match("([^/]+)%.jpg$")
+            now = now + slow
+            if url:find("ferma") then return nil, { kind = "timeout", message = "15 s" } end
+            fs.write_atomic(part, T.JPEG)
+            return "jpg"
+        end }
+    local run, waiting = Async.run, {}
+    Async.run = function(work, cb)
+        waiting[#waiting + 1] = function() local r = work(); return function() cb(r) end end
+        return {}
+    end
+    local function go() return table.remove(waiting, 1)() end
+    local ok, err = pcall(function()
+        local dir = T.tmpdir("c5b")
+        fs.mkdirp(dir .. "/covers")
+        local covers = Covers.new({ data_dir = dir, http = http })
+        covers.clock = function() return now end
+        local got = {}
+        local function ask(url) covers:request(url, nil, function() got[#got + 1] = url end) end
+        -- slow, but it answers: a group lasts BATCH_SECONDS, then what came is shown
+        slow = 2
+        for i = 1, 5 do ask("https://a.example/s" .. i .. ".jpg") end
+        go()()
+        go()()
+        T.eq(#got, 3, "la prima, poi le due arrivate in 3 secondi")
+        go()()
+        T.eq(#got, 5, "le altre dopo, nel loro ordine")
+        T.eq(table.concat(asked, " "), "s1 s2 s3 s4 s5")
+        T.eq(next(covers.queued), nil)
+        -- a site that does not answer: one attempt, then the others one at a time
+        slow, asked = 15, {}
+        ask("https://a.example/ok.jpg")
+        ask("https://a.example/ferma1.jpg")
+        ask("https://a.example/ferma2.jpg")
+        ask("https://a.example/ferma3.jpg")
+        go()()
+        slow = 30
+        local finish = go()
+        T.eq(table.concat(asked, " "), "ok ferma1", "il gruppo si ferma al primo errore passeggero")
+        -- the user goes to another screen, which asks for one of the same covers too
+        covers:clear_pending()
+        ask("https://a.example/ferma3.jpg")
+        ask("https://b.example/nuova.jpg")
+        finish()
+        T.eq(covers.queued["https://a.example/ferma2.jpg"], nil, "quella che non serve più non torna in coda")
+        T.ok(covers.queued["https://a.example/ferma3.jpg"], "quella chiesta di nuovo sì")
+        go()()
+        go()()
+        T.eq(table.concat(asked, " "), "ok ferma1 ferma3 nuova")
+        T.eq(got[#got], "https://b.example/nuova.jpg")
+        T.eq(#waiting, 0)
+        T.eq(covers.running, false)
+        T.eq(next(covers.queued), nil)
+    end)
+    Async.run = run
+    assert(ok, err)
+end)
+
 T.test("C5: la prima copertina da sola, le altre dello stesso sito insieme; un errore resta suo", function()
     local Covers = require("tascabile/network/covers")
     local Async = require("tascabile/network/async")

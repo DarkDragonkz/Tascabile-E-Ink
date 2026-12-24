@@ -437,6 +437,12 @@ function Tascabile:onReaderReady()
             if self.ui.document then bridge().read(context(), left.key, left.chapter, { reader_ui = self.ui }) end
         end)
     end
+    if not t and path and not self._pinned_path and context().queue.promoted_cache[path] then
+        -- KOReader started again on a cache copy already moved to the downloads: it stays
+        -- until the book is closed
+        context().queue:pin_file(path)
+        self._pinned_path = path
+    end
     if t then
         if not self._pinned_path then
             if not self._opening then context().queue:pin_file(path) end
