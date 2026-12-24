@@ -1,4 +1,4 @@
--- Revisione della logica di tutto il codice (0.51.0): un test per ogni difetto trovato.
+-- Revisione della logica di tutto il codice (0.50.1): un test per ogni difetto trovato.
 -- Schermate con una finestra finta: qui conta che cosa succede ai dati.
 local T = require("t")
 local data_dir = T.tmpdir("logic")

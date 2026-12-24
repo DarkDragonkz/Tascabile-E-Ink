@@ -2,6 +2,31 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.50.1] — 2026-12-24
+Correzioni dopo una rilettura di tutto il codice.
+
+### Corretto
+
+- **Cambiare fonte mentre la scheda si aggiorna** non mette più i capitoli di una fonte nell'elenco dell'altra.
+- **Backup**: riesce anche dopo aver segnato non letto un capitolo finito.
+- **AniList**: un capitolo segnato per sbaglio senza rete, e poi tolto, non parte più quando la rete torna. Se lo si toglie mentre l'invio è in corso, Tascabile chiede che cosa fare.
+- **Prologhi, extra e capitoli speciali** non prendono più il posto del capitolo con lo stesso numero: restano dove li mette il sito.
+- **Novità**: dopo una lettura il controllo non resta «in corso» per sempre, non ne partono due insieme, e la data dell'ultimo controllo cambia solo se almeno una serie è stata controllata.
+- Un altro libro aperto dal capitolo, una volta chiuso, non riporta più alla scheda del manga.
+- Se la fonte toglie o rinomina il capitolo che stai leggendo, il successivo si trova lo stesso e il file scaricato conta ancora.
+- Annullata la lettura di un capitolo in coda, senza rete il download aspetta invece di fallire; «Riprova» e poi «Annulla» lo ferma davvero.
+- Leggere online mentre Tascabile si aggiorna: lo dice, invece di aspettare senza fine.
+- Le copertine non arrivate dal gateway per un errore passeggero si riprovano.
+- Scollegata la fonte che si sta guardando, la scheda torna all'opera.
+- «Vai al capitolo» cerca prima le parole scritte, poi il numero.
+- Importando una cartella, i file nascosti non diventano capitoli; dopo aver rinominato un file, «Ricontrolla la cartella» non lascia un errore.
+- L'anteprima di una fonte riparte dopo una lettura; i filtri di una ricerca non cambiano più quelli del catalogo; due importazioni da AniList non partono insieme.
+
+### Più veloce
+
+- Eliminare, importare o segnare molti capitoli: conteggi e salvataggio una volta sola, invece che a ogni capitolo.
+- Con il Wi-Fi collegato ma senza Internet, la prova della connessione non si ripete a ogni schermata.
+
 ## [0.50.0] — 2026-12-24
 Schermate più pronte: prima si vede la pagina, poi si salva.
 
