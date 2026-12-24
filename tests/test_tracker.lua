@@ -827,3 +827,55 @@ T.test("AniList: capitolo tolto mentre l'invio è in viaggio: si chiede, AniList
     Async.run = run
     T.ok(ok, err)
 end)
+
+T.test("AniList: «Tieni» in attesa della rete non si perde segnando non letto un capitolo prima", function()
+    local env = setup("tracker-keep-waiting")
+    env.lib:set_status(env.mw, "reading")
+    env.lib:set_read_upto(env.mw, 10, true)
+    env.server.list[30002] = { progress = 3, status = "CURRENT" }
+    env.tracker:pull({ force = true })
+    env.net.online = false
+    answer(env, "keep")
+    T.eq(env.tracker:queue_size(), 1)
+    env.lib:set_read(env.mw, "mw5", false) -- the furthest chapter is still 10
+    env.lib:set_read(env.mw, "mw11", true)
+    env.lib:set_read(env.mw, "mw11", false)
+    env.net.online = true
+    env.tracker:flush()
+    T.eq(env.server.list[30002].progress, 10)
+    T.eq(#env.questions, 0)
+    -- the same for the status
+    env.lib:set_status(env.mw, "completed")
+    T.eq(env.server.list[30002].status, "COMPLETED")
+    env.server.list[30002].status = "PLANNING"
+    env.clock.t = env.clock.t + 3600
+    env.tracker:pull({ force = true })
+    env.net.online = false
+    answer(env, "keep")
+    env.lib:set_status(env.mw, "reading")
+    env.lib:set_status(env.mw, "completed")
+    drain(env)
+    env.net.online = true
+    env.tracker:flush()
+    T.eq(env.server.list[30002].status, "COMPLETED")
+end)
+
+T.test("AniList: stato rimesso com'era mentre l'invio è in viaggio: si chiede", function()
+    local env = setup("tracker-status-flight")
+    env.lib:set_status(env.mw, "reading")
+    env.lib:set_read_upto(env.mw, 5, true)
+    local Async = require("tascabile/network/async")
+    local run, land = Async.run, nil
+    Async.run = function(work, cb) local r, e = work() land = function() cb(r, e) end return { cancel = function() end } end
+    local ok, err = pcall(function()
+        env.lib:set_status(env.mw, "completed")
+        env.lib:set_status(env.mw, "reading")
+        land()
+        T.eq(env.server.list[30002].status, "COMPLETED")
+        T.eq(#env.questions, 1)
+        T.contains(env.questions[1].q.title, "Riportare indietro lo stato")
+        T.eq(env.lib:get(env.mw).reading_status, "reading")
+    end)
+    Async.run = run
+    T.ok(ok, err)
+end)

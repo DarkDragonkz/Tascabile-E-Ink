@@ -103,7 +103,8 @@ end
 
 --- Ritorno dalla lettura: il controllo in corso è stato annullato con la finestra.
 function Updates:on_restore()
-    if self.running then self.running, self.stopped, self.run = false, true, nil end
+    self.run = nil -- also one that was waiting for the Wi-Fi
+    if self.running then self.running, self.stopped = false, true end
 end
 
 --- X-2: «Annulla» sul controllo: le serie già controllate restano aggiornate.

@@ -191,6 +191,11 @@ function Series.find_chapter(list, query)
             end
         end
         if best then return best, false end
+        -- no numbered chapter at all: «12» finds «Prologue 12»
+        for i, ch in ipairs(list) do
+            local hay = " " .. ((ch.label or "") .. " " .. (ch.title or "")) .. " "
+            if digits and hay:find("%D" .. digits:gsub("%.", "%%.") .. "%D") then return i, true end
+        end
     end
     return nil
 end

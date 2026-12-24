@@ -424,7 +424,8 @@ function Tascabile:onReaderReady()
     -- no entry in library.paths)
     local state = bridge().state
     state.reading = t and { path = path, key = t.key, chapter = t.chapter } or nil
-    if not t then
+    if not t and not (path and context().queue.promoted_cache[path]) then
+        -- (a copy of the cache just kept among the downloads is still the chapter)
         -- another book opened from the chapter (KOReader's history): closing it goes back
         -- where any book does, not to the series left behind
         state.reopen, state.reopen_series, state.origin, state.saved_ui = false, nil, nil, nil

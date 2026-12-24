@@ -440,9 +440,17 @@ end
 -- tutti; poi true se quello è lo stesso numero (la fonte ha solo cambiato l'id).
 -- By its number when there is one, else by its old position (`order` is an index, so the
 -- chapters after it moved up by one: the one now in its place comes next).
+-- Numbers that start again (a new season): the place nearest to the old position.
 local function place_dropped(chapters, last)
     local index = 0
+    local runs, previous = {}, nil -- per run of growing numbers, the place in it
     for i, c in ipairs(chapters) do
+        local n = tonumber(c.number)
+        if last.number and n then
+            if not previous or n < previous then runs[#runs + 1] = i - 1 end
+            if n <= last.number then runs[#runs] = i end
+            previous = n
+        end
         local before
         if last.number and tonumber(c.number) then
             before = tonumber(c.number) <= last.number
@@ -450,6 +458,13 @@ local function place_dropped(chapters, last)
             before = (tonumber(c.order) or i) < (last.order or 0)
         end
         if before then index = i end
+    end
+    if #runs > 1 and last.order then
+        local best
+        for _, place in ipairs(runs) do
+            local d = math.abs(place - (last.order - 1))
+            if not best or d < best then best, index = d, place end
+        end
     end
     local at = chapters[index]
     return index, at ~= nil and last.number ~= nil and tonumber(at.number) == last.number

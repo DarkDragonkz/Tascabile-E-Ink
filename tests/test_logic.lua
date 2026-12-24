@@ -75,7 +75,8 @@ end)
 T.test("logica: «Prologue 5», «Side Story 2», «Vol. 3 Extra 1» non sono capitoli numerati", function()
     local n = text.listed_chapter_number
     for _, label in ipairs({ "Prologue 5", "Prologo 1", "Side Story 2", "Vol. 3 Extra 1", "Volume 3 - Extra 1", "Special 4",
-        "Epilogue 1", "Capitolo Extra 5", "Extras 2", "Spin-off 3", "S2 Special 1" }) do
+        "Epilogue 1", "Capitolo Extra 5", "Extras 2", "Spin-off 3", "S2 Special 1",
+        "Speciale 1", "Capitolo Speciale 2", "Interludio 1", "Vol.TBD Extra 2" }) do
         T.eq(n(label), nil, label)
     end
     T.eq(n("Chapter 12"), 12)
@@ -167,6 +168,31 @@ T.test("logica: un capitolo scaricato che la fonte non elenca più conta ancora,
     T.eq(lib:adjacent_chapter(key, "mai-visto"), nil)
     T.eq(lib:adjacent_chapter(key, "c4"), nil)
     T.eq(lib:adjacent_chapter(key, "c1", -1), nil)
+    -- numbers that start again with a new season: the neighbours are those of its season
+    local seasons = { { id = "p", label = "Prologue" } }
+    for season = 1, 2 do
+        for n = 1, 5 do
+            seasons[#seasons + 1] = { id = "s" .. season .. "-" .. n, label = "S" .. season .. " Chapter " .. n, number = n }
+        end
+    end
+    local two = add(lib, "weebcentral", "S", "Stagioni", model.normalize_chapters(seasons, "asc", "manga"))
+    lib:set_progress(two, "s1-5", 3, 10)
+    table.remove(seasons, 6)
+    lib:set_chapters(two, model.normalize_chapters(seasons, "asc", "manga"))
+    T.eq(lib:adjacent_chapter(two, "s1-5").id, "s2-1")
+    T.eq(lib:adjacent_chapter(two, "s1-5", -1).id, "s1-4")
+end)
+
+T.test("logica: MangaWorld, i capitoli sciolti restano dove li mette il sito", function()
+    local MangaWorld = require("tascabile/sources/mangaworld")
+    local function row(n) return '<li class="ch-row" data-chapter="c' .. n .. '"><a href="/read/c' .. n
+        .. '"><span class="ch-name">' .. n .. '</span></a></li>' end
+    local page = '<div id="panel-capitoli"><ul>' .. row("Capitolo 5") .. row("Capitolo 4") .. '</ul>'
+        .. '<div class="volume"><span class="volume-name">Volume 1</span><ul>' .. row("Capitolo 3") .. row("Extra 1")
+        .. '</ul></div><ul>' .. row("Capitolo 1") .. '</ul></div>'
+    local labels = {}
+    for i, ch in ipairs(MangaWorld.parse_chapters(page)) do labels[i] = ch.label end
+    T.eq(table.concat(labels, "|"), "Capitolo 5|Capitolo 4|Capitolo 3|Extra 1|Capitolo 1")
 end)
 
 local function downloads_setup(name, count)
@@ -239,7 +265,15 @@ T.test("logica: importando una cartella i file nascosti non diventano capitoli",
     local _, files = Importer.import_folder(lib, dir)
     T.eq(files, 20)
     T.ok(counts < 5, "conteggi: " .. counts)
-    T.eq(lib:get("local:" .. dir .. "/One Piece").imported_count, 20)
+    local key = "local:" .. dir .. "/One Piece"
+    T.eq(lib:get(key).imported_count, 20)
+    -- a file renamed outside Tascabile, then «Ricontrolla la cartella»: no error left behind
+    os.rename(dir .. "/One Piece/Cap 20.cbz", dir .. "/One Piece/Cap 21.cbz")
+    T.eq(lib:verify_files(), 1)
+    T.eq(lib:get(key).missing_count, 1)
+    T.eq(Importer.rescan(lib, key), 20)
+    T.eq(lib:get(key).imported_count, 20)
+    T.eq(lib:get(key).missing_count, nil)
 end)
 
 T.test("logica: annullata la lettura, senza rete il download in coda aspetta invece di fallire", function()
@@ -283,7 +317,15 @@ T.test("logica: aggiornamento da completare: la lettura online dice di riavviare
     local ctx = { update_installing = true, library = { file_state = function() return "online" end,
         get = function() return { source = "mangaworld" } end },
         queue = { find = function() end, enqueue = function() error("i download sono fermi") end } }
+    local Updater = require("tascabile/core/updater")
+    local installed = Updater.installed
+    Updater.installed = nil
     local ok, why = Bridge.read(ctx, "mangaworld:1/a", "1")
+    T.eq(ok, nil)
+    T.contains(why, "riprova tra poco", "ancora in corso")
+    Updater.installed = "9.9.9"
+    ok, why = Bridge.read(ctx, "mangaworld:1/a", "1")
+    Updater.installed = installed
     T.eq(ok, nil)
     T.contains(why, "riavvia KOReader")
 end)
@@ -304,6 +346,12 @@ T.test("logica: un altro libro aperto dal capitolo, chiuso, non riporta alla sch
     local chapter = open(path)
     chapter:onCloseDocument()
     T.eq(state.reopen, true, "dal capitolo si torna alla scheda")
+    -- a copy of the cache kept with «Scarica» while it is read, then KOReader reloads it
+    local kept = data_dir .. "/copia-tenuta.cbz"
+    ctx.queue.promoted_cache[kept] = true
+    open(kept)
+    T.eq(state.reopen, true, "è ancora il capitolo")
+    ctx.queue.promoted_cache[kept] = nil
     local book = open(data_dir .. "/un-libro.epub")
     T.eq(state.reopen, false)
     T.eq(state.reopen_series, nil)
@@ -347,6 +395,14 @@ T.test("logica: Novità dopo una lettura non resta «in corso», e un solo contr
     second()
     T.eq(#app.tasks, 5, "un controllo solo")
     T.eq(page.running, true, "con avanzamento e «Annulla»")
+    -- waiting for the Wi-Fi, then a chapter is read: that check does not start later
+    page:cancel_check()
+    page:start()
+    local late = app.go
+    page:on_restore()
+    late()
+    T.eq(#app.tasks, 5)
+    T.ok(page.offline, "resta scritto che non è partito")
 end)
 
 T.test("logica: l'anteprima di una fonte riparte dopo una lettura", function()
@@ -381,6 +437,8 @@ T.test("logica: «Vai al capitolo» con parole e numero cerca prima le parole", 
     T.eq(find(list, "23"), 3, "il più vicino")
     T.eq(select(2, find(list, "vol 23")), false)
     T.eq(find(list, "niente"), nil)
+    T.eq(find({ { label = "Prologue 1" }, { label = "Prologue 12" } }, "1"), 1)
+    T.eq(find({ { label = "Prologue 12" }, { label = "Prologue 2" } }, "2"), 2)
 end)
 
 T.test("logica: scollegata la fonte sulla pagina, la scheda torna all'opera", function()

@@ -28,8 +28,8 @@ function M.chapter_number(label)
     return M.first_number(label)
 end
 
-local SPECIAL = { "prologue", "prologo", "epilogue", "epilogo", "side%s*story", "side%s*chapter", "special",
-    "extra", "bonus", "omake", "interlude", "intermezzo", "spin%s*%-?%s*off", "afterword" }
+local SPECIAL = { "prologue", "prologo", "epilogue", "epilogo", "side%s*story", "side%s*chapter", "special", "speciale", "speciali",
+    "extra", "bonus", "omake", "interlude", "interludio", "intermezzo", "spin%s*%-?%s*off", "afterword" }
 
 --- Numero di capitolo nell'elenco di una fonte: come `chapter_number`, ma «Prologue 5»,
 -- «Side Story 2» o «Vol. 3 Extra 1» non sono il capitolo 5, 2 o 1: nil, e l'elenco tiene
@@ -37,7 +37,8 @@ local SPECIAL = { "prologue", "prologo", "epilogue", "epilogo", "side%s*story", 
 function M.listed_chapter_number(label)
     if not label then return nil end
     local s = label:lower():gsub("^%s+", "")
-    for _, prefix in ipairs({ "^volume%s*%d+[%s%-:.,]*", "^vol%.?%s*%d+[%s%-:.,]*", "^season%s*%d+[%s%-:.,]*",
+    for _, prefix in ipairs({ "^volume%s*%d+[%s%-:.,]*", "^vol%.?%s*%d+[%s%-:.,]*",
+        "^volume%s*tbd[%s%-:.,]*", "^vol%.?%s*tbd[%s%-:.,]*", "^season%s*%d+[%s%-:.,]*",
         "^s%d+[%s%-:.,]+", "^capitolo%s+", "^chapter%s+" }) do
         s = s:gsub(prefix, "")
     end

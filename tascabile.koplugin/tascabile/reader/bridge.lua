@@ -238,6 +238,12 @@ function Bridge.reload_early(ctx, reader, path, orig)
     return false
 end
 
+-- «Riprova»: reads again and says why when it cannot even start.
+local function read_again(ctx, key, chapter_id, opts)
+    local ok, why = Bridge.read(ctx, key, chapter_id, opts)
+    if not ok and why then require("tascabile/ui/sheet").message(why, nil, { settings = ctx.settings }) end
+end
+
 --- Il lettore è su una pagina non ancora arrivata (T-7): appena c'è il documento si
 -- ricarica lì. opts = { reader, early = l'anteprima aperta (anche se il download è stato
 -- annullato), orig = pagina della fonte, back = torna all'ultima pagina pronta }.
@@ -260,7 +266,7 @@ function Bridge.wait_page(ctx, opts)
         Sheet.choice("Le altre pagine non sono arrivate", reason .. "\nQuelle già lette restano.", {
             { text = "Riprova", bold = true, callback = function()
                 opts.back()
-                Bridge.read(ctx, key, chapter_id, { reader_ui = reader })
+                read_again(ctx, key, chapter_id, { reader_ui = reader })
             end },
             { text = "Torna all'ultima pagina pronta", callback = opts.back },
         }, { settings = ctx.settings, on_cancel = opts.back })
@@ -311,7 +317,9 @@ function Bridge.read(ctx, key, chapter_id, opts)
     end
     if ctx.update_installing then
         -- the downloads are stopped until the restart (core/updater.lua): said, not awaited
-        return nil, "Tascabile è stato aggiornato: riavvia KOReader per leggere online."
+        return nil, require("tascabile/core/updater").installed
+            and "Tascabile è stato aggiornato: riavvia KOReader per leggere online."
+            or "Tascabile si sta aggiornando: riprova tra poco."
     end
     local message
     local cancelled = false
@@ -558,7 +566,7 @@ function Bridge.file_problem(ctx, key, chapter_id, state, info, reason, opts)
     local sheet_opts = { app = opts.app, settings = ctx.settings }
     local buttons = {}
     local function add(text, cb, bold) buttons[#buttons + 1] = { text = text, callback = cb, bold = bold } end
-    add("Riprova", function() Bridge.read(ctx, key, chapter_id, opts) end)
+    add("Riprova", function() read_again(ctx, key, chapter_id, opts) end)
     if not imported and entry and ctx:source(entry.source) then
         add("Scarica di nuovo", function()
             local ok, err = Bridge.redownload(ctx, key, chapter_id, opts)

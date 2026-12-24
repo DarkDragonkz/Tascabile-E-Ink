@@ -203,6 +203,13 @@ function Tracker:_local_progress(p, info)
         if n > 0 then self:_enqueue(p, { progress = n }) else self:_unqueue(t, "progress", true) end
         return
     end
+    local op = self.data.queue[tostring(t.media)]
+    if n == s and op and op.progress and tonumber(t.remote) and t.remote < s then
+        -- AniList itself had gone back and the Kindle's chapter was on its way there («Tieni»):
+        -- it still has to go, up to here
+        if op.progress ~= n then self:_enqueue(p, { progress = n, force_progress = op.force_progress }) end
+        return
+    end
     -- back to what AniList has (a chapter marked by mistake offline, then unmarked): what
     -- was waiting is no longer true and must not go
     self:_unqueue(t, "progress", n == s)
@@ -216,7 +223,13 @@ function Tracker:_local_status(p, info)
     local t = e.tracking
     local new = AniList.FROM_LOCAL[info.value or ""]
     if not new or not e.in_library then return end
-    if t.synced_status == new then return self:_unqueue(t, "status", true) end
+    if t.synced_status == new then
+        if t.remote_status == nil or t.remote_status == new then return self:_unqueue(t, "status", true) end
+        -- AniList itself had gone back to another status and this one was on its way («Tieni»)
+        local op = self.data.queue[tostring(t.media)]
+        if op and op.status then self:_enqueue(p, { status = new, force_status = true }) end
+        return
+    end
     if t.synced_status and AniList.rank(new) < AniList.rank(t.synced_status) then
         self:_unqueue(t, "status")
         if t.status_hold ~= new then
@@ -550,6 +563,13 @@ function Tracker:_after_push(result, err)
                 if r.sent and r.sent.progress and not (op and op.seq == r.seq) and t.synced and n < t.synced
                     and t.hold ~= n then
                     self:_ask({ kind = "local_back", key = p, from = t.synced, to = n })
+                end
+                -- the same for a status put back meanwhile
+                local mine = AniList.FROM_LOCAL[e.reading_status or ""]
+                if r.sent and r.sent.status and not (op and op.seq == r.seq) and mine and e.in_library
+                    and t.synced_status and AniList.rank(mine) < AniList.rank(t.synced_status)
+                    and t.status_hold ~= mine then
+                    self:_ask({ kind = "local_status_back", key = p, from = t.synced_status, to = mine })
                 end
             end
         else

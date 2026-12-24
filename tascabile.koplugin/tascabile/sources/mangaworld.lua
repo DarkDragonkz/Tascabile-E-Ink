@@ -264,9 +264,8 @@ function MangaWorld.parse_chapters(page)
     local list = {}
     local _, panel = html.element_by_id(page, "div", "panel-capitoli")
     panel = panel or page
-    -- volumes first: each <div class="volume"> carries its own chapter list;
-    -- the rest of the panel holds loose chapters (series without volumes)
-    local gaps = {}
+    -- each <div class="volume"> carries its own chapter list; what is between them holds
+    -- loose chapters (series without volumes, the latest ones): all in the order of the page
     local pos = 1
     while true do
         local tag, s, e = html.find_tag_with_class(panel, "div", "volume", pos)
@@ -274,12 +273,11 @@ function MangaWorld.parse_chapters(page)
         local inner, close_end = html.inner(panel, "div", e)
         local _, vname = html.element_with_class(inner, "span", "volume-name")
         local volume = vname and text.first_number(html.text(vname)) or nil
+        parse_chapter_rows(panel:sub(pos, s - 1), nil, list)
         parse_chapter_rows(inner, volume, list)
-        gaps[#gaps + 1] = panel:sub(pos, s - 1)
         pos = close_end + 1
     end
-    gaps[#gaps + 1] = panel:sub(pos)
-    parse_chapter_rows(table.concat(gaps), nil, list)
+    parse_chapter_rows(panel:sub(pos), nil, list)
     return list
 end
 

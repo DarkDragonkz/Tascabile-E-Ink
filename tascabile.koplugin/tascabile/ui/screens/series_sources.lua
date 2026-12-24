@@ -191,6 +191,7 @@ function SeriesSources:link(item)
             if not ok then
                 app:alert(tostring(why), "Collegamento non riuscito")
             else
+                self.unlinked = nil -- the page is of this work now
                 if app:save_data(lib) then app:notice("Collegata: " .. (source.name or item.source)) end
             end
             app:refresh_if_current(self)

@@ -54,6 +54,12 @@ local function add_series(library, id, title, dir, files, kind)
         for _, ch in ipairs(chapters) do
             library:set_download(key, ch.id, { path = ch.path, size = fs.size(ch.path), local_file = true })
         end
+        -- a file renamed or taken away: its old name is no longer a chapter, nor an error
+        local gone = {}
+        for name, info in pairs(library:chapter_data(key).downloads) do
+            if not library:find_chapter(key, name) and not (info.path and fs.is_file(info.path)) then gone[#gone + 1] = name end
+        end
+        for _, name in ipairs(gone) do library:set_download(key, name, nil) end
     end)
     return key
 end
