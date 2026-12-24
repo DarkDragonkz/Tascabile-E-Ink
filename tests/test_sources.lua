@@ -454,3 +454,59 @@ T.test("MangaWorld: gli stati hanno le stesse parole delle altre fonti", functio
     T.eq(text.status_label("Cancellato"), "Interrotta")
     T.eq(text.status_label("In corso"), "In corso")
 end)
+
+T.test("MangaWorld: un capitolo completo con numeri insoliti si legge", function()
+    local function reader(buttons, images)
+        local out = { "<html><body>" }
+        for i = 1, images do
+            out[#out + 1] = '<img class="reader-page" src="https://cdn.mangaworld.me/chapters/a/b/' .. i .. '.jpg">'
+        end
+        for _, b in ipairs(buttons) do out[#out + 1] = '<button title="Pagina ' .. b .. '"></button>' end
+        out[#out + 1] = '<button title="Pagina successiva"></button></body></html>'
+        return table.concat(out)
+    end
+    local function missing(buttons, images) return (select(2, MangaWorld.parse_pages(reader(buttons, images)))) end
+    T.eq(missing({ 5, 6, 7 }, 3), 0, "parte da 5")
+    T.eq(missing({ 1, 2, 4 }, 3), 0, "salta un numero")
+    T.eq(missing({ 1, "2-3", 4 }, 3), 0, "due pagine in un'immagine")
+    T.eq(missing({ 0, 1, 2 }, 3), 0, "parte da 0")
+    T.eq(missing({ 1, 1, 2, 2 }, 2), 0, "pulsanti ripetuti")
+    T.eq(missing({ 5, 6, 7 }, 2), 1, "una manca davvero")
+    -- the same image twice: two pages arrived, one file
+    local twice = reader({ 1, 2 }, 1):gsub("(<img[^>]+>)", "%1%1")
+    local pages, n = MangaWorld.parse_pages(twice)
+    T.eq(#pages, 1)
+    T.eq(n, 0, "immagine ripetuta")
+end)
+
+T.test("MangaWorld: la pagina del capitolo interrotta si richiede, poi è un errore di rete", function()
+    local full = T.fixture("mangaworld/reader-berserk-list-2026-11.html")
+    local pages = MangaWorld.parse_pages(full)
+    local at = select(2, full:find(pages[11], 1, true))
+    local half = full:sub(1, (full:find(">", at, true)))
+    local function ask(answers)
+        local n = 0
+        local transport = T.fake_transport({
+            ["https://www.mangaworld.me/manga/2278/berserk/read/6a652c7ecb52c7154d4fad15?style=list"] = function()
+                n = n + 1
+                return { body = answers[n], unbounded = true }
+            end })
+        local got, err = MangaWorld:new(Http.new({ transport = transport, sleep = function() end, retries = 0 }))
+            :pages("2278/berserk", "6a652c7ecb52c7154d4fad15")
+        return got, err, n
+    end
+    T.eq(#MangaWorld.parse_pages(half), 11)
+    local got, err, n = ask({ half, full })
+    T.eq(#got, #pages)
+    T.eq(n, 2)
+    got, err = ask({ half, half })
+    T.eq(got, nil, "mai un capitolo di 11 pagine")
+    T.eq(err.kind, "network")
+    got, err, n = ask({ full })
+    T.eq(#got, #pages)
+    T.eq(n, 1)
+    -- interrupted after the buttons: the images are all there
+    got, err, n = ask({ (full:gsub("</html>", "")) })
+    T.eq(#got, #pages, tostring(err and err.message))
+    T.eq(n, 1)
+end)

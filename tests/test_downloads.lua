@@ -171,7 +171,7 @@ T.test("worker: immagini non valide, troppo grandi o spazio insufficiente", func
 end)
 
 T.test("worker: host delle immagini non consentito", function()
-    local reader = '<img class="reader-page" src="https://evil.example.com/chapters/x/1.jpg" data-reader-image>'
+    local reader = '<img class="reader-page" src="https://evil.example.com/chapters/x/1.jpg" data-reader-image></html>'
     local job = job_for({ [READER] = reader, ["https://evil.example.com/chapters/x/1.jpg"] = T.JPEG })
     local info, err = Worker.download(job)
     T.eq(info, nil)

@@ -284,11 +284,18 @@ function MangaWorld.parse_chapters(page)
 end
 
 --- Pagine del capitolo dal lettore in modalità elenco.
--- Secondo valore: quante pagine mancano rispetto ai pulsanti «Pagina N» del lettore (0 se
--- il sito non li mette).
+-- Secondo valore: quante pagine mancano rispetto ai pulsanti «Pagina N» del lettore, uno per
+-- pagina (0 se il sito non li mette). Si contano, senza guardare i numeri: un capitolo può
+-- partire da 5 o saltarne uno. Terzo valore: l'HTML si interrompe prima dei pulsanti, che
+-- stanno dopo le immagini, quindi non si sa quante siano.
 function MangaWorld.parse_pages(page)
     local pages, seen, found, declared = {}, {}, 0, 0
-    for n in page:gmatch('title="Pagina (%d+)"') do declared = math.max(declared, tonumber(n)) end
+    for button in page:gmatch('title="(Pagina %d[^"]*)"') do
+        if not seen[button] then
+            seen[button] = true
+            declared = declared + 1
+        end
+    end
     for tag in html.each_tag(page, "img") do
         if html.has_class(tag, "reader-page") or tag:find("data-reader-image", 1, true) then
             local src = html.attr(tag, "src") or html.attr(tag, "data-src")
@@ -304,7 +311,7 @@ function MangaWorld.parse_pages(page)
             end
         end
     end
-    return pages, math.max(0, declared - found)
+    return pages, math.max(0, declared - found), declared == 0 and not page:find("</html>", 1, true)
 end
 
 -- ------------------------------------------------------------------ rete --
@@ -375,9 +382,16 @@ function MangaWorld:chapters(series_id)
 end
 
 function MangaWorld:pages(series_id, chapter_id)
-    local body, err = self:fetch(BASE .. "/manga/" .. series_id .. "/read/" .. chapter_id .. "?style=list")
-    if not body then return nil, err end
-    local pages, missing = MangaWorld.parse_pages(body)
+    local pages, missing, cut
+    for _ = 1, 2 do -- cut halfway: asked again at once
+        local body, err = self:fetch(BASE .. "/manga/" .. series_id .. "/read/" .. chapter_id .. "?style=list")
+        if not body then return nil, err end
+        pages, missing, cut = MangaWorld.parse_pages(body)
+        if not cut then break end
+    end
+    if cut then
+        return nil, { kind = "network", message = "MangaWorld: la pagina del capitolo arriva incompleta. Riprova più tardi." }
+    end
     if #pages == 0 then
         return nil, { kind = "parse", message = "MangaWorld: nessuna pagina trovata per questo capitolo." }
     end
