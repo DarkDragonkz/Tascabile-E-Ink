@@ -574,7 +574,7 @@ T.test("C5: la prima copertina da sola, le altre dello stesso sito insieme; un e
         keep_connections = function() kept, now_open = kept + 1, true end,
         drop_connections = function() dropped, now_open = dropped + 1, false end,
         download_image = function(_, url, part)
-            if url:find("manca") then return nil, { kind = "not_found", message = "404" } end
+            if url:find("manca") then fs.write_atomic(part, "<html>404") return nil, { kind = "not_found", message = "404" } end
             if url:find("rotta") then error("guasto") end
             fs.write_atomic(part, T.JPEG)
             return "jpg"
@@ -603,6 +603,7 @@ T.test("C5: la prima copertina da sola, le altre dello stesso sito insieme; un e
         T.eq(dropped, 1)
         T.eq(now_open, false)
         T.eq(covers.failed["https://a.example/manca.jpg"], true)
+        T.eq(#fs.list(dir .. "/covers"), 4, "la pagina d'errore del sito non resta nella cartella")
         T.eq(covers.failed["https://a.example/3.jpg"], nil)
         T.eq(#waiting, 3, "poi l'altro sito")
         waiting[3]()

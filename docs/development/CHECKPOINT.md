@@ -1048,6 +1048,17 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   più LICENSE e THIRD_PARTY_NOTICES). E-3 del 24/12/2026 (emulatore con copia del Kindle): 0.49.4 →
   0.49.5 dal menu di LibriMela 4.17.1, SHA-256 verificato, nessuna cartella `.old`, capitoli e libri
   uguali; nella Libreria cambiati solo il giorno del backup e l'ora dell'ultima lettura; 0 errori.
+- **0.50.0 (24/12/2026):** velocità. Salvataggi di Libreria e progressi dopo la schermata
+  (`Context`: rinvio di 1-5 s; chiusura del libro, pausa e uscita salvano subito), miniature già alla
+  misura giusta in `thumbs` (30 MB), testi chiesti in gzip (`network/gzip.lua`; mai immagini, file e
+  gateway), CRC calcolato una volta, copertine a gruppi di 6 (al massimo 3 s, si fermano al primo
+  errore passeggero), `verify_files` solo sulle serie cambiate, ridisegno al cambio di rete solo se
+  serve. Corretti: riavvio a metà capitolo, pagine aggiunte dalla fonte, copie promosse nella cache.
+  Emulatore con copia del Kindle (una misura per caso): Home dopo Esplora 253 → 65-110 ms, Esplora
+  riaperta 156 → 38-45 ms, primo fotogramma del fumetto 1458 → 469-571 ms. Siti veri: Home di
+  MangaWorld 178 → 20 KB. Provate e scartate le pagine in JPEG grigio: 276 → 271 KB, più lente da
+  scrivere e da leggere. Revisione: due difetti medi e uno basso, corretti con i loro test. 589 test.
+  Non provato: Kindle vero.
 - **Skill per gli agenti (08/12/2026):** le 7 skill condivise con LibriMela (uguali byte per byte)
   sostituiscono `koreader-eink-mela`; i documenti che le skill trovano diversi dal codice
   (AGENTS §3, `docs/DESIGN.md`, `docs/TEST.md`, `S.COLOR`, `Covers:trim`) attendono l'approvazione.

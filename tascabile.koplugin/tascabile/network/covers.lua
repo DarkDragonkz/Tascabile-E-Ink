@@ -161,7 +161,10 @@ local function fetch(http, dir, entry, via)
         kind, err = get(small)
         if kind then size_ok, size_err = Covers.check_size(part) end
     end
-    if not kind then return nil, err end
+    if not kind then
+        os.remove(part) -- the error page of the site
+        return nil, err
+    end
     if not size_ok then
         os.remove(part)
         return nil, size_err
@@ -312,8 +315,10 @@ function Covers:trim(max_mb, keep_urls)
     for _, name in ipairs(fs.list(self.dir)) do
         local p = self.dir .. "/" .. name
         local size = fs.size(p) or 0
+        -- error pages left by the versions before 0.50.0 (a cover arriving now is recent)
+        if name:find("%.part$") and os.time() - (fs.mtime(p) or 0) > 3600 and os.remove(p) then size = 0 end
         total = total + size
-        if not keep[name:match("^([^%.]+)")] then
+        if size > 0 and not keep[name:match("^([^%.]+)")] then
             files[#files + 1] = { path = p, size = size, mtime = fs.mtime(p) or 0 }
         end
     end
