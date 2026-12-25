@@ -16,7 +16,7 @@ KOReader v2026.07.2.
 | LibriMela | `tools/bench_library.lua` | misure della Libreria sul PC: vedi skill `luajit-performance` |
 | Tascabile | `tests/run.lua` | esegue i `tests/test_*.lua`. `arg[1]` radice, `arg[2]` cartella temporanea; `TASCABILE_TEST` sceglie un file. Stampa «N test superati, M falliti» |
 | Tascabile | `tests/lib/t.lua` | `T.test`, `T.eq`, `T.ok`, `T.near`, `T.same` |
-| Tascabile | `tests/stubs/koreader.lua` | stub di KOReader: `S.SCREEN_W, S.SCREEN_H = 1264, 1680` (riga 12); `S.COLOR` (riga 65) risponde a `Screen:isColorEnabled`; `false` simula il bianco e nero |
+| Tascabile | `tests/stubs/koreader.lua` | stub di KOReader: `S.SCREEN_W, S.SCREEN_H = 1272, 1696` (riga 12); `S.COLOR` (riga 65) risponde a `Screen:isColorEnabled`; `false` simula il bianco e nero |
 | Tascabile | `tests/test_ui_smoke.lua` | schermate con lo stub; `assert_fits` (riga 75) controlla che entrino in altezza |
 | Tascabile | `tests/test_update.lua` | updater: SHA-256, lettura della release, download con `.sha256` |
 | Tascabile | `scripts/lua.py` | esegue uno script Lua con `lupa` su Windows; fornisce un `lfs` minimo; cartella temporanea `<tempdir>/tascabile-tests` |
@@ -57,7 +57,7 @@ LibriMela installa `lupa==2.8` con Python 3.12; Tascabile installa `luajit`, `lu
 | | `tools/emulatore.sh` (LibriMela) | `scripts/emu-iso.sh` (Tascabile) | `scripts/emulatore.sh` (Tascabile) |
 |---|---|---|---|
 | Display | :78; :79 con `SEP=1` | :87 (`DISP` per cambiarlo) | :77 |
-| Dispositivi | Colorsoft 1272×1696, 300 dpi (`W`, `H`, `DPI`); Paperwhite 5 con `W=1236 H=1648` | `colorsoft` 1272×1696 a colori; `paperwhite` 1236×1648 in bianco e nero (`device_size`) | `colorsoft` 1264×1680; `paperwhite` 1072×1448; `paperwhite5` 1236×1648 |
+| Dispositivi | Colorsoft 1272×1696, 300 dpi (`W`, `H`, `DPI`); Paperwhite 5 con `W=1236 H=1648` | `colorsoft` 1272×1696 a colori; `paperwhite` 1236×1648 in bianco e nero (`scripts/devices.sh`) | `colorsoft` 1272×1696; `paperwhite` 1072×1448; `paperwhite5` 1236×1648 |
 | KOReader usato | `$KOREADER` (con `SEP=1`: specchio in `$KODEV/lm-inst`) | copia propria in `$KODEV/emu-iso/koreader`, presa da `SRC_EMU` | `$KOREADER`, plugin in `~/koplugins` collegati |
 | Profilo | `$KODEV/ko_home_librimela`; libri in `$KODEV/books_librimela` | `$KODEV/ko_home_iso_<PROFILO>`, libri in `<profilo>/books` | `$KODEV/ko_home_tascabile_<DEVICE>` |
 | Uscita (log, screenshot) | `$KODEV/out/librimela` | `$KODEV/out/tascabile-iso` | `$KODEV/out/tascabile` |

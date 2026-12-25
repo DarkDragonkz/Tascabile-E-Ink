@@ -130,8 +130,8 @@ Nel lettore il `"full"` periodico è di KOReader; LibriMela lo regola con i prof
 - **Ogni schermata entra in altezza su tutti i dispositivi.** Tascabile lo verifica nei test con
   `assert_fits`.
 - **Dispositivi:** tutti i Paperwhite (PW3, PW4, PW5, PW 2024) e i Colorsoft (D82), in verticale;
-  l'orizzontale è supportato (provato nell'emulatore). La matrice unica non c'è ancora: la risoluzione del Colorsoft è
-  1272×1696 o 1264×1680 a seconda del file. Non scegliere tu: segnala la differenza.
+  l'orizzontale è supportato (provato nell'emulatore). Risoluzioni: `docs/TEST.md`
+  di Tascabile, «Dispositivi» (Colorsoft 1272×1696).
 - **Aree di tocco ampie:** in Tascabile righe da 52–64 e pulsanti da 44 unità.
 
 ## Tipografia

@@ -398,8 +398,7 @@ finalizzazione (0.12.0–0.28.0) in `docs/archivio/CHECKPOINT-finalizzazione.md`
   esterna (KOReader passa il gesto ai figli). Nessuna fonte tranne atsu.moe dice quante pagine ha:
   negli altri cataloghi niente «di N». 509 test, luacheck 0, giro nell'emulatore senza ERROR.
   E-3 dalla 0.47.0: proposta, «Installa» (SHA-256 verificato), «Riavvia», dati e statistiche intatti.
-  Da fare: da Altro › Aggiornamenti il download dell'aggiornamento (circa 15 s) non mostra
-  avanzamento né «Annulla».
+  Dopo: con la pagina Aggiornamenti aperta si vede l'avanzamento del download (A32).
 - **0.47.0 (18/12/2026): intervista UX (L-1, L-5) con LibriMela 4.16.0, e revisione della 0.46.1.**
   L-1: con la UI API MINOR 12 (`LENGTHS.head_row`, `head_button`) le testate di Tascabile dentro
   LibriMela sono basse: `C.lm_head_button()`, `C.head_action` (nome accanto al pulsante tondo),

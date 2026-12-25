@@ -40,8 +40,8 @@ smartphone o server sempre acceso.
 
 ## Installazione
 
-Requisiti: Kindle con jailbreak e **KOReader** installato (versione di riferimento
-v2026.07.1, pacchetto `kindlehf` per il Colorsoft).
+Requisiti: Kindle con jailbreak e **KOReader** installato: le versioni stabili degli ultimi
+12 mesi, oggi dalla v2026.03 (riferimento v2026.07.1, pacchetto `kindlehf` per il Colorsoft).
 
 Con **LibriMela** (facoltativo):
 - **4.0** o più nuova perché le serie di Tascabile compaiano nella sua Libreria e si aprano con un

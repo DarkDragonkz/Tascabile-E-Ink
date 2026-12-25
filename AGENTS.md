@@ -22,7 +22,7 @@ correggerlo. Per modificare questo file o un documento per gli agenti usare la s
 - Plugin KOReader (`tascabile.koplugin`) per cercare, organizzare, scaricare e leggere manga e
   comics. Interfaccia in italiano. Licenza AGPL-3.0-or-later. Proprietario: DarkDragonkz.
 - **Dispositivi:** Kindle Colorsoft (colori, KOReader `kindlehf`) e **tutti i Kindle Paperwhite**
-  (bianco e nero). Risoluzioni: matrice in `NEXT_TASKS.md` §1, da unificare.
+  (bianco e nero). Risoluzioni: `docs/TEST.md`, «Dispositivi».
 - **KOReader:** le release stabili degli ultimi 12 mesi (decisione dell'08/12/2026).
 - Progetto **separato** da [Tascabile per Paperback](https://github.com/DarkDragonkz/Tascabile)
   e da LibriMela: non modificare quei repository da qui.

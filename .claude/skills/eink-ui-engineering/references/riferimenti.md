@@ -83,7 +83,7 @@ esempio: `#EFEFEF`, `#E2E2E2`, `#BDBDBD`, `#D6D6D6`, `#F2F2F2`, `#CFCFCF`, `#6B6
 |---|---|---|
 | Tascabile | `tests/test_ui_smoke.lua`, «tema: contrasto del testo sufficiente in tutti i temi» | per ogni palette: testo ≥ 7:1, testo secondario ≥ 4,5:1, pulsante principale ≥ 3:1 |
 | Tascabile | `tests/test_ui_smoke.lua`, «tema: niente seppia (v0.8.2): grigi neutri…» | sfondi, superfici, testi e separatori in grigi neutri |
-| Tascabile | `tests/test_ui_smoke.lua`, «UI: Mela × Colorsoft e Paperwhite, a colori e in bianco e nero…» | 1264×1680 e 1072×1448, a colori e in bianco e nero |
+| Tascabile | `tests/test_ui_smoke.lua`, «UI: Mela × Colorsoft e Paperwhite, a colori e in bianco e nero…» | 1272×1696, 1264×1680, 1236×1648 e 1072×1448, a colori e in bianco e nero |
 | LibriMela | `tools/test_standalone.lua`, controlli «no colour API: greys» e «colour rendering on: orange scale» | `W.colorOn`, scale dei grafici con e senza `isColorEnabled` |
 
 `assert_fits` e lo stub di KOReader (risoluzione, `S.COLOR`): vedi skill
@@ -168,11 +168,11 @@ quindi è da verificare. Un valore sulla scala arriva al pannello senza arrotond
 
 | Dispositivo | Classe KOReader (`frontend/device/kindle/device.lua`) | Risoluzione | Colore | dpi |
 |---|---|---|---|---|
-| Colorsoft | `KindleColorSoft` (1204), `hasColorScreen`, `canHWDither` | **da unificare:** 1272×1696 (LibriMela `tools/emulatore.sh`, dal `crash.log`, e `docs/08`; Tascabile `scripts/emu-iso.sh`) oppure 1264×1680 (Tascabile `scripts/emulatore.sh`, stub dei test, `docs/DESIGN.md`) | sì | 300 |
+| Colorsoft | `KindleColorSoft` (1204), `hasColorScreen`, `canHWDither` | 1272×1696, letto da KOReader sul Kindle vero (Tascabile `scripts/devices.sh` e stub dei test; LibriMela `tools/emulatore.sh` e `docs/08`); pannello dichiarato 1264×1680 | sì | 300 |
 | Paperwhite 3 | `KindlePaperWhite3` | 1072×1448 (Tascabile `scripts/emulatore.sh` e stub dei test) | no | 300 |
 | Paperwhite 4 | `KindlePaperWhite4` | 1072×1448 (come sopra) | no | 300 |
 | Paperwhite 5 | `KindlePaperWhite5`, `KindlePaperWhite5SE` | 1236×1648 (script dei due repo; commento in `device.lua:797`) | no | 300 |
-| Paperwhite 2024 | da verificare: forse `KindlePaperWhite6` (1129) | da verificare | no | da verificare (300 se è `KindlePaperWhite6`) |
+| Paperwhite 2024 | da verificare: forse `KindlePaperWhite6` | 1264×1680 dichiarato; quello letto da KOReader è da verificare | no | da verificare (300 se è `KindlePaperWhite6`) |
 
 KOReader non scrive le risoluzioni nelle classi: le legge dal framebuffer. La matrice unica è un
 lavoro aperto in tutti e due i `NEXT_TASKS.md` (LibriMela punto 4, Tascabile §1). Dove compaiono

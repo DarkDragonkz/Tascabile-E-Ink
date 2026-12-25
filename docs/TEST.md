@@ -24,6 +24,18 @@ tutti eseguiti. Con `lupa` su Windows alcuni test di
 Gli esiti versione per versione fino alla 0.25.0 sono in
 [`docs/archivio/TEST-esiti.md`](archivio/TEST-esiti.md).
 
+## Dispositivi
+
+Gli script degli emulatori leggono le misure da `scripts/devices.sh`; il test «UI: Mela × Colorsoft
+e Paperwhite…» le prova tutte. Tutti a 300 dpi. LibriMela usa la stessa misura per il Colorsoft.
+
+| Dispositivo | Nome negli script | Schermo | Colore |
+|---|---|---|---|
+| Colorsoft | `colorsoft` | 1272×1696, letto da KOReader sul Kindle vero (`crash.log`); il pannello è dichiarato 1264×1680 | sì |
+| Paperwhite 2024 | `paperwhite2024` | 1264×1680, dichiarato: KOReader potrebbe leggere un valore diverso | no |
+| Paperwhite 5 | `paperwhite5` (`paperwhite` in `emu-iso.sh`) | 1236×1648 | no |
+| Paperwhite 3 e 4 | `paperwhite3` (`paperwhite` in `emulatore.sh`) | 1072×1448 | no |
+
 ## Prove nell'emulatore
 
 Uso, tocchi e screenshot nell'intestazione di `scripts/emu-iso.sh`. Cartelle e display sono
@@ -78,7 +90,7 @@ JPEG sintetici minimi: nessuna tavola reale è inclusa.
 
 `test_ui_smoke.lua` sostituisce i widget di KOReader con stub
 (`tests/stubs/koreader.lua`) che calcolano misure plausibili per lo schermo del
-Colorsoft (1264×1680, `scaleBySize` reale) e attraversano l'albero come `paintTo`.
+Colorsoft (1272×1696, `scaleBySize` reale) e attraversano l'albero come `paintTo`.
 Verifica: costruzione di Home, Libreria, Esplora, pagina fonte, catalogo, ricerca
 globale, scheda serie, Download, Altro, Fonti; che **ogni schermata entri nell'altezza
 disponibile**; navigazione con tocchi simulati; flusso **lettura online → CBZ in cache

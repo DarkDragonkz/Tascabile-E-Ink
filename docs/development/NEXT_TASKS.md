@@ -7,20 +7,8 @@ Nessuna richiesta a LibriMela è aperta (lo storico è in `docs/archivio/LIBRIME
 ## 1. Matrice dei dispositivi unica
 
 Decisione dell'utente (08/12/2026): Tascabile deve funzionare su **tutti i Kindle Paperwhite** e sul
-**Colorsoft**. Oggi le misure non concordano:
-
-| Dove | Colorsoft | Paperwhite |
-|---|---|---|
-| `scripts/emulatore.sh` (`colorsoft`, `paperwhite`, `paperwhite5`) | 1264×1680 | 1072×1448 e 1236×1648 |
-| `scripts/emu-iso.sh` (`device_size`) | 1272×1696 | 1236×1648 (chiamato `paperwhite`) |
-| `tests/stubs/koreader.lua` (`S.SCREEN_W/H`) e `docs/DESIGN.md` (test delle schermate) | 1264×1680 | 1072×1448 |
-| LibriMela, `tools/emulatore.sh` (valore preso dal `crash.log` del Kindle) | 1272×1696 | — |
-
-Da fare: una tabella sola (nome, risoluzione, colore sì/no, dpi) per PW3/PW4 (1072×1448), PW5
-(1236×1648), Paperwhite 2024 e Colorsoft, verificata sulle specifiche o su `frontend/device/kindle`
-di KOReader. Poi i due script degli emulatori e lo stub la leggono dalla stessa fonte, e la stessa
-tabella va concordata con LibriMela, che ha registrato la stessa incoerenza nel suo
-`NEXT_TASKS.md` (punto 4) senza scegliere il valore. Fino ad allora gli script restano come sono.
+**Colorsoft**. **Fatto il 24/12/2026**: tabella in [TEST.md](../TEST.md), «Dispositivi». Resta da
+leggere, su un Paperwhite 2024 vero, la misura che vede KOReader.
 
 ## 2. Stile «Kindle»: scartato
 
@@ -50,10 +38,9 @@ l'aveva chiesta come T-04, è stata avvisata (08/12/2026).
 
 ## 5. Versioni di KOReader supportate
 
-Decisione dell'utente (08/12/2026): le **release stabili degli ultimi 12 mesi**. Da fare: scriverlo
-dove oggi c'è solo il riferimento v2026.07.1 (`README.md`). Da valutare un job
-di CI che carichi il plugin con KOReader al tag stabile più vecchio e più recente della finestra
-(LibriMela ne ha bisogno per i metodi privati che aggancia).
+Decisione dell'utente (08/12/2026): le **release stabili degli ultimi 12 mesi**. **Fatto:** scritto
+nel `README.md`. Da valutare, non necessario: un job di CI che carichi il plugin con KOReader al tag
+stabile più vecchio e più recente della finestra (LibriMela ha un controllo suo).
 
 ## 6. Altro
 
@@ -64,8 +51,6 @@ di CI che carichi il plugin con KOReader al tag stabile più vecchio e più rece
   le copertine delle serie in Libreria e in «Continua a leggere»; parte una volta per sessione, due
   minuti dopo il primo FileManager, e alla fine di un giro di «Ultimi aggiornamenti». Il limite che
   resta è in `KNOWN_LIMITATIONS.md`.
-- Nei documenti di LibriMela le richieste T-01…T-07 a Tascabile risultavano ancora aperte dopo la
-  0.28.0: da verificare con la sessione di LibriMela (l'avviso del §4 è già stato dato).
 
 ## 7. AniList e serie con più fonti
 

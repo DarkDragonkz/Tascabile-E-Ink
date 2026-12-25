@@ -79,15 +79,14 @@ skill `koreader-emulator-testing`: qui si dice solo **che cosa** provare.
 1. **Misure:** larghezza e altezza da `Screen`, lunghezze con `UI.px`, `W.px` o `C.px`. Nessun
    numero di pixel legato a una risoluzione.
 2. **Tascabile:** aggiungi la schermata a `tests/test_ui_smoke.lua` con `assert_fits`. Il test
-   «UI: Mela × Colorsoft e Paperwhite…» prova 1264×1680 e 1072×1448: 1272×1696 e 1236×1648 non
-   ci sono.
+   «UI: Mela × Colorsoft e Paperwhite…» prova 1272×1696, 1264×1680, 1236×1648 e
+   1072×1448.
 3. **LibriMela:** non c'è un controllo generale. Ci sono casi singoli in
    `tools/test_standalone.lua` (per esempio `More.fits`): aggiungine uno se la schermata ha un
    limite di altezza.
 4. **Emulatore:** almeno la risoluzione più piccola (1072×1448) e quella del Colorsoft. In
    Tascabile anche l'orizzontale, che ha layout propri.
-5. **Controllo:** nel resoconto ci sono le risoluzioni provate. Se hai usato 1264×1680 o
-   1272×1696, scrivi quale: la scelta fra le due non è fatta.
+5. **Controllo:** nel resoconto ci sono le risoluzioni provate.
 
 ## 5. Preparare un confronto di gusto per l'utente
 
