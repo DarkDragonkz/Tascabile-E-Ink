@@ -84,6 +84,7 @@ Il profilo nuovo riceve `settings.reader.lua` con `quickstart_shown_version`, `l
 | `LANG_UI=en` | interfaccia in inglese |
 | `NOSYNC=1` | non copia il plugin del repository: serve a provare un aggiornamento da una release |
 | `OFFLINE=1` | KOReader senza Internet (`scripts/nonet.c` in `LD_PRELOAD`) |
+| `KINDLEFS=1` | Un file aperto e poi sostituito o cancellato non si legge più, come sul Kindle (`scripts/kindlefs.c`): da usare per ciò che tocca il CBZ aperto |
 | `FAKEGW=1` | avvia `scripts/fake_gateway.py` su `https://gateway.prova.test:8443` (`scripts/provagw.c`) |
 | `FAKEGW_SLOW=N` | con `FAKEGW=1`, limita a N byte/s le letture da Internet (es. GitHub) |
 | `KODEV`, `SRC_EMU`, `ISO`, `LM_REPO`, `OUT`, `DISP` | percorsi e display; predefiniti alle righe 33–39. Con `KODEV`, `ISO`, `OUT` e `DISP` propri una prova non tocca `~/koreader-dev/emu-iso` né i `ko_home_iso_*` esistenti. `LM_REPO` serve a `librimela REF`, che esegue `git archive` dentro WSL: solo su un clone Linux |

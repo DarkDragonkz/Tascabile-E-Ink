@@ -2,6 +2,15 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.50.2] — 2026-12-26
+Pagine bianche leggendo un capitolo appena aperto.
+
+### Corretto
+
+- **Pagine bianche sul Kindle**: aprendo un capitolo mentre si scaricava, le pagine diventavano bianche appena il download finiva. Ora il capitolo completo si riapre da solo, nello stesso punto.
+- Annullando un download mentre leggi quel capitolo, le pagine già arrivate restano leggibili finché chiudi il libro. Lo stesso se KOReader si riavvia su un capitolo a metà.
+- Mettendo in pausa i download nell'istante in cui finisce il capitolo che stai leggendo, il capitolo non si perde più.
+
 ## [0.50.1] — 2026-12-24
 Correzioni dopo una rilettura di tutto il codice.
 

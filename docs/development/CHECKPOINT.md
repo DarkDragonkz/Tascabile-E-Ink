@@ -1130,3 +1130,14 @@ L'utente non usa più SimpleUI (13/12/2026): integrazione tolta nella 0.37.0.
   dello stile in uso. Restano di KOReader solo i messaggi del lettore e l'errore di
   apertura (fuori dalla finestra di Tascabile; LibriMela li ridisegna) e i campi di testo
   (`InputDialog`, ridisegnato da LibriMela).
+- **0.50.2 (26/12/2026):** pagine bianche leggendo mentre scarica (segnalata dall'utente su One
+  Piece da Atsumaru). Dal registro del Colorsoft: `read error: No such file or directory`, poi
+  `cannot decode image on page, leaving it blank`, dal secondo in cui il worker rinominava il CBZ
+  finito sopra l'anteprima aperta; i CBZ copiati dal Kindle sono interi. Sulla memoria utente del
+  Kindle un file sostituito mentre è aperto non si legge più; su Linux sì, per questo l'emulatore
+  non lo mostrava. Ora il worker lascia `.part` accanto all'anteprima, `Queue:_place` lo mette al
+  suo posto nel processo del lettore e `Tascabile:open_finished` riapre il documento alla stessa
+  pagina (nello scorrimento continuo, nello stesso punto); un'anteprima annullata e aperta resta
+  fino alla chiusura (`promoted_cache`). `KINDLEFS=1` (`scripts/kindlefs.c`) rifà quella memoria.
+  Emulatore Colorsoft, copia del Kindle, pagine vere del capitolo: prima 7 immagini non lette, dopo
+  0; provati anche scorrimento continuo e annullamento. Non provato sul Kindle vero.
