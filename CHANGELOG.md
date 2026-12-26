@@ -2,6 +2,14 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/it/1.1.0/), versionamento semantico.
 
+## [0.51.0] — 2026-12-26
+Capitoli di Atsumaru che KOReader non legge.
+
+### Aggiunto
+
+- **«Leggi da un'altra fonte»**: su Atsumaru molti capitoli recenti sono solo in AVIF, un formato di immagini che KOReader non legge. Ora un messaggio lo dice, e se una fonte collegata ha lo stesso capitolo un pulsante lo apre da lì, per esempio «Leggi da MangaWorld · IT».
+- Se su Atsumaru un altro gruppo ha pubblicato lo stesso capitolo in un formato leggibile, Tascabile usa quello da solo.
+
 ## [0.50.2] — 2026-12-26
 Pagine bianche leggendo un capitolo appena aperto.
 

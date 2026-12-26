@@ -99,6 +99,9 @@ copertine, percorsi confrontati come testo, token in chiaro).
   risoluzione del Paperwhite: l'emulatore disegna sempre a colori.
 - Mai provati nell'emulatore, solo con i test automatici o nel codice: «Raccolte…» dal menu di
   LibriMela e la riga «… · Riprova» dopo un errore della fonte.
-- **Atsumaru, capitoli solo in AVIF:** KOReader non legge AVIF e di questi il sito non ha la copia
-  WebP (404), quindi non si scaricano. Controllo a campione su One Piece il 26/12/2026: 1150, 1190,
-  1195 e 1200–1203 solo AVIF; gli altri 14 provati, dal 181 al 1185, in WebP.
+- **Atsumaru, capitoli solo in AVIF:** KOReader non legge AVIF (la proposta koreader-base 2383 è
+  chiusa senza essere accettata, la richiesta koreader 10973 è aperta) e di questi il sito non ha la
+  copia WebP: 404 in tutti i capitoli AVIF provati il 26/12/2026. Su 16 serie controllate, 8 hanno
+  l'ultimo capitolo in AVIF. Dalla 0.51.0 Tascabile cerca un'altra versione, poi propone le fonti
+  collegate; se nessuna ha il capitolo resta il messaggio. La lista salvata di una fonte collegata
+  si aggiorna solo aprendo quella fonte.

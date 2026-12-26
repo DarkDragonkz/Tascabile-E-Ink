@@ -358,7 +358,7 @@ function Bridge.read(ctx, key, chapter_id, opts)
         end
         -- A-2: the same ways out as a file that does not open (Riprova, the series page)
         Bridge.read_failed(ctx, key, chapter_id, "Impossibile aprire il " .. word .. "."
-            .. (error_message ~= "" and ("\n\n" .. error_message) or ""), opts)
+            .. (error_message ~= "" and ("\n\n" .. error_message) or ""), opts, nil, not done_info and err or nil)
     end
     local function cancel()
         cancelled = true
@@ -473,17 +473,58 @@ end
 
 --- A-2/A-3: a chapter to read online did not arrive (the source, the network): what
 -- happened, «Riprova» and the series page, like a file that does not open (file_problem).
-function Bridge.read_failed(ctx, key, chapter_id, message, opts, title)
+-- 0.51.0: `err.kind` "unreadable" (the source has it only in a format KOReader does not
+-- decode): trying again changes nothing, so the same chapter in the linked sources
+-- («Leggi da MangaWorld · IT»), or where to look for it. The list saved of a linked source
+-- can be old («Aggiornamenti» reads only the main one): opening that source updates it.
+function Bridge.read_failed(ctx, key, chapter_id, message, opts, title, err)
     opts = opts or {}
     local lib = ctx.library
     local ch = lib.find_chapter and lib:find_chapter(key, chapter_id)
     local Sheet = require("tascabile/ui/sheet")
+    if err and err.kind == "unreadable" then
+        local Logos = require("tascabile/ui/logos")
+        local buttons = {}
+        local function source_name(entry)
+            local source = ctx:source(entry.source)
+            return source and source.name or Logos.info(entry.source).name
+        end
+        for _, twin in ipairs(lib:same_chapter_elsewhere(key, chapter_id)) do
+            local entry = lib:get(twin.key)
+            local lang = Logos.lang(entry.lang)
+            -- a source gone (or that did not load) only with the chapter on the device
+            if ctx:source(entry.source) or lib:download(twin.key, twin.chapter.id) then buttons[#buttons + 1] = {
+                text = "Leggi da " .. source_name(entry) .. (lang and (" · " .. lang) or ""),
+                bold = #buttons == 0,
+                callback = function()
+                    -- the reading that failed is over; a download asked for stays, with its reason
+                    local job = ctx.queue:find(key, chapter_id)
+                    if job and job.state == "failed" and job.temporary then ctx.queue:cancel(key, chapter_id) end
+                    local ok, why = Bridge.read(ctx, twin.key, twin.chapter.id, opts)
+                    if not ok and why then Sheet.message(why, nil, { app = opts.app, settings = ctx.settings }) end
+                end,
+            } end
+        end
+        if #buttons == 0 then
+            local linked = {}
+            for _, k in ipairs(lib:members(key)) do
+                local entry = lib:get(k)
+                if k ~= key and ctx:source(entry.source) then linked[#linked + 1] = source_name(entry) end
+            end
+            message = message .. "\n\n" .. (#linked > 0
+                and ("Potrebbe essere su " .. table.concat(linked, " o ") .. ": passa a quella fonte dalla scheda della serie, che aggiorna i suoi capitoli.")
+                or "Per leggerlo da un'altra fonte, collegane una da «Gestisci fonti» nella scheda della serie.")
+        end
+        buttons[#buttons + 1] = { text = "Scheda della serie", callback = function() Bridge.show_series(ctx, key, opts) end }
+        return Sheet.choice(title or (ch and ch.label) or tostring(chapter_id), message, buttons,
+            { app = opts.app, settings = ctx.settings })
+    end
     local buttons = {
         { text = "Riprova", bold = true, callback = function()
             -- 0.46.1 (revisione, problema 5): the series gone meanwhile says so
-            local ok, err = Bridge.read(ctx, key, chapter_id, opts)
-            if not ok and err then
-                require("tascabile/ui/sheet").message(err, nil, { app = opts.app, settings = ctx.settings })
+            local ok, why = Bridge.read(ctx, key, chapter_id, opts)
+            if not ok and why then
+                require("tascabile/ui/sheet").message(why, nil, { app = opts.app, settings = ctx.settings })
             end
         end },
         { text = "Scheda della serie", callback = function() Bridge.show_series(ctx, key, opts) end },

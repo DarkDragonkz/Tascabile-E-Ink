@@ -7150,6 +7150,82 @@ T.test("0.46.1 (revisione, problema 5): «Riprova» su una serie tolta dice perc
     T.ok(info and info.text:find("non è più sul dispositivo", 1, true), "dice che il file non c'è più")
 end)
 
+T.test("0.51.0: un capitolo che KOReader non legge si apre da una fonte collegata", function()
+    local Bridge = require("tascabile/reader/bridge")
+    local root = T.tmpdir("ui-unreadable")
+    local c = Context.new({ data_dir = root .. "/tascabile", download_dir = root .. "/Tascabile", transport = transport })
+    local lib = c.library
+    local at = lib:upsert({ source = "atsu", id = "op", title = "One Piece", lang = "en", kind = "manga" }).key
+    local mw = lib:upsert({ source = "mangaworld", id = "1708/one-piece", title = "One Piece", lang = "it", kind = "manga" }).key
+    local wc = lib:upsert({ source = "weebcentral", id = "01OP", title = "One Piece", lang = "en", kind = "manga" }).key
+    lib:set_chapters(at, { { id = "1203", number = 1203, order = 1 }, { id = "1204", number = 1204, order = 2 }, { id = "xS", label = "Extra", order = 3 } })
+    lib:set_chapters(mw, { { id = "mwA", number = 1202, order = 1 }, { id = "mwB", number = 1203, order = 2 } })
+    lib:set_chapters(wc, { { id = "wcA", number = 1203, order = 1 }, { id = "wcX", label = "Extra", order = 2 } })
+    lib:add(at)
+
+    local reads, dropped = {}, {}
+    local real_read, queue = Bridge.read, c.queue
+    local err = { kind = "unreadable", message = "Solo in AVIF." }
+    local function fail(chapter, e, opts)
+        S.shown = {}
+        Bridge.read_failed(c, at, chapter, "Impossibile aprire il capitolo.\n\n" .. e.message, opts or {}, nil, e)
+        local sheet, names = S.last("choice"), {}
+        for _, b in ipairs(sheet.buttons_list) do names[#names + 1] = b.text end
+        return sheet, table.concat(names, "|")
+    end
+    local ok, why = pcall(function()
+        -- no other source linked: how to get one, and no «Riprova» (the answer is the same)
+        local sheet, names = fail("1203", err)
+        T.eq(names, "Scheda della serie|Annulla")
+        T.contains(sheet.text, "Gestisci fonti")
+
+        lib:link(at, mw, { primary = at })
+        lib:link(at, wc, { primary = at })
+        sheet, names = fail("1203", err)
+        T.eq(names, "Leggi da MangaWorld · IT|Leggi da WeebCentral · EN|Scheda della serie|Annulla")
+        T.ok(not sheet.text:find("Gestisci fonti", 1, true), sheet.text)
+
+        -- the same number only; a chapter without a number has no twin
+        -- (its saved list can be old: opening that source updates it)
+        sheet, names = fail("1204", err)
+        T.eq(names, "Scheda della serie|Annulla")
+        T.contains(sheet.text, "Potrebbe essere su MangaWorld o WeebCentral")
+        T.eq(select(2, fail("xS", err)), "Scheda della serie|Annulla")
+
+        -- a source that is not there any more: only what is on the device
+        local real_source, real_download = c.source, lib.download
+        c.source = function(self, id) if id == "mangaworld" then return nil end return real_source(self, id) end
+        T.eq(select(2, fail("1203", err)), "Leggi da WeebCentral · EN|Scheda della serie|Annulla")
+        lib.download = function(_, key) return key == mw and { path = "x" } or nil end
+        T.eq(select(2, fail("1203", err)), "Leggi da MangaWorld · IT|Leggi da WeebCentral · EN|Scheda della serie|Annulla")
+        c.source, lib.download = nil, nil
+        T.eq(c.source, real_source)
+        T.eq(lib.download, real_download)
+
+        -- any other error: as before
+        T.eq(select(2, fail("1203", { kind = "network", message = "Rete." })), "Riprova|Scheda della serie|Annulla")
+
+        -- the button reads the twin with the same options; the failed reading leaves the queue
+        Bridge.read = function(_, key, chapter, opts) reads[#reads + 1] = { key, chapter, opts } return true end
+        queue.cancel = function(_, key, chapter) dropped[#dropped + 1] = key .. " " .. chapter return true end
+        local job = { state = "failed", temporary = true }
+        queue.find = function(_, key) return key == at and job or nil end
+        local opts = { permanent = false }
+        sheet = fail("1203", err, opts)
+        sheet.buttons_list[1].callback()
+        T.same(reads[1], { mw, "mwB", opts })
+        T.same(dropped, { at .. " 1203" })
+        -- a download asked by the user stays in the list, with its reason
+        job.temporary = nil
+        sheet = fail("1203", err, opts)
+        sheet.buttons_list[2].callback()
+        T.eq(reads[2][2], "wcA")
+        T.eq(#dropped, 1)
+    end)
+    Bridge.read, queue.cancel, queue.find = real_read, nil, nil
+    assert(ok, why)
+end)
+
 T.test("0.46.2 (revisione 0.46.1, problema 3): ogni modulo vero si carica (il precaricamento non ferma un aggiornamento normale)", function()
     local Updater = require("tascabile/core/updater")
     local before = {}

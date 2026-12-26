@@ -173,6 +173,92 @@ local function search_url(q, safe)
 end
 local CHAPTERS = BASE .. "/api/manga/allChapters?mangaId=aB3dE"
 
+-- 26/12/2026: the newest chapters exist only as AVIF (the WebP twin answers 404), and
+-- KOReader has no AVIF decoder: another group's version, or a clear answer.
+T.test("Atsu: capitolo solo in AVIF, l'altra versione leggibile o un motivo chiaro", function()
+    local LIST = BASE .. "/api/manga/allChapters?mangaId=op"
+    local READ = BASE .. "/api/read/chapter?mangaId=op&chapterId="
+    local function rows(list)
+        local out = {}
+        for _, r in ipairs(list) do
+            out[#out + 1] = string.format('{"id":"%s","number":%s,"scanlationMangaId":"%s","createdAt":%d}', r[1], r[2], r[3], r[4])
+        end
+        return '{"chapters":[' .. table.concat(out, ",") .. "]}"
+    end
+    local function read(ext)
+        return '{"readChapter":{"pages":[{"image":"/static/pages/op/x/0.' .. ext .. '"},{"image":"/static/pages/op/x/1.' .. ext .. '"}]}}'
+    end
+    local asked = {}
+    local function body(name, data, status)
+        return function()
+            asked[#asked + 1] = name
+            return { status = status or 200, body = data }
+        end
+    end
+    -- group A has the most rows; of chapter 1 there are three more versions
+    local list = rows({ { "a1", 1, "A", 1 }, { "a2", 2, "A", 1 }, { "a3", 3, "A", 1 }, { "b1", 1, "B", 5 },
+        { "b2", 2, "B", 5 }, { "c1", 1, "C", 9 } })
+    local function pages(routes, chapter)
+        asked = {}
+        routes[LIST] = body("list", list)
+        return Registry.instance("atsu", (client(routes))):pages("op", chapter.id, chapter)
+    end
+
+    -- a readable chapter costs one request, as before
+    local got = assert(pages({ [READ .. "a1"] = body("a1", read("webp")) }, { id = "1", version = "a1" }))
+    T.eq(#got, 2)
+    T.same(asked, { "a1" })
+
+    -- the first readable version, by the same order as the choice (rows, then the newest)
+    got = assert(pages({
+        [READ .. "a1"] = body("a1", read("avif")), [READ .. "b1"] = body("b1", read("webp")),
+        [READ .. "c1"] = body("c1", read("avif")),
+    }, { id = "1", version = "a1" }))
+    T.eq(got[1], CDN .. "/static/pages/op/x/0.webp")
+    T.same(asked, { "a1", "list", "b1" })
+
+    -- a version that went away is skipped
+    got = assert(pages({
+        [READ .. "a1"] = body("a1", read("avif")), [READ .. "b1"] = body("b1", "", 404),
+        [READ .. "c1"] = body("c1", read("webp")),
+    }, { id = "1", version = "a1" }))
+    T.eq(#got, 2)
+
+    -- only AVIF: why, with a kind of its own; no page is asked
+    local none, err = pages({ [READ .. "a3"] = body("a3", read("avif")) }, { id = "3", version = "a3" })
+    T.eq(none, nil)
+    T.eq(err.kind, "unreadable")
+    T.contains(err.message, "AVIF")
+    T.same(asked, { "a3", "list" })
+    -- the same without the version saved: the list is asked once
+    none, err = pages({ [READ .. "a3"] = body("a3", read("avif")) }, { id = "3" })
+    T.eq(none, nil)
+    T.eq(err.kind, "unreadable")
+    T.same(asked, { "list", "a3" })
+
+    -- a version that answers with an error does not hide a readable one after it
+    got = assert(pages({
+        [READ .. "a1"] = body("a1", read("avif")), [READ .. "b1"] = body("b1", "", 403),
+        [READ .. "c1"] = body("c1", read("webp")),
+    }, { id = "1", version = "a1" }))
+    T.eq(#got, 2)
+    -- no network: no other request, the chapter waits like any other
+    none, err = pages({
+        [READ .. "a1"] = body("a1", read("avif")), [READ .. "b1"] = function() return { error = "timeout" } end,
+        [READ .. "c1"] = body("c1", read("webp")),
+    }, { id = "1", version = "a1" })
+    T.eq(none, nil)
+    T.ok(require("tascabile/downloads/queue").waits_for_network(err), tostring(err.kind))
+    T.same(asked, { "a1", "list" })
+
+    -- another error and nothing readable: that is the answer, «only AVIF» is not known
+    none, err = pages({
+        [READ .. "a2"] = body("a2", read("avif")), [READ .. "b2"] = body("b2", "", 500),
+    }, { id = "2", version = "a2" })
+    T.eq(none, nil)
+    T.ok(err.kind ~= "unreadable", tostring(err.kind))
+end)
+
 T.test("Atsu: rete (ricerca, elenchi, scheda, capitoli, pagine)", function()
     local seen, asked = {}, 0
     local function json_route(fixture)

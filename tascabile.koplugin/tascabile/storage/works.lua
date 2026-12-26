@@ -181,6 +181,21 @@ function Methods:_matching_chapter(old_key, last, data)
     return below and data.chapters[below] or nil, false
 end
 
+--- Lo stesso capitolo (per numero) nelle altre fonti collegate: `{ { key, chapter }, … }`,
+-- dalle liste già salvate, senza rete.
+function Methods:same_chapter_elsewhere(key, chapter_id)
+    local out = {}
+    local ch = self:find_chapter(key, chapter_id)
+    if not (ch and tonumber(ch.number)) then return out end
+    for _, k in ipairs(self:members(key)) do
+        if k ~= key then
+            local twin, same = self:_matching_chapter(key, ch, self:peek_chapter_data(k))
+            if twin and same then out[#out + 1] = { key = k, chapter = twin } end
+        end
+    end
+    return out
+end
+
 --- Capitolo in corso di `old_key` → `new_key`, per numero di capitolo: con lo stesso numero
 -- anche pagina e percentuale, altrimenti il capitolo più vicino sotto quel numero. Mai
 -- indietro: se la nuova voce è già a un capitolo uguale o più avanti, o l'ha letta più di

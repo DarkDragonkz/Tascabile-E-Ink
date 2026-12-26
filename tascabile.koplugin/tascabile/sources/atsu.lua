@@ -11,7 +11,8 @@ Verificato il 12/12/2026 con un client HTTP semplice:
 - capitoli: `/api/manga/allChapters?mangaId=<id>`, tutti insieme: una riga per gruppo
   di traduttori (One Piece: 1505 righe per 1201 numeri, 282 KB);
 - pagine: `/api/read/chapter?mangaId=<id>&chapterId=<id del sito>`, immagini WebP su
-  `cdn.atsu.moe` (`atsu.moe/static/pages/…` risponde 410);
+  `cdn.atsu.moe` (`atsu.moe/static/pages/…` risponde 410). Dal 2026 i capitoli nuovi
+  sono spesso solo in AVIF, senza la gemella WebP (404; 26/12/2026): vedi `Atsu:pages`;
 - il catalogo contiene anche romanzi (`medium` diverso da `Comic`): si scartano.
 
 ID serie: quello del sito (`aB3dE`). ID capitolo: il **numero** in forma canonica
@@ -99,8 +100,8 @@ local function is_comic(m)
 end
 
 --- Immagine del CDN da un percorso del sito («posters/x.jpg», «/static/posters/x.jpg»
--- o già assoluto). AVIF diventa WebP: Tascabile non decodifica AVIF, il sito ha
--- entrambe le varianti. Le «-w360/-w240.avif» della scheda (14/12/2026) non hanno la
+-- o già assoluto). AVIF diventa WebP: Tascabile non decodifica AVIF, delle copertine il
+-- sito ha entrambe le varianti (delle pagine no: `parse_pages`). Le «-w360/-w240.avif» della scheda (14/12/2026) non hanno la
 -- gemella WebP (404): si usa la media verticale «-medium.webp» dello stesso poster.
 function Atsu.image(path)
     path = str(path)
@@ -262,7 +263,7 @@ local function usable(row)
     return id ~= nil and not id:find("^locked:") and row.locked ~= true and row.isLocked ~= true
 end
 
-local function choose(rows)
+local function group_sizes(rows)
     local per_group = {}
     for _, row in ipairs(rows) do
         if usable(row) then
@@ -270,6 +271,11 @@ local function choose(rows)
             per_group[g] = (per_group[g] or 0) + 1
         end
     end
+    return per_group
+end
+
+local function choose(rows)
+    local per_group = group_sizes(rows)
     local best, keys = {}, {}
     for _, row in ipairs(rows) do
         if usable(row) then
@@ -343,19 +349,42 @@ function Atsu.versions(body)
     return out
 end
 
---- Immagini del capitolo, nell'ordine di lettura, sempre dal CDN.
+--- Le altre versioni (ID del sito) di un capitolo, nell'ordine di `choose`: il gruppo con
+-- più righe, poi la più recente. Senza `skip`, la versione già provata.
+function Atsu.other_versions(body, chapter_id, skip)
+    local rows = rows_of(body) or {}
+    local per_group, found = group_sizes(rows), {}
+    for _, row in ipairs(rows) do
+        if usable(row) and chapter_key(row) == chapter_id and str(row.id) ~= skip then
+            found[#found + 1] = { id = str(row.id), rank = per_group[str(row.scanlationMangaId) or "?"],
+                at = tonumber(val(row.createdAt)) or 0 }
+        end
+    end
+    table.sort(found, function(a, b)
+        if a.rank ~= b.rank then return a.rank > b.rank end
+        if a.at ~= b.at then return a.at > b.at end
+        return a.id < b.id
+    end)
+    local out = {}
+    for i, v in ipairs(found) do out[i] = v.id end
+    return out
+end
+
+--- Immagini del capitolo, nell'ordine di lettura, sempre dal CDN. Il secondo valore: il
+-- sito ha qualche pagina solo in AVIF, quindi questa versione non si può leggere.
 function Atsu.parse_pages(body)
     local data = decode(body)
     local rc = data and val(data.readChapter)
     local list = type(rc) == "table" and val(rc.pages)
     if type(list) ~= "table" then return nil end
-    local pages = {}
+    local pages, avif = {}, false
     for _, p in ipairs(list) do
         local path = type(p) == "table" and str(p.image) or str(p)
+        if path and path:find("%.avif$") then avif = true end
         local u = path and (path:find("^/") or path:find("^https://")) and Atsu.image(path)
         if u then pages[#pages + 1] = u end
     end
-    return pages
+    return pages, avif
 end
 
 -- ------------------------------------------------------------------ rete --
@@ -476,7 +505,39 @@ function Atsu:_version(id, chapter_id)
     if not body then return nil, err end
     local map = Atsu.versions(body)
     if not map then return nil, { kind = "parse", message = "Capitoli Atsumaru non riconosciuti." } end
-    return map[chapter_id]
+    return map[chapter_id], nil, body
+end
+
+-- how many other versions of a chapter are asked for when the chosen one is only AVIF
+local MAX_OTHERS = 4
+
+--- La versione `tried` è solo in AVIF: le pagine della prima altra versione leggibile,
+-- oppure un errore «unreadable» (il lettore propone le fonti collegate). `list`: la lista
+-- dei capitoli, se è già stata chiesta. Senza rete ci si ferma; una versione che risponde
+-- con un altro errore si salta, e l'errore torna solo se nessuna si legge («solo in AVIF»
+-- non è certo).
+function Atsu:_readable_version(id, chapter_id, tried, list)
+    local err, failed
+    if not list then
+        list, err = self:_all_chapters(id)
+        if not list then return nil, err end
+    end
+    for i, site_id in ipairs(Atsu.other_versions(list, chapter_id, tried)) do
+        if i > MAX_OTHERS then break end
+        local body
+        body, err = self:_read(id, site_id)
+        if body then
+            local pages, avif = Atsu.parse_pages(body)
+            if pages and #pages > 0 and not avif then return pages end
+        elseif err and (err.kind == "network" or err.kind == "timeout" or err.kind == "offline") then
+            return nil, err
+        elseif not (err and err.kind == "not_found") then
+            failed = failed or err
+        end
+    end
+    if failed then return nil, failed end
+    return nil, { kind = "unreadable",
+        message = "Su Atsumaru è solo in AVIF, un formato di immagini che KOReader non legge." }
 end
 
 function Atsu:_read(id, site_id)
@@ -494,15 +555,15 @@ function Atsu:pages(series_id, chapter_id, chapter)
     end
     local hint = type(chapter) == "table" and type(chapter.version) == "string"
         and chapter.version:match("^[%w_-]+$") and chapter.version or nil
-    local body, err
+    local body, err, list
+    local site_id = hint
     if hint then
         body, err = self:_read(id, hint)
         -- any other error (network, server) is the answer: retrying the list won't help
         if not body and not (err and err.kind == "not_found") then return nil, err end
     end
     if not body then
-        local site_id
-        site_id, err = self:_version(id, chapter_id)
+        site_id, err, list = self:_version(id, chapter_id)
         if not site_id then
             if err then return nil, err end
             return nil, { kind = "parse", message = "Atsumaru non ha più il capitolo " .. chapter_id .. "." }
@@ -510,7 +571,8 @@ function Atsu:pages(series_id, chapter_id, chapter)
         body, err = self:_read(id, site_id)
         if not body then return nil, err end
     end
-    local pages = Atsu.parse_pages(body)
+    local pages, avif = Atsu.parse_pages(body)
+    if avif then return self:_readable_version(id, chapter_id, site_id, list) end
     if not pages or #pages == 0 then
         return nil, { kind = "parse", message = "Atsumaru: nessuna pagina trovata per questo capitolo." }
     end

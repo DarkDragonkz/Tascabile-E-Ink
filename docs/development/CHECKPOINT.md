@@ -1144,3 +1144,13 @@ L'utente non usa più SimpleUI (13/12/2026): integrazione tolta nella 0.37.0.
   E-3 (26/12/2026, copia del Kindle nell'emulatore): 0.50.1 → 0.50.2 dal menu Aggiornamenti, 165
   file di libreria, capitoli e libri identici, 0 errori; poi la stessa lettura di One Piece con la
   versione scaricata e LibriMela 4.19.1: 0 immagini non lette.
+- **0.51.0 (26/12/2026):** capitoli di Atsumaru solo in AVIF (scelta dell'utente: avviso chiaro e
+  pulsante verso un'altra fonte). `Atsu:pages` prova le altre versioni dello stesso capitolo, poi dà
+  un errore «unreadable»; `Bridge.read_failed` propone lo stesso numero nelle fonti collegate
+  (`Library:same_chapter_elsewhere`) o dice dove cercarlo. Scartati: un decodificatore AVIF nel
+  plugin (un binario per ogni modello da compilare e aggiornare) e la conversione nel gateway.
+  Revisione: cinque osservazioni, tre corrette (suggerimento, fonte non disponibile, errore su una
+  versione). Restano: senza rete non si propone la copia già scaricata da un'altra fonte; dopo il
+  pulsante «successivo» segue la lista della nuova fonte. Emulatore Colorsoft, copia del Kindle,
+  risposte finte: messaggio, pulsante, lettura da MangaWorld con 0 immagini non lette. Non provato
+  sul Kindle vero.
