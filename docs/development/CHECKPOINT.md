@@ -1141,3 +1141,6 @@ L'utente non usa più SimpleUI (13/12/2026): integrazione tolta nella 0.37.0.
   fino alla chiusura (`promoted_cache`). `KINDLEFS=1` (`scripts/kindlefs.c`) rifà quella memoria.
   Emulatore Colorsoft, copia del Kindle, pagine vere del capitolo: prima 7 immagini non lette, dopo
   0; provati anche scorrimento continuo e annullamento. Non provato sul Kindle vero.
+  E-3 (26/12/2026, copia del Kindle nell'emulatore): 0.50.1 → 0.50.2 dal menu Aggiornamenti, 165
+  file di libreria, capitoli e libri identici, 0 errori; poi la stessa lettura di One Piece con la
+  versione scaricata e LibriMela 4.19.1: 0 immagini non lette.
