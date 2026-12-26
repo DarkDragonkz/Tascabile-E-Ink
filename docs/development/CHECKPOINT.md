@@ -1154,3 +1154,5 @@ L'utente non usa più SimpleUI (13/12/2026): integrazione tolta nella 0.37.0.
   pulsante «successivo» segue la lista della nuova fonte. Emulatore Colorsoft, copia del Kindle,
   risposte finte: messaggio, pulsante, lettura da MangaWorld con 0 immagini non lette. Non provato
   sul Kindle vero.
+  E-3 (26/12/2026, copia del Kindle nell'emulatore): 0.50.2 → 0.51.0 dal menu Aggiornamenti con
+  LibriMela 4.19.1, 165 file di libreria, capitoli e libri identici, riavvio con 0 errori.
