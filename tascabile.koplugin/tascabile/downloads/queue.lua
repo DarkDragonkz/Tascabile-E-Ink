@@ -221,16 +221,19 @@ end
 function Queue:drop_left()
     local job = self.left_job
     self.left_job = nil
-    if job then self:_drop_early(job) end
+    if not job then return end
+    self:_drop_early(job)
+    self:save()
 end
 
---- Le copie della cache già passate nei download, ancora da togliere perché aperte nel
--- lettore. L'elenco è nel file della coda: KOReader può chiudersi prima del libro.
+--- Le copie della cache già passate nei download e le anteprime annullate, ancora da
+-- togliere perché aperte nel lettore. L'elenco è nel file della coda: KOReader può chiudersi prima del libro.
 function Queue:_load_promoted()
     local saved = self.store.data.promoted
     self.store.data.promoted = self.promoted_cache
     for path in pairs(type(saved) == "table" and saved or {}) do
-        if type(path) == "string" and text.is_inside(self.ctx:online_dir(), path) then
+        if type(path) == "string" and (text.is_inside(self.ctx:online_dir(), path)
+            or text.is_inside(self.ctx:download_dir(), path)) then
             self.promoted_cache[path] = true
         end
     end
@@ -266,7 +269,7 @@ function Queue:unpin_file(path)
     local pins = self.pins[path]
     if not pins then return end
     self.pins[path] = pins > 1 and pins - 1 or nil
-    if not self.pins[path] and text.is_inside(self.ctx:online_dir(), path) then
+    if not self.pins[path] and (self.promoted_cache[path] or text.is_inside(self.ctx:online_dir(), path)) then
         self:evict_online()
     end
 end
@@ -719,8 +722,12 @@ function Queue:start()
     else
         dest = Worker.chapter_path(root, entry, chapter)
     end
+    -- asked again with its cancelled early copy still open in the reader: that file stays until
+    -- the new one is there to take its place (`open_early`, `_place`)
+    local lingering = self.promoted_cache[dest] and self.pins[dest] and not ctx.library:find_by_path(dest)
+    if not lingering then self:_drop_promoted() end
     -- T-7: a new try of a chapter open in part ends in the same file
-    dest = job.early or self:_available_path(dest)
+    dest = job.early or lingering and dest or self:_available_path(dest)
     if not dest then
         return self:_fail(job, { kind = "path", message = "Percorso di destinazione non disponibile." }, self:_take_callback(job))
     end
@@ -753,7 +760,10 @@ function Queue:start()
     if not job.early then
         self.early_files[dest] = nil
         os.remove(dest .. ".anteprima")
-    elseif fs.mkdirp(current.work) then
+        -- a mark left by another session: no early copy now, the worker finishes by itself
+        os.remove(Worker.early_mark(current.work))
+    end
+    if (job.early or lingering) and fs.mkdirp(current.work) then
         fs.write_atomic(Worker.early_mark(current.work), "1", { sync = false })
     end
     -- the gateway this chapter talks to: a status read by the worker is remembered
@@ -791,6 +801,11 @@ function Queue:start()
         local split_at = info.split_at
         info.split_at = nil
         local early = self.early_files[info.path]
+        local placed, place_err = self:_place(info)
+        if not placed then
+            self:_drop_early(job)
+            return self:_fail(job, { kind = "fs", message = tostring(place_err) }, cb)
+        end
         if early and info.size and fs.size(info.path) ~= info.size then
             -- never seen: the early copy took the place of the finished chapter. It has
             -- placeholders inside: not a downloaded chapter
@@ -865,7 +880,8 @@ function Queue:open_early(key, chapter_id, need)
         if p.total > early.total and not early:grow(p.total) then return nil end
         if not early:extend(p.done) then return nil end
     else
-        if fs.exists(path) or current.early_refused then return nil end
+        local lingering = self.promoted_cache[path] and not self.ctx.library:find_by_path(path)
+        if fs.exists(path) and not lingering or current.early_refused then return nil end
         -- pages, early copy and finished CBZ live together for a while; before each page
         -- the worker wants room for the largest image (check_space)
         local free = fs.free_space(current.root)
@@ -877,6 +893,11 @@ function Queue:open_early(key, chapter_id, need)
         if free and free - (whole - bytes) - whole - math.max(whole, current.max_image) < current.min_free then
             current.early_refused = true
             return nil
+        end
+        if lingering then
+            os.remove(path)
+            self.promoted_cache[path] = nil
+            self.store:mark_dirty()
         end
         local Early = require("tascabile/downloads/early")
         local err
@@ -914,7 +935,29 @@ function Queue:extend_early(path, need)
     return early:extend(p.done)
 end
 
+--- Il capitolo finito prende il posto della sua anteprima. Lo fa il processo del lettore,
+-- che subito dopo riapre il documento: sulla memoria del Kindle le pagine del file
+-- sostituito non si leggono più e resterebbero bianche.
+function Queue:_place(info)
+    local part = info.part
+    info.part = nil
+    if not part then return true end
+    local ok, err = fs.replace(part, info.path)
+    if not ok then
+        os.remove(part)
+        return nil, err
+    end
+    fs.sync_dir(info.path)
+    if self.promoted_cache[info.path] then
+        self.promoted_cache[info.path] = nil
+        self.store:mark_dirty()
+    end
+    return true
+end
+
 --- Toglie l'anteprima di un capitolo (annullato, tolto dalla coda, o KOReader riavviato).
+-- Se è aperta nel lettore resta finché si chiude il libro: tolta subito, sul Kindle anche
+-- le pagine già arrivate diventerebbero bianche.
 function Queue:_drop_early(job)
     local path = job.early
     if not path then return end
@@ -923,8 +966,14 @@ function Queue:_drop_early(job)
     if early then early:close() end
     self.early_files[path] = nil
     if text.is_inside(self.ctx:online_dir(), path) or text.is_inside(self.ctx:download_dir(), path) then
-        self:_remove_unregistered(path)
+        if self.pins[path] and fs.exists(path) and not self.ctx.library:find_by_path(path) then
+            self.promoted_cache[path] = true
+            self.store:mark_dirty()
+        else
+            self:_remove_unregistered(path)
+        end
         os.remove(path .. ".anteprima")
+        os.remove(path .. ".part")
     end
 end
 
@@ -1075,7 +1124,9 @@ function Queue:_stop_current()
     os.remove(current.progress_path)
     if current.dest then
         os.remove(current.dest .. ".part")
-        if not current.job.early then self:_remove_unregistered(current.dest) end
+        if not current.job.early and not self.promoted_cache[current.dest] then
+            self:_remove_unregistered(current.dest)
+        end
     end
     self.current = nil
 end
@@ -1086,8 +1137,16 @@ function Queue:pause()
     self.store.data.paused = true
     -- a chapter being prepared for reading goes on: only background downloads stop
     local current = self.current
-    if current and not current.job.interactive and not current.job.early and current.dest and fs.is_file(current.dest)
-        and not self.ctx.library:find_by_path(current.dest) then
+    local finished = false
+    if current and current.dest and not self.ctx.library:find_by_path(current.dest) then
+        if current.job.early or self.promoted_cache[current.dest] then
+            -- the finished CBZ waits next to the early copy, the work folder already gone
+            finished = fs.is_file(current.dest .. ".part") and not fs.is_dir(current.work)
+        else
+            finished = fs.is_file(current.dest)
+        end
+    end
+    if finished and not current.job.interactive then
         -- revisione della 0.34.0: the final rename is done, so the CBZ is complete and
         -- verified by the worker; its result arrives within a second. Stopping now would
         -- throw it away (and the pages are already gone): it finishes, is registered, and

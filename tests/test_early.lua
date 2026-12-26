@@ -219,13 +219,15 @@ with("T-7: si apre con le prime pagine, cresce dove serve e finisce con il capit
     T.eq(d.names[9], "0009.jpg")
     T.eq(d.names[10], "0010-0.png")
     T.eq(zip.verify(d.path), 24)
-    -- the end arrives while reading: no reload until a missing page is reached
+    -- the end arrives while reading: the pages of the replaced file are no longer readable on
+    -- the Kindle, so the finished chapter opens at once, on the same page
     d.finish()
     T.ok(ctx.library:download(KEY, d.ch[1]), "adesso è scaricato")
-    T.eq(d.reloads, 1)
+    T.eq(d.reloads, 2)
+    T.eq(d.page, 4)
     d.go(10)
     S.flush(3)
-    T.eq(d.reloads, 2)
+    T.eq(d.reloads, 2, "poi più nessuna ricarica")
     T.eq(d.page, 10)
     T.eq(d.names[24], "024.jpg", "il CBZ definitivo")
     T.eq(zip.verify(d.path), 25)
@@ -348,11 +350,132 @@ with("T-7: annullato dalla coda mentre si legge: lo dice, con «Riprova»", {}, 
     Bridge.read(ctx, KEY, d.ch[1])
     d.arrive(4)
     ctx.queue:cancel(KEY, d.ch[1])
-    T.eq(fs.is_file(d.path), false, "l'anteprima va via")
+    T.eq(fs.is_file(d.path), true, "aperta nel lettore: le pagine arrivate si leggono ancora")
     d.go(5)
     S.flush(3)
     T.contains(d.text(), "Le altre pagine non sono arrivate")
     T.eq(ctx.library:download(KEY, d.ch[1]), nil)
+    d.close()
+    T.eq(fs.is_file(d.path), false, "chiuso il libro, l'anteprima va via")
+    T.eq(next(ctx.queue.promoted_cache), nil)
+end)
+
+with("0.50.2: annullato mentre si legge, poi chiesto di nuovo: si riapre e finisce", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(4)
+    local path = d.path
+    ctx.queue:cancel(KEY, d.ch[1])
+    Bridge.read(ctx, KEY, d.ch[1], { reader_ui = d.ui })
+    d.arrive(6)
+    T.eq(d.opens, 2)
+    T.eq(d.path, path, "lo stesso nome")
+    d.finish()
+    T.eq(ctx.library:file_state(KEY, d.ch[1]), "cached")
+    T.eq(zip.verify(path), 25)
+    d.close()
+    T.eq(fs.is_file(path), true, "il capitolo finito resta")
+    T.eq(#fs.list(ctx:online_dir()), 1)
+end)
+
+with("0.50.2: annullato, poi «Riprova» senza che arrivi niente: il file aperto resta", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(4)
+    ctx.queue:cancel(KEY, d.ch[1])
+    ctx.queue:_remove_work({ key = KEY, chapter = d.ch[1] })
+    d.net = false
+    Bridge.read(ctx, KEY, d.ch[1], { reader_ui = d.ui })
+    S.flush(3)
+    d.step(5)
+    T.eq(fs.is_file(d.path), true)
+    ctx.queue:cancel(KEY, d.ch[1])
+    T.eq(fs.is_file(d.path), true, "annullato di nuovo: ancora leggibile")
+    d.close()
+    T.eq(#fs.list(ctx:online_dir()), 0, "chiuso il libro non resta niente")
+end)
+
+with("0.50.2: pausa a capitolo finito ma non ancora registrato: non si butta via", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(6)
+    d.close()
+    local task
+    for _, t in ipairs(d.tasks) do if not t.dead then task = t end end
+    local answer
+    while coroutine.status(task.co) ~= "dead" do answer = { coroutine.resume(task.co) } end
+    T.eq(answer[1], true)
+    T.ok(answer[2].part and fs.is_file(answer[2].part))
+    ctx.queue.current.job.interactive = nil
+    ctx.queue:pause()
+    T.eq(task.dead, nil, "il worker non si ferma")
+    task.dead = true
+    task.cb(answer[2], answer[3])
+    T.eq(ctx.library:file_state(KEY, d.ch[1]), "cached")
+    T.eq(ctx.queue.paused, true)
+end)
+
+with("0.50.2: scorrimento, il punto esatto si ritrova solo se si vedono pagine vere", { scroll = true }, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(6)
+    local ready, seen = d.plugin._early.ready, nil
+    local take = Bridge.take_opening
+    Bridge.take_opening = function(...)
+        local request = take(...)
+        seen = request and request.location
+        return request
+    end
+    local ok, err = xpcall(function()
+        d.ui.paging = { getBookLocation = function() return { { page = ready }, { page = ready + 1 } } end }
+        Bridge.reload_early(ctx, d.ui, d.path, nil, ready)
+        T.eq(seen, nil, "un segnaposto in vista: basta la pagina")
+        d.ui.paging = { getBookLocation = function() return { { page = 1 }, { page = 2 } } end }
+        Bridge.reload_early(ctx, d.ui, d.path, nil, ready)
+        T.eq(seen and seen[2].page, 2)
+    end, debug.traceback)
+    Bridge.take_opening = take
+    if not ok then error(err, 0) end
+end)
+
+with("0.50.2: il capitolo finito non prende il posto del file aperto senza riaprirlo", {}, function(d, ctx)
+    ctx.settings:set("prepare_next", false)
+    Bridge.read(ctx, KEY, d.ch[1])
+    d.arrive(6)
+    d.go(3)
+    local size, replaced = fs.size(d.path), nil
+    local place = ctx.queue._place
+    ctx.queue._place = function(q, info)
+        T.eq(fs.size(d.path), size, "il worker non ha toccato il file aperto")
+        T.ok(info.part and fs.is_file(info.part), "il capitolo finito è accanto")
+        replaced = true
+        return place(q, info)
+    end
+    -- a window over the reader: the document is reopened when it goes
+    local top = { title = "menu" }
+    S.shown[#S.shown + 1] = top
+    d.finish()
+    T.ok(replaced)
+    T.eq(d.reloads, nil, "con un menu aperto si aspetta")
+    T.eq(fs.is_file(d.path .. ".part"), false)
+    for i, w in ipairs(S.shown) do if w == top then table.remove(S.shown, i) break end end
+    S.flush(3)
+    T.eq(d.reloads, 1)
+    T.eq(d.page, 3)
+    T.eq(zip.verify(d.path), 25)
+end)
+
+with("0.50.2: girando pagina a capitolo finito si riapre subito, anche con un avviso sopra", {}, function(d)
+    d.ctx.settings:set("prepare_next", false)
+    Bridge.read(d.ctx, KEY, d.ch[1])
+    d.arrive(6)
+    S.shown[#S.shown + 1] = { text = "avviso" }
+    d.finish()
+    T.eq(d.reloads, nil)
+    d.go(2)
+    S.flush(1)
+    T.eq(d.reloads, 1)
+    T.eq(d.page, 2)
 end)
 
 T.test("T-7: KOReader chiuso a metà: l'anteprima non resta e il capitolo si richiede", function()
@@ -908,13 +1031,16 @@ T.test("riavvio dentro un capitolo a metà: il file resta fino a libro aperto; �
         ReaderUI.showReader(nil, path)
         T.eq(fs.is_file(path), true, "cronologia e statistiche lo leggono qui")
         S.flush(1)
-        T.eq(fs.is_file(path), false, "poi va via")
+        T.eq(fs.is_file(path), true, "è aperto: le sue pagine si leggono ancora")
         T.eq(d.ctx.queue.left_job, nil)
         S.flush(2)
         T.ok(wait, "il capitolo si richiede da solo")
         T.ok(d.ctx.queue:find(KEY, d.ch[1]))
         wait.on_cancel()
         T.eq(#d.ctx.queue:jobs(), 0, "«Annulla» non lo lascia tra i download")
+        T.eq(fs.is_file(path), true, "annullato: il libro aperto resta leggibile")
+        d.close()
+        T.eq(fs.is_file(path), false, "chiuso, va via")
     end, debug.traceback)
     Sheet.wait = original
     d.off()

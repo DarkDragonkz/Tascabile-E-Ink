@@ -375,15 +375,20 @@ local function download(job)
     end
     -- T-05: the finished CBZ on disk before its name, the name before «scaricato»
     fs.sync_file(part)
-    local rok, rerr = fs.replace(part, dest)
-    if not rok then
-        os.remove(part)
-        return nil, { kind = "fs", message = tostring(rerr) }
+    -- with an early copy at the destination the queue does it (Queue:_place): on the Kindle a
+    -- file open in the reader is no longer readable once another takes its name
+    local early = fs.exists(Worker.early_mark(work))
+    if not early then
+        local rok, rerr = fs.replace(part, dest)
+        if not rok then
+            os.remove(part)
+            return nil, { kind = "fs", message = tostring(rerr) }
+        end
+        fs.sync_dir(dest)
     end
-    fs.sync_dir(dest)
     local strip = Worker.is_strip(files)
     fs.remove_tree(work, job.work_root)
-    return { path = dest, size = fs.size(dest), pages = #files, split = split_count > 0 and split_count or nil,
+    return { path = dest, part = early and part or nil, size = fs.size(early and part or dest), pages = #files, split = split_count > 0 and split_count or nil,
              split_at = split_count > 0 and split_at or nil, strip = strip or nil, gateway_status = gateway_status or nil }
 end
 

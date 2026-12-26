@@ -431,6 +431,13 @@ function Tascabile:onReaderReady()
         state.reopen, state.reopen_series, state.origin, state.saved_ui = false, nil, nil, nil
     end
     self:watch_early(t, path)
+    if request and request.location then
+        UIManager:nextTick(function()
+            if self.ui.document then
+                self.ui:handleEvent(require("ui/event"):new("RestoreBookLocation", request.location))
+            end
+        end)
+    end
     local left = not t and path and context().queue.left_early[path]
     shared.opening_file = nil
     if not left and context().queue.left_job then
@@ -439,6 +446,10 @@ function Tascabile:onReaderReady()
     if left then
         -- T-7: KOReader started again on a chapter that was still arriving
         context().queue.left_early[path] = nil
+        if not self._pinned_path then -- the file stays while it is open here
+            context().queue:pin_file(path)
+            self._pinned_path = path
+        end
         UIManager:nextTick(function()
             context().queue:drop_left()
             if self.ui.document then bridge().read(context(), left.key, left.chapter, { reader_ui = self.ui }) end
@@ -484,9 +495,11 @@ function Tascabile:watch_early(t, path)
     self._early = { file = early, done = early.done, ready = early.ready,
         pages = self.ui.document and self.ui.document:getPageCount() }
     self._early_listener = queue:on_change(function(event)
-        if event and event.type == "done" and early.complete then
+        -- «failed» too: the file is replaced, only its registration went wrong
+        if event and (event.type == "done" or event.type == "failed") and early.complete then
             self:unwatch_early(true)
-            self:prepare_next(t)
+            if event.type == "done" then self:prepare_next(t) end
+            self:open_finished()
         end
     end)
     if t.page and t.page > early.ready then self:need_page(t.page) end
@@ -496,6 +509,24 @@ function Tascabile:unwatch_early(keep)
     if self._early_listener then context().queue:off_change(self._early_listener) end
     self._early_listener = nil
     if not keep then self._early = nil end
+end
+
+--- Il capitolo finito ha preso il posto dell'anteprima aperta: si riapre alla stessa pagina,
+-- perché sul Kindle quelle dell'anteprima non si leggono più (bianche, 0.50.2). Con una
+-- finestra sopra il lettore si aspetta che si chiuda; `now`: a un cambio di pagina no.
+function Tascabile:open_finished(now)
+    local early = self._early
+    if not early or early.busy or not self.ui.document then return end
+    local function open()
+        if self._early ~= early or early.busy or not self.ui.document then return end
+        local top = UIManager.getTopmostVisibleWidget and UIManager:getTopmostVisibleWidget()
+        if not now and top and top ~= self.ui then return UIManager:scheduleIn(1, open) end
+        -- turning pages from KOReader's Skim window: it holds on to the document being closed
+        if top and top.goToPage and top.curr_page then UIManager:close(top) end
+        early.busy = true
+        if not bridge().reload_early(context(), self.ui, early.file.path, nil, early.ready) then early.busy = nil end
+    end
+    UIManager:nextTick(open)
 end
 
 --- Il capitolo successivo a quello aperto, nella cache, qualche secondo dopo l'apertura:
@@ -528,6 +559,7 @@ function Tascabile:need_page(pageno)
             if self._early ~= early or not self.ui.document then return end
             self.ui:handleEvent(require("ui/event"):new("GotoPage", early.ready))
             early.busy = nil
+            if early.file.complete then self:open_finished(true) end
         end })
     end)
 end
@@ -694,7 +726,9 @@ function Tascabile:onPageUpdate(pageno)
     local t = self._tracking
     if t and pageno then t.page = pageno end
     local early = self._early
-    if early and pageno then
+    if early and pageno and early.file.complete and pageno <= early.ready then
+        self:open_finished(true)
+    elseif early and pageno then
         -- in continuous scroll the next page is already in sight
         local view = self.ui.view
         if pageno == early.ready and view and view.page_scroll and context().queue:extend_early(early.file.path, early.done + 1) then
@@ -702,7 +736,7 @@ function Tascabile:onPageUpdate(pageno)
             early.busy = true
             UIManager:nextTick(function()
                 if self._early == early and self.ui.document
-                    and not bridge().reload_early(context(), self.ui, early.file.path) then
+                    and not bridge().reload_early(context(), self.ui, early.file.path, nil, early.ready) then
                     early.busy = nil
                 end
             end)

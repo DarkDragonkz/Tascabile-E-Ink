@@ -33,6 +33,7 @@
 # Variabili: PLUGINS_OFF="librimela" disattiva plugin nel profilo nuovo;
 # NIGHT=1 profilo nuovo in modalità notte; LANG_UI=en per l'inglese.
 # NOSYNC=1 avvia senza copiare il plugin del repo (prova di aggiornamento da una release).
+# KINDLEFS=1: i file aperti e poi sostituiti non si leggono più, come sul Kindle (scripts/kindlefs.c).
 # OFFLINE=1 avvia KOReader senza Internet (scripts/nonet.c in LD_PRELOAD), per gli stati offline.
 # FAKEGW=1 avvia il Network Gateway di prova (scripts/fake_gateway.py: serie generate,
 # nessuna richiesta alla fonte reale) e lo rende raggiungibile come gateway.prova.test.
@@ -133,6 +134,12 @@ case "${1:-}" in
             PRELOAD="$KODEV/provagw.so"
             export FAKEGW_CA="$FGW/bundle.crt" FAKEGW_PORT=8443 FAKEGW_BLOCK="${FAKEGW_BLOCK:-1}"
             [ "$FAKEGW_BLOCK" = 1 ] || unset FAKEGW_BLOCK
+        fi
+        # KINDLEFS=1: a file replaced or deleted while open can no longer be read, as on the
+        # Kindle's user storage (scripts/kindlefs.c)
+        if [ "${KINDLEFS:-}" = 1 ]; then
+            gcc -shared -fPIC -o "$KODEV/kindlefs.so" "$REPO/scripts/kindlefs.c" -ldl || exit 1
+            PRELOAD="$PRELOAD $KODEV/kindlefs.so"
         fi
         LD_PRELOAD="$PRELOAD" EMULATE_READER_W=$W EMULATE_READER_H=$H EMULATE_READER_DPI=$DPI \
             setsid ./luajit reader.lua -d "$prof/books" > "$OUT/emulator.log" 2>&1 < /dev/null &

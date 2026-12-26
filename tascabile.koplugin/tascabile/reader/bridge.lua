@@ -205,12 +205,23 @@ end
 
 --- Ricarica l'anteprima aperta in `reader` (cresciuta, o sostituita dal capitolo completo)
 -- alla pagina `orig` della fonte; senza `orig` resta dov'era. Le impostazioni del file
--- (zoom, ritaglio, direzione) sono le stesse: il percorso non cambia.
-function Bridge.reload_early(ctx, reader, path, orig)
+-- (zoom, ritaglio, direzione) sono le stesse: il percorso non cambia. `ready`: le pagine
+-- vere del documento aperto.
+function Bridge.reload_early(ctx, reader, path, orig, ready)
     local early = ctx.queue:early(path)
     if not early or not reader.reloadDocument then return false end
     local DocSettings = require("docsettings")
     local request = { ctx = ctx, path = path, key = early.key, chapter = early.chapter, started = true }
+    -- continuous scroll: KOReader remembers the page, not the point inside it
+    local paging = reader.view and reader.view.page_scroll and reader.paging
+    if not orig and ready and paging and paging.getBookLocation then
+        local location = paging:getBookLocation()
+        -- with a placeholder in sight the measures are its own, not those of the page that comes
+        for _, shown in ipairs(location or {}) do
+            if shown.page and shown.page > ready then location = nil break end
+        end
+        request.location = location
+    end
     ctx.queue:pin_file(path)
     release_opening()
     opening = request

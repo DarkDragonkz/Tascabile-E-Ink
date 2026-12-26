@@ -7,8 +7,9 @@ il lettore arriva a un segnaposto si aggiungono le pagine nuove e il documento s
 lì. Le pagine si scaricano in ordine, quindi quelle pronte hanno già il numero definitivo
 anche con le doppie pagine divise; cambiano solo i numeri dei segnaposto.
 
-Lo scrive solo il processo principale, dai file della cartella di lavoro. Il CBZ definitivo
-del worker lo sostituisce; chi sta leggendo l'anteprima continua a leggerla. Non è mai
+Lo scrive solo il processo principale, dai file della cartella di lavoro, e lo sostituisce
+con il CBZ definitivo del worker (Queue:_place). Il lettore riapre allora il documento: sul
+Kindle un file sostituito mentre è aperto non si legge più (0.50.2). Non è mai
 registrata nella Libreria: per Tascabile il capitolo non è scaricato finché non è completo.
 ]]
 
